@@ -37,6 +37,7 @@ use OCA\Forms\Service\FormColorService;
 use OCA\Forms\Service\FormsService;
 use OCA\Forms\Service\MediaService;
 use OCA\Forms\Service\SubmissionService;
+use OCP\App\IAppManager;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\IMapperException;
 use OCP\AppFramework\Http;
@@ -107,6 +108,7 @@ class ApiController extends OCSController {
 		private readonly SubmissionService $submissionService,
 		private readonly IL10N $l10n,
 		private readonly LoggerInterface $logger,
+		private readonly IAppManager $appManager,
 		private readonly IUserManager $userManager,
 		private readonly IRootFolder $rootFolder,
 		private readonly UploadedFileMapper $uploadedFileMapper,
@@ -305,7 +307,8 @@ class ApiController extends OCSController {
 	 * A form in the trash is only returned to its owner and users who may edit it, with `deletedAt` set.
 	 *
 	 * @param int $formId Id of the form
-	 * @return DataResponse<Http::STATUS_OK, FormsForm, array{}>
+	 * @param ?bool $export if the form should get exported
+	 * @return DataResponse<Http::STATUS_OK, FormsForm, array{}>|DataDownloadResponse<Http::STATUS_OK, 'application/json', array{}>
 	 * @throws OCSBadRequestException Could not find form
 	 * @throws OCSForbiddenException User has no permissions to get this form
 	 *
@@ -315,8 +318,41 @@ class ApiController extends OCSController {
 	#[NoAdminRequired()]
 	#[BruteForceProtection(action: 'form')]
 	#[ApiRoute(verb: 'GET', url: '/api/v3/forms/{formId}')]
-	public function getForm(int $formId): DataResponse {
+	public function getForm(int $formId, ?bool $export = false): DataResponse|DataDownloadResponse {
 		$form = $this->formsService->getFormIfAllowed($formId, Constants::PERMISSION_SUBMIT, true);
+
+		if ($export) {
+			$formData = $this->formsService->getPublicForm($form);
+			unset($formData['hash']);
+			unset($formData['created']);
+			unset($formData['lastUpdated']);
+			unset($formData['lockedBy']);
+			unset($formData['lockedUntil']);
+			unset($formData['permissions']);
+			unset($formData['canSubmit']);
+			unset($formData['isMaxSubmissionsReached']);
+			unset($formData['submissionCount']);
+			unset($formData['filePath']);
+			unset($formData['state']);
+			unset($formData['id']);
+
+			$formData['questions'] = array_map(static function (array $question): array {
+				unset($question['formId'], $question['accept']);
+				$question['options'] = array_map(static function (array $option): array {
+					unset($option['questionId']);
+					return $option;
+				}, $question['options']);
+				return $question;
+			}, $formData['questions']);
+
+			$exportFile = ['form' => $formData, 'appVersion' => $this->appManager->getAppVersion('forms')];
+			// TRANSLATORS File name of an exported form without a title, as shown in the navigation
+			$title = (string)$form->getTitle() !== '' ? $form->getTitle() : $this->l10n->t('New form');
+			$fileName = $this->filePathHelper->normalizeFileName($title . '.json');
+
+			return new DataDownloadResponse(
+				json_encode($exportFile, JSON_THROW_ON_ERROR), $fileName, 'application/json');
+		}
 
 		return new DataResponse($this->withEditableMedia($this->formsService->getForm($form)));
 	}

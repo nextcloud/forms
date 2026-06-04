@@ -167,6 +167,12 @@
 				</template>
 				{{ t('forms', 'Labels') }}
 			</NcActionButton>
+			<NcActionButton v-if="canEdit" closeAfterClick @click="onExportForm">
+				<template #icon>
+					<NcIconSvgWrapper :svg="IconDownload" />
+				</template>
+				{{ t('forms', 'Export form') }}
+			</NcActionButton>
 			<NcActionSeparator v-if="canEdit && !readOnly" />
 			<NcActionButton
 				v-if="canEdit && !readOnly"
@@ -215,7 +221,7 @@
 import type { PropType } from 'vue'
 import type { FormsForm } from '../types/Entities.d.ts'
 
-import { getCurrentUser } from '@nextcloud/auth'
+import { getCurrentUser, getRequestToken } from '@nextcloud/auth'
 import axios, { isAxiosError } from '@nextcloud/axios'
 import { showError } from '@nextcloud/dialogs'
 import { n, t } from '@nextcloud/l10n'
@@ -239,6 +245,7 @@ import IconCheck from '../../img/symbols/check.svg?raw'
 import IconContentCopy from '../../img/symbols/content_copy.svg?raw'
 import IconDelete from '../../img/symbols/delete.svg?raw'
 import IconDeleteForever from '../../img/symbols/delete_forever.svg?raw'
+import IconDownload from '../../img/symbols/download.svg?raw'
 import IconPencil from '../../img/symbols/edit.svg?raw'
 import IconInsertChart from '../../img/symbols/insert_chart.svg?raw'
 import IconLabel from '../../img/symbols/label.svg?raw'
@@ -469,6 +476,17 @@ export default defineComponent({
 			emit('clone', props.form.id)
 		}
 
+		const onExportForm = () => {
+			const downloadUrl =
+				generateOcsUrl('apps/forms/api/v3/forms/{id}', {
+					id: props.form.id,
+				})
+				+ '?requesttoken='
+				+ encodeURIComponent(getRequestToken() ?? '')
+				+ '&export=true'
+			window.open(downloadUrl, '_self')
+		}
+
 		/**
 		 * Move the form to the trash, or delete it permanently
 		 *
@@ -674,6 +692,7 @@ export default defineComponent({
 			IconContentCopy,
 			IconDelete,
 			IconDeleteForever,
+			IconDownload,
 			IconPencil,
 			IconInsertChart,
 			IconPersonAdd,
@@ -692,6 +711,7 @@ export default defineComponent({
 			responses,
 			routerTarget,
 			mobileCloseNavigation,
+			onExportForm,
 			onShareForm,
 			onCloneForm,
 			onConfirmDeletePermanently,

@@ -59,6 +59,7 @@ use OCA\Forms\Service\SubmissionService;
 use OCA\Forms\Tests\Unit\AuditLog\AuditEvents;
 use OCA\Forms\Tests\Unit\CorrelationIdsTrait;
 use OCA\Forms\Tests\Unit\UserFolderMockTrait;
+use OCP\App\IAppManager;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\IMapperException;
 use OCP\AppFramework\Http;
@@ -104,6 +105,7 @@ class ApiControllerTest extends TestCase {
 	private SubmissionService|MockObject $submissionService;
 	private LoggerInterface|MockObject $logger;
 	private IRequest|MockObject $request;
+	private IAppManager|MockObject $appManager;
 	private IUserManager|MockObject $userManager;
 	private MediaService|MockObject $mediaService;
 	private FormColorService|MockObject $formColorService;
@@ -155,6 +157,7 @@ class ApiControllerTest extends TestCase {
 		$this->submissionService = $this->createMock(SubmissionService::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->request = $this->createMock(IRequest::class);
+		$this->appManager = $this->createMock(IAppManager::class);
 		$this->userManager = $this->createMock(IUserManager::class);
 		$this->l10n = $this->createMock(IL10N::class);
 		$this->l10n->expects($this->any())
@@ -191,6 +194,7 @@ class ApiControllerTest extends TestCase {
 			$this->submissionService,
 			$this->l10n,
 			$this->logger,
+			$this->appManager,
 			$this->userManager,
 			$this->storage,
 			$this->uploadedFileMapper,
@@ -7200,5 +7204,55 @@ class ApiControllerTest extends TestCase {
 
 		$this->expectException(OCSBadRequestException::class);
 		$this->apiController->uploadFiles(1, 10, '');
+	}
+
+	public static function dataExportForm(): array {
+		return [
+			'with title' => ['title' => 'My form', 'expectedFileName' => 'My form.json'],
+			'without title' => ['title' => '', 'expectedFileName' => 'New form.json'],
+		];
+	}
+
+	/**
+	 * @dataProvider dataExportForm
+	 */
+	public function testExportForm(string $title, string $expectedFileName): void {
+		$form = new Form();
+		$form->setId(1);
+		$form->setTitle($title);
+
+		$this->formsService->method('getFormIfAllowed')->with(1, Constants::PERMISSION_SUBMIT, true)->willReturn($form);
+		$this->formsService->method('getPublicForm')->with($form)->willReturn([
+			'id' => 1,
+			'hash' => 'hash',
+			'title' => $title,
+			'questions' => [[
+				'id' => 7,
+				'formId' => 1,
+				'type' => Constants::ANSWER_TYPE_MULTIPLEUNIQUE,
+				'accept' => [],
+				'options' => [['id' => 70, 'questionId' => 7, 'text' => 'Yes', 'order' => 1]],
+			]],
+		]);
+		$this->appManager->method('getAppVersion')->with('forms')->willReturn('6.0.0');
+		$this->filePathHelper->expects($this->once())
+			->method('normalizeFileName')
+			->with($expectedFileName)
+			->willReturnArgument(0);
+
+		$response = $this->apiController->getForm(1, true);
+
+		$this->assertInstanceOf(DataDownloadResponse::class, $response);
+		$this->assertSame([
+			'form' => [
+				'title' => $title,
+				'questions' => [[
+					'id' => 7,
+					'type' => Constants::ANSWER_TYPE_MULTIPLEUNIQUE,
+					'options' => [['id' => 70, 'text' => 'Yes', 'order' => 1]],
+				]],
+			],
+			'appVersion' => '6.0.0',
+		], json_decode($response->render(), true));
 	}
 }
