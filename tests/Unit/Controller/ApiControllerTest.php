@@ -46,12 +46,14 @@ use OCA\Forms\Db\SubmissionMapper;
 use OCA\Forms\Db\UploadedFile;
 use OCA\Forms\Db\UploadedFileMapper;
 use OCA\Forms\Exception\NoSuchFormException;
+use OCA\Forms\Helper\FilePathHelper;
 use OCA\Forms\Service\ConfigService;
 use OCA\Forms\Service\ConfirmationEmailService;
 use OCA\Forms\Service\FormsService;
 use OCA\Forms\Service\SubmissionService;
 use OCA\Forms\Tests\Unit\AuditLog\AuditEvents;
 use OCA\Forms\Tests\Unit\UserFolderMockTrait;
+use OCP\App\IAppManager;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\DataDownloadResponse;
@@ -82,6 +84,7 @@ class ApiControllerTest extends TestCase {
 
 	private ApiController $apiController;
 	private AnswerMapper|MockObject $answerMapper;
+	private FilePathHelper|MockObject $filePathHelper;
 	private FormMapper|MockObject $formMapper;
 	private OptionMapper|MockObject $optionMapper;
 	private QuestionMapper|MockObject $questionMapper;
@@ -92,6 +95,7 @@ class ApiControllerTest extends TestCase {
 	private SubmissionService|MockObject $submissionService;
 	private LoggerInterface|MockObject $logger;
 	private IRequest|MockObject $request;
+	private IAppManager|MockObject $appManager;
 	private IUserManager|MockObject $userManager;
 	private IL10N|MockObject $l10n;
 	private IRootFolder|MockObject $storage;
@@ -105,6 +109,7 @@ class ApiControllerTest extends TestCase {
 
 	public function setUp(): void {
 		$this->answerMapper = $this->createMock(AnswerMapper::class);
+		$this->filePathHelper = $this->createMock(FilePathHelper::class);
 		$this->formMapper = $this->createMock(FormMapper::class);
 		$this->optionMapper = $this->createMock(OptionMapper::class);
 		$this->questionMapper = $this->createMock(QuestionMapper::class);
@@ -115,6 +120,7 @@ class ApiControllerTest extends TestCase {
 		$this->submissionService = $this->createMock(SubmissionService::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->request = $this->createMock(IRequest::class);
+		$this->appManager = $this->createMock(IAppManager::class);
 		$this->userManager = $this->createMock(IUserManager::class);
 		$this->l10n = $this->createMock(IL10N::class);
 		$this->l10n->expects($this->any())
@@ -138,6 +144,7 @@ class ApiControllerTest extends TestCase {
 			$this->request,
 			$this->createUserSession(),
 			$this->answerMapper,
+			$this->filePathHelper,
 			$this->formMapper,
 			$this->optionMapper,
 			$this->questionMapper,
@@ -148,6 +155,7 @@ class ApiControllerTest extends TestCase {
 			$this->submissionService,
 			$this->l10n,
 			$this->logger,
+			$this->appManager,
 			$this->userManager,
 			$this->storage,
 			$this->uploadedFileMapper,
@@ -3671,5 +3679,55 @@ class ApiControllerTest extends TestCase {
 		// Should succeed - user has RESULTS_DELETE via share
 		$response = $this->apiController->updateSubmission($formId, $submissionId, $answers);
 		$this->assertEquals(new DataResponse($submissionId), $response);
+	}
+
+	public static function dataExportForm(): array {
+		return [
+			'with title' => ['title' => 'My form', 'expectedFileName' => 'My form.json'],
+			'without title' => ['title' => '', 'expectedFileName' => 'New form.json'],
+		];
+	}
+
+	/**
+	 * @dataProvider dataExportForm
+	 */
+	public function testExportForm(string $title, string $expectedFileName): void {
+		$form = new Form();
+		$form->setId(1);
+		$form->setTitle($title);
+
+		$this->formsService->method('getFormIfAllowed')->with(1, Constants::PERMISSION_SUBMIT)->willReturn($form);
+		$this->formsService->method('getPublicForm')->with($form)->willReturn([
+			'id' => 1,
+			'hash' => 'hash',
+			'title' => $title,
+			'questions' => [[
+				'id' => 7,
+				'formId' => 1,
+				'type' => Constants::ANSWER_TYPE_MULTIPLEUNIQUE,
+				'accept' => [],
+				'options' => [['id' => 70, 'questionId' => 7, 'text' => 'Yes', 'order' => 1]],
+			]],
+		]);
+		$this->appManager->method('getAppVersion')->with('forms')->willReturn('6.0.0');
+		$this->filePathHelper->expects($this->once())
+			->method('normalizeFileName')
+			->with($expectedFileName)
+			->willReturnArgument(0);
+
+		$response = $this->apiController->getForm(1, true);
+
+		$this->assertInstanceOf(DataDownloadResponse::class, $response);
+		$this->assertSame([
+			'form' => [
+				'title' => $title,
+				'questions' => [[
+					'id' => 7,
+					'type' => Constants::ANSWER_TYPE_MULTIPLEUNIQUE,
+					'options' => [['id' => 70, 'text' => 'Yes', 'order' => 1]],
+				]],
+			],
+			'appVersion' => '6.0.0',
+		], json_decode($response->render(), true));
 	}
 }
