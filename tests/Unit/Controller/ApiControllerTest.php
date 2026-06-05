@@ -624,6 +624,9 @@ class ApiControllerTest extends TestCase {
 		$this->formsService->expects($this->once())
 			->method('generateFormHash')
 			->willReturn('formHash');
+		$this->formsService->expects($this->once())
+			->method('getForm')
+			->willReturn([]);
 		$expected = $expectedForm;
 		$expected['id'] = null;
 		// TODO fix test, currently unset because behaviour has changed
@@ -736,8 +739,10 @@ class ApiControllerTest extends TestCase {
 			->method('generateFormHash')
 			->willReturn('new hash');
 
-		$read = $oldForm->read();
-		unset($read['id']);
+		$this->formsService->expects($this->once())
+			->method('getForm')
+			->willReturn([]);
+
 		$this->formMapper->expects($this->once())
 			->method('insert')
 			->with(self::callback(function ($form) {
@@ -3681,6 +3686,221 @@ class ApiControllerTest extends TestCase {
 		$this->assertEquals(new DataResponse($submissionId), $response);
 	}
 
+	public static function dataImportForm_exceptions() {
+		return [
+			'disabled' => [
+				'canCreate' => false,
+				'exception' => OCSForbiddenException::class,
+			],
+		];
+	}
+
+	/**
+	 * @dataProvider dataImportForm_exceptions
+	 */
+	public function testImportForm_exceptions(bool $canCreate, string $exception) {
+		$this->configService->expects($this->once())
+			->method('canCreateForms')
+			->willReturn($canCreate);
+		$this->expectException($exception);
+		$this->apiController->newForm(null, true, []);
+	}
+
+	public static function dataImportForm_invalidData() {
+		return [
+			'missing questions' => [['title' => 'Form']],
+			'unknown form property' => [['title' => 'Form', 'ownerId' => 'someone', 'questions' => []]],
+			'question not an object' => [['questions' => ['not a question']]],
+			'question without id' => [['questions' => [['type' => 'short']]]],
+			'question with non-integer id' => [['questions' => [['id' => 'abc', 'type' => 'short']]]],
+			'unknown question property' => [['questions' => [['id' => 1, 'type' => 'short', 'formId' => 5]]]],
+			'invalid question type' => [['questions' => [['id' => 1, 'type' => 'invalid']]]],
+			'datetime question' => [['questions' => [['id' => 1, 'type' => 'datetime']]]],
+			'unknown option property in later question' => [['questions' => [
+				['id' => 1, 'type' => 'short'],
+				['id' => 2, 'type' => 'multiple', 'options' => [['text' => 'A', 'questionId' => 5]]],
+			]]],
+		];
+	}
+
+	/**
+	 * @dataProvider dataImportForm_invalidData
+	 */
+	public function testImportForm_invalidDataInsertsNothing(array $formData) {
+		$this->configService->expects($this->once())
+			->method('canCreateForms')
+			->willReturn(true);
+		$this->formMapper->expects($this->never())->method('insert');
+		$this->questionMapper->expects($this->never())->method('insert');
+		$this->optionMapper->expects($this->never())->method('insert');
+
+		$this->expectException(OCSBadRequestException::class);
+		$this->apiController->newForm(null, true, $formData);
+	}
+
+	public function testImportForm() {
+		$this->configService->expects($this->once())
+			->method('canCreateForms')
+			->willReturn(true);
+		$this->formsService->expects($this->once())
+			->method('generateFormHash')
+			->willReturn('importHash');
+
+		$formData = [
+			'title' => 'Imported Form',
+			'description' => 'Imported description',
+			'questions' => [],
+		];
+
+		$expected = [
+			'title' => 'Imported Form',
+			'description' => 'Imported description',
+			'hash' => 'importHash',
+			'ownerId' => 'currentUser',
+			'access' => [
+				'permitAllUsers' => false,
+				'showToAllUsers' => false,
+			],
+			'submitMultiple' => false,
+			'allowEditSubmissions' => false,
+			'showExpiration' => false,
+			'expires' => 0,
+			'opens' => 0,
+			'isAnonymous' => false,
+			'submissionMessage' => null,
+			'fileId' => null,
+			'fileFormat' => null,
+			'lockedBy' => null,
+			'lockedUntil' => null,
+			'confirmationEmailEnabled' => false,
+			'confirmationEmailSubject' => null,
+			'confirmationEmailBody' => null,
+			'confirmationEmailQuestionId' => null,
+			'allowComments' => false,
+			'maxSubmissions' => null,
+			'lastUpdated' => 0,
+			'id' => null,
+			'state' => null
+		];
+
+		$this->formMapper->expects($this->once())
+			->method('insert')
+			->with(self::callback(self::createFormValidator($expected)))
+			->willReturnCallback(function ($form) {
+				$form->setId(42);
+				return $form;
+			});
+
+		$this->formsService->expects($this->once())
+			->method('getForm')
+			->willReturn([]);
+
+		$this->assertEquals(new DataResponse([], Http::STATUS_CREATED), $this->apiController->newForm(null, true, $formData));
+	}
+
+	public function testImportFormWithQuestions() {
+		$this->configService->expects($this->once())
+			->method('canCreateForms')
+			->willReturn(true);
+		$this->formsService->expects($this->once())
+			->method('generateFormHash')
+			->willReturn('importHash');
+
+		$formData = [
+			'title' => 'Imported Form',
+			'questions' => [
+				[
+					'id' => 99,
+					'order' => 1,
+					'type' => 'short',
+					'text' => 'Question 1',
+					'options' => [
+						['text' => 'Option 1', 'order' => 1],
+					],
+				],
+			],
+		];
+
+		$this->formMapper->expects($this->once())
+			->method('insert')
+			->willReturnCallback(function ($form) {
+				$form->setId(42);
+				return $form;
+			});
+
+		$this->questionMapper->expects($this->once())
+			->method('insert')
+			->with(self::callback(function ($question) {
+				self::assertInstanceOf(Question::class, $question);
+				self::assertEquals(42, $question->getFormId());
+				self::assertEquals('Question 1', $question->getText());
+				$question->setId(100);
+				return true;
+			}));
+
+		$this->optionMapper->expects($this->once())
+			->method('insert')
+			->with(self::callback(function ($option) {
+				self::assertInstanceOf(Option::class, $option);
+				self::assertEquals(100, $option->getQuestionId());
+				self::assertEquals('Option 1', $option->getText());
+				return true;
+			}));
+
+		$this->formMapper->expects($this->once())
+			->method('update');
+
+		$this->formsService->expects($this->once())
+			->method('getForm')
+			->willReturn([]);
+
+		$this->assertEquals(new DataResponse([], Http::STATUS_CREATED), $this->apiController->newForm(null, true, $formData));
+	}
+
+	public function testImportFormWithConfirmationEmailQuestionId() {
+		$this->configService->method('canCreateForms')->willReturn(true);
+		$this->formsService->method('generateFormHash')->willReturn('new hash');
+
+		$formData = [
+			'title' => 'Imported Form',
+			'confirmationEmailQuestionId' => 50,
+			'questions' => [
+				[
+					'id' => 50,
+					'order' => 1,
+					'type' => 'short',
+					'text' => 'Email question',
+					'options' => [],
+				],
+			],
+		];
+
+		$this->formMapper->expects($this->once())
+			->method('insert')
+			->willReturnCallback(function ($form) {
+				$form->setId(42);
+				return $form;
+			});
+
+		$this->questionMapper->expects($this->once())
+			->method('insert')
+			->willReturnCallback(function ($question) {
+				$question->setId(100);
+				return $question;
+			});
+
+		$this->optionMapper->expects($this->never())
+			->method('insert');
+
+		$this->formMapper->expects($this->once())
+			->method('update')
+			->with(self::callback(fn ($form) => $form->getId() === 42 && $form->getConfirmationEmailQuestionId() === 100));
+
+		$this->formsService->method('getForm')->willReturn([]);
+
+		$this->apiController->newForm(null, true, $formData);
+	}
+
 	public static function dataExportForm(): array {
 		return [
 			'with title' => ['title' => 'My form', 'expectedFileName' => 'My form.json'],
@@ -3729,5 +3949,60 @@ class ApiControllerTest extends TestCase {
 			],
 			'appVersion' => '6.0.0',
 		], json_decode($response->render(), true));
+	}
+
+	public function testImportFormMapsJumps(): void {
+		$this->configService->method('canCreateForms')->willReturn(true);
+		$this->formsService->method('generateFormHash')->willReturn('importHash');
+		$this->formsService->method('getForm')->willReturn([]);
+
+		$formData = [
+			'title' => 'Imported Form',
+			'questions' => [
+				[
+					'id' => 1,
+					'order' => 1,
+					'type' => Constants::ANSWER_TYPE_MULTIPLEUNIQUE,
+					'text' => 'Trigger',
+					'extraSettings' => ['goTo' => [['optionId' => 100, 'target' => 3]]],
+					'options' => [['id' => 100, 'text' => 'Yes', 'order' => 1]],
+				],
+				['id' => 2, 'order' => 2, 'type' => Constants::ANSWER_TYPE_SHORT, 'text' => 'Skipped', 'extraSettings' => ['next' => 3]],
+				['id' => 3, 'order' => 3, 'type' => Constants::ANSWER_TYPE_SHORT, 'text' => 'Target'],
+			],
+		];
+		$this->formsService->method('areExtraSettingsValid')->willReturn(true);
+
+		$this->formMapper->method('insert')->willReturnCallback(function (Form $form) {
+			$form->setId(42);
+			return $form;
+		});
+		$newIds = [11, 12, 13];
+		$this->questionMapper->method('insert')->willReturnCallback(function (Question $question) use (&$newIds) {
+			$question->setId(array_shift($newIds));
+			return $question;
+		});
+		$this->optionMapper->expects($this->once())
+			->method('insert')
+			->willReturnCallback(function (Option $option) {
+				$this->assertNull($option->getId());
+				$option->setId(201);
+				return $option;
+			});
+
+		$updated = [];
+		$this->questionMapper->expects($this->exactly(2))
+			->method('update')
+			->willReturnCallback(function (Question $question) use (&$updated) {
+				$updated[$question->getId()] = $question->getExtraSettings();
+				return $question;
+			});
+
+		$this->apiController->newForm(null, true, $formData);
+
+		$this->assertEquals([
+			11 => ['goTo' => [['optionId' => 201, 'target' => 13]]],
+			12 => ['next' => 13],
+		], $updated);
 	}
 }

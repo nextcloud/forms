@@ -28,6 +28,12 @@
 							</template>
 							{{ t('forms', 'New form') }}
 						</NcActionButton>
+						<NcActionButton @click="onUploadForm()">
+							<template #icon>
+								<NcIconSvgWrapper :svg="IconUpload" />
+							</template>
+							{{ t('forms', 'Import form') }}
+						</NcActionButton>
 					</template>
 				</NcAppNavigationCaption>
 				<ul
@@ -122,9 +128,14 @@
 					<NcIconSvgWrapper :svg="FormsIcon" :size="64" />
 				</template>
 				<template v-if="canCreateForms" #action>
-					<NcButton variant="primary" @click="onNewForm">
-						{{ t('forms', 'Create a form') }}
-					</NcButton>
+					<div class="form-buttons">
+						<NcButton variant="primary" @click="onNewForm">
+							{{ t('forms', 'Create a form') }}
+						</NcButton>
+						<NcButton variant="secondary" @click="onUploadForm">
+							{{ t('forms', 'Import a form') }}
+						</NcButton>
+					</div>
 				</template>
 			</NcEmptyContent>
 
@@ -140,9 +151,14 @@
 					<NcIconSvgWrapper :svg="FormsIcon" :size="64" />
 				</template>
 				<template v-if="canCreateForms" #action>
-					<NcButton variant="primary" @click="onNewForm">
-						{{ t('forms', 'Create new form') }}
-					</NcButton>
+					<div class="form-buttons">
+						<NcButton variant="primary" @click="onNewForm">
+							{{ t('forms', 'Create new form') }}
+						</NcButton>
+						<NcButton variant="secondary" @click="onUploadForm">
+							{{ t('forms', 'Import a form') }}
+						</NcButton>
+					</div>
 				</template>
 			</NcEmptyContent>
 		</NcAppContent>
@@ -171,6 +187,30 @@
 				@update:active="sidebarActive = $event" />
 		</template>
 
+		<!-- Import form modal -->
+		<NcDialog
+			v-model:open="showVersionMismatch"
+			contentClasses="modal-content"
+			:name="t('forms', 'Version mismatch')"
+			outTransition
+			@close="closeModal">
+			<template #default>
+				<p>
+					{{
+						t(
+							'forms',
+							'The version of the uploaded form is newer than the installed app version. Do you still want to import the form?',
+						)
+					}}
+				</p>
+			</template>
+			<template #actions>
+				<NcButton variant="error" @click="onImportForm">
+					{{ t('forms', 'I understand, import this form') }}
+				</NcButton>
+			</template>
+		</NcDialog>
+
 		<!-- Archived forms modal -->
 		<ArchivedFormsModal
 			v-model:open="showArchivedForms"
@@ -184,6 +224,7 @@ import type { FormsForm } from './types/Entities.d.ts'
 
 import IconPlus from '@material-symbols/svg-400/outlined/add.svg?raw'
 import IconArchive from '@material-symbols/svg-400/outlined/archive.svg?raw'
+import IconUpload from '@material-symbols/svg-400/outlined/upload.svg?raw'
 import axios, { isAxiosError } from '@nextcloud/axios'
 import { showError } from '@nextcloud/dialogs'
 import { emit, subscribe, unsubscribe } from '@nextcloud/event-bus'
@@ -192,6 +233,8 @@ import { t } from '@nextcloud/l10n'
 import moment from '@nextcloud/moment'
 import { generateOcsUrl } from '@nextcloud/router'
 import { useIsMobile } from '@nextcloud/vue'
+import semverCompare from 'semver/functions/compare'
+import semverValid from 'semver/functions/valid'
 import { defineComponent } from 'vue'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -202,6 +245,7 @@ import NcAppNavigationCaption from '@nextcloud/vue/components/NcAppNavigationCap
 import NcAppNavigationSearch from '@nextcloud/vue/components/NcAppNavigationSearch'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcContent from '@nextcloud/vue/components/NcContent'
+import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
@@ -232,6 +276,7 @@ export default defineComponent({
 		NcButton,
 		NcContent,
 		NcEmptyContent,
+		NcDialog,
 		NcLoadingIcon,
 		Sidebar,
 	},
@@ -258,6 +303,9 @@ export default defineComponent({
 		const allSharedForms = ref<FormsForm[]>([])
 		const showArchivedForms = ref(false)
 		const filterText = ref('')
+		const showVersionMismatch = ref(false)
+		let formForImport: Record<string, unknown> | undefined
+		const appVersion = loadState(formsAppName, 'appVersion', '') as string
 		const appConfig = loadState(formsAppName, 'appConfig') as {
 			canCreateForms?: boolean
 			allowComments?: boolean
@@ -606,6 +654,84 @@ export default defineComponent({
 			}
 		}
 
+		const onImportForm = async () => {
+			showVersionMismatch.value = false
+			try {
+				const response = await axios.post(
+					generateOcsUrl('apps/forms/api/v3/forms?import=1'),
+					{ formData: formForImport },
+				)
+				const newForm = OcsResponse2Data<FormsForm>(response)
+				forms.value.unshift(newForm)
+				router.push({
+					name: 'edit',
+					params: { hash: newForm.hash },
+				})
+				mobileCloseNavigation()
+			} catch (error) {
+				logger.error(`Unable to import form`, { error })
+				showError(t('forms', 'Unable to import form'))
+			}
+		}
+
+		const onUploadForm = () => {
+			// Open file pickers
+			const fileInput = document.createElement('input')
+			fileInput.type = 'file'
+			fileInput.accept = '.json,application/json'
+
+			fileInput.addEventListener('change', () => {
+				const file = fileInput.files?.[0]
+				if (!file) return
+				const isJson =
+					file.type === 'application/json'
+					|| (file.type === ''
+						&& file.name.toLowerCase().endsWith('.json'))
+				if (!isJson || file.size > 1000 * 1000) {
+					showError(t('forms', 'Invalid file type or file too large'))
+					return
+				}
+
+				const reader = new FileReader()
+				reader.addEventListener('load', async () => {
+					let formObject
+					try {
+						formObject = JSON.parse(
+							(reader.result as string | null) ?? '',
+						)
+					} catch (error) {
+						logger.error('Invalid JSON in uploaded file', { error })
+						showError(t('forms', 'Invalid JSON file'))
+						return
+					}
+					if (
+						!semverValid(formObject?.appVersion)
+						|| typeof formObject.form !== 'object'
+						|| formObject.form === null
+					) {
+						showError(t('forms', 'Invalid form file format'))
+						return
+					}
+					formForImport = formObject.form
+					if (
+						!semverValid(appVersion)
+						|| semverCompare(appVersion, formObject.appVersion) === -1
+					) {
+						showVersionMismatch.value = true
+					} else {
+						await onImportForm()
+					}
+				})
+				reader.readAsText(file)
+			})
+			fileInput.click()
+		}
+
+		const closeModal = () => {
+			showVersionMismatch.value = false
+			formForImport = undefined
+		}
+
 		const onDeleteForm = async (id: number): Promise<void> => {
 			const formIndex = forms.value.findIndex((form) => form.id === id)
 			if (formIndex < 0) {
@@ -700,6 +826,7 @@ export default defineComponent({
 			showArchivedForms,
 			filterText,
 			hasNoFilterResults,
+			showVersionMismatch,
 			canCreateForms,
 			allowComments,
 			isMobile,
@@ -717,10 +844,14 @@ export default defineComponent({
 			loadForms,
 			onNewForm,
 			onCloneForm,
+			onUploadForm,
 			onDeleteForm,
+			onImportForm,
+			closeModal,
 			onLastUpdatedByEventBus,
 			IconPlus,
 			IconArchive,
+			IconUpload,
 			FormsIcon,
 		}
 	},
@@ -728,6 +859,12 @@ export default defineComponent({
 </script>
 
 <style scoped lang="scss">
+.form-buttons {
+	display: flex;
+	justify-content: flex-end;
+	gap: 6px;
+}
+
 .forms-navigation-footer {
 	display: flex;
 	flex-direction: column;
