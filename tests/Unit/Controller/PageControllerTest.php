@@ -17,6 +17,7 @@ use OCA\Forms\Service\ConfigService;
 use OCA\Forms\Service\FormsService;
 use OCA\Forms\Service\HeaderImageService;
 use OCP\Accounts\IAccountManager;
+use OCP\App\IAppManager;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Http\ContentSecurityPolicy;
 use OCP\AppFramework\Http\TemplateResponse;
@@ -49,6 +50,7 @@ class PageControllerTest extends TestCase {
 	private IUserManager|MockObject $userManager;
 	private IUserSession|MockObject $userSession;
 	private IUserConfig|MockObject $userConfig;
+	private IAppManager|MockObject $appManager;
 
 	public function setUp(): void {
 		parent::setUp();
@@ -66,6 +68,7 @@ class PageControllerTest extends TestCase {
 		$this->userManager = $this->createMock(IUserManager::class);
 		$this->userSession = $this->createMock(IUserSession::class);
 		$this->userConfig = $this->createMock(IUserConfig::class);
+		$this->appManager = $this->createMock(IAppManager::class);
 
 		$this->pageController = new PageController(
 			'forms',
@@ -82,6 +85,7 @@ class PageControllerTest extends TestCase {
 			$this->userManager,
 			$this->userSession,
 			$this->userConfig,
+			$this->appManager,
 		);
 	}
 
