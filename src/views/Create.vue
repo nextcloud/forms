@@ -296,12 +296,26 @@
 						:hasSubtypes="hasSubtypes"
 						primary
 						@addQuestion="addQuestion" />
+					<NcButton
+						:disabled="isLoadingQuestions"
+						variant="secondary"
+						@click="showImportDialog = true">
+						<template #icon>
+							<NcIconSvgWrapper :svg="IconImport" />
+						</template>
+						{{ t('forms', 'Import questions') }}
+					</NcButton>
 				</div>
 				<ReorderSectionsDialog
 					:open="reorderSectionsFrom !== null"
 					:sections="sections"
 					@update:open="closeReorderSections"
 					@save="onReorderSections" />
+				<ImportQuestionsDialog
+					v-if="showImportDialog"
+					v-model:open="showImportDialog"
+					:formId="form.id"
+					@imported="onQuestionsImported" />
 			</section>
 		</template>
 	</NcAppContent>
@@ -312,6 +326,7 @@ import type { ComponentPublicInstance, PropType } from 'vue'
 import type { FormsForm, FormsOption, FormsQuestion } from '../types/Entities.d.ts'
 
 import IconPlus from '@material-symbols/svg-400/outlined/add.svg?raw'
+import IconImport from '@material-symbols/svg-400/outlined/library_add.svg?raw'
 import IconLock from '@material-symbols/svg-400/outlined/lock.svg?raw'
 import axios from '@nextcloud/axios'
 import { showConfirmation, showError, showWarning } from '@nextcloud/dialogs'
@@ -341,6 +356,7 @@ import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcRichText from '@nextcloud/vue/components/NcRichText'
 import AddQuestionMenu from '../components/AddQuestionMenu.vue'
+import ImportQuestionsDialog from '../components/ImportQuestionsDialog.vue'
 import Question from '../components/Questions/Question.vue'
 import QuestionLong from '../components/Questions/QuestionLong.vue'
 import QuestionMultiple from '../components/Questions/QuestionMultiple.vue'
@@ -386,6 +402,7 @@ export default defineComponent({
 	name: 'Create',
 	components: {
 		Draggable,
+		ImportQuestionsDialog,
 		NcIconSvgWrapper,
 		AddQuestionMenu,
 		ReorderSectionsDialog,
@@ -1376,6 +1393,25 @@ export default defineComponent({
 		 * @param subtype the question subtype, see AnswerTypes.subtypes
 		 * @param position where the new question should be added
 		 */
+		const showImportDialog = ref(false)
+
+		/**
+		 * Append questions copied from another form.
+		 *
+		 * The server has already created them, so this only reflects them in the open
+		 * editor rather than refetching the whole form.
+		 *
+		 * @param created the questions the server returned
+		 */
+		const onQuestionsImported = (created: FormsQuestion[]): void => {
+			const questions = [
+				...props.form.questions,
+				...created.map((question) => ({ ...question, answers: [] })),
+			]
+			emit('update:form', { ...props.form, questions })
+			emitEvent('forms:last-updated:set', props.form.id)
+		}
+
 		const addQuestion = async (
 			type: string,
 			subtype: string | null = null,
@@ -1764,6 +1800,9 @@ export default defineComponent({
 			reorderSectionsFrom,
 			sections,
 			onDelete,
+			showImportDialog,
+			onQuestionsImported,
+			IconImport,
 			insertQuestion,
 			cloneQuestion,
 			questionNumbers,
