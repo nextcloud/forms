@@ -74,6 +74,7 @@ use OCP\IUserManager;
 use OCP\IUserSession;
 use OCP\Log\Audit\CriticalActionPerformedEvent;
 use OCP\Security\ISecureRandom;
+use OCP\Share\IManager;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 use Test\TestCase;
@@ -104,6 +105,7 @@ class ApiControllerTest extends TestCase {
 	private IEventDispatcher|MockObject $eventDispatcher;
 	/** @var list<object> */
 	private array $dispatchedEvents = [];
+	private IManager|MockObject $shareManager;
 
 	public function setUp(): void {
 		$this->answerMapper = $this->createMock(AnswerMapper::class);
@@ -135,6 +137,7 @@ class ApiControllerTest extends TestCase {
 			->willReturnCallback(function (object $event): void {
 				$this->dispatchedEvents[] = $event;
 			});
+		$this->shareManager = $this->createMock(IManager::class);
 
 		$this->apiController = new ApiController(
 			'forms',
@@ -159,6 +162,7 @@ class ApiControllerTest extends TestCase {
 			$this->jobList,
 			$this->secureRandom,
 			new AuditLogger($this->eventDispatcher),
+			$this->shareManager,
 		);
 	}
 
