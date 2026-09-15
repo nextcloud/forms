@@ -267,7 +267,7 @@ class SubmissionService {
 		$questions = $this->questionMapper->findByForm($form->getId());
 		$questions = array_values(array_filter(
 			$questions,
-			static fn ($question): bool => !in_array(
+			static fn ($question): bool => $question->getType() !== Constants::ANSWER_TYPE_SECTION && !in_array(
 				$question->getType(),
 				Constants::ANSWER_TYPES_DISPLAY_ONLY,
 				true,
@@ -702,6 +702,14 @@ class SubmissionService {
 			if (in_array($question['type'], Constants::ANSWER_TYPES_DISPLAY_ONLY, true)) {
 				if ($questionAnswered) {
 					throw new \InvalidArgumentException(sprintf('Question "%s" does not take an answer.', $question['text']));
+				}
+				continue;
+			}
+
+			// Sections are structural elements and cannot have answers
+			if ($question['type'] === Constants::ANSWER_TYPE_SECTION) {
+				if ($questionAnswered && array_filter($answers[$questionId])) {
+					throw new \InvalidArgumentException(sprintf('Section "%s" cannot have answers.', $question['text']));
 				}
 				continue;
 			}

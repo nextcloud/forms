@@ -242,6 +242,7 @@ Currently supported Question-Types are:
 | `ranking`         | Using pre-defined options, the user ranks them from most to least preferred. Needs at least one option available. Answers are stored in ranked order (one answer row per option). |
 | `grid`            | A two-dimensional selection matrix built from `rows` and `columns`, where each cell is a `checkbox`, `number` or `radio` input (set via `questionType`).                          |
 | `content`         | A content block without an answer: its title, its description and optionally one image, video or audio item (see [Media](#media)). Submissions must not answer it, and exports leave it out. |
+| `section`         | A structural element to group questions into sections. It cannot be answered and has no options.                                                                               |
 
 ## Extra Settings
 

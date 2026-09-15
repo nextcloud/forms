@@ -745,7 +745,8 @@
                     "linearscale",
                     "color",
                     "ranking",
-                    "content"
+                    "content",
+                    "section"
                 ]
             },
             "Share": {
