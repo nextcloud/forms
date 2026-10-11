@@ -471,9 +471,7 @@ export default {
 		},
 
 		submissionId() {
-			const id =
-				this.$route?.params.submissionId
-				|| loadState(appName, 'submissionId', null)
+			const id = this.$route?.params.submissionId
 			return id ? parseInt(id) : null
 		},
 	},
