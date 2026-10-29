@@ -514,6 +514,7 @@ class ApiControllerTest extends TestCase {
 					'showToAllUsers' => false,
 				],
 				'expires' => 0,
+				'opens' => 0,
 				'isAnonymous' => false,
 				'submitMultiple' => false,
 				'showExpiration' => false,
@@ -609,6 +610,7 @@ class ApiControllerTest extends TestCase {
 					'ownerId' => 'currentUser',
 					'description' => '',
 					'expires' => 0,
+					'opens' => 1700000000,
 					'isAnonymous' => false,
 					'submitMultiple' => false,
 					'showExpiration' => false
@@ -624,6 +626,7 @@ class ApiControllerTest extends TestCase {
 					'ownerId' => 'currentUser',
 					'description' => '',
 					'expires' => 0,
+					'opens' => 0,
 					'isAnonymous' => false,
 					'submitMultiple' => false,
 					'showExpiration' => false
@@ -658,6 +661,7 @@ class ApiControllerTest extends TestCase {
 				self::assertInstanceOf(Form::class, $form);
 				self::assertNull($form->getId());
 				self::assertEquals($form->getHash(), 'new hash');
+				self::assertSame(0, $form->getOpens());
 				$form->setId(14);
 				return true;
 			}));
@@ -1366,6 +1370,69 @@ class ApiControllerTest extends TestCase {
 
 		$this->assertEquals(new DataResponse(1), $this->apiController->updateForm(1, $keyValuePairs));
 		$this->assertTrue($check($form));
+	}
+
+	private function mockFormWithDates(int $opens, int $expires): Form {
+		$form = new Form();
+		$form->setId(1);
+		$form->setOwnerId('currentUser');
+		$form->setHash('hash');
+		$form->setOpens($opens);
+		$form->setExpires($expires);
+
+		$this->formsService
+			->method('getFormIfAllowed')
+			->with(1, Constants::PERMISSION_EDIT)
+			->willReturn($form);
+
+		return $form;
+	}
+
+	public static function dataUpdateFormRejectsInvalidOpeningDate(): array {
+		return [
+			'negative' => [0, 0, ['opens' => -1]],
+			'not an integer' => [0, 0, ['opens' => '1700000000']],
+			'after expiration' => [0, 1700000000, ['opens' => 1700003600]],
+			'equal to expiration' => [0, 0, ['opens' => 1700000000, 'expires' => 1700000000]],
+			'expiration before opening' => [1700003600, 0, ['expires' => 1700000000]],
+		];
+	}
+
+	/**
+	 * @dataProvider dataUpdateFormRejectsInvalidOpeningDate
+	 */
+	public function testUpdateFormRejectsInvalidOpeningDate(int $opens, int $expires, array $keyValuePairs): void {
+		$this->mockFormWithDates($opens, $expires);
+
+		$this->formMapper->expects($this->never())->method('update');
+
+		$this->expectException(OCSBadRequestException::class);
+		$this->apiController->updateForm(1, $keyValuePairs);
+	}
+
+	public static function dataUpdateFormAcceptsValidOpeningDate(): array {
+		return [
+			'without expiration' => [0, 0, ['opens' => 1700000000], 1700000000, 0],
+			'before expiration' => [0, 1700003600, ['opens' => 1700000000], 1700000000, 1700003600],
+			'both at once' => [0, 0, ['opens' => 1700000000, 'expires' => 1700003600], 1700000000, 1700003600],
+			'removing expiration' => [1700003600, 1700007200, ['expires' => 0], 1700003600, 0],
+			'removing opening date' => [1700003600, 1700007200, ['opens' => 0], 0, 1700007200],
+		];
+	}
+
+	/**
+	 * @dataProvider dataUpdateFormAcceptsValidOpeningDate
+	 */
+	public function testUpdateFormAcceptsValidOpeningDate(int $opens, int $expires, array $keyValuePairs, int $expectedOpens, int $expectedExpires): void {
+		$form = $this->mockFormWithDates($opens, $expires);
+
+		$this->formMapper->expects($this->once())
+			->method('update')
+			->with($form);
+
+		$this->assertEquals(new DataResponse(1), $this->apiController->updateForm(1, $keyValuePairs));
+		$this->assertSame($expectedOpens, $form->getOpens());
+		$this->assertSame($expectedExpires, $form->getExpires());
 	}
 
 	public function testUpdateFormRejectsDuplicateKeys(): void {

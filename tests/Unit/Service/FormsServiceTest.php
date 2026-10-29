@@ -48,6 +48,7 @@ use OCA\Forms\Service\ConfirmationEmailService;
 use OCA\Forms\Service\FormsService;
 use OCA\Forms\Tests\Unit\UserFolderMockTrait;
 use OCP\AppFramework\Db\DoesNotExistException;
+use OCP\AppFramework\OCS\OCSForbiddenException;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\IFilenameValidator;
 use OCP\Files\IRootFolder;
@@ -198,6 +199,7 @@ class FormsServiceTest extends TestCase {
 					'showToAllUsers' => false,
 				],
 				'expires' => 0,
+				'opens' => 0,
 				'isAnonymous' => false,
 				'submitMultiple' => true,
 				'showExpiration' => false,
@@ -291,6 +293,7 @@ class FormsServiceTest extends TestCase {
 			'showToAllUsers' => false,
 		]);
 		$form->setExpires(0);
+		$form->setOpens(0);
 		$form->setIsAnonymous(false);
 		$form->setSubmitMultiple(true);
 		$form->setShowExpiration(false);
@@ -376,6 +379,7 @@ class FormsServiceTest extends TestCase {
 				'hash' => 'abcdefg',
 				'title' => 'Form 1',
 				'expires' => 0,
+				'opens' => 0,
 				'lastUpdated' => 123456789,
 				'permissions' => Constants::PERMISSION_ALL,
 				'submissionCount' => 123,
@@ -398,6 +402,7 @@ class FormsServiceTest extends TestCase {
 		$form->setTitle('Form 1');
 		$form->setOwnerId('currentUser');
 		$form->setExpires(0);
+		$form->setOpens(0);
 		$form->setLastUpdated(123456789);
 
 		$this->submissionMapper->expects($this->once())
@@ -416,6 +421,7 @@ class FormsServiceTest extends TestCase {
 				'hash' => 'abcdefg',
 				'title' => 'Form 1',
 				'expires' => 0,
+				'opens' => 0,
 				'lastUpdated' => 123456789,
 				'permissions' => ['results', 'submit'],
 				'submissionCount' => 123,
@@ -440,6 +446,7 @@ class FormsServiceTest extends TestCase {
 		$form->setTitle('Form 1');
 		$form->setOwnerId('otherUser');
 		$form->setExpires(0);
+		$form->setOpens(0);
 		$form->setLastUpdated(123456789);
 
 		$share = new Share();
@@ -473,6 +480,7 @@ class FormsServiceTest extends TestCase {
 				'description' => 'Description Text',
 				'created' => 123456789,
 				'expires' => 0,
+				'opens' => 0,
 				'lastUpdated' => 123456789,
 				'isAnonymous' => false,
 				'submitMultiple' => true,
@@ -513,6 +521,7 @@ class FormsServiceTest extends TestCase {
 			'showToAllUsers' => false,
 		]);
 		$form->setExpires(0);
+		$form->setOpens(0);
 		$form->setLastUpdated(123456789);
 		$form->setIsAnonymous(false);
 		$form->setSubmitMultiple(true);
@@ -1177,6 +1186,52 @@ class FormsServiceTest extends TestCase {
 
 		$this->assertSame([Constants::PERMISSION_SUBMIT], $result['permissions']);
 		$this->assertSame([], $result['shares']);
+	}
+
+	public static function dataHasFormOpened() {
+		return [
+			'hasOpened' => [time() - 3600, true],
+			'hasNotOpened' => [time() + 3600, false],
+			'noOpeningDate' => [0, true],
+		];
+	}
+
+	#[DataProvider('dataHasFormOpened')]
+	public function testHasFormOpened(int $opens, bool $expected) {
+		$form = new Form();
+		$form->setOpens($opens);
+
+		$this->assertEquals($expected, $this->formsService->hasFormOpened($form));
+	}
+
+	public static function dataLoadFormForSubmission() {
+		return [
+			'hasOpened' => [time() - 3600, true],
+			'hasNotOpened' => [time() + 3600, false],
+			'noOpeningDate' => [0, true],
+		];
+	}
+
+	#[DataProvider('dataLoadFormForSubmission')]
+	public function testLoadFormForSubmissionOpeningDate(int $opens, bool $canSubmit) {
+		$form = new Form();
+		$form->setId(42);
+		$form->setOwnerId('currentUser');
+		$form->setState(Constants::FORM_STATE_ACTIVE);
+		$form->setExpires(0);
+		$form->setOpens($opens);
+
+		$this->formMapper->expects($this->once())
+			->method('findById')
+			->with(42)
+			->willReturn($form);
+
+		if (!$canSubmit) {
+			$this->expectException(OCSForbiddenException::class);
+			$this->expectExceptionMessage('This form is not yet taking answers');
+		}
+
+		$this->assertSame($form, $this->formsService->loadFormForSubmission(42, ''));
 	}
 
 	public static function dataGetShareDisplayName() {

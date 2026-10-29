@@ -181,6 +181,7 @@ class ApiController extends OCSController {
 			$form->setAllowEditSubmissions(false);
 			$form->setShowExpiration(false);
 			$form->setExpires(0);
+			$form->setOpens(0);
 			$form->setIsAnonymous(false);
 
 			$this->formMapper->insert($form);
@@ -210,6 +211,7 @@ class ApiController extends OCSController {
 			$formData['allowEditSubmissions'] = false;
 			$formData['showExpiration'] = false;
 			$formData['expires'] = 0;
+			$formData['opens'] = 0;
 			$formData['isAnonymous'] = false;
 
 			$form = Form::fromParams($formData);
@@ -277,6 +279,7 @@ class ApiController extends OCSController {
 	 * @return DataResponse<Http::STATUS_OK, int|string, array{}>
 	 * @throws OCSBadRequestException Invalid state
 	 * @throws OCSBadRequestException Duplicate key provided
+	 * @throws OCSBadRequestException Invalid opening date or opening date not before expiration date
 	 * @throws OCSBadRequestException Could not find new form owner
 	 * @throws OCSForbiddenException This form is archived and can not be modified
 	 * @throws OCSForbiddenException Empty keyValuePairs provided
@@ -333,6 +336,8 @@ class ApiController extends OCSController {
 
 		// Do not allow changing showToAllUsers or permitAllUsers if disabled
 		$this->checkAccessUpdate($keyValuePairs);
+
+		$this->checkOpeningDateUpdate($form, $keyValuePairs);
 
 		// Process file linking
 		if (isset($keyValuePairs['path']) && isset($keyValuePairs['fileFormat'])) {
@@ -1990,6 +1995,28 @@ class ApiController extends OCSController {
 				$this->logger->info("Not allowed to update {$key}");
 				throw new OCSForbiddenException("Not allowed to update {$key}");
 			}
+		}
+	}
+
+	/**
+	 * Throws if the opening date is invalid or not before the expiration date
+	 */
+	private function checkOpeningDateUpdate(Form $form, array $keyValuePairs): void {
+		if (!array_key_exists('opens', $keyValuePairs) && !array_key_exists('expires', $keyValuePairs)) {
+			return;
+		}
+
+		if (array_key_exists('opens', $keyValuePairs)
+			&& (!is_int($keyValuePairs['opens']) || $keyValuePairs['opens'] < 0)) {
+			$this->logger->info('Invalid opening date');
+			throw new OCSBadRequestException('Invalid opening date');
+		}
+
+		$opens = $keyValuePairs['opens'] ?? $form->getOpens();
+		$expires = $keyValuePairs['expires'] ?? $form->getExpires();
+		if ($opens > 0 && $expires > 0 && $opens >= $expires) {
+			$this->logger->info('Opening date must be before expiration date');
+			throw new OCSBadRequestException('Opening date must be before expiration date');
 		}
 	}
 
