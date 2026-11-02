@@ -302,9 +302,10 @@ class ApiController extends OCSController {
 	 * @param array<string, mixed> $keyValuePairs Array of key=>value pairs to update.
 	 * @return DataResponse<Http::STATUS_OK, int|string, array{}>
 	 * @throws OCSBadRequestException Invalid opening or expiration date, or opening date not before expiration date
+	 * @throws OCSBadRequestException Duplicate key provided
 	 * @throws OCSBadRequestException Could not find new form owner
 	 * @throws OCSForbiddenException Empty keyValuePairs provided
-	 * @throws OCSForbiddenException Not allowed to update id, hash, created, fileId or lastUpdated. OwnerId only allowed if no other key provided.
+	 * @throws OCSForbiddenException Not allowed to update the given keys. OwnerId only allowed if no other key provided.
 	 * @throws OCSForbiddenException User is not allowed to modify the form
 	 * @throws OCSNotFoundException Form not found
 	 *
@@ -729,7 +730,6 @@ class ApiController extends OCSController {
 
 	/**
 	 * Writes the given key-value pairs into Database
-	 * Key `order` should only be changed by reorderQuestions() and is not allowed here
 	 *
 	 * Jumps to the question itself, to an earlier question or into the middle of another section, and jumps of a linear scale for values outside its bounds, are removed before saving, and the header `X-Forms-Adjusted` then holds `removed-jumps` with the id of the question.
 	 * Jumps for options that are not options of the question are removed as well, with the same header. Jumps to questions of other forms are rejected as invalid `extraSettings`.
@@ -739,9 +739,11 @@ class ApiController extends OCSController {
 	 * @param int $questionId id of question to update
 	 * @param array<string, mixed> $keyValuePairs Array of key=>value pairs to update.
 	 * @return DataResponse<Http::STATUS_OK, int, array{X-Forms-Adjusted?: string, Access-Control-Expose-Headers?: string}>
+	 * @throws OCSBadRequestException Duplicate key provided
 	 * @throws OCSBadRequestException Question doesn\'t belong to given Form
 	 * @throws OCSBadRequestException Invalid extraSettings, will not update.
 	 * @throws OCSForbiddenException Empty keyValuePairs, will not update
+	 * @throws OCSForbiddenException Not allowed to update the given keys. Use reorderQuestions() to change order
 	 * @throws OCSForbiddenException Not allowed to update `id`, `formId` or `type`
 	 * @throws OCSForbiddenException Not allowed to update `extraSettings.questionType`
 	 * @throws OCSForbiddenException Please use reorderQuestions() to change order
@@ -1181,13 +1183,14 @@ class ApiController extends OCSController {
 	 * @param int $optionId id of option to update
 	 * @param array<string, mixed> $keyValuePairs Array of key=>value pairs to update.
 	 * @return DataResponse<Http::STATUS_OK, int, array{}> Returns the id of the updated option
+	 * @throws OCSBadRequestException Duplicate key provided
 	 * @throws OCSBadRequestException The given option id doesn't match the question or form
 	 * @throws OCSBadRequestException A datepoll slot must be a Unix timestamp in seconds
 	 * @throws OCSBadRequestException This date and time is already a slot
 	 * @throws OCSForbiddenException This form is archived and can not be modified
 	 * @throws OCSForbiddenException Current user has no permission to edit
 	 * @throws OCSForbiddenException Empty keyValuePairs, will not update
-	 * @throws OCSForbiddenException Not allowed to update id or questionId
+	 * @throws OCSForbiddenException Not allowed to update the given keys
 	 * @throws OCSNotFoundException Could not find form
 	 * @throws OCSNotFoundException Could not find option or question
 	 *
@@ -1234,7 +1237,7 @@ class ApiController extends OCSController {
 
 		$keyValuePairs = $this->normalizeKeys($keyValuePairs, Constants::UPDATABLE_OPTION_KEYS, Option::class);
 
-		//Don't allow to change id or questionId
+		// Don't allow to change id or questionId
 		if (array_key_exists('id', $keyValuePairs) || array_key_exists('questionId', $keyValuePairs)) {
 			$this->logger->debug('Not allowed to update id or questionId');
 			throw new OCSForbiddenException('Not allowed to update id or questionId');
