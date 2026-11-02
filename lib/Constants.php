@@ -119,6 +119,41 @@ class Constants {
 	 * !! Keep in sync with src/models/ValidationTypes.js !!
 	 */
 
+	// Keys that can be updated on a form
+	public const UPDATABLE_FORM_KEYS = [
+		'title',
+		'description',
+		'access',
+		'expires',
+		'isAnonymous',
+		'submitMultiple',
+		'allowEditSubmissions',
+		'showExpiration',
+		'submissionMessage',
+		'state',
+		'lockedUntil',
+		'ownerId',
+		'path',
+		'fileId',
+		'fileFormat',
+	];
+
+	// Keys that can be updated on a question
+	public const UPDATABLE_QUESTION_KEYS = [
+		'type',
+		'isRequired',
+		'text',
+		'name',
+		'description',
+		'extraSettings',
+	];
+
+	// Keys that can be updated on a option
+	public const UPDATABLE_OPTION_KEYS = [
+		'text',
+		'order',
+	];
+
 	// Allowed short input types
 	public const SHORT_INPUT_TYPES = [
 		'phone',

@@ -285,6 +285,8 @@ class ApiController extends OCSController {
 			throw new OCSForbiddenException('Empty keyValuePairs, will not update.');
 		}
 
+		$keyValuePairs = $this->normalizeKeys($keyValuePairs, Constants::UPDATABLE_FORM_KEYS, Form::class);
+
 		// Only allow the form owner to set/unset the "archived" state
 		$this->checkArchivePermission($form, $currentUserId, $keyValuePairs);
 
@@ -633,6 +635,8 @@ class ApiController extends OCSController {
 			throw new OCSBadRequestException('This form is archived and can not be modified');
 		}
 
+		$keyValuePairs = $this->normalizeKeys($keyValuePairs, Constants::UPDATABLE_QUESTION_KEYS, Question::class);
+
 		//Don't allow to change id or formId
 		if (key_exists('id', $keyValuePairs) || key_exists('formId', $keyValuePairs)) {
 			$this->logger->debug('Not allowed to update \'id\' or \'formId\'');
@@ -953,6 +957,8 @@ class ApiController extends OCSController {
 			$this->logger->info('Empty keyValuePairs, will not update');
 			throw new OCSForbiddenException('Empty keyValuePairs, will not update');
 		}
+
+		$keyValuePairs = $this->normalizeKeys($keyValuePairs, Constants::UPDATABLE_OPTION_KEYS, Option::class);
 
 		//Don't allow to change id or questionId
 		if (key_exists('id', $keyValuePairs) || key_exists('questionId', $keyValuePairs)) {
@@ -1783,6 +1789,39 @@ class ApiController extends OCSController {
 		}
 	}
 
+	/**
+	 * Maps the given keys onto the allowed key names and rejects all other keys
+	 *
+	 * @param list<string> $allowedKeys
+	 * @param class-string $entityClass
+	 * @throws OCSForbiddenException on the first key that is not allowed
+	 * @throws OCSBadRequestException if several keys map onto the same name
+	 */
+	private function normalizeKeys(array $keyValuePairs, array $allowedKeys, string $entityClass): array {
+		$normalized = [];
+		foreach ($keyValuePairs as $key => $value) {
+			$key = (string)$key;
+			$name = null;
+			foreach ($allowedKeys as $allowedKey) {
+				if ($key === $allowedKey
+					|| (property_exists($entityClass, $allowedKey) && lcfirst($key) === $allowedKey)
+					|| (method_exists($entityClass, 'set' . ucfirst($allowedKey)) && strcasecmp($key, $allowedKey) === 0)) {
+					$name = $allowedKey;
+					break;
+				}
+			}
+			if ($name === null) {
+				$key = mb_substr($key, 0, 100);
+				$this->logger->info('Not allowed to update {key}', ['key' => $key]);
+				throw new OCSForbiddenException('Not allowed to update ' . $key);
+			}
+			if (array_key_exists($name, $normalized)) {
+				throw new OCSBadRequestException('Duplicate key ' . $name);
+			}
+			$normalized[$name] = $value;
+		}
+		return $normalized;
+	}
 	/**
 	 * Throws if forbidden keys are present in update
 	 */
