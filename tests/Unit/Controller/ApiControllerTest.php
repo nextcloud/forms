@@ -1470,6 +1470,10 @@ class ApiControllerTest extends TestCase {
 			'lockedBy' => [['lockedBy' => 'anotherUser']],
 			'lockedUntil' => [['lockedUntil' => 123456]],
 			'accessEnum' => [['accessEnum' => 2]],
+			'unknown key' => [['foo' => 'bar']],
+			'numeric key' => [[0 => 'x']],
+			'TITLE' => [['TITLE' => 'x']],
+			'isanonymous' => [['isanonymous' => true]],
 		];
 	}
 
@@ -1492,6 +1496,59 @@ class ApiControllerTest extends TestCase {
 
 		$this->expectException(OCSForbiddenException::class);
 		$this->apiController->updateForm(1, $keyValuePairs);
+	}
+
+	public static function dataUpdateFormAcceptsAllowedKeys(): array {
+		return [
+			'Title' => [['Title' => 'New title'], fn (Form $form) => $form->getTitle() === 'New title'],
+			'ACCESS' => [['ACCESS' => ['permitAllUsers' => true, 'showToAllUsers' => false]], fn (Form $form) => $form->getAccess() === ['permitAllUsers' => true, 'showToAllUsers' => false]],
+			'IsAnonymous' => [['IsAnonymous' => true], fn (Form $form) => $form->getIsAnonymous() === true],
+		];
+	}
+
+	/**
+	 * @dataProvider dataUpdateFormAcceptsAllowedKeys
+	 */
+	public function testUpdateFormAcceptsAllowedKeys(array $keyValuePairs, callable $check): void {
+		$form = new Form();
+		$form->setId(1);
+		$form->setOwnerId('currentUser');
+		$form->setHash('hash');
+		$form->setTitle('Old title');
+		$form->setAccess(['permitAllUsers' => false, 'showToAllUsers' => false]);
+		$form->setIsAnonymous(false);
+
+		$this->formsService
+			->method('getFormIfAllowed')
+			->with(1, Constants::PERMISSION_EDIT)
+			->willReturn($form);
+		$this->configService
+			->method('getAllowPermitAll')
+			->willReturn(true);
+
+		$this->formMapper->expects($this->once())
+			->method('update')
+			->with($form);
+
+		$this->assertEquals(new DataResponse(1), $this->apiController->updateForm(1, $keyValuePairs));
+		$this->assertTrue($check($form));
+	}
+
+	public function testUpdateFormRejectsDuplicateKeys(): void {
+		$form = new Form();
+		$form->setId(1);
+		$form->setOwnerId('currentUser');
+
+		$this->formsService
+			->method('getFormIfAllowed')
+			->with(1, Constants::PERMISSION_EDIT)
+			->willReturn($form);
+
+		$this->formMapper->expects($this->never())->method('update');
+		$this->expectNoAuditLog();
+
+		$this->expectException(OCSBadRequestException::class);
+		$this->apiController->updateForm(1, ['title' => 'a', 'Title' => 'b']);
 	}
 
 	public static function dataUpdateFormRejectsInvalidConfirmationEmailQuestionId(): array {
@@ -2401,6 +2458,197 @@ class ApiControllerTest extends TestCase {
 			'extraSettings' => ['validationType' => 'text'],
 		]));
 		$this->assertNull($form->getConfirmationEmailQuestionId());
+	}
+
+	public static function dataUpdateQuestionRejectsForbiddenKeys(): array {
+		return [
+			'id' => [['id' => 8]],
+			'formId' => [['formId' => 2]],
+			'order' => [['order' => 1]],
+			'extraSettingsJson' => [['extraSettingsJson' => '{"foo":"bar"}']],
+			'unknown key' => [['foo' => 'bar']],
+			'TEXT' => [['TEXT' => 'x']],
+		];
+	}
+
+	/**
+	 * @dataProvider dataUpdateQuestionRejectsForbiddenKeys
+	 */
+	public function testUpdateQuestionRejectsForbiddenKeys(array $keyValuePairs): void {
+		$form = new Form();
+		$form->setId(1);
+		$form->setOwnerId('currentUser');
+
+		$question = new Question();
+		$question->setId(7);
+		$question->setFormId(1);
+		$question->setType(Constants::ANSWER_TYPE_SHORT);
+
+		$this->formsService
+			->method('getFormIfAllowed')
+			->with(1, Constants::PERMISSION_EDIT)
+			->willReturn($form);
+		$this->formsService
+			->method('isFormArchived')
+			->willReturn(false);
+		$this->formsService
+			->method('areExtraSettingsValid')
+			->willReturn(true);
+		$this->questionMapper
+			->method('findById')
+			->with(7)
+			->willReturn($question);
+
+		$this->questionMapper->expects($this->never())->method('update');
+		$this->formMapper->expects($this->never())->method('update');
+
+		$this->expectException(OCSForbiddenException::class);
+		$this->apiController->updateQuestion(1, 7, $keyValuePairs);
+	}
+
+	public function testUpdateQuestionAcceptsAllowedKeys(): void {
+		$form = new Form();
+		$form->setId(1);
+		$form->setOwnerId('currentUser');
+
+		$question = new Question();
+		$question->setId(7);
+		$question->setFormId(1);
+		$question->setType(Constants::ANSWER_TYPE_SHORT);
+
+		$this->formsService
+			->method('getFormIfAllowed')
+			->with(1, Constants::PERMISSION_EDIT)
+			->willReturn($form);
+		$this->formsService
+			->method('isFormArchived')
+			->willReturn(false);
+		$this->questionMapper
+			->method('findById')
+			->with(7)
+			->willReturn($question);
+
+		$this->questionMapper->expects($this->once())
+			->method('update')
+			->with($this->callback(fn (Question $updated): bool => $updated->getId() === 7 && $updated->getText() === 'New text'));
+
+		$this->assertEquals(new DataResponse(7), $this->apiController->updateQuestion(1, 7, ['Text' => 'New text']));
+	}
+
+	public function testUpdateQuestionRejectsInvalidExtraSettings(): void {
+		$form = new Form();
+		$form->setId(1);
+		$form->setOwnerId('currentUser');
+
+		$question = new Question();
+		$question->setId(7);
+		$question->setFormId(1);
+		$question->setType(Constants::ANSWER_TYPE_SHORT);
+
+		$this->formsService
+			->method('getFormIfAllowed')
+			->with(1, Constants::PERMISSION_EDIT)
+			->willReturn($form);
+		$this->formsService
+			->method('isFormArchived')
+			->willReturn(false);
+		$this->formsService->expects($this->once())
+			->method('areExtraSettingsValid')
+			->with(['foo' => 'bar'], Constants::ANSWER_TYPE_SHORT)
+			->willReturn(false);
+		$this->questionMapper
+			->method('findById')
+			->with(7)
+			->willReturn($question);
+
+		$this->questionMapper->expects($this->never())->method('update');
+
+		$this->expectException(OCSBadRequestException::class);
+		$this->apiController->updateQuestion(1, 7, ['EXTRASETTINGS' => ['foo' => 'bar']]);
+	}
+
+	public static function dataUpdateOptionRejectsForbiddenKeys(): array {
+		return [
+			'id' => [['id' => 9]],
+			'questionId' => [['questionId' => 8]],
+			'unknown key' => [['foo' => 'bar']],
+			'TEXT' => [['TEXT' => 'x']],
+		];
+	}
+
+	/**
+	 * @dataProvider dataUpdateOptionRejectsForbiddenKeys
+	 */
+	public function testUpdateOptionRejectsForbiddenKeys(array $keyValuePairs): void {
+		$form = new Form();
+		$form->setId(1);
+		$form->setOwnerId('currentUser');
+
+		$question = new Question();
+		$question->setId(7);
+		$question->setFormId(1);
+
+		$option = new Option();
+		$option->setId(3);
+		$option->setQuestionId(7);
+
+		$this->formsService
+			->method('getFormIfAllowed')
+			->with(1, Constants::PERMISSION_EDIT)
+			->willReturn($form);
+		$this->formsService
+			->method('isFormArchived')
+			->willReturn(false);
+		$this->optionMapper
+			->method('findById')
+			->with(3)
+			->willReturn($option);
+		$this->questionMapper
+			->method('findById')
+			->with(7)
+			->willReturn($question);
+
+		$this->optionMapper->expects($this->never())->method('update');
+		$this->formMapper->expects($this->never())->method('update');
+
+		$this->expectException(OCSForbiddenException::class);
+		$this->apiController->updateOption(1, 7, 3, $keyValuePairs);
+	}
+
+	public function testUpdateOptionAcceptsAllowedKeys(): void {
+		$form = new Form();
+		$form->setId(1);
+		$form->setOwnerId('currentUser');
+
+		$question = new Question();
+		$question->setId(7);
+		$question->setFormId(1);
+
+		$option = new Option();
+		$option->setId(3);
+		$option->setQuestionId(7);
+
+		$this->formsService
+			->method('getFormIfAllowed')
+			->with(1, Constants::PERMISSION_EDIT)
+			->willReturn($form);
+		$this->formsService
+			->method('isFormArchived')
+			->willReturn(false);
+		$this->optionMapper
+			->method('findById')
+			->with(3)
+			->willReturn($option);
+		$this->questionMapper
+			->method('findById')
+			->with(7)
+			->willReturn($question);
+
+		$this->optionMapper->expects($this->once())
+			->method('update')
+			->with($this->callback(fn (Option $updated): bool => $updated->getId() === 3 && $updated->getText() === 'New text' && $updated->getQuestionId() === null));
+
+		$this->assertEquals(new DataResponse(3), $this->apiController->updateOption(1, 7, 3, ['Text' => 'New text']));
 	}
 
 	public static function dataUpdateQuestionKeepsConfirmationEmailQuestionId(): array {
