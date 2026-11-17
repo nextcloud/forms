@@ -4284,6 +4284,9 @@ class ApiControllerTest extends TestCase {
 
 	public function testUpdateFormLogsLinkedResultsFile(): void {
 		$form = $this->createUpdatableForm();
+		$this->formsService->method('getPermissions')
+			->with($form)
+			->willReturn([Constants::PERMISSION_SUBMIT, Constants::PERMISSION_EDIT, Constants::PERMISSION_RESULTS]);
 		$file = $this->createMock(File::class);
 		$file->method('getId')->willReturn(42);
 		$this->submissionService->expects($this->once())
@@ -4296,6 +4299,23 @@ class ApiControllerTest extends TestCase {
 		$this->assertAuditLogged([
 			[Operation::ResultsFileLinked, 'Results of form %s were linked to file %s', ['formId' => 1, 'fileId' => 42, 'fileFormat' => 'csv']],
 		]);
+	}
+
+	public function testUpdateFormRejectsLinkingResultsFileWithoutResultsPermission(): void {
+		$form = $this->createUpdatableForm();
+		$form->setOwnerId('someoneElse');
+		$this->formsService->method('getPermissions')
+			->with($form)
+			->willReturn([Constants::PERMISSION_SUBMIT, Constants::PERMISSION_EDIT]);
+
+		$this->submissionService->expects($this->never())
+			->method('writeFileToCloud');
+		$this->formMapper->expects($this->never())
+			->method('update');
+		$this->expectNoAuditLog();
+
+		$this->expectException(OCSForbiddenException::class);
+		$this->apiController->updateForm(1, ['path' => '/', 'fileFormat' => 'csv']);
 	}
 
 	public function testUpdateFormDoesNotLogUnlinkedResultsFile(): void {
