@@ -334,6 +334,9 @@ class ApiController extends OCSController {
 		// Don't allow to change fileId
 		$this->checkFileIdUpdate($keyValuePairs);
 
+		// Linking a file exports all submissions, so it needs the results permission too
+		$this->checkFileLinkPermission($form, $keyValuePairs);
+
 		// Do not allow changing showToAllUsers or permitAllUsers if disabled or not the owner
 		$this->checkAccessUpdate($form, $currentUserId, $keyValuePairs);
 
@@ -2150,6 +2153,23 @@ class ApiController extends OCSController {
 		if (isset($keyValuePairs['fileId'])) {
 			$this->logger->info('Not allowed to update fileId');
 			throw new OCSForbiddenException('Not allowed to update fileId');
+		}
+	}
+
+	/**
+	 * Throws if a results file should be linked but the user lacks the strict results permission
+	 */
+	private function checkFileLinkPermission(Form $form, array $keyValuePairs): void {
+		if (!isset($keyValuePairs['path']) || !isset($keyValuePairs['fileFormat'])) {
+			return;
+		}
+
+		// canSeeResults() also accepts submitters; exporting every submission
+		// needs the strict PERMISSION_RESULTS grant (same as exportSubmissionsToCloud).
+		$permissions = $this->formsService->getPermissions($form);
+		if (!in_array(Constants::PERMISSION_RESULTS, $permissions, true)) {
+			$this->logger->info('Not allowed to link a results file without results permission');
+			throw new OCSForbiddenException('The current user has no permission to get the results for this form');
 		}
 	}
 
