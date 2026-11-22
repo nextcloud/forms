@@ -54,12 +54,19 @@ class Question extends Entity {
 	}
 
 	/**
-	 * The extra settings, without the ones that are not set (false or null)
+	 * The extra settings, without the ones that are not set (false or null), or an empty list if they are not a valid JSON object
 	 *
 	 * @return FormsQuestionExtraSettings
 	 */
 	public function getExtraSettings(): array {
-		$extraSettings = json_decode($this->getExtraSettingsJson() ?: '{}', true, 512, JSON_THROW_ON_ERROR);
+		try {
+			$extraSettings = json_decode($this->getExtraSettingsJson() ?: '{}', true, 512, JSON_THROW_ON_ERROR);
+		} catch (\JsonException) {
+			return [];
+		}
+		if (!is_array($extraSettings)) {
+			return [];
+		}
 		return array_filter($extraSettings, static fn (mixed $value): bool => $value !== false && $value !== null);
 	}
 

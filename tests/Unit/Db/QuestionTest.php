@@ -67,4 +67,23 @@ class QuestionTest extends TestCase {
 
 		$this->assertSame(['optionsHighest' => 7], $question->getExtraSettings());
 	}
+
+	public static function dataGetExtraSettings(): array {
+		return [
+			'object' => ['{"shuffleOptions":true}', ['shuffleOptions' => true]],
+			'empty' => ['', []],
+			'invalid JSON' => ['{', []],
+			'number' => ['1', []],
+			'string' => ['"text"', []],
+		];
+	}
+
+	/**
+	 * @dataProvider dataGetExtraSettings
+	 */
+	public function testGetExtraSettings(string $json, array $expected): void {
+		$question = new Question();
+		$question->setExtraSettingsJson($json);
+		$this->assertSame($expected, $question->getExtraSettings());
+	}
 }
