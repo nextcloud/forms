@@ -54,10 +54,20 @@ class Question extends Entity {
 	}
 
 	/**
+	 * The extra settings, or an empty list if they are not a valid JSON object
+	 *
 	 * @return FormsQuestionExtraSettings
 	 */
 	public function getExtraSettings(): array {
-		return json_decode($this->getExtraSettingsJson() ?: '{}', true, 512, JSON_THROW_ON_ERROR);
+		try {
+			$extraSettings = json_decode($this->getExtraSettingsJson() ?: '{}', true, 512, JSON_THROW_ON_ERROR);
+		} catch (\JsonException) {
+			return [];
+		}
+		if (!is_array($extraSettings)) {
+			return [];
+		}
+		return $extraSettings;
 	}
 
 	/**
