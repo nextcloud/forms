@@ -290,13 +290,14 @@ class ApiControllerTest extends TestCase {
 					'filteredSubmissionsCount' => 1,
 				]
 			],
-			'sections are filtered out' => [
+			'display-only questions are filtered out' => [
 				'submissions' => [
 					['userId' => 'jdoe']
 				],
 				'questions' => [
 					['id' => 1, 'name' => 'questions', 'type' => Constants::ANSWER_TYPE_SHORT],
 					['id' => 2, 'name' => 'section', 'type' => Constants::ANSWER_TYPE_SECTION],
+					['id' => 3, 'name' => 'content', 'type' => Constants::ANSWER_TYPE_CONTENT],
 				],
 				'expected' => [
 					'submissions' => [

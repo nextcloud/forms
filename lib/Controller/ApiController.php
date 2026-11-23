@@ -1424,8 +1424,7 @@ class ApiController extends OCSController {
 		}
 		$questions = [];
 		foreach ($this->formsService->getQuestions($formId) as $question) {
-			// Sections are structural elements and cannot be answered
-			if ($question['type'] === Constants::ANSWER_TYPE_SECTION) {
+			if (in_array($question['type'], Constants::ANSWER_TYPES_DISPLAY_ONLY, true)) {
 				continue;
 			}
 

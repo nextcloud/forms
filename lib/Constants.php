@@ -181,6 +181,7 @@ class Constants {
 	 */
 	public const ANSWER_TYPES_DISPLAY_ONLY = [
 		self::ANSWER_TYPE_CONTENT,
+		self::ANSWER_TYPE_SECTION,
 	];
 
 	// Formats for AnswerTypes date/datetime/time

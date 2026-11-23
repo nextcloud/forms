@@ -2298,7 +2298,19 @@ file2.txt"
 					'1' => ['some answer']
 				],
 				// Expected Result
-				'Section "My section" cannot have answers.',
+				'Question "My section" does not take an answer.',
+			],
+			'invalid-section-with-empty-answers' => [
+				// Questions
+				[
+					['id' => 1, 'type' => 'section', 'text' => 'My section', 'isRequired' => false]
+				],
+				// Answers – values that look empty are answers as well
+				[
+					'1' => ['', '0']
+				],
+				// Expected Result
+				'Question "My section" does not take an answer.',
 			],
 			'valid-section-without-answer' => [
 				// Questions
