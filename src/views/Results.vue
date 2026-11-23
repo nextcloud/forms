@@ -228,11 +228,27 @@
 
 		<!-- Summary view for visualization -->
 		<section v-else-if="isSummaryView">
-			<ResultsSummary
-				v-for="question in answerableQuestions"
-				:key="question.id"
-				:question="question"
-				:submissions="submissions" />
+			<template v-for="question in summaryItems" :key="question.id">
+				<div
+					v-if="
+						question.type === QUESTION_TYPE_SECTION
+						&& !isEmptySection(question)
+					"
+					class="results-section">
+					<h3 v-if="hasTitle(question)" dir="auto">{{ question.text }}</h3>
+					<NcRichText
+						v-if="question.description"
+						class="results-section__description"
+						dir="auto"
+						:text="question.description"
+						useExtendedMarkdown />
+				</div>
+				<ResultsSummary
+					v-else-if="question.type !== QUESTION_TYPE_SECTION"
+					:question="question"
+					:headingLevel="questionIdsInSection.has(question.id) ? 4 : 3"
+					:submissions="submissions" />
+			</template>
 		</section>
 
 		<!-- Responses view for individual responses -->
@@ -308,6 +324,7 @@ import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
+import NcRichText from '@nextcloud/vue/components/NcRichText'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import PaginationToolbar from '../components/PaginationToolbar.vue'
 import PillMenu from '../components/PillMenu.vue'
@@ -320,6 +337,12 @@ import { FormState, INPUT_DEBOUNCE_MS } from '../models/Constants.ts'
 import { PERMISSION_TYPES } from '../models/Permissions.ts'
 import logger from '../utils/Logger.ts'
 import OcsResponse2Data from '../utils/OcsResponse2Data.ts'
+import {
+	getQuestionIdsInSections,
+	hasTitle,
+	isEmptySection,
+	QUESTION_TYPE_SECTION,
+} from '../utils/Sections.ts'
 import SetWindowTitle from '../utils/SetWindowTitle.ts'
 
 type SupportedFileFormat = 'ods' | 'csv' | 'xlsx'
@@ -395,6 +418,7 @@ export default defineComponent({
 		NcButton,
 		NcDialog,
 		NcIconSvgWrapper,
+		NcRichText,
 		NcTextField,
 		PaginationToolbar,
 		NcEmptyContent,
@@ -430,6 +454,30 @@ export default defineComponent({
 		const viewForm = useViewForm({ form: () => props.form, emit })
 
 		const questions = ref<FormsQuestion[]>([])
+
+		const answerableQuestions = computed<FormsQuestion[]>(() =>
+			questions.value.filter(
+				(question) => !answerTypes[question.type]?.layout,
+			),
+		)
+
+		const summaryItems = computed<FormsQuestion[]>(() => {
+			const byId = new Map(
+				answerableQuestions.value.map((question) => [question.id, question]),
+			)
+			const items = (props.form.questions ?? []).flatMap((question) =>
+				question.type === QUESTION_TYPE_SECTION
+					? [question]
+					: (byId.get(question.id) ?? []),
+			)
+			return items.length - answerableQuestions.value.length
+				=== items.filter(({ type }) => type === QUESTION_TYPE_SECTION).length
+				? items
+				: answerableQuestions.value
+		})
+		const questionIdsInSection = computed(() =>
+			getQuestionIdsInSections(summaryItems.value),
+		)
 		const submissions = ref<FormsSubmission[]>([])
 		const filteredSubmissionsCount = ref(0)
 		const isDownloadActionOpened = ref(false)
@@ -479,12 +527,6 @@ export default defineComponent({
 				},
 			},
 		])
-
-		const answerableQuestions = computed<FormsQuestion[]>(() =>
-			questions.value.filter(
-				(question) => !answerTypes[question.type]?.layout,
-			),
-		)
 
 		const isSummaryView = computed<boolean>(
 			() => route.name === 'results.summary',
@@ -1077,6 +1119,11 @@ export default defineComponent({
 		return {
 			...viewForm,
 			isMobile,
+			QUESTION_TYPE_SECTION,
+			hasTitle,
+			isEmptySection,
+			summaryItems,
+			questionIdsInSection,
 			t,
 			responseViews,
 			questions,
@@ -1091,7 +1138,6 @@ export default defineComponent({
 			offset,
 			linkedFileNotAvailableButtons,
 			confirmDeleteButtons,
-			answerableQuestions,
 			isSummaryView,
 			activeResponseView,
 			isFormArchived,
@@ -1174,6 +1220,23 @@ export default defineComponent({
 
 		p {
 			padding-inline-start: 14px;
+		}
+	}
+
+	.results-section {
+		padding-inline: var(--default-clickable-area) 16px;
+		margin-block: 32px 8px;
+
+		h3 {
+			font-size: 24px;
+			font-weight: bold;
+			padding-block-end: 8px;
+			border-block-end: 1px solid var(--color-border);
+		}
+
+		&__description {
+			color: var(--color-text-maxcontrast);
+			margin-block-start: 8px;
 		}
 	}
 
