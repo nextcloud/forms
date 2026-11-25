@@ -51,9 +51,23 @@
 			</NcButton>
 		</div>
 
+		<div v-if="hasSectionBar" class="question__section-bar">
+			<span class="question__section-bar__label">
+				{{
+					t('forms', 'Section {index} of {total}', {
+						index,
+						total: sectionCount,
+					})
+				}}
+			</span>
+			<div :id="sectionBarMenuId" class="question__section-bar__menu" />
+		</div>
+
 		<!-- Header -->
 		<div class="question__header">
-			<div class="question__header__title">
+			<div
+				class="question__header__title"
+				:class="{ 'question__header__title--menu-in-bar': hasSectionBar }">
 				<input
 					v-if="!readOnly"
 					:placeholder="titlePlaceholder"
@@ -89,91 +103,103 @@
 					tabindex="0">
 					<NcIconSvgWrapper :svg="IconAlertCircleOutline" />
 				</div>
-				<NcActions
+				<Teleport
 					v-if="!readOnly"
-					:id="actionsId"
-					ref="actions"
-					v-model:open="isActionsOpen"
-					forceMenu
-					placement="bottom-end"
-					class="question__header__title__menu"
-					@closed="onActionsClosed">
-					<template v-if="isRequired && !isSection" #icon>
-						<IconOverlay>
-							<template #overlay>
-								<NcIconSvgWrapper :svg="IconAsterisk" inline />
-							</template>
-							<NcIconSvgWrapper :svg="IconDotsHorizontal" />
-						</IconOverlay>
-					</template>
-					<NcActionCheckbox
-						v-if="!displayOnly && !isSection"
-						:modelValue="isRequired"
-						@update:modelValue="onRequiredChange">
-						<!-- TRANSLATORS Making this question necessary to be answered when submitting to a form -->
-						{{ t('forms', 'Required') }}
-					</NcActionCheckbox>
-					<NcActionCheckbox
-						v-if="jumps && (jumps.canGoTo || jumps.canNext)"
-						:modelValue="jumps.enabled"
-						@update:modelValue="onJumpsEnabledChange">
-						{{
-							jumps.canGoTo
-								? t('forms', 'Go to based on answer')
-								: t('forms', 'Go to after this question')
-						}}
-					</NcActionCheckbox>
-					<slot name="actions" />
-					<NcActionButton
-						v-if="!showMedia"
-						closeAfterClick
-						@click="onAddMedia">
-						<template #icon>
-							<NcIconSvgWrapper :svg="IconAddMedia" />
-						</template>
-						{{ t('forms', 'Add image, video or audio') }}
-					</NcActionButton>
-					<NcActionButton
-						v-else-if="!displayOnly"
-						closeAfterClick
-						@click="onRemoveMedia">
-						<template #icon>
-							<NcIconSvgWrapper :svg="IconRemoveMedia" />
-						</template>
-						{{ t('forms', 'Remove image, video or audio') }}
-					</NcActionButton>
-					<NcActionInput
-						v-if="!displayOnly && !isSection"
-						:label="t('forms', 'Technical name of the question')"
-						:labelOutside="false"
-						:showTrailingButton="false"
-						:modelValue="name"
-						@update:modelValue="onNameChange">
-						<template #icon>
-							<NcIconSvgWrapper :svg="IconIdentifier" />
-						</template>
-						{{ t('forms', 'Technical name') }}
-					</NcActionInput>
-					<NcActionButton
-						v-if="!isSection"
-						closeAfterClick
-						@click="onClone">
-						<template #icon>
-							<NcIconSvgWrapper :svg="IconContentCopy" />
-						</template>
-						{{ t('forms', 'Copy question') }}
-					</NcActionButton>
-					<NcActionButton closeAfterClick @click="onDelete">
-						<template #icon>
-							<NcIconSvgWrapper :svg="IconDelete" />
-						</template>
-						{{
+					:to="sectionMenuTarget"
+					:disabled="!hasSectionBar"
+					defer>
+					<NcActions
+						:id="actionsId"
+						ref="actions"
+						v-model:open="isActionsOpen"
+						:ariaLabel="
 							isSection
-								? t('forms', 'Delete section')
-								: t('forms', 'Delete question')
-						}}
-					</NcActionButton>
-				</NcActions>
+								? t('forms', 'Actions for section {index}', {
+										index,
+									})
+								: undefined
+						"
+						forceMenu
+						placement="bottom-end"
+						class="question__header__title__menu"
+						@closed="onActionsClosed">
+						<template v-if="isRequired && !isSection" #icon>
+							<IconOverlay>
+								<template #overlay>
+									<NcIconSvgWrapper :svg="IconAsterisk" inline />
+								</template>
+								<NcIconSvgWrapper :svg="IconDotsHorizontal" />
+							</IconOverlay>
+						</template>
+						<NcActionCheckbox
+							v-if="!displayOnly && !isSection"
+							:modelValue="isRequired"
+							@update:modelValue="onRequiredChange">
+							<!-- TRANSLATORS Making this question necessary to be answered when submitting to a form -->
+							{{ t('forms', 'Required') }}
+						</NcActionCheckbox>
+						<NcActionCheckbox
+							v-if="jumps && (jumps.canGoTo || jumps.canNext)"
+							:modelValue="jumps.enabled"
+							@update:modelValue="onJumpsEnabledChange">
+							{{
+								jumps.canGoTo
+									? t('forms', 'Go to based on answer')
+									: t('forms', 'Go to after this question')
+							}}
+						</NcActionCheckbox>
+						<slot name="actions" />
+						<NcActionButton
+							v-if="!showMedia"
+							closeAfterClick
+							@click="onAddMedia">
+							<template #icon>
+								<NcIconSvgWrapper :svg="IconAddMedia" />
+							</template>
+							{{ t('forms', 'Add image, video or audio') }}
+						</NcActionButton>
+						<NcActionButton
+							v-else-if="!displayOnly"
+							closeAfterClick
+							@click="onRemoveMedia">
+							<template #icon>
+								<NcIconSvgWrapper :svg="IconRemoveMedia" />
+							</template>
+							{{ t('forms', 'Remove image, video or audio') }}
+						</NcActionButton>
+						<NcActionInput
+							v-if="!displayOnly && !isSection"
+							:label="t('forms', 'Technical name of the question')"
+							:labelOutside="false"
+							:showTrailingButton="false"
+							:modelValue="name"
+							@update:modelValue="onNameChange">
+							<template #icon>
+								<NcIconSvgWrapper :svg="IconIdentifier" />
+							</template>
+							{{ t('forms', 'Technical name') }}
+						</NcActionInput>
+						<NcActionButton
+							v-if="!isSection"
+							closeAfterClick
+							@click="onClone">
+							<template #icon>
+								<NcIconSvgWrapper :svg="IconContentCopy" />
+							</template>
+							{{ t('forms', 'Copy question') }}
+						</NcActionButton>
+						<NcActionButton closeAfterClick @click="onDelete">
+							<template #icon>
+								<NcIconSvgWrapper :svg="IconDelete" />
+							</template>
+							{{
+								isSection
+									? t('forms', 'Delete section')
+									: t('forms', 'Delete question')
+							}}
+						</NcActionButton>
+					</NcActions>
+				</Teleport>
 			</div>
 			<div
 				v-if="hasDescription || !readOnly"
@@ -295,7 +321,15 @@ import IconArrowDown from '@material-symbols/svg-400/outlined/keyboard_arrow_dow
 import IconArrowUp from '@material-symbols/svg-400/outlined/keyboard_arrow_up.svg?raw'
 import IconDotsHorizontal from '@material-symbols/svg-400/outlined/more_horiz.svg?raw'
 import { t } from '@nextcloud/l10n'
-import { computed, defineComponent, nextTick, onMounted, ref, watch } from 'vue'
+import {
+	computed,
+	defineComponent,
+	inject,
+	nextTick,
+	onMounted,
+	ref,
+	watch,
+} from 'vue'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 import NcActionCheckbox from '@nextcloud/vue/components/NcActionCheckbox'
 import NcActionInput from '@nextcloud/vue/components/NcActionInput'
@@ -307,12 +341,16 @@ import NcRichText from '@nextcloud/vue/components/NcRichText'
 import IconOverlay from '../Icons/IconOverlay.vue'
 import JumpTargetSelect from './JumpTargetSelect.vue'
 import QuestionMedia from './QuestionMedia.vue'
+import { FORM_QUESTIONS_KEY } from '../../composables/useJumps.ts'
 import { useMarkdownPreview } from '../../composables/useMarkdownPreview.ts'
 import {
 	getIdPrefix,
 	hasTitle,
 	QUESTION_TYPE_SECTION,
+	STUCK_SECTION_KEY,
 } from '../../utils/Sections.ts'
+
+let sectionBarCount = 0
 
 export default defineComponent({
 	// eslint-disable-next-line vue/multi-word-component-names
@@ -462,6 +500,14 @@ export default defineComponent({
 		const buttonDown = ref<{ $el?: HTMLElement } | undefined>(undefined)
 
 		const isSection = computed(() => props.type === QUESTION_TYPE_SECTION)
+		const formQuestions = inject(FORM_QUESTIONS_KEY, null)
+		const hasSectionBar = computed(() => isSection.value && !props.readOnly)
+		const sectionCount = computed(
+			() =>
+				formQuestions?.value.filter(
+					(question) => question.type === QUESTION_TYPE_SECTION,
+				).length ?? 0,
+		)
 		const titled = computed(() => !isSection.value || hasTitle(props))
 
 		/**
@@ -482,6 +528,13 @@ export default defineComponent({
 		const questionValid = computed(() => !!props.text && props.contentValid)
 		const idPrefix = computed(() => getIdPrefix(props.type, props.index))
 		const actionsId = computed(() => idPrefix.value + '_actions')
+		const sectionBarMenuId = 'forms-section-bar-menu-' + ++sectionBarCount
+		const stuckSection = inject(STUCK_SECTION_KEY, null)
+		const sectionMenuTarget = computed(() =>
+			hasSectionBar.value && stuckSection?.value === props.index
+				? '#section-sticky-menu'
+				: '#' + sectionBarMenuId,
+		)
 		const titleId = computed(() => idPrefix.value + '_title')
 		const descriptionId = computed(() => idPrefix.value + '_desc')
 		const mediaId = computed(() => idPrefix.value + '_media')
@@ -541,6 +594,14 @@ export default defineComponent({
 		const isActionsOpen = ref(false)
 
 		const actions = ref<{ $el: HTMLElement } | null>(null)
+		watch(sectionMenuTarget, async () => {
+			const menu = actions.value?.$el
+			if (!menu?.contains(document.activeElement)) {
+				return
+			}
+			await nextTick()
+			menu.querySelector('button')?.focus()
+		})
 		const mediaFields = ref<{ focus: () => void } | null>(null)
 		const mediaAdded = ref(false)
 		const focusMediaFields = ref(false)
@@ -675,6 +736,10 @@ export default defineComponent({
 			questionValid,
 			actions,
 			actionsId,
+			sectionBarMenuId,
+			sectionMenuTarget,
+			hasSectionBar,
+			sectionCount,
 			titleId,
 			descriptionId,
 			hasDescription,
@@ -781,6 +846,29 @@ export default defineComponent({
 		}
 	}
 
+	&__section-bar {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--default-grid-baseline);
+		min-height: var(--default-clickable-area);
+		margin-block: 2px calc(3 * var(--default-grid-baseline));
+		margin-inline: calc(2px - 56px + var(--section-frame-inset-start, 0px))
+			calc(
+				2px +
+					var(
+						--section-frame-inset-end,
+						calc(-2 * var(--default-grid-baseline))
+					)
+			);
+		padding-inline: calc(56px - 2px - var(--section-frame-inset-start, 0px))
+			var(--default-grid-baseline);
+		border-start-start-radius: calc(var(--border-radius-large) - 2px);
+		border-start-end-radius: calc(var(--border-radius-large) - 2px);
+		background-color: var(--color-primary-element-light);
+		color: var(--color-primary-element-light-text);
+	}
+
 	&__title,
 	&__content {
 		flex: 1 1 100%;
@@ -807,6 +895,10 @@ export default defineComponent({
 		&__title {
 			display: flex;
 			min-height: 44px;
+
+			&--menu-in-bar {
+				padding-inline-end: calc(var(--default-clickable-area) + 12px);
+			}
 
 			&__text {
 				flex: 1 1 100%;
