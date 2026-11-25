@@ -565,6 +565,14 @@
                             }
                         }
                     },
+                    "lengthMax": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "lengthMin": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
                     "maxAllowedFilesCount": {
                         "type": "integer",
                         "format": "int64"
@@ -581,6 +589,30 @@
                             },
                             {
                                 "type": "string"
+                            }
+                        ]
+                    },
+                    "numberMax": {
+                        "anyOf": [
+                            {
+                                "type": "integer",
+                                "format": "int64"
+                            },
+                            {
+                                "type": "number",
+                                "format": "double"
+                            }
+                        ]
+                    },
+                    "numberMin": {
+                        "anyOf": [
+                            {
+                                "type": "integer",
+                                "format": "int64"
+                            },
+                            {
+                                "type": "number",
+                                "format": "double"
                             }
                         ]
                     },
