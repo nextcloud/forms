@@ -100,7 +100,8 @@ import type {
 } from '../../composables/useRestrictions.ts'
 
 import { t } from '@nextcloud/l10n'
-import { computed, defineComponent, nextTick, ref, watch } from 'vue'
+import debounce from 'debounce'
+import { computed, defineComponent, nextTick, onDeactivated, ref, watch } from 'vue'
 import NcActionCheckbox from '@nextcloud/vue/components/NcActionCheckbox'
 import NcActionInput from '@nextcloud/vue/components/NcActionInput'
 import Question from './Question.vue'
@@ -110,6 +111,7 @@ import {
 	useQuestion,
 } from '../../composables/useQuestion.ts'
 import { useRestrictions } from '../../composables/useRestrictions.ts'
+import { INPUT_DEBOUNCE_MS } from '../../models/Constants.ts'
 
 export default defineComponent({
 	name: 'QuestionLong',
@@ -208,6 +210,11 @@ export default defineComponent({
 			return true
 		}
 
+		const debounceValidate = debounce(async () => {
+			await validate()
+		}, INPUT_DEBOUNCE_MS)
+		onDeactivated(() => debounceValidate.clear())
+
 		let composedFrom: string | null = null
 		const onInput = (event: Event): void => {
 			const field = textarea.value
@@ -221,6 +228,7 @@ export default defineComponent({
 				composedFrom = null
 			}
 			emit('update:values', [field.value])
+			void debounceValidate()
 		}
 
 		return {
