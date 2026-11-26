@@ -12,6 +12,7 @@ export type RestrictionSettings = {
 	lengthMax?: number
 	lengthMin?: number
 	numberExclude?: boolean
+	numberInteger?: boolean
 	numberMax?: number
 	numberMin?: number
 	textContains?: string
@@ -19,7 +20,15 @@ export type RestrictionSettings = {
 }
 
 export type NumberRestriction =
-	'any' | 'between' | 'notBetween' | 'atLeast' | 'atMost' | 'equal' | 'notEqual'
+	| 'any'
+	| 'between'
+	| 'notBetween'
+	| 'greaterThan'
+	| 'atLeast'
+	| 'lessThan'
+	| 'atMost'
+	| 'equal'
+	| 'notEqual'
 
 export type AnswerLimitKey = 'lengthMax' | 'lengthMin' | 'numberMax' | 'numberMin'
 
@@ -51,9 +60,12 @@ export function numberRestriction(settings: RestrictionSettings): NumberRestrict
 		return exclude ? 'notBetween' : 'between'
 	}
 	if (min !== undefined) {
-		return 'atLeast'
+		return exclude ? 'lessThan' : 'atLeast'
 	}
-	return max !== undefined ? 'atMost' : 'any'
+	if (max !== undefined) {
+		return exclude ? 'greaterThan' : 'atMost'
+	}
+	return 'any'
 }
 
 /**
@@ -113,7 +125,14 @@ export function numberRestrictionSettings(
 			}
 		}
 		case 'atLeast':
-			return { numberMin: low, numberMax: undefined, numberExclude: undefined }
+		case 'lessThan':
+			return {
+				numberMin: low,
+				numberMax: undefined,
+				numberExclude: restriction === 'lessThan' || undefined,
+			}
+		case 'greaterThan':
+			return { numberMin: undefined, numberMax: low, numberExclude: true }
 		case 'atMost':
 			return {
 				numberMin: undefined,
@@ -202,7 +221,11 @@ function numberRangeRestriction(settings: RestrictionSettings): Restriction | nu
 			min,
 			max,
 		}),
+		greaterThan: t('forms', 'Enter a number greater than {number}', {
+			number: max,
+		}),
 		atLeast: t('forms', 'Enter a number of at least {min}', { min }),
+		lessThan: t('forms', 'Enter a number less than {number}', { number: min }),
 		atMost: t('forms', 'Enter a number of at most {max}', { max }),
 		equal: t('forms', 'Enter the number {number}', { number: min }),
 		notEqual: t('forms', 'Enter any number except {number}', { number: min }),
@@ -222,6 +245,24 @@ function numberRangeRestriction(settings: RestrictionSettings): Restriction | nu
 				(numberMin === undefined || number >= numberMin)
 				&& (numberMax === undefined || number <= numberMax)
 			return settings.numberExclude ? !inRange : inRange
+		},
+	}
+}
+
+/**
+ * The restriction that a number answer must be a whole number
+ *
+ * @param integer whether only whole numbers are accepted
+ */
+function wholeNumberRestriction(integer?: boolean): Restriction | null {
+	if (!integer) {
+		return null
+	}
+	return {
+		hint: t('forms', 'Enter a whole number'),
+		isValid: (answer) => {
+			const number = Number(answer)
+			return answer.trim() === '' || isNaN(number) || Number.isInteger(number)
 		},
 	}
 }
@@ -272,6 +313,7 @@ export function useRestrictions(
 				extraSettings.value.lengthMax,
 			),
 			numberRangeRestriction(extraSettings.value),
+			wholeNumberRestriction(extraSettings.value.numberInteger),
 			containsRestriction(extraSettings.value.textContains, true),
 			containsRestriction(extraSettings.value.textNotContains, false),
 		].filter((restriction): restriction is Restriction => restriction !== null),
