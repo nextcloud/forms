@@ -192,10 +192,11 @@
 							:class="sectionFrames[index]"
 							v-bind="form.questions[index]"
 							:canMoveDown="
-								!isChangingQuestions
-								&& index < form.questions.length - 1
+								!isChangingQuestions && canSwapWithNext(index)
 							"
-							:canMoveUp="!isChangingQuestions && index > 0"
+							:canMoveUp="
+								!isChangingQuestions && canSwapWithNext(index - 1)
+							"
 							:answerType="answerTypes[question.type]"
 							:index="questionNumbers.get(question.id)"
 							:maxStringLengths="maxStringLengths"
@@ -216,7 +217,10 @@
 							@moveDown="onMoveDown(index)"
 							@moveUp="onMoveUp(index)">
 							<template
-								v-if="index < form.questions.length - 1"
+								v-if="
+									index < form.questions.length - 1
+									|| sectionCount > 0
+								"
 								#insert>
 								<div
 									class="question-insert"
@@ -274,7 +278,19 @@
 
 				<!-- Add new questions menu -->
 				<div class="question-menu">
+					<NcButton
+						v-if="sectionCount > 0"
+						variant="primary"
+						:disabled="isLoadingQuestions"
+						@click="addQuestion(QUESTION_TYPE_SECTION)">
+						<template #icon>
+							<NcLoadingIcon v-if="isLoadingQuestions" :size="20" />
+							<NcIconSvgWrapper v-else :svg="IconPlus" />
+						</template>
+						{{ t('forms', 'Add a section') }}
+					</NcButton>
 					<AddQuestionMenu
+						v-else
 						v-model:open="questionMenuOpened"
 						:menuName="t('forms', 'Add a question')"
 						:aria-label="t('forms', 'Add a question')"
@@ -293,6 +309,7 @@
 import type { ComponentPublicInstance, PropType } from 'vue'
 import type { FormsForm, FormsOption, FormsQuestion } from '../types/Entities.d.ts'
 
+import IconPlus from '@material-symbols/svg-400/outlined/add.svg?raw'
 import IconLock from '@material-symbols/svg-400/outlined/lock.svg?raw'
 import axios from '@nextcloud/axios'
 import { showConfirmation, showError, showWarning } from '@nextcloud/dialogs'
@@ -315,6 +332,7 @@ import {
 } from 'vue'
 import { VueDraggable as Draggable } from 'vue-draggable-plus'
 import NcAppContent from '@nextcloud/vue/components/NcAppContent'
+import NcButton from '@nextcloud/vue/components/NcButton'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
@@ -342,9 +360,11 @@ import {
 import logger from '../utils/Logger.ts'
 import OcsResponse2Data from '../utils/OcsResponse2Data.ts'
 import {
+	countQuestionsOutsideSections,
 	getNumbers,
 	QUESTION_TYPE_SECTION,
 	STUCK_SECTION_KEY,
+	withNextSectionMovedUp,
 } from '../utils/Sections.ts'
 import SetWindowTitle from '../utils/SetWindowTitle.ts'
 
@@ -364,6 +384,7 @@ export default defineComponent({
 		NcIconSvgWrapper,
 		AddQuestionMenu,
 		NcAppContent,
+		NcButton,
 		NcEmptyContent,
 		NcLoadingIcon,
 		NcNoteCard,
@@ -1050,15 +1071,30 @@ export default defineComponent({
 			onQuestionOrderChange(questions, moved)
 		}
 
+		/**
+		 * Whether the question at a position can swap with the one after it: both exist, and the swap moves no question before the first section
+		 *
+		 * @param index the position of the question
+		 */
+		const canSwapWithNext = (index: number): boolean => {
+			const questions = props.form.questions
+			return (
+				index >= 0
+				&& index < questions.length - 1
+				&& (index !== countQuestionsOutsideSections(questions)
+					|| questions[index].type !== QUESTION_TYPE_SECTION
+					|| questions[index + 1].type === QUESTION_TYPE_SECTION)
+			)
+		}
+
 		const onMoveUp = (index: number): void => {
-			if (index > 0) {
+			if (canSwapWithNext(index - 1)) {
 				swapWithPrevious(index, props.form.questions[index])
 			}
 		}
 
 		const onMoveDown = (index: number): void => {
-			// only if not the last one
-			if (index < props.form.questions.length - 1) {
+			if (canSwapWithNext(index)) {
 				swapWithPrevious(index + 1, props.form.questions[index])
 			}
 		}
@@ -1151,6 +1187,36 @@ export default defineComponent({
 			startChangingQuestions(formId)
 
 			try {
+				if (
+					type === QUESTION_TYPE_SECTION
+					&& props.form.questions.length > 0
+					&& props.form.questions[0].type !== QUESTION_TYPE_SECTION
+				) {
+					const sectionText = t('forms', 'Untitled section')
+					const implicitResponse = await queueQuestionRequest(
+						props.form.questions.map(({ id }) => id),
+						() =>
+							axios.post(
+								generateOcsUrl(
+									'apps/forms/api/v3/forms/{id}/questions',
+									{ id: props.form.id },
+								),
+								{ type, text: sectionText, subtype, position: 1 },
+							),
+					)
+					if (props.form.id !== formId) {
+						return
+					}
+					insertQuestion(
+						OcsResponse2Data<FormsQuestion>(implicitResponse),
+						{ text: sectionText, type, answers: [] },
+						0,
+					)
+					if (position !== null) {
+						position += 1
+					}
+				}
+
 				const body: {
 					type: string
 					text: string
@@ -1224,9 +1290,20 @@ export default defineComponent({
 				if (props.form.id !== formId) {
 					return
 				}
-				const questions = props.form.questions.filter(
+				const position = props.form.questions.findIndex(
+					({ id }) => id === questionId,
+				)
+				const remaining = props.form.questions.filter(
 					(search: FormsQuestion) => search.id !== questionId,
 				)
+				const reordered =
+					props.form.questions[position]?.type === QUESTION_TYPE_SECTION
+						? withNextSectionMovedUp(remaining, position)
+						: remaining
+				const questions =
+					reordered === remaining
+						? remaining
+						: withoutBackwardJumps(reordered)
 				warnAboutJumpChanges(props.form.questions, questions)
 				emit('update:form', { ...props.form, questions })
 				emitEvent('forms:last-updated:set', props.form.id)
@@ -1297,6 +1374,13 @@ export default defineComponent({
 		}
 
 		const onUpdateQuestions = (questions: FormsQuestion[]): void => {
+			if (
+				countQuestionsOutsideSections(questions)
+				> countQuestionsOutsideSections(props.form.questions)
+			) {
+				showWarning(t('forms', 'Every question needs to be in a section'))
+				return
+			}
 			emit('update:form', { ...props.form, questions })
 			onQuestionOrderChange(
 				questions,
@@ -1385,6 +1469,7 @@ export default defineComponent({
 			updateQuestionName,
 			updateQuestionExtraSettings,
 			updateQuestionOptions,
+			canSwapWithNext,
 			onMoveUp,
 			onMoveDown,
 			onTitleInput,
@@ -1405,6 +1490,7 @@ export default defineComponent({
 			onUpdateQuestions,
 			onQuestionOrderChange,
 			IconLock,
+			IconPlus,
 			isMobile: useIsMobile(),
 			n,
 			t,
