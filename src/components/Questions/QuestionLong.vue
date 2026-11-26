@@ -94,7 +94,10 @@
 </template>
 
 <script lang="ts">
-import type { RestrictionSettings } from '../../composables/useRestrictions.ts'
+import type {
+	AnswerLimitKey,
+	RestrictionSettings,
+} from '../../composables/useRestrictions.ts'
 
 import { t } from '@nextcloud/l10n'
 import { computed, defineComponent, nextTick, ref, watch } from 'vue'
@@ -141,7 +144,7 @@ export default defineComponent({
 			rootElement,
 		})
 		const onLimitChange = (
-			key: keyof RestrictionSettings,
+			key: AnswerLimitKey,
 			input: number | string | null,
 			integer: boolean,
 		): void =>
