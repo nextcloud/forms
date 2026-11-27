@@ -30,7 +30,22 @@ export type NumberRestriction =
 	| 'equal'
 	| 'notEqual'
 
-export type AnswerLimitKey = 'lengthMax' | 'lengthMin' | 'numberMax' | 'numberMin'
+export type RestrictionKind =
+	'length' | 'contains' | 'notContains' | 'number' | 'whole'
+
+/**
+ * The extra settings of all restrictions, each removed
+ */
+export const NO_RESTRICTIONS: Record<keyof RestrictionSettings, undefined> = {
+	lengthMax: undefined,
+	lengthMin: undefined,
+	numberExclude: undefined,
+	numberInteger: undefined,
+	numberMax: undefined,
+	numberMin: undefined,
+	textContains: undefined,
+	textNotContains: undefined,
+}
 
 type Restriction = {
 	hint: string
@@ -75,7 +90,7 @@ export function numberRestriction(settings: RestrictionSettings): NumberRestrict
  * @param number the number
  */
 function nextPowerOfTen(number: number): number {
-	return 10 ** String(Math.trunc(Math.abs(number))).length
+	return 10 ** BigInt(Math.trunc(Math.abs(number))).toString().length
 }
 
 /**
@@ -153,6 +168,48 @@ export function numberRestrictionSettings(
 				numberExclude: undefined,
 			}
 	}
+}
+
+/**
+ * Whether any answer restriction is set
+ *
+ * @param settings the extra settings of the question
+ */
+export function hasRestrictions(settings: RestrictionSettings): boolean {
+	return Object.keys(NO_RESTRICTIONS).some(
+		(key) => settings[key as keyof RestrictionSettings] !== undefined,
+	)
+}
+
+/**
+ * Why restrictions of different kinds contradict each other, so that no
+ * answer can meet them all; null if they do not
+ *
+ * @param settings the extra settings of the question
+ */
+export function restrictionsConflict(settings: RestrictionSettings): string | null {
+	const { textContains, textNotContains, lengthMax } = settings
+	if (
+		textContains
+		&& textNotContains
+		&& textContains.toLowerCase().includes(textNotContains.toLowerCase())
+	) {
+		return t('forms', 'The required text contains the excluded text')
+	}
+	if (textContains && lengthMax && answerLength(textContains) > lengthMax) {
+		return t('forms', 'The required text is longer than the maximum length')
+	}
+	const { numberInteger, numberExclude, numberMin, numberMax } = settings
+	if (
+		numberInteger
+		&& !numberExclude
+		&& numberMin !== undefined
+		&& numberMax !== undefined
+		&& Math.ceil(numberMin) > numberMax
+	) {
+		return t('forms', 'No whole number is in this range')
+	}
+	return null
 }
 
 /**
@@ -369,108 +426,30 @@ export function useRestrictions(
 	}
 
 	/**
-	 * Why the value last entered for a limit was not saved, by limit
+	 * Whether the restrictions are switched on in the editor, initially when any is set
 	 */
-	const restrictionErrors = ref<Partial<Record<AnswerLimitKey, string>>>({})
+	const restrictionsSwitchedOn = ref(hasRestrictions(extraSettings.value))
 
 	/**
-	 * A limit value as entered, as whole number for lengths
-	 *
-	 * @param input the entered value
-	 * @param integer whether only whole numbers are allowed
+	 * Whether the editor shows the restrictions: when switched on or any is set
 	 */
-	const parseLimit = (input: number | string, integer: boolean): number =>
-		integer
-			? Number.parseInt(input.toString(), 10)
-			: Number.parseFloat(input.toString())
+	const showRestrictions = computed(
+		() => restrictionsSwitchedOn.value || hasRestrictions(extraSettings.value),
+	)
 
 	/**
-	 * Why a limit cannot be set to a value: a length below 1 or above the stored
-	 * answer length, or a minimum above its maximum; null if it can
+	 * Show or hide the restrictions in the editor, removing them all when hidden
 	 *
-	 * @param key the limit
-	 * @param value the new value
-	 */
-	const limitProblem = (key: AnswerLimitKey, value: number): string | null => {
-		if (key.startsWith('length') && value < 1) {
-			return t('forms', 'Enter a number of at least {min}', { min: 1 })
-		}
-		if (key.startsWith('length') && value > answerLengthMax) {
-			return n(
-				'forms',
-				'An answer can have at most %n character',
-				'An answer can have at most %n characters',
-				answerLengthMax,
-			)
-		}
-		const settings = { ...extraSettings.value, [key]: value }
-		const [min, max] = key.startsWith('length')
-			? [settings.lengthMin, settings.lengthMax]
-			: [settings.numberMin, settings.numberMax]
-		if (min !== undefined && max !== undefined && min > max) {
-			return t('forms', 'The minimum must not be greater than the maximum')
-		}
-		return null
-	}
-
-	/**
-	 * Save one limit while it is typed, if the value fits; a value that does
-	 * not fit is left unsaved and reported when its field loses focus
-	 *
-	 * @param key the limit to change
-	 * @param input the new value, null to remove the limit; an empty value is not saved
-	 * @param integer whether only whole numbers from 1 are allowed
+	 * @param shown whether to show the restrictions
 	 * @param onExtraSettingsChange saves changed extra settings of the question
 	 */
-	const saveLimit = (
-		key: AnswerLimitKey,
-		input: number | string | null,
-		integer: boolean,
+	const toggleRestrictions = (
+		shown: boolean,
 		onExtraSettingsChange: (settings: Record<string, unknown>) => void,
 	): void => {
-		if (input === '') {
-			return
-		}
-		let value: number | undefined
-		if (input !== null) {
-			value = parseLimit(input, integer)
-			if (isNaN(value) || limitProblem(key, value)) {
-				return
-			}
-		}
-		restrictionErrors.value = { ...restrictionErrors.value, [key]: undefined }
-		onExtraSettingsChange({ [key]: value })
-	}
-
-	/**
-	 * The error state of the editor field of a limit, and the check when the
-	 * field loses focus: a value that was not saved is reported and replaced by
-	 * the saved one
-	 *
-	 * @param key the limit
-	 */
-	const limitFieldState = (key: AnswerLimitKey) => {
-		const error = restrictionErrors.value[key]
-		return {
-			error: !!error,
-			helperText: error,
-			'aria-invalid': error ? ('true' as const) : undefined,
-			onBlur: (event: FocusEvent): void => {
-				const field = event.target as HTMLInputElement
-				const saved = extraSettings.value[key]
-				const parsed = parseLimit(field.value, key.startsWith('length'))
-				if (parsed === saved) {
-					return
-				}
-				const problem = isNaN(parsed) ? null : limitProblem(key, parsed)
-				if (problem) {
-					restrictionErrors.value = {
-						...restrictionErrors.value,
-						[key]: problem,
-					}
-				}
-				field.value = saved === undefined ? '' : String(saved)
-			},
+		restrictionsSwitchedOn.value = shown
+		if (!shown) {
+			onExtraSettingsChange({ ...NO_RESTRICTIONS })
 		}
 	}
 
@@ -509,8 +488,8 @@ export function useRestrictions(
 		lengthLimitStatus,
 		fitLength,
 		restrictionError,
-		limitFieldState,
 		restrictionHint,
-		saveLimit,
+		showRestrictions,
+		toggleRestrictions,
 	}
 }

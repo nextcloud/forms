@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import type { APIRequestContext, Page } from '@playwright/test'
+import type { APIRequestContext, Locator, Page } from '@playwright/test'
 
 import { expect, mergeTests } from '@playwright/test'
 import { test as formTest } from '../support/fixtures/form.ts'
@@ -285,14 +285,21 @@ test.describe('Restrictions', () => {
 		await question.fillTitle('Bio')
 
 		await question.openActionsMenu()
-		const saved = waitForApiResponse(page, 'PATCH')
 		await page
-			.getByRole('checkbox', { name: 'Limit the maximum length' })
-			.click({ force: true })
-		await saved
+			.getByRole('checkbox', { name: 'Restrictions' })
+			.dispatchEvent('click')
+		await page.keyboard.press('Escape')
+		const restrictions = page.getByRole('group', { name: 'Restrictions' })
+		await restrictions.getByRole('button', { name: 'Add restriction' }).click()
+		await expect(restrictions).toContainText('Length')
+		const maximum = restrictions.getByRole('spinbutton', {
+			name: 'Maximum characters',
+		})
 		const updated = waitForApiResponse(page, 'PATCH')
-		await page.getByRole('spinbutton', { name: 'Maximum characters' }).fill('40')
+		await maximum.fill('40.5')
 		await updated
+		await maximum.blur()
+		await expect(maximum).toHaveValue('40')
 
 		const formId = page.url().match(/apps\/forms\/(\w+)/)![1]
 		const forms = await api(page.request, 'GET', '/forms')
@@ -301,7 +308,7 @@ test.describe('Restrictions', () => {
 		expect(questions[0].extraSettings.lengthMax).toBe(40)
 	})
 
-	test('The owner sets each restriction in the input type menu', async ({
+	test('The owner sets each restriction in the restrictions row of the question', async ({
 		page,
 	}) => {
 		const form = await api(page.request, 'POST', '/forms')
@@ -325,171 +332,287 @@ test.describe('Restrictions', () => {
 		const settings = async (index: number) =>
 			(await api(page.request, 'GET', `/forms/${form.id}`)).questions[index]
 				.extraSettings
-		const saving = (action: () => Promise<void>) =>
+		const saving = (action: () => Promise<unknown>) =>
 			Promise.all([waitForApiResponse(page, 'PATCH'), action()])
 
 		await page.goto(`apps/forms/${form.hash}/edit`)
 		const items = page.getByRole('listitem', { name: /Question number \d+/ })
-		const menu = (index: number, type: string) =>
-			items
-				.nth(index)
-				.getByRole('button', {
-					name: `Input types (currently: ${type})`,
-				})
-				.click()
+		const showRestrictions = async (index: number) => {
+			await items.nth(index).getByRole('button', { name: 'Actions' }).click()
+			await page
+				.getByRole('checkbox', { name: 'Restrictions' })
+				.dispatchEvent('click')
+			await page.keyboard.press('Escape')
+			return items.nth(index).getByRole('group', { name: 'Restrictions' })
+		}
+		const choose = async (combobox: Locator, option: string) => {
+			await combobox.click()
+			await page.getByRole('option', { name: option, exact: true }).click()
+		}
 
-		await menu(0, 'Number')
-		await page.getByRole('menuitem', { name: /^Number restriction/ }).click()
+		const amount = await showRestrictions(0)
 		await saving(() =>
-			page
-				.getByRole('radio', { name: 'Not between', exact: true })
-				.dispatchEvent('click'),
+			amount.getByRole('button', { name: 'Add restriction' }).click(),
+		)
+		expect(await settings(0)).toEqual({
+			validationType: 'number',
+			numberMin: 0,
+			numberMax: 100,
+		})
+		const condition = amount.getByRole('combobox', { name: 'Condition' })
+		await saving(() => choose(condition, 'Not between'))
+		await saving(() =>
+			amount.getByRole('spinbutton', { name: 'Lowest number' }).fill('1'),
 		)
 		await saving(() =>
-			page.getByRole('spinbutton', { name: 'Lowest number' }).fill('1'),
-		)
-		await saving(() =>
-			page.getByRole('spinbutton', { name: 'Highest number' }).fill('10'),
+			amount.getByRole('spinbutton', { name: 'Highest number' }).fill('10'),
 		)
 		expect(await settings(0)).toMatchObject({
 			numberMin: 1,
 			numberMax: 10,
 			numberExclude: true,
 		})
-		await saving(() =>
-			page
-				.getByRole('radio', { name: 'Equal to', exact: true })
-				.dispatchEvent('click'),
-		)
-		await saving(() =>
-			page.getByRole('spinbutton', { name: 'Number', exact: true }).fill('7'),
-		)
+		const number = amount.getByRole('spinbutton', {
+			name: 'Number',
+			exact: true,
+		})
+		await saving(() => choose(condition, 'Equal to'))
+		await saving(() => number.fill('7'))
 		expect(await settings(0)).toEqual({
 			validationType: 'number',
 			numberMin: 7,
 			numberMax: 7,
 		})
-		await saving(() =>
-			page
-				.getByRole('radio', { name: 'Not equal to', exact: true })
-				.dispatchEvent('click'),
-		)
+		await saving(() => choose(condition, 'Not equal to'))
 		expect(await settings(0)).toMatchObject({ numberExclude: true })
-		await saving(() =>
-			page
-				.getByRole('radio', { name: 'Greater than', exact: true })
-				.dispatchEvent('click'),
-		)
-		await saving(() =>
-			page.getByRole('spinbutton', { name: 'Number', exact: true }).fill('0'),
-		)
+		await saving(() => choose(condition, 'Greater than'))
+		await saving(() => number.fill('0'))
 		expect(await settings(0)).toEqual({
 			validationType: 'number',
 			numberMax: 0,
 			numberExclude: true,
 		})
-		await saving(() =>
-			page
-				.getByRole('radio', { name: 'Less than', exact: true })
-				.dispatchEvent('click'),
-		)
-		await saving(() =>
-			page
-				.getByRole('spinbutton', { name: 'Number', exact: true })
-				.fill('100'),
-		)
+		await saving(() => choose(condition, 'Less than'))
+		await saving(() => number.fill('100'))
 		expect(await settings(0)).toEqual({
 			validationType: 'number',
 			numberMin: 100,
 			numberExclude: true,
 		})
-		await saving(() =>
-			page
-				.getByRole('radio', { name: 'At least', exact: true })
-				.dispatchEvent('click'),
-		)
-		await saving(() =>
-			page.getByRole('spinbutton', { name: 'Number', exact: true }).fill('18'),
-		)
+		await saving(() => choose(condition, 'At least'))
+		await saving(() => number.fill('18'))
 		expect(await settings(0)).toEqual({
 			validationType: 'number',
 			numberMin: 18,
 		})
-		await saving(() =>
-			page
-				.getByRole('radio', { name: 'At most', exact: true })
-				.dispatchEvent('click'),
-		)
-		await saving(() =>
-			page.getByRole('spinbutton', { name: 'Number', exact: true }).fill('50'),
-		)
+		await saving(() => choose(condition, 'At most'))
+		await saving(() => number.fill('50'))
 		expect(await settings(0)).toEqual({
 			validationType: 'number',
 			numberMax: 50,
 		})
-		await saving(() =>
-			page
-				.getByRole('radio', { name: 'Between', exact: true })
-				.dispatchEvent('click'),
-		)
+		await saving(() => choose(condition, 'Between'))
 		expect(await settings(0)).toEqual({
 			validationType: 'number',
 			numberMin: 0,
 			numberMax: 50,
 		})
 		await saving(() =>
-			page.getByRole('spinbutton', { name: 'Lowest number' }).fill('1'),
+			amount.getByRole('spinbutton', { name: 'Lowest number' }).fill('1'),
+		)
+		await saving(() =>
+			amount.getByRole('button', { name: 'Add restriction' }).click(),
 		)
 		expect(await settings(0)).toEqual({
 			validationType: 'number',
 			numberMin: 1,
 			numberMax: 50,
+			numberInteger: true,
 		})
 		await saving(() =>
-			page
-				.getByRole('checkbox', { name: 'Whole numbers only' })
-				.dispatchEvent('click'),
+			amount.getByRole('spinbutton', { name: 'Lowest number' }).fill('1.2'),
 		)
-		expect(await settings(0)).toMatchObject({ numberInteger: true })
-		await page.keyboard.press('Escape')
+		const highest = amount.getByRole('spinbutton', { name: 'Highest number' })
+		await highest.fill('1.8')
+		await highest.blur()
+		await expect(amount).toContainText('No whole number is in this range')
+		expect(await settings(0)).toMatchObject({ numberMax: 50 })
 
-		await menu(1, 'Text')
+		const company = await showRestrictions(1)
+		await company.getByRole('button', { name: 'Add restriction' }).click()
 		await saving(() =>
-			page.getByRole('textbox', { name: 'Must contain' }).fill('GmbH'),
+			company
+				.getByRole('spinbutton', { name: 'Maximum characters' })
+				.fill('12'),
 		)
+		await choose(company.getByRole('combobox', { name: 'Condition' }), 'Between')
 		await saving(() =>
-			page.getByRole('textbox', { name: 'Must not contain' }).fill('spam'),
+			company
+				.getByRole('spinbutton', { name: 'Minimum characters' })
+				.fill('3'),
+		)
+		await company.getByRole('button', { name: 'Add restriction' }).click()
+		await saving(() =>
+			company.getByRole('textbox', { name: 'Required text' }).fill('GmbH'),
+		)
+		await company.getByRole('button', { name: 'Add restriction' }).click()
+		await saving(() =>
+			company.getByRole('textbox', { name: 'Excluded text' }).fill('spam'),
 		)
 		expect(await settings(1)).toEqual({
+			lengthMin: 3,
+			lengthMax: 12,
 			textContains: 'GmbH',
 			textNotContains: 'spam',
 		})
+		await expect(
+			company.getByRole('button', { name: 'Add restriction' }),
+		).toBeHidden()
+		const maximum = company.getByRole('spinbutton', {
+			name: 'Maximum characters',
+		})
+		await maximum.fill('3')
+		await maximum.blur()
+		await expect(company).toContainText(
+			'The required text is longer than the maximum length',
+		)
+		expect(await settings(1)).toMatchObject({ lengthMax: 12 })
+		await expect(maximum).toHaveValue('3')
+		await expect(maximum).toHaveAttribute('aria-invalid', 'true')
 		await saving(() =>
-			page
-				.getByRole('checkbox', { name: 'Require a minimum length' })
-				.dispatchEvent('click'),
+			company.getByRole('textbox', { name: 'Required text' }).fill('AG'),
+		)
+		await expect
+			.poll(() => settings(1))
+			.toMatchObject({ lengthMax: 3, textContains: 'AG' })
+		await expect(maximum).not.toHaveAttribute('aria-invalid')
+		await expect(company).not.toContainText(
+			'The required text is longer than the maximum length',
 		)
 		await saving(() =>
-			page.getByRole('spinbutton', { name: 'Minimum characters' }).fill('3'),
+			company
+				.getByRole('button', { name: 'Remove restriction Must not contain' })
+				.click(),
 		)
-		await saving(() =>
-			page
-				.getByRole('checkbox', { name: 'Limit the maximum length' })
-				.dispatchEvent('click'),
-		)
-		await saving(() =>
-			page.getByRole('spinbutton', { name: 'Maximum characters' }).fill('12'),
-		)
-		expect(await settings(1)).toMatchObject({ lengthMin: 3, lengthMax: 12 })
-		await page.keyboard.press('Escape')
+		expect(await settings(1)).not.toHaveProperty('textNotContains')
 
-		await menu(2, 'Text')
+		await items
+			.nth(2)
+			.getByRole('button', { name: 'Input types (currently: Text)' })
+			.click()
 		await saving(() =>
 			page
 				.getByRole('radio', { name: 'URL', exact: true })
 				.dispatchEvent('click'),
 		)
 		expect(await settings(2)).toEqual({ validationType: 'url' })
+	})
+
+	test('The owner changes and removes a saved restriction with the keyboard', async ({
+		page,
+	}) => {
+		const form = await api(page.request, 'POST', '/forms')
+		const created = await api(
+			page.request,
+			'POST',
+			`/forms/${form.id}/questions`,
+			{ type: 'short', text: 'Company' },
+		)
+		await api(
+			page.request,
+			'PATCH',
+			`/forms/${form.id}/questions/${created.id}`,
+			{ keyValuePairs: { extraSettings: { textContains: 'GmbH' } } },
+		)
+
+		await page.goto(`apps/forms/${form.hash}/edit`)
+		const restrictions = page.getByRole('group', { name: 'Restrictions' })
+		const kind = restrictions.getByRole('combobox', { name: 'Restriction' })
+		await kind.focus()
+		const last = page.getByRole('option', { name: 'Must not contain' })
+		await expect(async () => {
+			await page.keyboard.press('ArrowDown')
+			await expect(last).toHaveClass(/vs__dropdown-option--highlight/, {
+				timeout: 200,
+			})
+		}).toPass()
+		await Promise.all([
+			waitForApiResponse(page, 'PATCH'),
+			page.keyboard.press('Enter'),
+		])
+		await expect(restrictions).toContainText('Must not contain')
+		await expect(kind).toBeFocused()
+
+		await restrictions
+			.getByRole('button', { name: 'Remove restriction Must not contain' })
+			.press('Enter')
+		await expect(
+			restrictions.getByRole('button', { name: 'Add restriction' }),
+		).toBeFocused()
+	})
+
+	test('The editor drops or saves restrictions it could not save before', async ({
+		page,
+	}) => {
+		const form = await api(page.request, 'POST', '/forms')
+		const create = async (text: string, extraSettings: object) => {
+			const created = await api(
+				page.request,
+				'POST',
+				`/forms/${form.id}/questions`,
+				{ type: 'short', text },
+			)
+			await api(
+				page.request,
+				'PATCH',
+				`/forms/${form.id}/questions/${created.id}`,
+				{ keyValuePairs: { extraSettings } },
+			)
+		}
+		await create('Code', { lengthMax: 3, textContains: 'AB' })
+		await create('Rooms', {
+			validationType: 'number',
+			numberMin: 1.2,
+			numberMax: 1.8,
+		})
+		const settings = async (index: number) =>
+			(await api(page.request, 'GET', `/forms/${form.id}`)).questions[index]
+				.extraSettings
+
+		await page.goto(`apps/forms/${form.hash}/edit`)
+		const items = page.getByRole('listitem', { name: /Question number \d+/ })
+		const code = items.nth(0)
+		const text = code.getByRole('textbox', { name: 'Required text' })
+		await text.fill('GmbH')
+		await text.blur()
+		await expect(text).toHaveAttribute('aria-invalid', 'true')
+		await code
+			.getByRole('button', { name: 'Input types (currently: Text)' })
+			.click()
+		await Promise.all([
+			waitForApiResponse(page, 'PATCH'),
+			page
+				.getByRole('radio', { name: 'Number', exact: true })
+				.dispatchEvent('click'),
+		])
+		await page.keyboard.press('Escape')
+		await expect.poll(() => settings(0)).toEqual({ validationType: 'number' })
+		await expect(code).not.toContainText(
+			'The required text is longer than the maximum length',
+		)
+
+		const rooms = items.nth(1)
+		await rooms.getByRole('button', { name: 'Add restriction' }).click()
+		await expect(rooms).toContainText('No whole number is in this range')
+		expect(await settings(1)).not.toHaveProperty('numberInteger')
+		await Promise.all([
+			waitForApiResponse(page, 'PATCH'),
+			rooms.getByRole('spinbutton', { name: 'Lowest number' }).fill('1'),
+		])
+		await expect
+			.poll(() => settings(1))
+			.toMatchObject({ numberMin: 1, numberInteger: true })
+		await expect(rooms).not.toContainText('No whole number is in this range')
 	})
 
 	test('A respondent in the app sees the restrictions and cannot break them', async ({
@@ -644,5 +767,76 @@ test.describe('Restrictions', () => {
 			const response = await patch(id, extraSettings)
 			expect(response.status(), JSON.stringify(extraSettings)).toBe(400)
 		}
+	})
+
+	test('Text dropped into a full answer is cut, not the text before it', async ({
+		page,
+	}) => {
+		const { form } = await createLimitedForm(page.request)
+		await page.goto(`apps/forms/${form.hash}/submit`)
+		const nickname = answerField(page, 'Nickname')
+		const status = page
+			.getByRole('listitem')
+			.filter({
+				has: page.getByRole('heading', { name: 'Nickname', exact: true }),
+			})
+			.locator('[aria-live="polite"]')
+		await nickname.fill('abcdefghijk')
+		await expect(status).toHaveText('')
+		await nickname.fill('abcdefghijkl')
+		await expect(status).toHaveText(
+			'The answer has reached the maximum of 12 characters',
+		)
+
+		await nickname.evaluate((field: HTMLInputElement) => {
+			field.value = 'abcdefXYZghijkl'
+			field.setSelectionRange(6, 9)
+			field.dispatchEvent(
+				new InputEvent('input', {
+					bubbles: true,
+					inputType: 'insertFromDrop',
+				}),
+			)
+		})
+		await expect(nickname).toHaveValue('abcdefghijkl')
+	})
+
+	test('Text composed with an input method is kept until the composition ends', async ({
+		page,
+	}) => {
+		const { form } = await createLimitedForm(page.request)
+		await page.goto(`apps/forms/${form.hash}/submit`)
+		const nickname = answerField(page, 'Nickname')
+		await nickname.fill('ab')
+
+		await nickname.evaluate((field: HTMLInputElement) => {
+			field.value = 'abcdefghijklmn'
+			field.dispatchEvent(
+				new InputEvent('input', { bubbles: true, isComposing: true }),
+			)
+		})
+		await page.waitForTimeout(1000)
+		await expect(nickname).toHaveValue('abcdefghijklmn')
+
+		await nickname.dispatchEvent('compositionend')
+		await expect(nickname).toHaveValue('abcdefghijkl')
+	})
+
+	test('A web address with whitespace in its host is not valid', async ({
+		page,
+	}) => {
+		const { form } = await createLimitedForm(page.request)
+		await page.goto(`apps/forms/${form.hash}/submit`)
+		const website = answerField(page, 'Website')
+		await website.fill('https://next\tcloud.com')
+		await website.blur()
+		await expect(
+			page
+				.getByRole('listitem')
+				.filter({
+					has: page.getByRole('heading', { name: 'Website', exact: true }),
+				})
+				.locator('.notecard--error'),
+		).toHaveText('The input is not a valid URL')
 	})
 })
