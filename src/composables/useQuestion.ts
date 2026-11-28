@@ -3,8 +3,14 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import type { Ref } from 'vue'
-import type { FormsOption, FormsQuestion } from '../types/Entities.d.ts'
+import type { PropType, Ref } from 'vue'
+import type { AnswerTypeConfig } from '../models/AnswerTypes.ts'
+import type {
+	FormsOption,
+	FormsQuestion,
+	FormsQuestionExtraSettings,
+	MaxStringLengths,
+} from '../types/Entities.d.ts'
 import type { Jumps } from './useJumps.ts'
 
 import axios from '@nextcloud/axios'
@@ -62,7 +68,7 @@ export const QUESTION_PROPS = {
 		default: '',
 	},
 	values: {
-		type: [Array, Object],
+		type: [Array, Object] as PropType<unknown[] | Record<string, unknown>>,
 		default() {
 			return []
 		},
@@ -80,7 +86,7 @@ export const QUESTION_PROPS = {
 		default: null,
 	},
 	answerType: {
-		type: Object,
+		type: Object as PropType<AnswerTypeConfig>,
 		required: true,
 	},
 	readOnly: {
@@ -88,11 +94,11 @@ export const QUESTION_PROPS = {
 		default: false,
 	},
 	maxStringLengths: {
-		type: Object,
+		type: Object as PropType<MaxStringLengths>,
 		required: true,
 	},
 	extraSettings: {
-		default: () => {
+		default: (): FormsQuestionExtraSettings => {
 			return {}
 		},
 	},
@@ -117,7 +123,7 @@ export const QUESTION_PROPS = {
 		type: String,
 		default: null,
 	},
-}
+} as const
 
 const questionRequests = new Map<number, Promise<unknown>>()
 
@@ -165,7 +171,7 @@ interface QuestionPropsLike {
 	isRequired: boolean
 	readOnly: boolean
 	name: string
-	maxStringLengths: Record<string, number>
+	maxStringLengths: MaxStringLengths
 	canMoveUp: boolean
 	canMoveDown: boolean
 	extraSettings: Record<string, unknown>
@@ -180,7 +186,7 @@ interface QuestionForwardedProps {
 	description: string
 	isRequired: boolean
 	readOnly: boolean
-	maxStringLengths: Record<string, number>
+	maxStringLengths: MaxStringLengths
 	name: string
 	canMoveUp: boolean
 	canMoveDown: boolean
