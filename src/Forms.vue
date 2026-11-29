@@ -98,6 +98,23 @@
 			</NcEmptyContent>
 
 			<NcEmptyContent
+				v-else-if="formLoadingError"
+				class="forms-emptycontent"
+				role="alert"
+				:name="
+					formLoadingError === 'rate-limit'
+						? t('forms', 'Too many requests')
+						: t('forms', 'An error occurred while loading the form')
+				"
+				:description="
+					t('forms', 'Please reload the page or try again later.')
+				">
+				<template #icon>
+					<NcIconSvgWrapper :svg="FormsIcon" :size="64" />
+				</template>
+			</NcEmptyContent>
+
+			<NcEmptyContent
 				v-else-if="!hasForms"
 				class="forms-emptycontent"
 				:name="t('forms', 'No forms created yet')">
@@ -134,10 +151,12 @@
 		<template v-else>
 			<router-view
 				:form="selectedForm"
+				:formPreloaded="preloadedFormHash === routeHash"
 				isLoggedIn
 				:sidebarOpened="sidebarOpened"
 				@update:form="updateSelectedForm"
 				@update:sidebarOpened="sidebarOpened = $event"
+				@formPreloadConsumed="preloadedFormHash = null"
 				@openSharing="openSharing" />
 			<Sidebar
 				v-if="
@@ -165,7 +184,7 @@ import type { FormsForm } from './types/Entities.d.ts'
 
 import IconPlus from '@material-symbols/svg-400/outlined/add.svg?raw'
 import IconArchive from '@material-symbols/svg-400/outlined/archive.svg?raw'
-import axios from '@nextcloud/axios'
+import axios, { isAxiosError } from '@nextcloud/axios'
 import { showError } from '@nextcloud/dialogs'
 import { emit, subscribe, unsubscribe } from '@nextcloud/event-bus'
 import { loadState } from '@nextcloud/initial-state'
@@ -223,6 +242,16 @@ export default defineComponent({
 		const isMobile = useIsMobile()
 
 		const loading = ref(true)
+		const formsLoaded = ref(false)
+		const formLoadingError = ref<'rate-limit' | 'generic' | null>(null)
+		const preloadedFormHash = ref<string | null>(null)
+		const initialHash = router.resolve(router.options.history.location).params
+			.hash
+		const initialFormId = loadState<number | 'invalid'>(
+			formsAppName,
+			'formId',
+			'invalid',
+		)
 		const sidebarOpened = ref(false)
 		const sidebarActive = ref('forms-sharing')
 		const forms = ref<FormsForm[]>([])
@@ -246,13 +275,6 @@ export default defineComponent({
 		})
 
 		const routeAllowed = computed<boolean>(() => {
-			if (
-				loading.value
-				&& loadState(formsAppName, 'formId', 'invalid') === 'invalid'
-			) {
-				return false
-			}
-
 			if (!routeHash.value) {
 				return false
 			}
@@ -267,7 +289,6 @@ export default defineComponent({
 			)
 
 			if (form === undefined) {
-				fetchPartialForm(routeHash.value)
 				return false
 			}
 
@@ -410,6 +431,7 @@ export default defineComponent({
 			}
 
 			loading.value = false
+			formsLoaded.value = true
 		}
 
 		/**
@@ -459,64 +481,90 @@ export default defineComponent({
 			}
 		}
 
-		/**
-		 * Fetch a partial form by its hash after initial load completes.
-		 *
-		 * @param hash The hash of the form to fetch.
-		 */
-		async function fetchPartialForm(hash: string): Promise<void> {
-			await new Promise<void>((resolve) => {
-				const wait = () => {
-					if (loading.value) {
-						window.setTimeout(wait, 250)
-					} else {
-						resolve()
-					}
+		watch(
+			[routeHash, formsLoaded],
+			async ([hash, loaded], _previous, onCleanup) => {
+				if (!loaded) {
+					return
 				}
-				wait()
-			})
 
-			loading.value = true
-			if (
-				[...forms.value, ...allSharedForms.value].find(
-					(form) => form.hash === hash,
-				) === undefined
-			) {
+				loading.value = false
+				formLoadingError.value = null
+				preloadedFormHash.value = null
+				if (
+					!hash
+					|| deletedFormHash.value === hash
+					|| [...forms.value, ...allSharedForms.value].some(
+						(form) => form.hash === hash,
+					)
+				) {
+					return
+				}
+
+				const formNotFound = () => {
+					showError(t('forms', 'Form not found'))
+					void router.replace({ name: 'root' })
+				}
+
+				if (hash !== initialHash || initialFormId === 'invalid') {
+					formNotFound()
+					return
+				}
+
+				let active = true
+				onCleanup(() => {
+					active = false
+				})
+				loading.value = true
 				try {
 					const response = await axios.get(
 						generateOcsUrl('apps/forms/api/v3/forms/{id}', {
-							id: loadState(formsAppName, 'formId'),
+							id: initialFormId,
 						}),
 					)
 					const form = OcsResponse2Data<FormsForm>(response)
 
-					if (
-						form.permissions.includes(PERMISSION_TYPES.PERMISSION_SUBMIT)
-					) {
-						allSharedForms.value.push(form)
+					if (!active) {
+						return
 					}
-				} catch (error: unknown) {
-					logger.error(`Form ${hash} not found`, { error })
-					showError(t('forms', 'Form not found'))
 
 					if (
-						typeof error === 'object'
-						&& error !== null
-						&& 'response' in error
-						&& [403, 404].includes(
-							(error as { response?: { status?: number } }).response
-								?.status ?? 0,
+						form.hash !== hash
+						|| !form.permissions.includes(
+							PERMISSION_TYPES.PERMISSION_SUBMIT,
 						)
 					) {
-						if (route.name !== 'root') {
-							router.push({ name: 'root' })
-						}
+						logger.error(
+							`Form ${hash} does not match the requested route or permissions`,
+						)
+						formNotFound()
+						return
+					}
+					preloadedFormHash.value = hash
+					allSharedForms.value.push(form)
+				} catch (error: unknown) {
+					if (!active) {
+						return
+					}
+					logger.error(`Error while loading form ${hash}`, { error })
+					if (isAxiosError(error) && error.response?.status === 429) {
+						formLoadingError.value = 'rate-limit'
+					} else if (
+						isAxiosError(error)
+						&& [403, 404].includes(error.response?.status ?? 0)
+					) {
+						formNotFound()
+					} else {
+						formLoadingError.value = 'generic'
+					}
+				} finally {
+					if (active) {
+						loading.value = false
 					}
 				}
-			}
-
-			loading.value = false
-		}
+			},
+			{ flush: 'sync' },
+		)
 
 		const onNewForm = async () => {
 			try {
@@ -643,6 +691,8 @@ export default defineComponent({
 		return {
 			t,
 			loading,
+			formLoadingError,
+			preloadedFormHash,
 			sidebarOpened,
 			sidebarActive,
 			forms,
@@ -665,7 +715,6 @@ export default defineComponent({
 			mobileCloseNavigation,
 			openSharing,
 			loadForms,
-			fetchPartialForm,
 			onNewForm,
 			onCloneForm,
 			onDeleteForm,

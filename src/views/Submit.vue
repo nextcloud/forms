@@ -418,13 +418,18 @@ export default defineComponent({
 			default: false,
 		},
 
+		formPreloaded: {
+			type: Boolean,
+			default: false,
+		},
+
 		sidebarOpened: {
 			type: Boolean,
 			required: true,
 		},
 	},
 
-	emits: ['update:form', 'open-sharing'],
+	emits: ['update:form', 'open-sharing', 'formPreloadConsumed'],
 
 	setup(props, { emit }) {
 		// Public submit app has no vue-router; inject returns null there.
@@ -1400,9 +1405,12 @@ export default defineComponent({
 		})
 
 		onBeforeMount(async (): Promise<void> => {
-			// Public Views get their form by initial-state from parent. No fetch necessary.
-			if (props.publicView) {
+			// Public and freshly preloaded forms do not need another fetch.
+			if (props.publicView || props.formPreloaded) {
 				viewForm.isLoadingForm.value = false
+				if (props.formPreloaded) {
+					emit('formPreloadConsumed')
+				}
 			} else {
 				await viewForm.fetchFullForm(props.form.id)
 			}
