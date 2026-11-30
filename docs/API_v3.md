@@ -57,6 +57,9 @@ This file contains the API-Documentation. For more information on the returned D
     - `POST /api/v3/forms/{formId}/submissions/files/{questionId}` to upload a file to a file question before submitting the form (response includes `uploadToken`; submissions must include it with `uploadedFileId`)
     - `GET /api/v3/forms/{formId}/submissions/{submissionId}` to get a single submission
     - `PUT /api/v3/forms/{formId}/submissions/{submissionId}` to update an existing submission
+    - `POST /api/v3/forms/{formId}/submissions` returns the `submissionId` and, for forms with a [result webhook](DataStructure.md#result-webhook), a `resultToken`
+    - `POST /api/v3/forms/{formId}/submissions/{submissionId}/result` to get the result of the form's result webhook for a new submission
+    - `POST /api/v3/forms/{formId}/result-webhook/test` to send a test request to the result webhook of a form
 - In API version 2.5 the following endpoints were introduced:
     - `POST /api/v2.5/uploadFiles/{formId}/{questionId}` to upload files to answer before form submitting
 - In API version 2.4 the following endpoints were introduced:
@@ -287,6 +290,10 @@ Update a single or multiple properties of a form-object. Concerns **only** the F
     - To unlink a file for submissions, the _keyValuePairs_ need to contain the keys `fileId` and `fileFormat` need to contain the value `null`
     - `opens` and `expires` must be non-negative unix timestamps, `0` means not set
     - If both `opens` and `expires` are set (not `0`), `opens` must be before `expires`
+    - `resultWebhookUrl` and `resultWebhookSecret` can only be set if the administrator allows the result webhook for the current user.
+      The URL must use `https` (or `http` for hosts the administrator allowed as `http://host`), contain no credentials
+      and match the administrator's allowed hosts, if any.
+      An empty string or `null` removes the value. `resultWebhookSecretSet` can not be updated.
 - Response: **Status-Code OK**, as well as the id of the updated form.
 
 ```
@@ -975,7 +982,71 @@ Store Submission to Database
 }
 ```
 
-- Response: **Status-Code OK**.
+- Response: **Status-Code Created** with the id of the new submission. If the form has an active
+  [result webhook](DataStructure.md#result-webhook), `resultToken` can be used once to [get its result](#get-the-result-of-a-submission),
+  otherwise it is `null`.
+
+```
+"data": {
+  "submissionId": 42,
+  "resultToken": "x8Gq2…"
+}
+```
+
+### Get the result of a submission
+
+Call the [result webhook](ResultWebhook.md) of the form for a new submission and return the Markdown it answered with.
+This is what the submit page does right after submitting, while it shows "Waiting for a response …".
+
+- Endpoint: `/api/v3/forms/{formId}/submissions/{submissionId}/result`
+- Method: `POST`
+- Url-Parameters:
+  | Parameter | Type | Description |
+  |-----------|---------|-------------|
+  | _formId_ | Integer | ID of the form |
+  | _submissionId_ | Integer | `submissionId` returned by [Insert a Submission](#insert-a-submission) |
+- Parameters:
+  | Parameter | Type | Description |
+  |-----------|---------|-------------|
+  | _resultToken_ | String | `resultToken` returned by [Insert a Submission](#insert-a-submission) |
+- Restrictions: The webhook is called once per submission. The token is valid for 2 minutes after submitting; if it is not
+  used in time, Forms calls the webhook in a background job instead and discards the answer, so the webhook receives every
+  submission exactly once. While the token is valid, the same request can be repeated (e.g. after a dropped connection) and
+  returns the same result without calling the webhook again, if the server has a memory cache (APCu or Redis).
+- Response:
+    - **Status-Code OK**: `resultStatus` is `processed` (the webhook answered with 2xx), `started` (it answered with 202 and goes
+      on processing on its own) or `failed`. `resultMessage` is the Markdown the webhook returned, or `null` if it sent none.
+    - **Status-Code Accepted**: `resultStatus` is `pending`; an earlier request with this token is still waiting for the webhook,
+      repeat the request shortly.
+    - **Status-Code Forbidden**: the form or submission does not exist, the token is invalid or expired, or it was used and its
+      result is not available anymore (no memory cache). Failed attempts are brute-force throttled.
+
+```
+"data": {
+  "resultStatus": "processed",
+  "resultMessage": "Saved. **$1,800** left for Q4."
+}
+```
+
+### Test the result webhook
+
+Send a request with dummy answers to the [result webhook](DataStructure.md#result-webhook) of a form. Requires edit permission
+on the form and the administrator allowing the result webhook for the current user.
+
+- Endpoint: `/api/v3/forms/{formId}/result-webhook/test`
+- Method: `POST`
+- Url-Parameters:
+  | Parameter | Type | Description |
+  |-----------|---------|-------------|
+  | _formId_ | Integer | ID of the form |
+- Response: **Status-Code OK** with `resultStatus` (`processed` or `started`) and the returned Markdown, if any. If the webhook
+  failed, **Status-Code Bad Request** with the reason as message.
+
+```
+"data": {
+  "resultMessage": "**Mock result** for submission `0` - 3 answers received."
+}
+```
 
 ### Update a Submission
 

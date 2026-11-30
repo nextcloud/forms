@@ -25,6 +25,9 @@ This document describes the Object-Structure, that is used within the Forms App 
 | confirmationEmailSubject    | String                               | max. 255 ch.                            | Optional confirmation email subject template (supports placeholders)                                                             |
 | confirmationEmailBody       | String                               |                                         | Optional confirmation email body template (plain text, supports placeholders)                                                    |
 | confirmationEmailQuestionId | Integer                              |                                         | The id of the question belonging to the form, that holds the email address of the respondent                                     |
+| resultWebhookUrl            | String                               | max. 2048 ch., http(s)                  | Optional URL called synchronously after a submission, see [Result webhook](#result-webhook). Only returned to editors            |
+| resultWebhookSecret         | String                               | max. 255 ch., write-only                | Optional secret to sign result webhook requests. Never returned, see `resultWebhookSecretSet`                                    |
+| resultWebhookSecretSet      | Boolean                              | read-only                               | If a result webhook secret is set. Only returned to editors                                                                      |
 | created                     | unix timestamp                       |                                         | When the form has been created                                                                                                   |
 | access                      | [Access-Object](#access-object)      |                                         | Describing access-settings of the form                                                                                           |
 | expires                     | unix-timestamp                       |                                         | When the form should expire. Timestamp `0` indicates _never_                                                                     |
@@ -76,9 +79,89 @@ This document describes the Object-Structure, that is used within the Forms App 
   "shares": []
   "submissions": [],
   "submissionCount": 0,
-  "submissionMessage": "string"
+  "submissionMessage": "string",
+  "resultWebhookUrl": null,
+  "resultWebhookSecretSet": false
 }
 ```
+
+#### Result webhook
+
+How to set it up, and what the receiving service has to take care of (signature, replays, escaping the answers), is
+described in [ResultWebhook.md](ResultWebhook.md).
+
+If the administrator enables `allowResultWebhook` and a form has a `resultWebhookUrl`, Forms calls that URL for each new
+submission and shows the Markdown it returns on the result page. The respondent sees that the response was saved right away,
+with "Waiting for a response …" until the webhook answers (see [Get the result of a submission](API_v3.md#get-the-result-of-a-submission)).
+If the respondent leaves before, a background job calls the webhook after 2 minutes, so it receives every submission exactly once.
+
+Request sent by Forms:
+
+```
+POST <resultWebhookUrl>
+Content-Type: application/json
+User-Agent: Nextcloud-Forms/<app version>
+X-Nextcloud-Forms-Event: submission.result
+X-Nextcloud-Forms-Signature: sha256=<hex HMAC-SHA256 of the raw body, keyed with the secret>   (only if a secret is set)
+
+{
+  "version": 1,
+  "form": { "id": 1, "hash": "em4djk8B9BpXnkYG", "title": "Receipts" },
+  "submission": { "id": 42, "userId": "alice", "timestamp": 1764160000 },
+  "language": "de",
+  "sentAt": 1764160002,
+  "answers": [
+    { "questionId": 3, "text": "Amount", "type": "short", "values": ["120.50"] },
+    { "questionId": 4, "text": "Receipt", "type": "file", "values": ["receipt.pdf"],
+      "files": [{ "fileId": 123, "name": "receipt.pdf", "path": "/Forms/Receipts/receipt.pdf" }] }
+  ]
+}
+```
+
+- `answers` holds **all** questions in question order; unanswered ones have empty `values`. `values` are always texts:
+
+  | Type | `values` |
+  |---|---|
+  | `short`, `long` | the text as entered |
+  | `date`, `time` (and legacy `datetime`) | `2026-11-26`, `09:15`, `2026-11-26 14:30` |
+  | `color` | `#ff8800` |
+  | `linearscale` | the chosen number, e.g. `4` |
+  | `dropdown`, `multiple_unique` (radio) | the chosen option text, e.g. `["Card"]` |
+  | `multiple` (checkboxes) | all chosen option texts; an "other" answer as its text, e.g. `["Travel", "Parking fees"]` |
+  | `ranking` | the option texts in ranked order, e.g. `["Quality", "Price", "Speed"]` |
+  | `grid` | one readable line per answered row, e.g. `["Monday: Morning", "Tuesday: Evening"]`, plus `grid` (below) |
+  | `file` | the file names, plus `files` with `fileId`, `name` and `path` (relative to the form owner's files) |
+
+  `grid` lists every row: `{ "row": "Monday", "values": ["Lunch", "Dinner"] }` for radio and checkbox grids,
+  `{ "row": "Monday", "numbers": { "Adults": "2" } }` for number grids. File contents are not sent.
+- `options` lists what could be answered, next to `values` with what was answered:
+
+  | Type | `options` |
+  |---|---|
+  | `dropdown`, `multiple_unique`, `multiple`, `ranking` | all option texts in form order, e.g. `["Travel", "Food", "Lodging"]` |
+  | `grid` | `{ "rows": ["Monday", "Tuesday"], "columns": ["Lunch", "Dinner"] }` |
+  | `linearscale` | `{ "from": 1, "to": 5, "fromLabel": "Bad", "toLabel": "Great" }` (labels `null` if not set) |
+  | other types | no `options` |
+
+  A value of a `multiple` or `multiple_unique` question that is not in `options` is an "other" answer typed by the
+  respondent.
+- `submission.userId` is `null` on anonymous forms and `anon-user-…` for respondents who are not logged in.
+- `sentAt` is when Forms sent the request (Unix time). It is part of the signed body, so receivers can reject replays.
+- `language` is the language of the respondent, so the webhook can answer in it. Forms does not translate the returned
+  Markdown. When the background job sends a submission whose result was not fetched, it is the instance's default language.
+- Requests sent with the "Send test request" button contain dummy answers, `"submission": { "id": 0, … }` and `"test": true`.
+
+Expected response, `markdown` being optional in every case:
+
+| Webhook answers | The respondent sees |
+|---|---|
+| `2xx` with `{ "markdown": "…" }` | the Markdown |
+| `200`, `201`, `204`: empty body, `{}`, other fields or `"markdown": null` | "Your response was processed." |
+| `202 Accepted` without `markdown` (the flow goes on on its own) | "Your response is being processed." |
+| any other status, a body that is not a JSON object, a non-string `markdown`, a timeout | "Your response was saved, but its processing could not be confirmed." |
+
+At most 8192 bytes of Markdown and 64 KiB in total. Raw HTML in the Markdown is shown as text. Forms does not follow redirects and waits at most the timeout set by the
+administrator (default 5 s, at most 15 s). Failures are logged; the submission itself is stored in any case.
 
 #### Form state
 
