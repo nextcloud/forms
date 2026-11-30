@@ -79,6 +79,8 @@ export function useViewForm(options: UseViewFormOptions): UseViewFormResult {
 		self,
 	) {
 		tokens[idx].attrSet('target', '_blank')
+		// Linked pages must not get access to this window or learn the form's URL
+		tokens[idx].attrSet('rel', 'noopener noreferrer')
 		return defaultRender(tokens, idx, renderOptions, env, self)
 	}
 

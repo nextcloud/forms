@@ -84,9 +84,41 @@
 				<template #icon>
 					<NcIconSvgWrapper :svg="IconCheckSvg" :size="64" />
 				</template>
-				<template v-if="submissionMessageHTML" #description>
-					<!-- eslint-disable-next-line vue/no-v-html -->
-					<p class="submission-message" v-html="submissionMessageHTML" />
+				<template
+					v-if="submissionMessageHTML || resultState !== 'none'"
+					#description>
+					<!-- eslint-disable vue/no-v-html -->
+					<p
+						v-if="submissionMessageHTML"
+						class="submission-message"
+						v-html="submissionMessageHTML" />
+					<p
+						v-if="resultState === 'pending'"
+						class="result-message result-message--pending"
+						aria-busy="true">
+						<NcLoadingIcon :size="20" />
+						<!-- TRANSLATORS Shown after submitting while the form's result webhook computes a message for the respondent -->
+						{{ t('forms', 'Waiting for a response …') }}
+					</p>
+					<div
+						v-else-if="resultState === 'done'"
+						class="submission-message result-message"
+						dir="auto"
+						v-html="resultMessageHTML" />
+					<p
+						v-else-if="
+							resultState === 'processed' || resultState === 'started'
+						"
+						class="result-message result-message--confirmed">
+						<NcIconSvgWrapper :svg="IconCheckSvg" :size="20" />
+						{{ resultConfirmation }}
+					</p>
+					<NcNoteCard
+						v-else-if="resultState === 'failed'"
+						class="result-message"
+						type="warning"
+						:text="resultFailedMessage" />
+					<!-- eslint-enable vue/no-v-html -->
 				</template>
 			</NcEmptyContent>
 			<NcEmptyContent
@@ -317,11 +349,14 @@ import {
 	QUESTION_EXTRASETTINGS_OTHER_PREFIX,
 } from '../models/Constants.ts'
 import { PERMISSION_TYPES } from '../models/Permissions.ts'
+import htmlToText from '../utils/HtmlToText.ts'
 import logger from '../utils/Logger.ts'
 import OcsResponse2Data from '../utils/OcsResponse2Data.ts'
 import SetWindowTitle from '../utils/SetWindowTitle.ts'
 
 const formsAppName = 'forms'
+// Pauses between attempts to fetch the result of the result webhook
+const RESULT_RETRY_DELAYS = [1000, 2000, 3000, 5000]
 
 type AnswerValue = string[] | GridQuestionValues
 type AnswersMap = Record<number, AnswerValue>
@@ -443,6 +478,25 @@ export default defineComponent({
 		const answers = ref<AnswersMap>({})
 		const loading = ref(false)
 		const success = ref(false)
+		// Result of the form's result webhook for the last submission
+		// done: with a message from the webhook; processed/started: confirmed without a message
+		const resultState = ref<
+			'none' | 'pending' | 'done' | 'processed' | 'started' | 'failed'
+		>('none')
+		const resultMessage = ref<string | null>(null)
+		const resultFailedMessage = t(
+			'forms',
+			'Your response was saved, but its processing could not be confirmed.',
+		)
+		const resultConfirmation = computed<string>(() =>
+			resultState.value === 'started'
+				? // TRANSLATORS The form's result webhook accepted the response and goes on processing it
+					t('forms', 'Your response is being processed.')
+				: // TRANSLATORS The form's result webhook confirmed that it processed the response
+					t('forms', 'Your response was processed.'),
+		)
+		// Ignores results of requests started before the view was reset
+		let resultRequest = 0
 		const successAnnouncement = ref('')
 		const submitForm = ref(false)
 		const showConfirmEmptyModal = ref(false)
@@ -542,6 +596,16 @@ export default defineComponent({
 				&& (success.value || !props.form.canSubmit)
 			) {
 				return viewForm.markdownit.render(props.form.submissionMessage)
+			}
+			return ''
+		})
+
+		/**
+		 * Rendered HTML of the result webhook message. Raw HTML is escaped by markdown-it.
+		 */
+		const resultMessageHTML = computed<string>(() => {
+			if (resultState.value === 'done' && resultMessage.value) {
+				return viewForm.markdownit.render(resultMessage.value)
 			}
 			return ''
 		})
@@ -1243,7 +1307,7 @@ export default defineComponent({
 						},
 					)
 				} else {
-					await axios.post(
+					const response = await axios.post(
 						generateOcsUrl('apps/forms/api/v3/forms/{id}/submissions', {
 							id: props.form.id,
 						}),
@@ -1252,6 +1316,11 @@ export default defineComponent({
 							shareHash: props.shareHash,
 						},
 					)
+					const { submissionId: newSubmissionId, resultToken } =
+						response.data?.ocs?.data ?? {}
+					if (typeof resultToken === 'string' && resultToken !== '') {
+						void fetchResult(newSubmissionId, resultToken)
+					}
 				}
 				submitForm.value = true
 				success.value = true
@@ -1297,6 +1366,69 @@ export default defineComponent({
 		}
 
 		/**
+		 * Fetch the message of the form's result webhook for a new submission
+		 *
+		 * @param newSubmissionId The id of the new submission
+		 * @param resultToken The one-time token returned with the submission
+		 */
+		async function fetchResult(
+			newSubmissionId: number,
+			resultToken: string,
+		): Promise<void> {
+			const request = ++resultRequest
+			resultState.value = 'pending'
+			resultMessage.value = null
+			let result: { resultStatus?: unknown; resultMessage?: unknown } = {}
+			for (let attempt = 0; ; attempt++) {
+				let retry: boolean
+				try {
+					const response = await axios.post(
+						generateOcsUrl(
+							'apps/forms/api/v3/forms/{id}/submissions/{submissionId}/result',
+							{ id: props.form.id, submissionId: newSubmissionId },
+						),
+						{ resultToken },
+					)
+					// 202: an earlier attempt is still waiting for the webhook
+					retry = response.status === 202
+					result = response.data?.ocs?.data ?? {}
+				} catch (error) {
+					const status = (error as { response?: { status?: number } })
+						.response?.status
+					// The connection dropped or a proxy gave up: the server may still have the result
+					retry = status === undefined || status >= 500
+					logger.error(
+						'Error while loading the result of the submission',
+						{
+							error,
+						},
+					)
+				}
+				if (request !== resultRequest) {
+					return
+				}
+				if (!retry || attempt >= RESULT_RETRY_DELAYS.length) {
+					break
+				}
+				await new Promise((resolve) =>
+					setTimeout(resolve, RESULT_RETRY_DELAYS[attempt]),
+				)
+				if (request !== resultRequest) {
+					return
+				}
+			}
+			const { resultStatus, resultMessage: message } = result
+			if (resultStatus !== 'processed' && resultStatus !== 'started') {
+				resultState.value = 'failed'
+			} else if (typeof message === 'string' && message !== '') {
+				resultMessage.value = message
+				resultState.value = 'done'
+			} else {
+				resultState.value = resultStatus
+			}
+		}
+
+		/**
 		 *
 		 */
 		function onResetSubmission(): void {
@@ -1317,6 +1449,9 @@ export default defineComponent({
 			hasAnswersToDeletedQuestions.value = false
 			success.value = false
 			submitForm.value = false
+			resultRequest++
+			resultState.value = 'none'
+			resultMessage.value = null
 		}
 
 		watch(success, (newVal: boolean): void => {
@@ -1333,6 +1468,21 @@ export default defineComponent({
 			} else {
 				successAnnouncement.value = ''
 			}
+		})
+
+		watch(resultState, (state): void => {
+			if (state === 'none' || state === 'pending') {
+				return
+			}
+			// Same delay as above, so a fast result does not swallow the submission announcement
+			setTimeout(() => {
+				successAnnouncement.value =
+					state === 'done'
+						? htmlToText(resultMessageHTML.value)
+						: state === 'failed'
+							? resultFailedMessage
+							: resultConfirmation.value
+			}, 200)
 		})
 
 		watch(
@@ -1456,6 +1606,10 @@ export default defineComponent({
 			showConfirmLeaveDialog,
 			submissionId,
 			submissionMessageHTML,
+			resultMessageHTML,
+			resultState,
+			resultFailedMessage,
+			resultConfirmation,
 			success,
 			successAnnouncement,
 			updateQuestionValues,
@@ -1549,6 +1703,19 @@ export default defineComponent({
 		@include markdown-output;
 		& {
 			text-align: center;
+		}
+	}
+
+	.result-message {
+		margin-top: calc(var(--default-grid-baseline) * 4);
+
+		&--pending,
+		&--confirmed {
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			gap: calc(var(--default-grid-baseline) * 2);
+			color: var(--color-text-maxcontrast);
 		}
 	}
 
