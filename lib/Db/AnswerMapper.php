@@ -65,6 +65,20 @@ class AnswerMapper extends QBMapper {
 	}
 
 	/**
+	 * Group answers by their question, keeping the order of the given answers
+	 *
+	 * @param Answer[] $answers
+	 * @return array<int, list<Answer>> questionId => answers
+	 */
+	public static function groupByQuestion(array $answers): array {
+		$grouped = [];
+		foreach ($answers as $answer) {
+			$grouped[$answer->getQuestionId()][] = $answer;
+		}
+		return $grouped;
+	}
+
+	/**
 	 * @param int $submissionId
 	 */
 	public function deleteBySubmission(int $submissionId): void {

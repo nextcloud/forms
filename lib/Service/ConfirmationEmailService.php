@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OCA\Forms\Service;
 
 use OCA\Forms\BackgroundJob\SendConfirmationMailJob;
+use OCA\Forms\Db\Answer;
 use OCA\Forms\Db\AnswerMapper;
 use OCA\Forms\Db\Form;
 use OCA\Forms\Db\Question;
@@ -144,11 +145,10 @@ class ConfirmationEmailService {
 	 * @return array<int, string[]>
 	 */
 	private function buildAnswerMap(Submission $submission): array {
-		$map = [];
-		foreach ($this->answerMapper->findBySubmission($submission->getId()) as $answer) {
-			$map[$answer->getQuestionId()][] = $answer->getText();
-		}
-		return $map;
+		return array_map(
+			static fn (array $answers): array => array_map(static fn (Answer $answer): string => $answer->getText(), $answers),
+			AnswerMapper::groupByQuestion($this->answerMapper->findBySubmission($submission->getId())),
+		);
 	}
 
 	/**
