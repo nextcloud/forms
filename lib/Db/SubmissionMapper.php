@@ -128,6 +128,22 @@ class SubmissionMapper extends QBMapper {
 	}
 
 	/**
+	 * Clear the result token of a submission if it matches. Atomic, so a token can only be used once.
+	 *
+	 * @param string $tokenHash SHA-256 hex of the token
+	 * @return bool whether the token matched and was cleared
+	 */
+	public function consumeResultToken(int $submissionId, string $tokenHash): bool {
+		$qb = $this->db->getQueryBuilder();
+		$qb->update($this->getTableName())
+			->set('result_token', $qb->createNamedParameter(null, IQueryBuilder::PARAM_NULL))
+			->where($qb->expr()->eq('id', $qb->createNamedParameter($submissionId, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->eq('result_token', $qb->createNamedParameter($tokenHash)));
+
+		return $qb->executeStatement() === 1;
+	}
+
+	/**
 	 * Сhecks if there are multiple form submissions by user
 	 * @param Form $form of the form to count submissions
 	 * @param string $userId ID of the user to count submissions

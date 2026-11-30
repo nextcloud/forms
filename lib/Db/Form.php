@@ -65,6 +65,10 @@ use OCP\AppFramework\Db\Entity;
  * @method void setConfirmationEmailQuestionId(int|null $value)
  * @method bool getAllowComments()
  * @method void setAllowComments(bool $value)
+ * @method string|null getResultWebhookUrl()
+ * @method void setResultWebhookUrl(string|null $value)
+ * @method string|null getResultWebhookSecret()
+ * @method void setResultWebhookSecret(string|null $value)
  */
 class Form extends Entity {
 	protected $hash;
@@ -92,6 +96,9 @@ class Form extends Entity {
 	protected $confirmationEmailBody;
 	protected $confirmationEmailQuestionId;
 	protected $allowComments;
+	protected $resultWebhookUrl;
+	/** Encrypted with ICrypto, never returned by the API */
+	protected $resultWebhookSecret;
 
 	/**
 	 * Form constructor.
@@ -192,6 +199,8 @@ class Form extends Entity {
 	 *   confirmationEmailBody: ?string,
 	 *   confirmationEmailQuestionId: ?int,
 	 *   allowComments: bool,
+	 *   resultWebhookUrl: ?string,
+	 *   resultWebhookSecretSet: bool,
 	 *  }
 	 */
 	public function read() {
@@ -222,6 +231,20 @@ class Form extends Entity {
 			'confirmationEmailBody' => $this->getConfirmationEmailBody(),
 			'confirmationEmailQuestionId' => $this->getConfirmationEmailQuestionId(),
 			'allowComments' => (bool)$this->getAllowComments(),
+			'resultWebhookUrl' => $this->getResultWebhookUrl(),
+			'resultWebhookSecretSet' => $this->getResultWebhookSecret() !== null && $this->getResultWebhookSecret() !== '',
 		];
+	}
+
+	/**
+	 * Form data for consumers outside Forms (event webhooks, exports), without the result
+	 * webhook: its URL can contain tokens
+	 *
+	 * @return array<string, mixed>
+	 */
+	public function readWithoutResultWebhook(): array {
+		$data = $this->read();
+		unset($data['resultWebhookUrl'], $data['resultWebhookSecretSet']);
+		return $data;
 	}
 }

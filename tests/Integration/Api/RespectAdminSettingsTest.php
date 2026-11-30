@@ -154,6 +154,8 @@ class RespectAdminSettingsTest extends IntegrationBase {
 				'confirmationEmailBody' => null,
 				'confirmationEmailQuestionId' => null,
 				'allowComments' => false,
+				'resultWebhookUrl' => null,
+				'resultWebhookSecretSet' => false,
 			],
 		];
 	}

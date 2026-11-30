@@ -46,9 +46,12 @@ use OCA\Forms\Db\SubmissionMapper;
 use OCA\Forms\Db\UploadedFile;
 use OCA\Forms\Db\UploadedFileMapper;
 use OCA\Forms\Exception\NoSuchFormException;
+use OCA\Forms\Exception\ResultPendingException;
+use OCA\Forms\Exception\ResultWebhookException;
 use OCA\Forms\Service\ConfigService;
 use OCA\Forms\Service\ConfirmationEmailService;
 use OCA\Forms\Service\FormsService;
+use OCA\Forms\Service\ResultWebhookService;
 use OCA\Forms\Service\SubmissionService;
 use OCA\Forms\Tests\Unit\AuditLog\AuditEvents;
 use OCA\Forms\Tests\Unit\UserFolderMockTrait;
@@ -100,6 +103,7 @@ class ApiControllerTest extends TestCase {
 	private IJobList|MockObject $jobList;
 	private ISecureRandom|MockObject $secureRandom;
 	private IEventDispatcher|MockObject $eventDispatcher;
+	private ResultWebhookService|MockObject $resultWebhookService;
 	/** @var list<object> */
 	private array $dispatchedEvents = [];
 
@@ -126,6 +130,7 @@ class ApiControllerTest extends TestCase {
 		$this->jobList = $this->createMock(IJobList::class);
 		$this->secureRandom = $this->createMock(ISecureRandom::class);
 		$this->secureRandom->method('generate')->willReturn('abcdefghijklmnopqrstuvwxyz012345');
+		$this->resultWebhookService = $this->createMock(ResultWebhookService::class);
 		$this->dispatchedEvents = [];
 		$this->eventDispatcher = $this->createMock(IEventDispatcher::class);
 		$this->eventDispatcher->method('dispatchTyped')
@@ -155,6 +160,7 @@ class ApiControllerTest extends TestCase {
 			$this->jobList,
 			$this->secureRandom,
 			new AuditLogger($this->eventDispatcher),
+			$this->resultWebhookService,
 		);
 	}
 
@@ -602,6 +608,8 @@ class ApiControllerTest extends TestCase {
 				'confirmationEmailBody' => null,
 				'confirmationEmailQuestionId' => null,
 				'allowComments' => false,
+				'resultWebhookUrl' => null,
+				'resultWebhookSecretSet' => false,
 			]]
 		];
 	}
@@ -688,7 +696,9 @@ class ApiControllerTest extends TestCase {
 					'opens' => 1700000000,
 					'isAnonymous' => false,
 					'submitMultiple' => false,
-					'showExpiration' => false
+					'showExpiration' => false,
+					'resultWebhookUrl' => 'https://hooks.example.com/x',
+					'resultWebhookSecret' => 'encrypted',
 				],
 				'new' => [
 					'id' => 14,
@@ -737,6 +747,8 @@ class ApiControllerTest extends TestCase {
 				self::assertNull($form->getId());
 				self::assertEquals($form->getHash(), 'new hash');
 				self::assertSame(0, $form->getOpens());
+				self::assertNull($form->getResultWebhookUrl());
+				self::assertNull($form->getResultWebhookSecret());
 				$form->setId(14);
 				return true;
 			}));
@@ -1006,6 +1018,213 @@ class ApiControllerTest extends TestCase {
 			->willReturn($userFolder);
 
 		$this->apiController->newSubmission(1, $answers, '');
+	}
+
+	private function prepareSimpleSubmission(): Form {
+		$form = new Form();
+		$form->setId(1);
+		$form->setHash('hash');
+		$form->setOwnerId('admin');
+		$questions = [['id' => 3, 'type' => Constants::ANSWER_TYPE_SHORT]];
+
+		$this->formsService->method('loadFormForSubmission')->with(1)->willReturn($form);
+		$this->formsService->method('getQuestions')->with(1)->willReturn($questions);
+		$this->formAccess();
+		$this->submissionMapper->expects($this->once())
+			->method('insert')
+			->with($this->callback(function (Submission $submission): bool {
+				$submission->setId(12);
+				return true;
+			}));
+		$this->answerMapper->expects($this->once())->method('insert');
+		return $form;
+	}
+
+	public function testNewSubmission_returnsResultToken(): void {
+		$form = $this->prepareSimpleSubmission();
+		$this->resultWebhookService->expects($this->once())
+			->method('issueResultToken')
+			->with($form, $this->callback(fn (Submission $submission): bool => $submission->getId() === 12))
+			->willReturn('token');
+		$this->resultWebhookService->expects($this->never())->method('getResult');
+
+		$this->assertEquals(
+			new DataResponse(['submissionId' => 12, 'resultToken' => 'token'], Http::STATUS_CREATED),
+			$this->apiController->newSubmission(1, [3 => ['120.50']], ''),
+		);
+	}
+
+	public function testNewSubmission_succeedsWhenResultWebhookThrows(): void {
+		$this->prepareSimpleSubmission();
+		$this->resultWebhookService->expects($this->once())
+			->method('issueResultToken')
+			->willThrowException(new \RuntimeException('database exploded'));
+		$this->logger->expects($this->once())
+			->method('warning')
+			->with($this->anything(), $this->callback(fn (array $context): bool => $context['formId'] === 1 && !str_contains(json_encode($context), '120.50')));
+
+		$this->assertEquals(
+			new DataResponse(['submissionId' => 12, 'resultToken' => null], Http::STATUS_CREATED),
+			$this->apiController->newSubmission(1, [3 => ['120.50']], ''),
+		);
+	}
+
+	private function mockFormAndSubmission(): array {
+		$form = new Form();
+		$form->setId(1);
+		$submission = new Submission();
+		$submission->setId(12);
+		$submission->setFormId(1);
+		$this->formMapper->method('findById')->with(1)->willReturn($form);
+		$this->submissionMapper->method('findById')->with(12)->willReturn($submission);
+		$this->formsService->method('getQuestions')->with(1)->willReturn([]);
+		return [$form, $submission];
+	}
+
+	public function testGetSubmissionResult(): void {
+		[$form, $submission] = $this->mockFormAndSubmission();
+		$this->resultWebhookService->expects($this->once())
+			->method('redeemResultToken')
+			->with($form, $submission, 'token', [])
+			->willReturn(['resultStatus' => 'processed', 'resultMessage' => 'Saved.']);
+
+		$this->assertEquals(new DataResponse(['resultStatus' => 'processed', 'resultMessage' => 'Saved.']), $this->apiController->getSubmissionResult(1, 12, 'token'));
+	}
+
+	public function testGetSubmissionResultWebhookFailed(): void {
+		$this->mockFormAndSubmission();
+		$this->resultWebhookService->method('redeemResultToken')->willReturn(['resultStatus' => 'failed', 'resultMessage' => null]);
+
+		$this->assertEquals(new DataResponse(['resultStatus' => 'failed', 'resultMessage' => null]), $this->apiController->getSubmissionResult(1, 12, 'token'));
+	}
+
+	public function testGetSubmissionResultStillPending(): void {
+		$this->mockFormAndSubmission();
+		$this->resultWebhookService->method('redeemResultToken')
+			->willThrowException(new ResultPendingException());
+
+		$response = $this->apiController->getSubmissionResult(1, 12, 'token');
+		$this->assertEquals(new DataResponse(['resultStatus' => 'pending', 'resultMessage' => null], Http::STATUS_ACCEPTED), $response);
+		$this->assertFalse($response->isThrottled());
+	}
+
+	public function testGetSubmissionResultInvalidTokenIsThrottled(): void {
+		$this->mockFormAndSubmission();
+		$this->resultWebhookService->method('redeemResultToken')
+			->willThrowException(new \InvalidArgumentException('Invalid result token'));
+
+		$response = $this->apiController->getSubmissionResult(1, 12, 'wrong');
+		$this->assertSame(Http::STATUS_FORBIDDEN, $response->getStatus());
+		$this->assertTrue($response->isThrottled());
+	}
+
+	public function testGetSubmissionResultUnknownIdsLookLikeWrongToken(): void {
+		$this->formMapper->method('findById')->willThrowException(new DoesNotExistException('nope'));
+		$this->resultWebhookService->expects($this->never())->method('redeemResultToken');
+
+		$response = $this->apiController->getSubmissionResult(1, 12, 'token');
+		$this->assertSame(Http::STATUS_FORBIDDEN, $response->getStatus());
+		$this->assertSame(['message' => 'Invalid result token'], $response->getData());
+		$this->assertTrue($response->isThrottled());
+	}
+
+	private function mockEditableForm(): Form {
+		$form = new Form();
+		$form->setId(1);
+		$form->setOwnerId('currentUser');
+		$form->setHash('hash');
+		$this->formsService
+			->method('getFormIfAllowed')
+			->with(1, Constants::PERMISSION_EDIT)
+			->willReturn($form);
+		return $form;
+	}
+
+	public function testUpdateFormSetsResultWebhook(): void {
+		$form = $this->mockEditableForm();
+		$this->configService->method('canConfigureResultWebhook')->willReturn(true);
+		$this->resultWebhookService->expects($this->once())
+			->method('prepareFormUpdate')
+			->with($form, ['resultWebhookUrl' => 'http://n8n:5678/webhook/forms-result', 'resultWebhookSecret' => 'plain'])
+			->willReturn(['resultWebhookUrl' => 'http://n8n:5678/webhook/forms-result', 'resultWebhookSecret' => 'encrypted']);
+		$this->logger->expects($this->atLeastOnce())
+			->method('debug')
+			->with($this->anything(), $this->callback(fn (array $context): bool => !str_contains(json_encode($context), 'plain') && !str_contains(json_encode($context), 'forms-result')));
+		$this->formMapper->expects($this->once())->method('update')->with($form);
+
+		$this->assertEquals(new DataResponse(1), $this->apiController->updateForm(1, [
+			'resultWebhookUrl' => 'http://n8n:5678/webhook/forms-result',
+			'resultWebhookSecret' => 'plain',
+		]));
+		$this->assertSame('http://n8n:5678/webhook/forms-result', $form->getResultWebhookUrl());
+		$this->assertSame('encrypted', $form->getResultWebhookSecret());
+		$this->assertAuditLogged([
+			[Operation::ResultWebhookUpdated, 'Result webhook of form %s was changed to host %s', ['formId' => 1, 'host' => 'n8n', 'secretSet' => true]],
+		]);
+	}
+
+	public static function dataResultWebhookKeys(): array {
+		return [
+			'url' => [['resultWebhookUrl' => 'https://hooks.example.com']],
+			'secret' => [['resultWebhookSecret' => 'plain']],
+		];
+	}
+
+	/**
+	 * @dataProvider dataResultWebhookKeys
+	 */
+	public function testUpdateFormRejectsResultWebhookWhenNotAllowed(array $keyValuePairs): void {
+		$this->mockEditableForm();
+		$this->configService->method('canConfigureResultWebhook')->willReturn(false);
+		$this->resultWebhookService->expects($this->never())->method('prepareFormUpdate');
+		$this->formMapper->expects($this->never())->method('update');
+
+		$this->expectException(OCSForbiddenException::class);
+		$this->apiController->updateForm(1, $keyValuePairs);
+	}
+
+	public function testUpdateFormRejectsInvalidResultWebhook(): void {
+		$this->mockEditableForm();
+		$this->configService->method('canConfigureResultWebhook')->willReturn(true);
+		$this->resultWebhookService->method('prepareFormUpdate')
+			->willThrowException(new \InvalidArgumentException('The administrator does not allow webhooks to this host.'));
+		$this->formMapper->expects($this->never())->method('update');
+
+		$this->expectException(OCSBadRequestException::class);
+		$this->expectExceptionMessage('does not allow webhooks to this host');
+		$this->apiController->updateForm(1, ['resultWebhookUrl' => 'https://evil.example.com']);
+	}
+
+	public function testTestResultWebhook(): void {
+		$form = $this->mockEditableForm();
+		$this->configService->method('canConfigureResultWebhook')->willReturn(true);
+		$this->formsService->method('getQuestions')->with(1)->willReturn([]);
+		$this->resultWebhookService->expects($this->once())
+			->method('sendTestRequest')
+			->with($form, [], 'currentUser')
+			->willReturn(['resultStatus' => 'started', 'resultMessage' => '**ok**']);
+
+		$this->assertEquals(new DataResponse(['resultStatus' => 'started', 'resultMessage' => '**ok**']), $this->apiController->testResultWebhook(1));
+	}
+
+	public function testTestResultWebhookReportsError(): void {
+		$this->mockEditableForm();
+		$this->configService->method('canConfigureResultWebhook')->willReturn(true);
+		$this->resultWebhookService->method('sendTestRequest')
+			->willThrowException(new ResultWebhookException('The webhook answered with HTTP status 500.'));
+
+		$this->expectException(OCSBadRequestException::class);
+		$this->expectExceptionMessage('HTTP status 500');
+		$this->apiController->testResultWebhook(1);
+	}
+
+	public function testTestResultWebhookNotAllowed(): void {
+		$this->mockEditableForm();
+		$this->configService->method('canConfigureResultWebhook')->willReturn(false);
+		$this->resultWebhookService->expects($this->never())->method('sendTestRequest');
+
+		$this->expectException(OCSForbiddenException::class);
+		$this->apiController->testResultWebhook(1);
 	}
 
 	public function testNewSubmission_formNotFound() {
@@ -1355,6 +1574,7 @@ class ApiControllerTest extends TestCase {
 			'lockedBy' => [['lockedBy' => 'anotherUser']],
 			'lockedUntil' => [['lockedUntil' => 123456]],
 			'accessEnum' => [['accessEnum' => 2]],
+			'resultWebhookSecretSet' => [['resultWebhookSecretSet' => true]],
 		];
 	}
 

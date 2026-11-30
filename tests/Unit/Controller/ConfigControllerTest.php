@@ -16,6 +16,7 @@ use OCA\Forms\Tests\Unit\AuditLog\AuditEvents;
 use OCP\AppFramework\Http\DataResponse;
 use OCP\AppFramework\Services\IAppConfig;
 use OCP\EventDispatcher\IEventDispatcher;
+use OCP\IL10N;
 use OCP\IRequest;
 use OCP\Log\Audit\CriticalActionPerformedEvent;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -40,6 +41,9 @@ class ConfigControllerTest extends TestCase {
 		$this->request = $this->createMock(IRequest::class);
 		$this->eventDispatcher = $this->createMock(IEventDispatcher::class);
 
+		$l10n = $this->createMock(IL10N::class);
+		$l10n->method('t')->willReturnCallback(fn (string $text, array $params = []): string => vsprintf($text, $params));
+
 		$this->configController = new ConfigController(
 			'forms',
 			$this->configService,
@@ -47,6 +51,7 @@ class ConfigControllerTest extends TestCase {
 			$this->logger,
 			$this->request,
 			new AuditLogger($this->eventDispatcher),
+			$l10n,
 		);
 	}
 
@@ -161,5 +166,54 @@ class ConfigControllerTest extends TestCase {
 			new DataResponse('Mail server is not configured', 400),
 			$this->configController->updateAppConfig('allowConfirmationEmail', true)
 		);
+	}
+
+	public function testUpdateAppConfigNormalizesResultWebhookAllowedHosts(): void {
+		$this->config->expects($this->once())
+			->method('setAppValueArray')
+			->with('resultWebhookAllowedHosts', ['http://n8n', 'hooks.example.com', '10.0.0.1', '[2001:db8::1]']);
+
+		$this->assertEquals(
+			new DataResponse(),
+			$this->configController->updateAppConfig('resultWebhookAllowedHosts', [' N8N ', 'hooks.example.com', '', 'n8n', 'https://hooks.example.com/', 'HTTP://n8n', '10.0.0.1', '[2001:db8::1]'])
+		);
+	}
+
+	public static function dataUpdateAppConfigRejectsInvalidResultWebhookSettings(): array {
+		return [
+			'otherScheme' => ['resultWebhookAllowedHosts', ['ftp://n8n']],
+			'hostWithPath' => ['resultWebhookAllowedHosts', ['n8n/webhook']],
+			'httpHostWithPath' => ['resultWebhookAllowedHosts', ['http://n8n/webhook']],
+			'hostWithPort' => ['resultWebhookAllowedHosts', ['n8n:5678']],
+			'hostsNotList' => ['resultWebhookAllowedHosts', 'n8n'],
+			'timeoutZero' => ['resultWebhookTimeout', 0],
+			'timeoutAboveCap' => ['resultWebhookTimeout', 16],
+			'timeoutNotInt' => ['resultWebhookTimeout', '5'],
+		];
+	}
+
+	/**
+	 * @dataProvider dataUpdateAppConfigRejectsInvalidResultWebhookSettings
+	 */
+	public function testUpdateAppConfigRejectsInvalidResultWebhookSettings(string $configKey, mixed $configValue): void {
+		$this->config->expects($this->never())->method('setAppValueArray');
+		$this->config->expects($this->never())->method('setAppValueInt');
+		$this->eventDispatcher->expects($this->never())->method('dispatchTyped');
+
+		$this->assertSame(400, $this->configController->updateAppConfig($configKey, $configValue)->getStatus());
+	}
+
+	public function testUpdateAppConfigAcceptsResultWebhookTimeout(): void {
+		$this->config->expects($this->once())
+			->method('setAppValueInt')
+			->with('resultWebhookTimeout', 15);
+
+		$this->assertEquals(new DataResponse(), $this->configController->updateAppConfig('resultWebhookTimeout', 15));
+	}
+
+	public function testUpdateAppConfigExplainsInvalidHost(): void {
+		$response = $this->configController->updateAppConfig('resultWebhookAllowedHosts', ['https://n8n/x']);
+		$this->assertSame(400, $response->getStatus());
+		$this->assertSame('"https://n8n/x" is not a valid host name. Enter only the host, e.g. n8n.example.com, or http://host to also allow unencrypted http.', $response->getData());
 	}
 }

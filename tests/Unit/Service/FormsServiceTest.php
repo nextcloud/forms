@@ -273,6 +273,8 @@ class FormsServiceTest extends TestCase {
 				'confirmationEmailBody' => null,
 				'confirmationEmailQuestionId' => null,
 				'allowComments' => false,
+				'resultWebhookUrl' => null,
+				'resultWebhookSecretSet' => false,
 			]]
 		];
 	}
@@ -2161,4 +2163,64 @@ class FormsServiceTest extends TestCase {
 		return $questionEntity;
 	}
 
+	public static function dataGetFormResultWebhookVisibility(): array {
+		return [
+			'editor' => [[Constants::PERMISSION_EDIT, Constants::PERMISSION_SUBMIT], true],
+			'respondent' => [[Constants::PERMISSION_SUBMIT], false],
+		];
+	}
+
+	/**
+	 * @dataProvider dataGetFormResultWebhookVisibility
+	 */
+	public function testGetFormShowsResultWebhookOnlyToEditors(array $permissions, bool $visible): void {
+		$formsService = $this->getMockBuilder(FormsService::class)
+			->onlyMethods(['getShares', 'getQuestions', 'getPermissions', 'canSubmit', 'canSeeQuestions'])
+			->setConstructorArgs([
+				$this->createMock(IUserSession::class),
+				$this->activityManager,
+				$this->formMapper,
+				$this->optionMapper,
+				$this->questionMapper,
+				$this->shareMapper,
+				$this->submissionMapper,
+				$this->configService,
+				$this->groupManager,
+				$this->userManager,
+				$this->secureRandom,
+				$this->circlesService,
+				$this->filePathHelper,
+				$this->rootFolder,
+				$this->l10n,
+				$this->logger,
+				$this->createMock(IEventDispatcher::class),
+				$this->confirmationEmailService,
+			])
+			->getMock();
+		$formsService->method('getShares')->willReturn([]);
+		$formsService->method('getQuestions')->willReturn([]);
+		$formsService->method('getPermissions')->willReturn($permissions);
+
+		$form = new Form();
+		$form->setId(42);
+		$form->setHash('abcdefg');
+		$form->setState(0);
+		$form->setAccess(['permitAllUsers' => false, 'showToAllUsers' => false]);
+		$form->setResultWebhookUrl('https://hooks.example.com/?token=abc');
+		$form->setResultWebhookSecret('encrypted');
+
+		$result = $formsService->getForm($form);
+		$this->assertArrayNotHasKey('resultWebhookSecret', $result);
+		if ($visible) {
+			$this->assertSame('https://hooks.example.com/?token=abc', $result['resultWebhookUrl']);
+			$this->assertTrue($result['resultWebhookSecretSet']);
+		} else {
+			$this->assertArrayNotHasKey('resultWebhookUrl', $result);
+			$this->assertArrayNotHasKey('resultWebhookSecretSet', $result);
+		}
+
+		$public = $formsService->getPublicForm($form);
+		$this->assertArrayNotHasKey('resultWebhookUrl', $public);
+		$this->assertArrayNotHasKey('resultWebhookSecretSet', $public);
+	}
 }

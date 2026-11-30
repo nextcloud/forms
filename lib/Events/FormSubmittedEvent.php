@@ -20,7 +20,7 @@ class FormSubmittedEvent extends AbstractFormEvent {
 
 	public function getWebhookSerializable(): array {
 		return [
-			'form' => $this->form->read(),
+			'form' => $this->form->readWithoutResultWebhook(),
 			'submission' => $this->submission->read(),
 		];
 	}

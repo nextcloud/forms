@@ -217,6 +217,10 @@ class FormsService {
 
 		// Append permissions for current user.
 		$result['permissions'] = $this->getPermissions($form);
+		// The webhook URL can contain tokens, only editors need it
+		if (!in_array(Constants::PERMISSION_EDIT, $result['permissions'])) {
+			unset($result['resultWebhookUrl'], $result['resultWebhookSecretSet']);
+		}
 		// Append canSubmit, to be able to show proper EmptyContent on internal view.
 		$result['canSubmit'] = $this->canSubmit($form);
 		// Append isMaxSubmissionsReached to show proper message on submit view.
@@ -320,6 +324,8 @@ class FormsService {
 		unset($formData['fileId']);
 		unset($formData['filePath']);
 		unset($formData['fileFormat']);
+		unset($formData['resultWebhookUrl']);
+		unset($formData['resultWebhookSecretSet']);
 
 		return $formData;
 	}

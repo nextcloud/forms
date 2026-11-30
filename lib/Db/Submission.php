@@ -18,11 +18,15 @@ use OCP\AppFramework\Db\Entity;
  * @method void setUserId(string $value)
  * @method int getTimestamp()
  * @method void setTimestamp(integer $value)
+ * @method string|null getResultToken()
+ * @method void setResultToken(string|null $value)
  */
 class Submission extends Entity {
 	protected $formId;
 	protected $userId;
 	protected $timestamp;
+	/** SHA-256 of the one-time result webhook token, never returned by the API */
+	protected $resultToken;
 
 	/**
 	 * Submission constructor.

@@ -64,6 +64,8 @@ class ConfigServiceTest extends TestCase {
 					'allowConfirmationEmail' => 'false',
 					'confirmationEmailRateLimit' => '5',
 					'allowComments' => 'false',
+					'allowResultWebhook' => 'true',
+					'resultWebhookAllowedHosts' => '["Hooks.Example.com", " n8n ", "", "n8n"]',
 				],
 				'groupDisplayNames' => [
 					'group1' => 'Group No. 1',
@@ -90,6 +92,11 @@ class ConfigServiceTest extends TestCase {
 					'isMailConfigured' => true,
 					'canCreateForms' => false,
 					'allowComments' => false,
+					'allowResultWebhook' => true,
+					'resultWebhookAllowedHosts' => ['hooks.example.com', 'n8n'],
+					'resultWebhookAllowedGroups' => [],
+					'resultWebhookTimeout' => 5,
+					'canConfigureResultWebhook' => true,
 				]
 			]
 		];
@@ -151,7 +158,7 @@ class ConfigServiceTest extends TestCase {
 			->willReturn($expected['allowConfirmationEmail']);
 		$this->appConfig->expects($this->any())
 			->method('getAppValueInt')
-			->willReturn($expected['confirmationEmailRateLimit']);
+			->willReturnCallback(fn (string $configKey, int $defaultVal) => $configKey === 'confirmationEmailRateLimit' ? $expected['confirmationEmailRateLimit'] : $defaultVal);
 
 		$this->assertEquals($expected, $this->configService->getAppConfig());
 	}
@@ -171,6 +178,11 @@ class ConfigServiceTest extends TestCase {
 					'isMailConfigured' => false,
 					'canCreateForms' => true,
 					'allowComments' => false,
+					'allowResultWebhook' => false,
+					'resultWebhookAllowedHosts' => [],
+					'resultWebhookAllowedGroups' => [],
+					'resultWebhookTimeout' => 5,
+					'canConfigureResultWebhook' => false,
 				]
 			]
 		];
@@ -200,7 +212,7 @@ class ConfigServiceTest extends TestCase {
 			->willReturn($expected['allowConfirmationEmail']);
 		$this->appConfig->expects($this->any())
 			->method('getAppValueInt')
-			->willReturn($expected['confirmationEmailRateLimit']);
+			->willReturnCallback(fn (string $configKey, int $defaultVal) => $configKey === 'confirmationEmailRateLimit' ? $expected['confirmationEmailRateLimit'] : $defaultVal);
 
 		$this->assertEquals($expected, $this->configService->getAppConfig());
 	}
@@ -251,5 +263,52 @@ class ConfigServiceTest extends TestCase {
 			->willReturn(['usersGroup']);
 
 		$this->assertEquals($expected, $this->configService->canCreateForms());
+	}
+
+	public static function dataCanConfigureResultWebhook(): array {
+		return [
+			'disabled' => [['allowResultWebhook' => false], true, false],
+			'enabledWithoutGroups' => [['allowResultWebhook' => true], true, true],
+			'enabledInGroup' => [['allowResultWebhook' => true, 'resultWebhookAllowedGroups' => '["usersGroup"]'], true, true],
+			'enabledNotInGroup' => [['allowResultWebhook' => true, 'resultWebhookAllowedGroups' => '["notUsersGroup"]'], true, false],
+			'loggedOut' => [['allowResultWebhook' => true], false, false],
+		];
+	}
+
+	/**
+	 * @dataProvider dataCanConfigureResultWebhook
+	 */
+	public function testCanConfigureResultWebhook(array $config, bool $loggedIn, bool $expected): void {
+		$this->appConfig->method('getAppValueBool')
+			->willReturnCallback(fn ($configKey, $defaultVal) => $config[$configKey] ?? $defaultVal);
+		$this->appConfig->method('getAppValueArray')
+			->willReturnCallback(fn ($configKey, $defaultVal) => isset($config[$configKey]) ? json_decode($config[$configKey], true) : $defaultVal);
+		$this->groupManager->method('getUserGroupIds')->willReturn(['usersGroup']);
+
+		$userSession = $this->createMock(IUserSession::class);
+		$userSession->method('getUser')->willReturn($loggedIn ? $this->currentUser : null);
+		$configService = new ConfigService('forms', $this->config, $this->appConfig, $this->groupManager, $userSession);
+
+		$this->assertSame($expected, $configService->canConfigureResultWebhook());
+	}
+
+	public static function dataGetResultWebhookTimeout(): array {
+		return [
+			'default' => [null, 5],
+			'custom' => [10, 10],
+			'tooLow' => [0, 1],
+			'tooHigh' => [60, 15],
+		];
+	}
+
+	/**
+	 * @dataProvider dataGetResultWebhookTimeout
+	 */
+	public function testGetResultWebhookTimeout(?int $stored, int $expected): void {
+		$this->appConfig->method('getAppValueInt')
+			->with('resultWebhookTimeout', 5)
+			->willReturnCallback(fn ($configKey, $defaultVal) => $stored ?? $defaultVal);
+
+		$this->assertSame($expected, $this->configService->getResultWebhookTimeout());
 	}
 }

@@ -31,6 +31,7 @@ enum Operation: string {
 	case SubmissionDeleted = 'forms.submission.deleted';
 	case SubmissionsDeletedAll = 'forms.submissions.deleted_all';
 	case ConfigUpdated = 'forms.config.updated';
+	case ResultWebhookUpdated = 'forms.result_webhook.updated';
 
 	/**
 	 * Short description of when the operation is logged, used for the documentation
@@ -52,7 +53,8 @@ enum Operation: string {
 			self::SubmissionUpdated => 'The answers of a submission were replaced',
 			self::SubmissionDeleted => 'A submission was deleted',
 			self::SubmissionsDeletedAll => 'All submissions of a form were deleted',
-			self::ConfigUpdated => 'An admin setting of Forms (sharing, form creation, confirmation emails, comments) was changed',
+			self::ConfigUpdated => 'An admin setting of Forms (sharing, form creation, confirmation emails, comments, result webhooks) was changed',
+			self::ResultWebhookUpdated => 'The result webhook of a form, which receives the answers of each new submission, was set, changed or removed, with its host and whether a secret is set',
 		};
 	}
 }

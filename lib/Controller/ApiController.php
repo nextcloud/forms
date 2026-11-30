@@ -25,10 +25,13 @@ use OCA\Forms\Db\SubmissionMapper;
 use OCA\Forms\Db\UploadedFile;
 use OCA\Forms\Db\UploadedFileMapper;
 use OCA\Forms\Exception\NoSuchFormException;
+use OCA\Forms\Exception\ResultPendingException;
+use OCA\Forms\Exception\ResultWebhookException;
 use OCA\Forms\ResponseDefinitions;
 use OCA\Forms\Service\ConfigService;
 use OCA\Forms\Service\ConfirmationEmailService;
 use OCA\Forms\Service\FormsService;
+use OCA\Forms\Service\ResultWebhookService;
 use OCA\Forms\Service\SubmissionService;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\IMapperException;
@@ -68,6 +71,8 @@ use Psr\Log\LoggerInterface;
  * @psalm-import-type FormsQuestion from ResponseDefinitions
  * @psalm-import-type FormsQuestionType from ResponseDefinitions
  * @psalm-import-type FormsQuestionSubtype from ResponseDefinitions
+ * @psalm-import-type FormsNewSubmission from ResponseDefinitions
+ * @psalm-import-type FormsSubmissionResult from ResponseDefinitions
  * @psalm-import-type FormsSubmission from ResponseDefinitions
  * @psalm-import-type FormsSubmissions from ResponseDefinitions
  * @psalm-import-type FormsUploadedFile from ResponseDefinitions
@@ -97,6 +102,7 @@ class ApiController extends OCSController {
 		private readonly IJobList $jobList,
 		private readonly ISecureRandom $secureRandom,
 		private readonly AuditLogger $auditLogger,
+		private readonly ResultWebhookService $resultWebhookService,
 	) {
 		parent::__construct($appName, $request);
 		$this->currentUser = $userSession->getUser();
@@ -203,6 +209,9 @@ class ApiController extends OCSController {
 			unset($formData['lockedBy']);
 			unset($formData['lockedUntil']);
 			unset($formData['confirmationEmailQuestionId']);
+			// Not copied: the copy's owner may not be allowed to configure webhooks, and the secret is not readable
+			unset($formData['resultWebhookUrl']);
+			unset($formData['resultWebhookSecretSet']);
 			$formData['ownerId'] = $this->currentUser->getUID();
 			$formData['hash'] = $this->formsService->generateFormHash();
 			// TRANSLATORS Appendix to the form Title of a duplicated/copied form.
@@ -289,8 +298,10 @@ class ApiController extends OCSController {
 	 * @throws OCSBadRequestException Invalid opening or expiration date, or opening date not before expiration date
 	 * @throws OCSBadRequestException Could not find new form owner
 	 * @throws OCSForbiddenException Empty keyValuePairs provided
+	 * @throws OCSBadRequestException Invalid result webhook URL or secret
 	 * @throws OCSForbiddenException Not allowed to update id, hash, created, fileId or lastUpdated. OwnerId only allowed if no other key provided.
 	 * @throws OCSForbiddenException User is not allowed to modify the form
+	 * @throws OCSForbiddenException Result webhook is disabled or the user is not allowed to configure it
 	 * @throws OCSNotFoundException Form not found
 	 *
 	 * 200: the id of the updated form
@@ -302,7 +313,7 @@ class ApiController extends OCSController {
 	public function updateForm(int $formId, array $keyValuePairs): DataResponse {
 		$this->logger->debug('Updating form: formId: {formId}, values: {keyValuePairs}', [
 			'formId' => $formId,
-			'keyValuePairs' => $keyValuePairs
+			'keyValuePairs' => self::redactResultWebhook($keyValuePairs),
 		]);
 
 		$form = $this->formsService->getFormIfAllowed($formId, Constants::PERMISSION_EDIT);
@@ -374,6 +385,18 @@ class ApiController extends OCSController {
 			}
 		}
 
+		if (array_key_exists('resultWebhookUrl', $keyValuePairs) || array_key_exists('resultWebhookSecret', $keyValuePairs)) {
+			if (!$this->configService->canConfigureResultWebhook()) {
+				$this->logger->info('Not allowed to configure the result webhook');
+				throw new OCSForbiddenException($this->l10n->t('You are not allowed to configure the result webhook.'));
+			}
+			try {
+				$keyValuePairs = $this->resultWebhookService->prepareFormUpdate($form, $keyValuePairs);
+			} catch (\InvalidArgumentException $e) {
+				throw new OCSBadRequestException($e->getMessage());
+			}
+		}
+
 		foreach (['confirmationEmailSubject', 'confirmationEmailBody'] as $field) {
 			if (array_key_exists($field, $keyValuePairs)
 				&& is_string($keyValuePairs[$field])
@@ -381,6 +404,8 @@ class ApiController extends OCSController {
 				throw new OCSBadRequestException($field . ' exceeds maximum length of ' . Constants::MAX_STRING_LENGTHS[$field] . ' characters.');
 			}
 		}
+
+		$resultWebhookChanged = array_key_exists('resultWebhookUrl', $keyValuePairs) || array_key_exists('resultWebhookSecret', $keyValuePairs);
 
 		// Create FormEntity with given Params & Id.
 		$titleChanged = array_key_exists('title', $keyValuePairs);
@@ -397,6 +422,14 @@ class ApiController extends OCSController {
 		$this->formMapper->update($form);
 
 		$this->logFormUpdate($form, $previousAccess, $previousState, $previousSettings, $fileLinked);
+		if ($resultWebhookChanged) {
+			// Only the host: the path of a webhook URL can contain tokens
+			$this->auditLogger->log(Operation::ResultWebhookUpdated, 'Result webhook of form %s was changed to host %s', [
+				'formId' => $form->getId(),
+				'host' => parse_url((string)$form->getResultWebhookUrl(), PHP_URL_HOST) ?: null,
+				'secretSet' => ($form->getResultWebhookSecret() ?? '') !== '',
+			]);
+		}
 
 		return new DataResponse($form->getId());
 	}
@@ -1471,7 +1504,7 @@ class ApiController extends OCSController {
 	 * @param int $formId the form id
 	 * @param array<string, list<string>> $answers [question_id => arrayOfString]
 	 * @param string $shareHash public share-hash -> Necessary to submit on public link-shares.
-	 * @return DataResponse<Http::STATUS_CREATED, null, array{}>
+	 * @return DataResponse<Http::STATUS_CREATED, FormsNewSubmission, array{}>
 	 * @throws OCSBadRequestException At least one submitted answer is not valid
 	 * @throws OCSForbiddenException Already submitted
 	 * @throws OCSForbiddenException Not allowed to access this form
@@ -1480,7 +1513,7 @@ class ApiController extends OCSController {
 	 * @throws OCSForbiddenException This form is not owned by the current user and user has no `results_delete` permission
 	 * @throws OCSNotFoundException Could not find form
 	 *
-	 * 201: empty response
+	 * 201: the submission was stored. If the form has a result webhook, `resultToken` fetches its result once
 	 */
 	#[CORS()]
 	#[NoAdminRequired()]
@@ -1559,7 +1592,95 @@ class ApiController extends OCSController {
 
 		$this->queueLinkedFileSync($form);
 
-		return new DataResponse(null, Http::STATUS_CREATED);
+		// The answers are stored at this point, so the result webhook must not fail the submission
+		try {
+			$resultToken = $this->resultWebhookService->issueResultToken($form, $submission);
+		} catch (\Throwable $e) {
+			$this->logger->warning('Could not prepare the result webhook of form {formId}', ['formId' => $formId, 'exceptionClass' => $e::class]);
+			$resultToken = null;
+		}
+
+		return new DataResponse([
+			'submissionId' => $submission->getId(),
+			'resultToken' => $resultToken,
+		], Http::STATUS_CREATED);
+	}
+
+	/**
+	 * Get the result of a new submission from the form's result webhook.
+	 * The webhook is called once per submission; while the token is valid, fetching
+	 * again returns the same result if the server has a memory cache.
+	 *
+	 * @param int $formId the form id
+	 * @param int $submissionId the submission id
+	 * @param string $resultToken the `resultToken` returned when the submission was created
+	 * @return DataResponse<Http::STATUS_OK|Http::STATUS_ACCEPTED, FormsSubmissionResult, array{}>|DataResponse<Http::STATUS_FORBIDDEN, array{message: string}, array{}>
+	 *
+	 * 200: `resultStatus` tells whether the webhook processed the submission, started processing it or failed; `resultMessage` is its optional Markdown
+	 * 202: an earlier request with this token is still waiting for the webhook, try again shortly
+	 * 403: the form or submission does not exist, or the result token is invalid or expired, or it was already used and its result is not available anymore
+	 */
+	#[CORS()]
+	#[NoAdminRequired()]
+	#[NoCSRFRequired()]
+	#[PublicPage()]
+	#[BruteForceProtection(action: 'formResult')]
+	#[UserRateLimit(limit: 10, period: 60)]
+	#[AnonRateLimit(limit: 60, period: 60)]
+	#[ApiRoute(verb: 'POST', url: '/api/v3/forms/{formId}/submissions/{submissionId}/result')]
+	public function getSubmissionResult(int $formId, int $submissionId, string $resultToken): DataResponse {
+		// Unknown ids get the same answer as a wrong token, so submission ids cannot be probed
+		$refused = new DataResponse(['message' => 'Invalid result token'], Http::STATUS_FORBIDDEN);
+		$refused->throttle(['action' => 'formResult']);
+
+		try {
+			$form = $this->formMapper->findById($formId);
+			$submission = $this->submissionMapper->findById($submissionId);
+		} catch (IMapperException) {
+			return $refused;
+		}
+
+		try {
+			$result = $this->resultWebhookService->redeemResultToken($form, $submission, $resultToken, $this->formsService->getQuestions($formId));
+		} catch (ResultPendingException) {
+			return new DataResponse(['resultStatus' => Constants::RESULT_STATUS_PENDING, 'resultMessage' => null], Http::STATUS_ACCEPTED);
+		} catch (\InvalidArgumentException) {
+			return $refused;
+		}
+
+		return new DataResponse($result);
+	}
+
+	/**
+	 * Send a request with dummy answers to the result webhook of a form
+	 *
+	 * @param int $formId the form id
+	 * @return DataResponse<Http::STATUS_OK, FormsSubmissionResult, array{}>
+	 * @throws OCSBadRequestException The webhook failed or did not answer correctly
+	 * @throws OCSForbiddenException Result webhook is disabled or the user is not allowed to configure it
+	 * @throws OCSForbiddenException User is not allowed to edit the form
+	 * @throws OCSNotFoundException Could not find form
+	 *
+	 * 200: whether the webhook processed or started processing the test request, and its optional Markdown
+	 */
+	#[CORS()]
+	#[NoAdminRequired()]
+	#[BruteForceProtection(action: 'form')]
+	#[UserRateLimit(limit: 10, period: 60)]
+	#[ApiRoute(verb: 'POST', url: '/api/v3/forms/{formId}/result-webhook/test')]
+	public function testResultWebhook(int $formId): DataResponse {
+		$form = $this->formsService->getFormIfAllowed($formId, Constants::PERMISSION_EDIT);
+		if (!$this->configService->canConfigureResultWebhook()) {
+			throw new OCSForbiddenException($this->l10n->t('You are not allowed to configure the result webhook.'));
+		}
+
+		try {
+			$result = $this->resultWebhookService->sendTestRequest($form, $this->formsService->getQuestions($formId), $this->currentUser?->getUID());
+		} catch (ResultWebhookException $e) {
+			throw new OCSBadRequestException($e->getMessage());
+		}
+
+		return new DataResponse($result);
 	}
 
 	/**
@@ -1998,11 +2119,28 @@ class ApiController extends OCSController {
 	}
 
 	/**
+	 * Hide the result webhook secret and reduce its URL to the host, whose path can contain tokens
+	 *
+	 * @param array<string, mixed> $keyValuePairs
+	 * @return array<string, mixed>
+	 */
+	private static function redactResultWebhook(array $keyValuePairs): array {
+		if (array_key_exists('resultWebhookSecret', $keyValuePairs)) {
+			$keyValuePairs['resultWebhookSecret'] = '***';
+		}
+		if (is_string($keyValuePairs['resultWebhookUrl'] ?? null)) {
+			$host = parse_url($keyValuePairs['resultWebhookUrl'], PHP_URL_HOST);
+			$keyValuePairs['resultWebhookUrl'] = is_string($host) ? $host . '/***' : '***';
+		}
+		return $keyValuePairs;
+	}
+
+	/**
 	 * Throws if forbidden keys are present in update
 	 */
 	private function checkForbiddenKeys(array $keyValuePairs): void {
 		$forbiddenKeys = [
-			'id', 'hash', 'ownerId', 'created', 'lastUpdated', 'lockedBy', 'lockedUntil', 'accessEnum'
+			'id', 'hash', 'ownerId', 'created', 'lastUpdated', 'lockedBy', 'lockedUntil', 'accessEnum', 'resultWebhookSecretSet'
 		];
 		foreach ($forbiddenKeys as $key) {
 			if (array_key_exists($key, $keyValuePairs)) {

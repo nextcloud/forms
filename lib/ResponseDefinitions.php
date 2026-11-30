@@ -150,6 +150,18 @@ namespace OCA\Forms;
  *   confirmationEmailBody: ?string,
  *   confirmationEmailQuestionId: ?int,
  *   allowComments: bool,
+ *   resultWebhookUrl?: ?string,
+ *   resultWebhookSecretSet?: bool,
+ * }
+ *
+ * @psalm-type FormsNewSubmission = array{
+ *   submissionId: int,
+ *   resultToken: ?string,
+ * }
+ *
+ * @psalm-type FormsSubmissionResult = array{
+ *   resultStatus: 'processed'|'started'|'failed'|'pending',
+ *   resultMessage: ?string,
  * }
  *
  * @psalm-type FormsUploadedFile = array{

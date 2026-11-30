@@ -22,6 +22,10 @@ class Constants {
 	public const CONFIG_KEY_ALLOWCONFIRMATIONEMAIL = 'allowConfirmationEmail';
 	public const CONFIG_KEY_CONFIRMATIONEMAILRATELIMIT = 'confirmationEmailRateLimit';
 	public const CONFIG_KEY_ALLOWCOMMENTS = 'allowComments';
+	public const CONFIG_KEY_ALLOWRESULTWEBHOOK = 'allowResultWebhook';
+	public const CONFIG_KEY_RESULTWEBHOOKALLOWEDHOSTS = 'resultWebhookAllowedHosts';
+	public const CONFIG_KEY_RESULTWEBHOOKALLOWEDGROUPS = 'resultWebhookAllowedGroups';
+	public const CONFIG_KEY_RESULTWEBHOOKTIMEOUT = 'resultWebhookTimeout';
 	public const CONFIG_KEYS = [
 		self::CONFIG_KEY_ALLOWPERMITALL,
 		self::CONFIG_KEY_ALLOWPUBLICLINK,
@@ -32,6 +36,10 @@ class Constants {
 		self::CONFIG_KEY_ALLOWCONFIRMATIONEMAIL,
 		self::CONFIG_KEY_CONFIRMATIONEMAILRATELIMIT,
 		self::CONFIG_KEY_ALLOWCOMMENTS,
+		self::CONFIG_KEY_ALLOWRESULTWEBHOOK,
+		self::CONFIG_KEY_RESULTWEBHOOKALLOWEDHOSTS,
+		self::CONFIG_KEY_RESULTWEBHOOKALLOWEDGROUPS,
+		self::CONFIG_KEY_RESULTWEBHOOKTIMEOUT,
 	];
 	public const CONFIG_KEY_TYPES = [
 		self::CONFIG_KEY_ALLOWPERMITALL => 'bool',
@@ -43,7 +51,30 @@ class Constants {
 		self::CONFIG_KEY_CREATIONALLOWEDGROUPS => 'array',
 		self::CONFIG_KEY_CONFIRMATIONEMAILRATELIMIT => 'int',
 		self::CONFIG_KEY_ALLOWCOMMENTS => 'bool',
+		self::CONFIG_KEY_ALLOWRESULTWEBHOOK => 'bool',
+		self::CONFIG_KEY_RESULTWEBHOOKALLOWEDHOSTS => 'array',
+		self::CONFIG_KEY_RESULTWEBHOOKALLOWEDGROUPS => 'array',
+		self::CONFIG_KEY_RESULTWEBHOOKTIMEOUT => 'int',
 	];
+
+	/**
+	 * Result webhook limits. The timeout is in seconds and covers connecting and the whole request.
+	 */
+	public const RESULT_WEBHOOK_DEFAULT_TIMEOUT = 5;
+	public const RESULT_WEBHOOK_MAX_TIMEOUT = 15;
+	public const RESULT_WEBHOOK_MAX_RESPONSE_BYTES = 65536;
+	public const RESULT_WEBHOOK_MAX_MESSAGE_BYTES = 8192;
+	/** Seconds a respondent has to fetch the result before a background job calls the webhook instead */
+	public const RESULT_WEBHOOK_TOKEN_TTL = 120;
+
+	/**
+	 * Outcome of a result webhook call: it processed the submission, accepted it to process it
+	 * further on its own (HTTP 202), or failed. `pending` while an earlier request is still waiting.
+	 */
+	public const RESULT_STATUS_PROCESSED = 'processed';
+	public const RESULT_STATUS_STARTED = 'started';
+	public const RESULT_STATUS_FAILED = 'failed';
+	public const RESULT_STATUS_PENDING = 'pending';
 
 	public const PUBLIC_SHARE_TOKEN_MIN_LENGTH = 1;
 	public const PUBLIC_SHARE_TOKEN_MAX_LENGTH = 256;
@@ -62,6 +93,8 @@ class Constants {
 		'questionDescription' => 4096,
 		'optionText' => 1024,
 		'answerText' => 4096,
+		'resultWebhookUrl' => 2048,
+		'resultWebhookSecret' => 255,
 	];
 
 	/**

@@ -70,6 +70,39 @@ class ConfigService {
 		return $this->appConfig->getAppValueBool(Constants::CONFIG_KEY_ALLOWCOMMENTS, false);
 	}
 
+	public function getAllowResultWebhook(): bool {
+		return $this->appConfig->getAppValueBool(Constants::CONFIG_KEY_ALLOWRESULTWEBHOOK, false);
+	}
+
+	/**
+	 * Hosts result webhook URLs must match, lower-cased. Empty means any host.
+	 * An entry `http://host` also allows unencrypted http for that host, others only https.
+	 *
+	 * @return list<string>
+	 */
+	public function getResultWebhookAllowedHosts(): array {
+		$hosts = $this->appConfig->getAppValueArray(Constants::CONFIG_KEY_RESULTWEBHOOKALLOWEDHOSTS, []);
+		return array_values(array_unique(array_filter(array_map(
+			static fn (mixed $host): string => is_string($host) ? strtolower(trim($host)) : '',
+			$hosts,
+		))));
+	}
+
+	private function getUnformattedResultWebhookAllowedGroups(): array {
+		return $this->appConfig->getAppValueArray(Constants::CONFIG_KEY_RESULTWEBHOOKALLOWEDGROUPS, []);
+	}
+	public function getResultWebhookAllowedGroups(): array {
+		return $this->formatGroupsForMultiselect($this->getUnformattedResultWebhookAllowedGroups());
+	}
+
+	/**
+	 * Timeout in seconds for connecting to and calling a result webhook
+	 */
+	public function getResultWebhookTimeout(): int {
+		$timeout = $this->appConfig->getAppValueInt(Constants::CONFIG_KEY_RESULTWEBHOOKTIMEOUT, Constants::RESULT_WEBHOOK_DEFAULT_TIMEOUT);
+		return max(1, min(Constants::RESULT_WEBHOOK_MAX_TIMEOUT, $timeout));
+	}
+
 	/**
 	 * Provide the full AppConfig
 	 */
@@ -85,9 +118,14 @@ class ConfigService {
 			Constants::CONFIG_KEY_CONFIRMATIONEMAILRATELIMIT => $this->getConfirmationEmailRateLimit(),
 			'isMailConfigured' => $this->isMailConfigured(),
 			Constants::CONFIG_KEY_ALLOWCOMMENTS => $this->getAllowComments(),
+			Constants::CONFIG_KEY_ALLOWRESULTWEBHOOK => $this->getAllowResultWebhook(),
+			Constants::CONFIG_KEY_RESULTWEBHOOKALLOWEDHOSTS => $this->getResultWebhookAllowedHosts(),
+			Constants::CONFIG_KEY_RESULTWEBHOOKALLOWEDGROUPS => $this->getResultWebhookAllowedGroups(),
+			Constants::CONFIG_KEY_RESULTWEBHOOKTIMEOUT => $this->getResultWebhookTimeout(),
 
 			// Additional, calculated information out of Config
-			'canCreateForms' => $this->canCreateForms()
+			'canCreateForms' => $this->canCreateForms(),
+			'canConfigureResultWebhook' => $this->canConfigureResultWebhook(),
 		];
 	}
 
@@ -132,5 +170,21 @@ class ConfigService {
 		}
 
 		return false;
+	}
+
+	/**
+	 * Check if the result webhook is enabled and the currentUser may configure it on forms they can edit
+	 */
+	public function canConfigureResultWebhook(): bool {
+		if ($this->currentUser === null || !$this->getAllowResultWebhook()) {
+			return false;
+		}
+
+		$allowedGroups = $this->getUnformattedResultWebhookAllowedGroups();
+		if ($allowedGroups === []) {
+			return true;
+		}
+
+		return count(array_intersect($this->groupManager->getUserGroupIds($this->currentUser), $allowedGroups)) > 0;
 	}
 }

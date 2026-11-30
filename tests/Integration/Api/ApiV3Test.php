@@ -12,6 +12,7 @@ use GuzzleHttp\Client;
 use GuzzleHttp\Exception\ClientException;
 use OCA\Forms\Constants;
 use OCA\Forms\Tests\Integration\IntegrationBase;
+use OCP\IAppConfig;
 use OCP\IUserManager;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -428,6 +429,8 @@ class ApiV3Test extends IntegrationBase {
 					'confirmationEmailBody' => null,
 					'confirmationEmailQuestionId' => null,
 					'allowComments' => false,
+					'resultWebhookUrl' => null,
+					'resultWebhookSecretSet' => false,
 				]
 			]
 		];
@@ -567,6 +570,8 @@ class ApiV3Test extends IntegrationBase {
 					'confirmationEmailBody' => null,
 					'confirmationEmailQuestionId' => null,
 					'allowComments' => false,
+					'resultWebhookUrl' => null,
+					'resultWebhookSecretSet' => false,
 				]
 			]
 		];
@@ -2000,4 +2005,86 @@ class ApiV3Test extends IntegrationBase {
 		$data = $this->OcsResponse2Data($resp);
 		$this->assertEquals($submissionId, $data);
 	}
-};
+
+	private function setResultWebhookAllowed(bool $allowed): void {
+		\OCP\Server::get(IAppConfig::class)->setValueBool('forms', Constants::CONFIG_KEY_ALLOWRESULTWEBHOOK, $allowed);
+	}
+
+	public function testUpdateFormResultWebhookNeedsAdminSetting(): void {
+		$this->setResultWebhookAllowed(false);
+
+		$resp = $this->http->request('PATCH', "api/v3/forms/{$this->testForms[0]['id']}", [
+			'json' => ['keyValuePairs' => ['resultWebhookUrl' => 'https://hooks.example.com/result']],
+			'http_errors' => false,
+		]);
+
+		$this->assertEquals(403, $resp->getStatusCode());
+	}
+
+	public function testUpdateFormResultWebhook(): void {
+		$this->setResultWebhookAllowed(true);
+		try {
+			$resp = $this->http->request('PATCH', "api/v3/forms/{$this->testForms[0]['id']}", [
+				'json' => ['keyValuePairs' => [
+					'resultWebhookUrl' => 'https://hooks.example.com/result',
+					'resultWebhookSecret' => 'a-long-random-secret',
+				]],
+			]);
+			$this->assertEquals(200, $resp->getStatusCode());
+
+			$form = $this->OcsResponse2Data($this->http->request('GET', "api/v3/forms/{$this->testForms[0]['id']}"));
+			$this->assertSame('https://hooks.example.com/result', $form['resultWebhookUrl']);
+			$this->assertTrue($form['resultWebhookSecretSet']);
+			$this->assertArrayNotHasKey('resultWebhookSecret', $form);
+
+			// Plain http needs an explicit http:// entry in the allowed hosts
+			$resp = $this->http->request('PATCH', "api/v3/forms/{$this->testForms[0]['id']}", [
+				'json' => ['keyValuePairs' => ['resultWebhookUrl' => 'http://hooks.example.com/result']],
+				'http_errors' => false,
+			]);
+			$this->assertEquals(400, $resp->getStatusCode());
+		} finally {
+			$this->setResultWebhookAllowed(false);
+		}
+	}
+
+	public function testNewSubmissionReturnsResultToken(): void {
+		$this->setResultWebhookAllowed(true);
+		try {
+			$this->http->request('PATCH', "api/v3/forms/{$this->testForms[0]['id']}", [
+				'json' => ['keyValuePairs' => ['resultWebhookUrl' => 'https://hooks.example.com/result']],
+			]);
+
+			$resp = $this->http->request('POST', "api/v3/forms/{$this->testForms[0]['id']}/submissions", [
+				'json' => ['answers' => [$this->testForms[0]['questions'][0]['id'] => ['ShortAnswer!']]],
+			]);
+			$this->assertEquals(201, $resp->getStatusCode());
+			$data = $this->OcsResponse2Data($resp);
+			$this->assertIsInt($data['submissionId']);
+			$this->assertMatchesRegularExpression('/^[A-Za-z0-9]{32}$/', $data['resultToken']);
+
+			// A wrong token and unknown ids get the same answer
+			foreach ([
+				"api/v3/forms/{$this->testForms[0]['id']}/submissions/{$data['submissionId']}/result",
+				"api/v3/forms/{$this->testForms[0]['id']}/submissions/999999/result",
+			] as $url) {
+				$resp = $this->http->request('POST', $url, [
+					'json' => ['resultToken' => 'wrong'],
+					'http_errors' => false,
+				]);
+				$this->assertEquals(403, $resp->getStatusCode(), $url);
+			}
+		} finally {
+			$this->setResultWebhookAllowed(false);
+		}
+	}
+
+	public function testNewSubmissionWithoutResultWebhook(): void {
+		$resp = $this->http->request('POST', "api/v3/forms/{$this->testForms[0]['id']}/submissions", [
+			'json' => ['answers' => [$this->testForms[0]['questions'][0]['id'] => ['ShortAnswer!']]],
+		]);
+
+		$this->assertEquals(201, $resp->getStatusCode());
+		$this->assertNull($this->OcsResponse2Data($resp)['resultToken']);
+	}
+}

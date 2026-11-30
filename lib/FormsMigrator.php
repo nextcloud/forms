@@ -65,7 +65,7 @@ class FormsMigrator implements IMigrator {
 
 			$forms = $this->formMapper->findAllByOwnerId($user->getUID());
 			foreach ($forms as $form) {
-				$formData = $form->read();
+				$formData = $form->readWithoutResultWebhook();
 				$formData['questions'] = $this->formsService->getQuestions($formData['id']);
 				$formData['submissions'] = $this->submissionService->getSubmissions($formData['id']);
 

@@ -27,7 +27,7 @@ if (interface_exists(\OCP\EventDispatcher\IWebhookCompatibleEvent::class)) {
 		 * @inheritDoc
 		 */
 		public function getWebhookSerializable(): array {
-			return $this->form->read();
+			return $this->form->readWithoutResultWebhook();
 		}
 	}
 
@@ -45,7 +45,7 @@ if (interface_exists(\OCP\EventDispatcher\IWebhookCompatibleEvent::class)) {
 		}
 
 		public function getWebhookSerializable(): array {
-			return $this->form->read();
+			return $this->form->readWithoutResultWebhook();
 		}
 	}
 }
