@@ -123,6 +123,7 @@ OC.L10N.register(
     "Move option up" : "Переместить вариант вверх",
     "Move option down" : "Переместить вариант вниз",
     "Delete answer" : "Удалить ответ",
+    "Go to" : "Перейти",
     "This question needs a title!" : "Необходимо задать название вопроса.",
     "Question number {index}" : "Вопрос номер {index}",
     "Move question up" : "Переместить вопрос выше",

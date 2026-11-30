@@ -120,6 +120,7 @@ OC.L10N.register(
     "Move option up" : "Flytta upp alternativ",
     "Move option down" : "Flytta ned alternativ",
     "Delete answer" : "Ta bort svaret",
+    "Go to" : "Gå till",
     "This question needs a title!" : "Frågan måste ha en rubrik!",
     "Question number {index}" : "Fråga {index}",
     "Move question up" : "Flytta upp fråga",

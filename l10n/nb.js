@@ -87,6 +87,7 @@ OC.L10N.register(
     "Answer number {index}" : "Svar nummer {index}",
     "Error while saving the answer" : "Feil ved lagring av svar",
     "Delete answer" : "Slett svar",
+    "Go to" : "Gå til",
     "This question needs a title!" : "Dette spørsmålet trenger en tittel!",
     "Question number {index}" : "Spørsmål nummer {index}",
     "Move question up" : "Flytt spørsmål opp",

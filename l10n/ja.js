@@ -78,6 +78,7 @@ OC.L10N.register(
     "Answer number {index}" : "回答数 {index}",
     "Error while saving the answer" : "回答を保存中にエラーが発生しました",
     "Delete answer" : "回答を削除",
+    "Go to" : "移動する",
     "This question needs a title!" : "この質問にはタイトルが必須です!",
     "Question number {index}" : "質問数{index}",
     "Move question up" : "質問を上に移動",

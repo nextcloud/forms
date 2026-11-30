@@ -117,6 +117,7 @@ OC.L10N.register(
     "Move option up" : "Сонголтыг дээш зөөх",
     "Move option down" : "Сонголтыг доош зөөх",
     "Delete answer" : "Хариулт устгах",
+    "Go to" : "Очих",
     "This question needs a title!" : "Энэ асуултад гарчиг хэрэгтэй!",
     "Question number {index}" : "{index} асуултын дугаар",
     "Move question up" : "Асуултыг дээш зөөх",

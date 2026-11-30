@@ -121,6 +121,7 @@ OC.L10N.register(
     "Move option up" : "向上移动选项",
     "Move option down" : "向下移动选项",
     "Delete answer" : "删除答复",
+    "Go to" : "前往",
     "This question needs a title!" : "你需要为此问题设置一个标题！",
     "Question number {index}" : "第 {index} 个问题",
     "Move question up" : "将问题上移",

@@ -40,6 +40,7 @@ OC.L10N.register(
     "Answer number {index}" : "Svar númer {index}",
     "Error while saving the answer" : "Villa kom upp við að vista svarið",
     "Delete answer" : "Eyða svari",
+    "Go to" : "Fara á",
     "This question needs a title!" : "Þessi spurning þarf að vera með titil!",
     "Question number {index}" : "Spurning númer {index}",
     "Title of question number {index}" : "Titill á spurningu númer {index}",

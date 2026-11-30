@@ -123,6 +123,7 @@ OC.L10N.register(
     "Move option up" : "Flyt mulighed op",
     "Move option down" : "Flyt mulighed ned",
     "Delete answer" : "Slet svar",
+    "Go to" : "Gå til",
     "This question needs a title!" : "Dette spørgsmål har brug for en titel!",
     "Question number {index}" : "Spørgsmål nummer {index}",
     "Move question up" : "Flyt spørgsmål op",

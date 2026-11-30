@@ -45,6 +45,7 @@ OC.L10N.register(
     "Answer number {index}" : "응답 번호 {index}",
     "Error while saving the answer" : "응답 저장 실패",
     "Delete answer" : "답변 지우기",
+    "Go to" : "다음으로 이동",
     "Required" : "필요함",
     "Delete question" : "질문 삭제",
     "Maximum file size" : "최대 파일 크기",

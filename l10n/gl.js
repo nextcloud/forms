@@ -101,6 +101,7 @@ OC.L10N.register(
     "Move option up" : "Mover a opción cara arriba",
     "Move option down" : "Mover a opción cara abaixo",
     "Delete answer" : "Eliminar resposta",
+    "Go to" : "Ir a",
     "This question needs a title!" : "Esta pregunta necesita un título.",
     "Question number {index}" : "Pregunta número {index}",
     "Move question up" : "Mover a pregunta cara arriba",

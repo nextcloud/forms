@@ -19,6 +19,7 @@ OC.L10N.register(
     "Page number" : "Uḍḍun n usebtar",
     "Go to next page" : "Ddu ɣer usebter i d-iteddun",
     "Go to last page" : "Ddu ɣer usebter aneggaru",
+    "Go to" : "Ddu ɣer",
     "Delete" : "Kkes",
     "Checkbox" : "Tanaka n ṛṛcem",
     "Number" : "Uṭṭun",
