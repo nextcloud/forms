@@ -82,6 +82,7 @@ OC.L10N.register(
     "Answer number {index}" : "{index}. erantzuna",
     "Error while saving the answer" : "Errorea erantzuna gordetzean",
     "Delete answer" : "Ezabatu erantzuna",
+    "Go to" : "Joan",
     "This question needs a title!" : "Galdera honek izenburua behar du!",
     "Question number {index}" : "{index}. galdera",
     "Move question up" : "Eraman galdera gora",

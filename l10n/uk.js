@@ -108,6 +108,7 @@ OC.L10N.register(
     "Move option up" : "Перемістити параметр вгору",
     "Move option down" : "Перемістити параметр вниз",
     "Delete answer" : "Вилучити відповідь",
+    "Go to" : "Перейти до",
     "This question needs a title!" : "Це питання потребує заголовка!",
     "Question number {index}" : "Запитання номер {index}",
     "Move question up" : "Перемістити запитання вгору",

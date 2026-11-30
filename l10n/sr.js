@@ -96,6 +96,7 @@ OC.L10N.register(
     "Move option up" : "Помери опцију навише",
     "Move option down" : "Помери опцију наниже",
     "Delete answer" : "Обриши одговор",
+    "Go to" : "Иди на",
     "This question needs a title!" : "Питање мора да има наслов!",
     "Question number {index}" : "Питање број {index}",
     "Move question up" : "Помери питање навише",

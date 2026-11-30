@@ -117,6 +117,7 @@ OC.L10N.register(
     "Move option up" : "Mută opțiunea mai sus",
     "Move option down" : "Mută opțiunea mai jos",
     "Delete answer" : "Șterge răspunsul",
+    "Go to" : "Mergi la",
     "This question needs a title!" : "Această întrebare are nevoie de un titlu!",
     "Question number {index}" : "Întrebarea numărul {index}",
     "Move question up" : "Mută întrebarea mai sus",

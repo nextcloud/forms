@@ -79,6 +79,7 @@ OC.L10N.register(
     "Answer number {index}" : "Vastausnumero {index}",
     "Error while saving the answer" : "Virhe vastausta tallennettaessa",
     "Delete answer" : "Poista vastaus",
+    "Go to" : "Mene",
     "This question needs a title!" : "Tämä kysymys vaatii otsikon!",
     "Question number {index}" : "Kysymys numero {index}",
     "Move question up" : "Siirrä kysymys ylös",

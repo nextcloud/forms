@@ -85,6 +85,7 @@ OC.L10N.register(
     "Move option up" : "Przesuń opcję wyżej",
     "Move option down" : "Przesuń opcję niżej",
     "Delete answer" : "Usuń odpowiedź",
+    "Go to" : "Przejdź do",
     "This question needs a title!" : "To pytanie wymaga tytułu!",
     "Question number {index}" : "Numer pytania {index}",
     "Move question up" : "Przesuń pytanie do góry",

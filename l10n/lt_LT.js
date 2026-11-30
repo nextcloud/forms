@@ -117,6 +117,7 @@ OC.L10N.register(
     "Move option up" : "Perkelti parinktį aukštyn",
     "Move option down" : "Perkelti parinktį žemyn",
     "Delete answer" : "Ištrinti atsakymą",
+    "Go to" : "Pereiti į",
     "This question needs a title!" : "Šiam klausimui reikalinga antraštė!",
     "Question number {index}" : "Klausimas nr. {index}",
     "Move question up" : "Pakelti klausimą",

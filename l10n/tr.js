@@ -123,6 +123,7 @@ OC.L10N.register(
     "Move option up" : "Seçeneği yukarı taşı",
     "Move option down" : "Seçeneği aşağı taşı",
     "Delete answer" : "Yanıtı sil",
+    "Go to" : "Git",
     "This question needs a title!" : "Bu sorunun bir başlığı olmalıdır!",
     "Question number {index}" : "{index} numaralı soru",
     "Move question up" : "Soruyu yukarı taşı",

@@ -111,6 +111,7 @@ OC.L10N.register(
     "Move option up" : "Μετακίνηση επιλογής προς τα πάνω",
     "Move option down" : "Μετακίνηση επιλογής προς τα κάτω",
     "Delete answer" : "Διαγραφή απάντησης",
+    "Go to" : "Μετάβαση σε",
     "This question needs a title!" : "Αυτή η ερώτηση χρειάζεται έναν τίτλο!",
     "Question number {index}" : "Αριθμός ερώτησης {index}",
     "Move question up" : "Μετακίνηση ερώτησης επάνω",

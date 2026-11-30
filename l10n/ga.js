@@ -123,6 +123,7 @@ OC.L10N.register(
     "Move option up" : "Bog rogha suas",
     "Move option down" : "Bog rogha síos",
     "Delete answer" : "Scrios an freagra",
+    "Go to" : "Téigh",
     "This question needs a title!" : "Teastaíonn teideal don cheist seo!",
     "Question number {index}" : "Uimhir cheiste {index}",
     "Move question up" : "Bog an cheist suas",

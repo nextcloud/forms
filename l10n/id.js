@@ -33,6 +33,7 @@ OC.L10N.register(
     "Go to next page" : "Ke halaman berikutnya",
     "Go to last page" : "Ke halaman terakhir",
     "Add a new column" : "Tambahkan kolom baru",
+    "Go to" : "Buka",
     "Required" : "Wajib",
     "Technical name" : "Nama teknis",
     "Maximum file size" : "Ukuran file maksimum",

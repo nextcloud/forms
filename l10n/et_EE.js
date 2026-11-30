@@ -122,6 +122,7 @@ OC.L10N.register(
     "Move option up" : "Nihuta valik ülespoole",
     "Move option down" : "Nihuta valik allapoole",
     "Delete answer" : "Kustuta vastus",
+    "Go to" : "Ava",
     "This question needs a title!" : "See küsimus vajab pealkirja!",
     "Question number {index}" : "Küsimus number {index}",
     "Move question up" : "Nihuta küsimus ülespoole",

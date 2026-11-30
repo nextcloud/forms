@@ -13,6 +13,7 @@ OC.L10N.register(
     "Allow comments" : "Allow comments",
     "Cancel" : "Cancel",
     "Go to previous page" : "Go to previous page",
+    "Go to" : "Go to",
     "Delete" : "Delete",
     "Checkbox" : "Checkbox",
     "Text" : "Text",

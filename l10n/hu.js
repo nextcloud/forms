@@ -117,6 +117,7 @@ OC.L10N.register(
     "Move option up" : "Válaszlehetőség feljebb mozgatása",
     "Move option down" : "Válaszlehetőség lejjebb mozgatása",
     "Delete answer" : "Válasz törlése",
+    "Go to" : "Ugrás ide",
     "This question needs a title!" : "A kérdésnek címre van szüksége!",
     "Question number {index}" : "{index}. kérdés",
     "Move question up" : "Kérdés feljebb mozgatása",

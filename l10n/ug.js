@@ -95,6 +95,7 @@ OC.L10N.register(
     "Move option up" : "تاللانمىنى يۇقىرىغا يۆتكە",
     "Move option down" : "تاللانمىنى ئاستىغا يۆتكە",
     "Delete answer" : "جاۋابنى ئۆچۈرۈڭ",
+    "Go to" : "بارىڭ",
     "This question needs a title!" : "بۇ سوئال بىر ماۋزۇغا موھتاج!",
     "Question number {index}" : "سوئال نومۇرى {index}",
     "Move question up" : "سوئالنى يۆتكەڭ",

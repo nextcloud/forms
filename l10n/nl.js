@@ -54,6 +54,7 @@ OC.L10N.register(
     "Answer number {index}" : "Antwoord nummer {index}",
     "Error while saving the answer" : "Fout bij opslaan antwoord",
     "Delete answer" : "Verwijder antwoord",
+    "Go to" : "Ga naar",
     "This question needs a title!" : "Deze vraag heeft een titel nodig!",
     "Question number {index}" : "Vraag nummer {index}",
     "Title of question number {index}" : "Titel van vraag nummer {index}",

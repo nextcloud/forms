@@ -123,6 +123,7 @@ OC.L10N.register(
     "Move option up" : "Presunúť voľbu nahor",
     "Move option down" : "Presunúť voľbu nadol",
     "Delete answer" : "Odstrániť odpoveď",
+    "Go to" : "Ísť na",
     "This question needs a title!" : "Táto otázka potrebuje nadpis!",
     "Question number {index}" : "Otázka číslo {index}",
     "Move question up" : "Posunúť otázku nahor",
