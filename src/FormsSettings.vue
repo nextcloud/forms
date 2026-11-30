@@ -100,6 +100,60 @@
 				}}
 			</NcCheckboxRadioSwitch>
 		</NcSettingsSection>
+		<NcSettingsSection
+			:name="t('forms', 'Result webhook')"
+			:description="
+				t(
+					'forms',
+					'Allow form editors to send each response to a URL, for example an automation workflow, and show the Markdown it returns to the respondent.',
+				)
+			">
+			<NcCheckboxRadioSwitch
+				v-model="appConfig.allowResultWebhook"
+				:loading="loading.allowResultWebhook"
+				type="switch"
+				@update:modelValue="onAllowResultWebhookChange">
+				{{ t('forms', 'Allow result webhooks') }}
+			</NcCheckboxRadioSwitch>
+			<template v-if="appConfig.allowResultWebhook">
+				<NcTextField
+					v-model="resultWebhookAllowedHostsInput"
+					:label="t('forms', 'Allowed hosts')"
+					:helperText="
+						t(
+							'forms',
+							'Comma-separated host names, for example n8n.example.com. Webhooks always use https, except for hosts entered as http://host, for example http://n8n for a service in your own network. Leave empty to allow any host over https. Local addresses also need allow_local_remote_servers.',
+						)
+					"
+					class="forms-settings__result-webhook__input"
+					@change="onResultWebhookAllowedHostsChange" />
+				<NcSelect
+					v-model="appConfig.resultWebhookAllowedGroups"
+					multiple
+					:options="availableGroups"
+					:placeholder="t('forms', 'Everyone who can edit a form')"
+					:inputLabel="
+						t('forms', 'Groups allowed to configure result webhooks')
+					"
+					class="forms-settings__result-webhook__input"
+					label="displayName"
+					@update:modelValue="onResultWebhookAllowedGroupsChange" />
+				<NcInputField
+					v-model="resultWebhookTimeoutInput"
+					:label="t('forms', 'Timeout in seconds')"
+					:helperText="
+						t(
+							'forms',
+							'How long a respondent waits at most for the webhook (1 to 15 seconds).',
+						)
+					"
+					type="number"
+					:min="1"
+					:max="15"
+					class="forms-settings__result-webhook__input"
+					@change="onResultWebhookTimeoutChange" />
+			</template>
+		</NcSettingsSection>
 		<NcSettingsSection :name="t('forms', 'Comments')">
 			<NcCheckboxRadioSwitch
 				v-model="appConfig.allowComments"
@@ -124,6 +178,7 @@ import NcInputField from '@nextcloud/vue/components/NcInputField'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcSettingsSection from '@nextcloud/vue/components/NcSettingsSection'
+import NcTextField from '@nextcloud/vue/components/NcTextField'
 import logger from './utils/Logger.ts'
 
 const formsAppName = 'forms'
@@ -139,6 +194,10 @@ interface AppConfig {
 	allowShowToAll: boolean
 	isMailConfigured: boolean
 	confirmationEmailRateLimit?: number
+	allowResultWebhook: boolean
+	resultWebhookAllowedHosts: string[]
+	resultWebhookAllowedGroups: GroupOption[]
+	resultWebhookTimeout: number
 }
 
 interface GroupOption {
@@ -155,6 +214,7 @@ export default defineComponent({
 		NcNoteCard,
 		NcSelect,
 		NcSettingsSection,
+		NcTextField,
 	},
 
 	setup() {
@@ -169,6 +229,12 @@ export default defineComponent({
 				(loadState(formsAppName, 'appConfig') as AppConfig)
 					.confirmationEmailRateLimit ?? 3,
 			),
+		)
+		const resultWebhookAllowedHostsInput = ref(
+			(appConfig.value.resultWebhookAllowedHosts ?? []).join(', '),
+		)
+		const resultWebhookTimeoutInput = ref(
+			String(appConfig.value.resultWebhookTimeout ?? 5),
 		)
 		const loading = ref<Record<string, boolean>>({})
 
@@ -202,7 +268,16 @@ export default defineComponent({
 				})
 			} catch (error) {
 				logger.error('Error while saving configuration', { error })
-				showError(t('forms', 'Error while saving configuration'))
+				// The result webhook settings explain why a value was refused
+				const reason = (error as { response?: { data?: unknown } }).response
+					?.data
+				showError(
+					configKey.startsWith('resultWebhook')
+						&& typeof reason === 'string'
+						&& reason
+						? reason
+						: t('forms', 'Error while saving configuration'),
+				)
 				await reloadAppConfig()
 			}
 		}
@@ -279,6 +354,41 @@ export default defineComponent({
 			await saveAppConfig('confirmationEmailRateLimit', value)
 		}
 
+		const onAllowResultWebhookChange = async (
+			newVal: boolean,
+		): Promise<void> => {
+			loading.value.allowResultWebhook = true
+			await saveAppConfig('allowResultWebhook', newVal)
+			loading.value.allowResultWebhook = false
+		}
+
+		const onResultWebhookAllowedHostsChange = async (): Promise<void> => {
+			const hosts = resultWebhookAllowedHostsInput.value
+				.split(/[\s,]+/)
+				.map((host) => host.trim().toLowerCase())
+				.filter((host) => host !== '')
+			resultWebhookAllowedHostsInput.value = [...new Set(hosts)].join(', ')
+			await saveAppConfig('resultWebhookAllowedHosts', hosts)
+		}
+
+		const onResultWebhookAllowedGroupsChange = async (
+			newVal: GroupOption[],
+		): Promise<void> => {
+			await saveAppConfig(
+				'resultWebhookAllowedGroups',
+				newVal.map((group) => group.groupId),
+			)
+		}
+
+		const onResultWebhookTimeoutChange = async (): Promise<void> => {
+			const value = Math.max(
+				1,
+				Math.min(15, parseInt(resultWebhookTimeoutInput.value, 10) || 5),
+			)
+			resultWebhookTimeoutInput.value = String(value)
+			await saveAppConfig('resultWebhookTimeout', value)
+		}
+
 		const onAllowCommentsChange = async (newVal: boolean): Promise<void> => {
 			loading.value.allowComments = true
 			await saveAppConfig('allowComments', newVal)
@@ -299,6 +409,12 @@ export default defineComponent({
 			onAllowConfirmationEmailChange,
 			onConfirmationEmailRateLimitChange,
 			onAllowCommentsChange,
+			resultWebhookAllowedHostsInput,
+			resultWebhookTimeoutInput,
+			onAllowResultWebhookChange,
+			onResultWebhookAllowedHostsChange,
+			onResultWebhookAllowedGroupsChange,
+			onResultWebhookTimeoutChange,
 			t,
 		}
 	},
@@ -315,8 +431,14 @@ export default defineComponent({
 		width: 100%;
 	}
 
-	&__rate-limit {
+	&__rate-limit,
+	&__result-webhook__input {
 		margin-top: calc(var(--default-grid-baseline) * 3);
+	}
+
+	&__result-webhook__input {
+		width: 100%;
+		max-width: 600px;
 	}
 }
 </style>

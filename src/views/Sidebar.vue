@@ -40,7 +40,8 @@
 				:form="sidebarForm"
 				:locked="isSidebarLocked"
 				:lockedUntil="lockedUntilFormatted"
-				@update:formProp="onPropertyChange" />
+				@update:formProp="onPropertyChange"
+				@update:formPropLocal="onPropertySaved" />
 		</NcAppSidebarTab>
 
 		<NcAppSidebarTab
@@ -219,6 +220,26 @@ export default defineComponent({
 		 * @param property The Name of the Property to update
 		 * @param newVal The new Property value
 		 */
+		/**
+		 * Update a property that was already stored by the child component
+		 *
+		 * @param property The form property
+		 * @param newVal The stored value
+		 */
+		const onPropertySaved = (property: string, newVal: unknown): void => {
+			localFormOverrides.value = {
+				...localFormOverrides.value,
+				[property]: newVal,
+			}
+
+			emit('update:form', {
+				...props.form,
+				...localFormOverrides.value,
+				shares: localShares.value,
+			})
+			emitEvent('forms:last-updated:set', props.form.id)
+		}
+
 		const onPropertyChange = (property: string, newVal: unknown): void => {
 			localFormOverrides.value = {
 				...localFormOverrides.value,
@@ -357,6 +378,7 @@ export default defineComponent({
 			sidebarTitle,
 			onUpdateActive,
 			onPropertyChange,
+			onPropertySaved,
 			onAddShare,
 			onRemoveShare,
 			onUpdateShare,

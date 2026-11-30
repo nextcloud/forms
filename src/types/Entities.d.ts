@@ -120,6 +120,8 @@ export interface FormsForm {
 	confirmationEmailBody?: string | null
 	confirmationEmailQuestionId?: number | null
 	allowComments: boolean
+	resultWebhookUrl?: string | null
+	resultWebhookSecretSet?: boolean
 	submissions?: FormsSubmission[]
 }
 

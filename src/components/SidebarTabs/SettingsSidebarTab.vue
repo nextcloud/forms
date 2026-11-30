@@ -300,6 +300,12 @@
 			</div>
 		</template>
 
+		<ResultWebhookSettings
+			v-if="appConfig.canConfigureResultWebhook"
+			:form="form"
+			:disabled="formArchived || locked"
+			@saved="(key, value) => $emit('update:formPropLocal', key, value)" />
+
 		<TransferOwnership
 			:locked="locked"
 			:isOwner="isCurrentUserOwner"
@@ -325,6 +331,7 @@ import NcInputField from '@nextcloud/vue/components/NcInputField'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcTextArea from '@nextcloud/vue/components/NcTextArea'
+import ResultWebhookSettings from './ResultWebhookSettings.vue'
 import TransferOwnership from './TransferOwnership.vue'
 import svgLockOpen from '../../../img/lock_open.svg?raw'
 import { useShareTypes } from '../../composables/useShareTypes.ts'
@@ -340,6 +347,7 @@ type ConfirmationEmailQuestionOption = {
 interface SettingsAppConfig {
 	allowComments: boolean
 	allowConfirmationEmail: boolean
+	canConfigureResultWebhook?: boolean
 	[key: string]: unknown
 }
 
@@ -357,6 +365,7 @@ export default defineComponent({
 		NcNoteCard,
 		NcSelect,
 		NcTextArea,
+		ResultWebhookSettings,
 		TransferOwnership,
 	},
 
@@ -381,7 +390,7 @@ export default defineComponent({
 		},
 	},
 
-	emits: ['update:formProp'],
+	emits: ['update:formProp', 'update:formPropLocal'],
 
 	setup(props, { emit }) {
 		const { SHARE_TYPES } = useShareTypes()
