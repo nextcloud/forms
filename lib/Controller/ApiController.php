@@ -1922,8 +1922,7 @@ class ApiController extends OCSController {
 				}
 
 				if (!$valid && !empty($extraSettings['allowedFileExtensions'])) {
-					$mimeTypesPerExtension = method_exists($this->mimeTypeDetector, 'getAllMappings')
-						? $this->mimeTypeDetector->getAllMappings() : [];
+					$mimeTypesPerExtension = $this->mimeTypeDetector->getAllMappings();
 					foreach ($extraSettings['allowedFileExtensions'] as $allowedFileExtension) {
 						if (
 							isset($mimeTypesPerExtension[$allowedFileExtension])

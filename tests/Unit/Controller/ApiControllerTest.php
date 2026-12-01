@@ -2050,6 +2050,72 @@ class ApiControllerTest extends TestCase {
 		$this->assertSame(7, $form->getConfirmationEmailQuestionId());
 	}
 
+	public static function dataUploadFilesChecksAllowedFileExtensions(): array {
+		return [
+			'detected type matches an allowed extension' => ['text/plain', true],
+			'detected type matches no allowed extension' => ['image/png', false],
+		];
+	}
+
+	/**
+	 * @dataProvider dataUploadFilesChecksAllowedFileExtensions
+	 */
+	public function testUploadFilesChecksAllowedFileExtensions(string $detectedMimeType, bool $allowed): void {
+		$form = new Form();
+		$form->setId(1);
+		$form->setHash('hash');
+		$form->setOwnerId('currentUser');
+		$question = Question::fromParams([
+			'formId' => 1,
+			'type' => Constants::ANSWER_TYPE_FILE,
+			'extraSettings' => ['allowedFileExtensions' => ['txt']],
+		]);
+
+		$this->formsService->method('loadFormForSubmission')
+			->with(1)
+			->willReturn($form);
+		$this->formsService->method('canSubmit')
+			->willReturn(true);
+		$this->questionMapper->method('findById')
+			->with(10)
+			->willReturn($question);
+		$this->request->method('getUploadedFile')
+			->with('files')
+			->willReturn([
+				'size' => [100],
+				'tmp_name' => [tempnam('/tmp', 'test')],
+				'name' => ['file.txt'],
+				'error' => [0],
+			]);
+		\OCA\Forms\Controller\is_uploaded_file(true);
+
+		$this->mimeTypeDetector->method('detectContent')
+			->willReturn($detectedMimeType);
+		$this->mimeTypeDetector->method('getAllAliases')
+			->willReturn([]);
+		$this->mimeTypeDetector->expects($this->once())
+			->method('getAllMappings')
+			->willReturn(['txt' => ['text/plain'], 'png' => ['image/png']]);
+
+		$userFolder = $this->createUserFolderMock();
+		$userFolder->method('getStorage')
+			->willReturn($this->createMock(IStorage::class));
+		$userFolder->expects($allowed ? $this->once() : $this->never())
+			->method('nodeExists')
+			->willThrowException(new \RuntimeException('File type accepted'));
+		$this->storage->method('getUserFolder')
+			->with('currentUser')
+			->willReturn($userFolder);
+
+		if ($allowed) {
+			$this->expectExceptionMessage('File type accepted');
+		} else {
+			$this->expectException(OCSBadRequestException::class);
+			$this->expectExceptionMessage('File type is not allowed. Allowed file types: txt');
+		}
+		$this->apiController->uploadFiles(1, 10, '');
+	}
+
 	public function testDeleteQuestionClearsConfirmationEmailQuestionIdWhenDeletingSelectedQuestion(): void {
 		$form = new Form();
 		$form->setId(1);
