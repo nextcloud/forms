@@ -163,7 +163,7 @@
 					!selectedForm.partial
 					&& (canEdit || (allowComments && selectedForm.allowComments))
 				"
-				:form="selectedForm"
+				:form="selectedForm as FormsForm"
 				:sidebarOpened="sidebarOpened"
 				:active="sidebarActive"
 				@update:form="updateSelectedForm"

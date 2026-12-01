@@ -85,7 +85,7 @@ export default defineComponent({
 				},
 				{
 					label: t('forms', 'Add options'),
-					type: 'primary' as const,
+					variant: 'primary' as const,
 					icon: IconCheck,
 					callback: () => {
 						onMultipleOptions()
