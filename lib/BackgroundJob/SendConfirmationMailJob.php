@@ -28,6 +28,7 @@ class SendConfirmationMailJob extends QueuedJob {
 	/**
 	 * @param array{recipient: string, subject: string, body: string, formId: int, submissionId: int} $argument
 	 */
+	#[\Override]
 	public function run($argument): void {
 		$recipient = $argument['recipient'];
 		$subject = $argument['subject'];

@@ -110,6 +110,7 @@ class ApiController extends OCSController {
 	 *
 	 * @return void
 	 */
+	#[\Override]
 	#[ApiRoute(verb: 'OPTIONS', url: '/api/v3/{path}', requirements: ['path' => '.+'])]
 	public function preflightedCors() {
 		parent::preflightedCors();
@@ -812,7 +813,7 @@ class ApiController extends OCSController {
 		}
 
 		if ($form->getConfirmationEmailQuestionId() === $question->getId()
-			&& !$question->isEmailType($keyValuePairs['type'] ?? null, $keyValuePairs['extraSettings'] ?? null)) {
+			&& !$question->isEmailType(extraSettings: $keyValuePairs['extraSettings'] ?? null)) {
 			$form->setConfirmationEmailQuestionId(null);
 		}
 
@@ -1921,8 +1922,7 @@ class ApiController extends OCSController {
 				}
 
 				if (!$valid && !empty($extraSettings['allowedFileExtensions'])) {
-					$mimeTypesPerExtension = method_exists($this->mimeTypeDetector, 'getAllMappings')
-						? $this->mimeTypeDetector->getAllMappings() : [];
+					$mimeTypesPerExtension = $this->mimeTypeDetector->getAllMappings();
 					foreach ($extraSettings['allowedFileExtensions'] as $allowedFileExtension) {
 						if (
 							isset($mimeTypesPerExtension[$allowedFileExtension])

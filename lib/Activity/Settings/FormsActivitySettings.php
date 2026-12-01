@@ -21,6 +21,7 @@ abstract class FormsActivitySettings extends ActivitySettings {
 	 * Settings Group ID
 	 * @return string
 	 */
+	#[\Override]
 	public function getGroupIdentifier(): string {
 		return $this->appName;
 	}
@@ -29,6 +30,7 @@ abstract class FormsActivitySettings extends ActivitySettings {
 	 * Human Readable Group Title
 	 * @return string
 	 */
+	#[\Override]
 	public function getGroupName(): string {
 		return $this->l10n->t('Forms');
 	}
@@ -38,6 +40,7 @@ abstract class FormsActivitySettings extends ActivitySettings {
 	 * Using this as Forms-Basepriority
 	 * @return int
 	 */
+	#[\Override]
 	public function getPriority(): int {
 		return 60;
 	}
@@ -46,6 +49,7 @@ abstract class FormsActivitySettings extends ActivitySettings {
 	 * User can change Notification
 	 * @return bool
 	 */
+	#[\Override]
 	public function canChangeNotification(): bool {
 		return true;
 	}
@@ -53,6 +57,7 @@ abstract class FormsActivitySettings extends ActivitySettings {
 	/**
 	 * Notification enabled by default
 	 */
+	#[\Override]
 	public function isDefaultEnabledNotification(): bool {
 		return true;
 	}
@@ -61,6 +66,7 @@ abstract class FormsActivitySettings extends ActivitySettings {
 	 * User can change Mail
 	 * @return bool
 	 */
+	#[\Override]
 	public function canChangeMail(): bool {
 		return true;
 	}
@@ -69,6 +75,7 @@ abstract class FormsActivitySettings extends ActivitySettings {
 	 * Mail disabled by default
 	 * @return bool
 	 */
+	#[\Override]
 	public function isDefaultEnabledMail(): bool {
 		return false;
 	}

@@ -52,6 +52,7 @@ class FormMapper extends QBMapper {
 	 * @return Form
 	 * @throws \OCP\DB\Exception
 	 */
+	#[\Override]
 	public function insert(Entity $entity): Form {
 		$entity->setCreated(time());
 		$entity->setLastUpdated(time());
@@ -64,6 +65,7 @@ class FormMapper extends QBMapper {
 	 * @return Form
 	 * @throws \OCP\DB\Exception
 	 */
+	#[\Override]
 	public function update(Entity $entity): Form {
 		$entity->setLastUpdated(time());
 		return parent::update($entity);
