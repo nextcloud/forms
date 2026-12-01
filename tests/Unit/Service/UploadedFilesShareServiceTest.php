@@ -15,6 +15,7 @@ use OCA\Forms\Db\Share;
 use OCA\Forms\Db\ShareMapper;
 use OCA\Forms\Helper\FilePathHelper;
 use OCA\Forms\Service\UploadedFilesShareService;
+use OCA\Forms\Tests\Unit\UserFolderMockTrait;
 use OCP\Files\Folder;
 use OCP\Files\IFilenameValidator;
 use OCP\Files\IRootFolder;
@@ -25,6 +26,8 @@ use Psr\Log\LoggerInterface;
 use Test\TestCase;
 
 class UploadedFilesShareServiceTest extends TestCase {
+	use UserFolderMockTrait;
+
 	private UploadedFilesShareService $service;
 	private ShareMapper|MockObject $shareMapper;
 	private IRootFolder|MockObject $rootFolder;
@@ -58,7 +61,7 @@ class UploadedFilesShareServiceTest extends TestCase {
 		$formsFolder = $this->createMock(Folder::class);
 		$formsFolder->method('getDirectoryListing')->willReturn($children);
 
-		$userFolder = $this->createMock(Folder::class);
+		$userFolder = $this->createUserFolderMock();
 		$userFolder->method('get')->with(Constants::FILES_FOLDER)->willReturn($formsFolder);
 
 		$this->rootFolder->method('getUserFolder')->with($ownerId)->willReturn($userFolder);
