@@ -553,6 +553,13 @@ export default defineComponent({
 		padding-inline-start: 56px; // add 12px for the title input box
 	}
 
+	&--editable &__header :deep(.notecard) {
+		position: relative;
+		inset-inline-start: -12px;
+		width: calc(100% - var(--default-clickable-area));
+		box-sizing: border-box;
+	}
+
 	> * {
 		cursor: pointer;
 	}
@@ -684,13 +691,6 @@ export default defineComponent({
 				// Styling for rendered Output
 				@include markdown-output;
 			}
-		}
-
-		&__warnings :deep(.notecard) {
-			position: relative;
-			inset-inline-start: -12px;
-			width: calc(100% - var(--default-clickable-area));
-			box-sizing: border-box;
 		}
 	}
 }
