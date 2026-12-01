@@ -49,6 +49,7 @@ class ShareReviewSource implements IShareReviewSource {
 	) {
 	}
 
+	#[\Override]
 	public function getName(): string {
 		return 'Forms';
 	}
@@ -56,6 +57,7 @@ class ShareReviewSource implements IShareReviewSource {
 	/**
 	 * @return list<ShareReviewEntry>
 	 */
+	#[\Override]
 	public function getShares(): array {
 		try {
 			$rawShares = $this->shareMapper->findAllForShareReview();
@@ -69,6 +71,7 @@ class ShareReviewSource implements IShareReviewSource {
 		);
 	}
 
+	#[\Override]
 	public function deleteShare(string $shareId): bool {
 		// Digits only, so the ID the access-check event carries is exactly the row being deleted
 		// (is_numeric would also accept '1e3' or '7.5', which (int) casts to a different value)

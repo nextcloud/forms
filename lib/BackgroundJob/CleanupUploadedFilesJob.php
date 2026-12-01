@@ -35,6 +35,7 @@ class CleanupUploadedFilesJob extends TimedJob {
 	/**
 	 * @param array $argument
 	 */
+	#[\Override]
 	public function run($argument): void {
 		$dateTime = new \DateTimeImmutable(self::FILE_LIFETIME);
 

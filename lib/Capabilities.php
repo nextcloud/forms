@@ -21,6 +21,7 @@ class Capabilities implements ICapability {
 	 * @inheritdoc
 	 * @return array{forms: array{version: string, apiVersions: list<string>}}
 	 */
+	#[\Override]
 	public function getCapabilities() {
 		return [
 			'forms' => [

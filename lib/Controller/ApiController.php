@@ -110,6 +110,7 @@ class ApiController extends OCSController {
 	 *
 	 * @return void
 	 */
+	#[\Override]
 	#[ApiRoute(verb: 'OPTIONS', url: '/api/v3/{path}', requirements: ['path' => '.+'])]
 	public function preflightedCors() {
 		parent::preflightedCors();

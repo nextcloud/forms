@@ -29,14 +29,17 @@ class SearchProvider implements IProvider {
 	) {
 	}
 
+	#[\Override]
 	public function getId(): string {
 		return 'forms';
 	}
 
+	#[\Override]
 	public function getName(): string {
 		return $this->l10n->t('Forms');
 	}
 
+	#[\Override]
 	public function search(IUser $user, ISearchQuery $query): SearchResult {
 		$forms = $this->formsService->search($query);
 
@@ -53,6 +56,7 @@ class SearchProvider implements IProvider {
 		);
 	}
 
+	#[\Override]
 	public function getOrder(string $route, array $routeParameters): int {
 		if (str_contains($route, Application::APP_ID)) {
 			// Active app, prefer my results

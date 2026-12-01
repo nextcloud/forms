@@ -15,6 +15,7 @@ class NewShare extends FormsActivitySettings {
 	 * Only lowercase letters and underscore allowed
 	 * @return string
 	 */
+	#[\Override]
 	public function getIdentifier(): string {
 		return ActivityConstants::TYPE_NEWSHARE;
 	}
@@ -23,6 +24,7 @@ class NewShare extends FormsActivitySettings {
 	 * Text of the setting
 	 * @return string Translated String
 	 */
+	#[\Override]
 	public function getName(): string {
 		return $this->l10n->t('A form has been <strong>shared</strong> with you');
 	}
@@ -32,6 +34,7 @@ class NewShare extends FormsActivitySettings {
 	 * Using Forms Base-Priority (parent)
 	 * @return int
 	 */
+	#[\Override]
 	public function getPriority(): int {
 		return parent::getPriority() + 0;
 	}

@@ -25,6 +25,7 @@ class UserDeletedJob extends QueuedJob {
 	/**
 	 * @param array $argument
 	 */
+	#[\Override]
 	public function run($argument): void {
 		$ownerId = $argument['owner_id'];
 		$this->logger->info('Deleting forms for deleted user {user}', [

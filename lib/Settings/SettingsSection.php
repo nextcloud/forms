@@ -24,6 +24,7 @@ class SettingsSection implements IIconSection {
 	 *
 	 * @return string
 	 */
+	#[\Override]
 	public function getID(): string {
 		return 'forms';
 	}
@@ -33,6 +34,7 @@ class SettingsSection implements IIconSection {
 	 *
 	 * @return string
 	 */
+	#[\Override]
 	public function getName(): string {
 		return $this->l10n->t('Forms');
 	}
@@ -42,6 +44,7 @@ class SettingsSection implements IIconSection {
 	 *
 	 * @return int between 0-99
 	 */
+	#[\Override]
 	public function getPriority(): int {
 		return 77;
 	}
@@ -51,6 +54,7 @@ class SettingsSection implements IIconSection {
 	 *
 	 * @return string Relative Path to the icon
 	 */
+	#[\Override]
 	public function getIcon(): string {
 		return $this->urlGenerator->imagePath('forms', 'forms-dark.svg');
 	}
