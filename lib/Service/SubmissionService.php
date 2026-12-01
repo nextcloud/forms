@@ -206,11 +206,7 @@ class SubmissionService {
 		$fileName = $this->formsService->getFileName($form, $fileFormat);
 
 		/** @var \OCP\Files\Folder|File $node */
-		if ($ownerId) {
-			$node = $this->rootFolder->getUserFolder($ownerId)->get($path);
-		} else {
-			$node = $this->rootFolder->getUserFolder($this->currentUser->getUID())->get($path);
-		}
+		$node = $this->rootFolder->getUserFolder($ownerId ?: $this->currentUser->getUID())->get($path);
 
 		// If chosen path is a file with expected extension - overwrite it and use parent folder otherwise.
 		if ($node instanceof File) {
