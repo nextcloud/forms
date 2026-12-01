@@ -6,6 +6,7 @@
 import type { Locator, Page } from '@playwright/test'
 import type { QuestionType } from './QuestionType.ts'
 
+import { expect } from '@playwright/test'
 import { waitForApiResponse } from '../helpers.ts'
 import { QuestionSection } from './QuestionSection.ts'
 
@@ -14,9 +15,13 @@ export class FormSection {
 	public readonly titleField: Locator
 	public readonly descriptionField: Locator
 	public readonly newQuestionButton: Locator
+	private readonly questionItems: Locator
 
 	constructor(public readonly page: Page) {
 		this.mainContent = this.page.getByRole('main')
+		this.questionItems = this.page.getByRole('listitem', {
+			name: /Question number \d+/i,
+		})
 		this.newQuestionButton = this.page.getByRole('button', {
 			name: 'Add a question',
 		})
@@ -41,15 +46,16 @@ export class FormSection {
 	}
 
 	public async addQuestion(type: QuestionType): Promise<void> {
+		const count = await this.questionItems.count()
 		const created = waitForApiResponse(this.page, 'POST')
 		await this.newQuestionButton.click()
 		await this.page.getByRole('menuitem', { name: type }).click()
 		await created
+		await expect(this.questionItems).toHaveCount(count + 1)
 	}
 
 	public async getQuestions(): Promise<QuestionSection[]> {
-		return this.page
-			.getByRole('listitem', { name: /Question number \d+/i })
+		return this.questionItems
 			.all()
 			.then((items) =>
 				items.map((item) => new QuestionSection(this.page, item)),
