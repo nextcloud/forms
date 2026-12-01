@@ -102,10 +102,14 @@ test.describe('Results view', () => {
 		await expect(resultsView.page).toHaveURL(/\/results\/summary$/)
 	})
 
-	test('Navigating to /results redirects to last viewed subview', async ({ page }) => {
+	test('Navigating to /results redirects to last viewed subview', async ({
+		page,
+		resultsView,
+	}) => {
 		// Start on the responses tab
 		await page.goto(page.url().replace(/\/summary$/, '/responses'))
 		await page.waitForURL(/\/results\/responses$/)
+		await expect(resultsView.responsesTab).toBeChecked()
 
 		// Navigate to the parent results route
 		await page.goto(page.url().replace(/\/responses$/, ''))
