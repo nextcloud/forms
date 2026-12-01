@@ -51,6 +51,7 @@ OC.L10N.register(
     "Shared with you" : "Megosztva Önnel",
     "Archived forms" : "Archivált űrlapok",
     "Loading forms …" : "Űrlapok betöltése…",
+    "Too many requests" : "Túl sok kérés",
     "No forms created yet" : "Még nincsenek űrlapok",
     "Create a form" : "Űrlap létrehozása",
     "Select a form or create a new one" : "Válasszon űrlapot, vagy hozzon létre újat",

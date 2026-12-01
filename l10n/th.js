@@ -24,6 +24,7 @@ OC.L10N.register(
     "Unable to create a new form" : "ไม่สามารถสร้างฟอร์มใหม่",
     "Unable to copy form" : "ไม่สามารถคัดลอกฟอร์ม",
     "Shared with you" : "แชร์กับคุณ",
+    "Too many requests" : "มีคำขอมากเกินไป",
     "No forms created yet" : "ยังไม่มีฟอร์มที่สร้าง",
     "Create a form" : "สร้างฟอร์มใหม่",
     "Select a form or create a new one" : "เลือกฟอร์มหรือสร้างฟอร์มใหม่",

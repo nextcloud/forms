@@ -40,6 +40,7 @@ OC.L10N.register(
     "Your forms" : "Dine skjemaer",
     "Shared with you" : "Delt med deg",
     "Archived forms" : "Arkiverte skjemaer",
+    "Too many requests" : "For mange forespørsler",
     "No forms created yet" : "Ingen skjemaer er opprettet ennå",
     "Create a form" : "Lag et skjema",
     "Select a form or create a new one" : "Velg et skjema eller lag et nytt et",

@@ -53,6 +53,7 @@ OC.L10N.register(
     "No forms match your filter" : "Süzgecinizle eşleşen bir form yok",
     "Archived forms" : "Arşivlenmiş formlar",
     "Loading forms …" : "Formlar yükleniyor…",
+    "Too many requests" : "Çok fazla istekte bulunuldu",
     "No forms created yet" : "Henüz bir form oluşturulmamış",
     "Create a form" : "Form oluştur",
     "Select a form or create a new one" : "Bir form seçin ya da yeni bir form oluşturun",

@@ -42,6 +42,7 @@ OC.L10N.register(
     "Shared with you" : "ແບ່ງປັນກັບທ່ານ",
     "Archived forms" : "ແບບຟອມທີ່ເກັບມ້ຽນ",
     "Loading forms …" : "ກຳລັງໂຫຼດແບບຟອມ…",
+    "Too many requests" : "ຄໍາຮ້ອງຂໍຫຼາຍເກີນໄປ",
     "No forms created yet" : "ຍັງບໍ່ມີແບບຟອມທີ່ສ້າງເທື່ອ",
     "Create a form" : "ສ້າງແບບຟອມ",
     "Select a form or create a new one" : "ເລືອກແບບຟອມ ຫຼື ສ້າງແບບຟອມໃໝ່",

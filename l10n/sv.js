@@ -51,6 +51,7 @@ OC.L10N.register(
     "Shared with you" : "Delat med dig",
     "Archived forms" : "Arkiverade formulär",
     "Loading forms …" : "Läser in formulär …",
+    "Too many requests" : "För många förfrågningar",
     "No forms created yet" : "Inga formulär har skapats ännu",
     "Create a form" : "Skapa ett formulär",
     "Select a form or create a new one" : "Välj ett formulär eller skapa ett nytt",

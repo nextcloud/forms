@@ -24,6 +24,7 @@ OC.L10N.register(
     "Unable to create a new form" : "Non faghet a creare unu mòdulu nou",
     "Unable to copy form" : "No at fatu a copiare su mòdulu",
     "Shared with you" : "Cumpartzidos cun tegus",
+    "Too many requests" : "Tropu dimandas",
     "No forms created yet" : "Ancora perunu mòdulu creadu",
     "Create a form" : "Crea unu mòdulu",
     "Select a form or create a new one" : "Seletziona unu mòdulu o crea·nde unu nou",

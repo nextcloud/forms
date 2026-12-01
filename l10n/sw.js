@@ -42,6 +42,7 @@ OC.L10N.register(
     "Shared with you" : "Imeshirikiwa na wewe",
     "Archived forms" : "Fomu zilizohifadhiwa",
     "Loading forms …" : "Inapakia fomu …",
+    "Too many requests" : "Maombi mengi",
     "No forms created yet" : "Bado hakuna fomu iliyotengenezwa",
     "Create a form" : "Tengeneza fomu",
     "Select a form or create a new one" : "Chagua fomu au tengeneza fomu mpya",

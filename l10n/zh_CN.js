@@ -51,6 +51,7 @@ OC.L10N.register(
     "Shared with you" : "已共享给您",
     "Archived forms" : "存档表格",
     "Loading forms …" : "加载表单中...",
+    "Too many requests" : "请求过多",
     "No forms created yet" : "尚未创建表单",
     "Create a form" : "创建表单",
     "Select a form or create a new one" : "选择或新建表单",

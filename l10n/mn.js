@@ -51,6 +51,7 @@ OC.L10N.register(
     "Shared with you" : "тантай хуваалцсан",
     "Archived forms" : "Архивлагдсан маягтууд",
     "Loading forms …" : "Маягтуудыг ачааллаж байна …",
+    "Too many requests" : "Хэт олон хүсэлт",
     "No forms created yet" : "Одоохондоо маягт үүсгээгүй байна",
     "Create a form" : "Маягт үүсгэх",
     "Select a form or create a new one" : "Маягт сонгох эсвэл шинээр үүсгэх",

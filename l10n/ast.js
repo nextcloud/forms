@@ -39,6 +39,7 @@ OC.L10N.register(
     "Responses" : "Rempuestes",
     "Options" : "Opciones",
     "Go to previous page" : "Dir a la páxina anterior",
+    "Go to" : "Dir a",
     "This question needs a title!" : "¡Esta entruga precisa un títulu!",
     "Technical name" : "Nome téunicu",
     "Copy question" : "Copiar la entruga",

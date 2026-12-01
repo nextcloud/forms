@@ -40,6 +40,7 @@ OC.L10N.register(
     "Your forms" : "Zure galdetegiak",
     "Shared with you" : "Zurekin partekatuta",
     "Archived forms" : "Artxibatutako galdetegiak",
+    "Too many requests" : "Eskaera gehiegi",
     "No forms created yet" : "Ez da galdetegirik sortu oraindik",
     "Create a form" : "Sortu galdetegi bat",
     "Select a form or create a new one" : "Hautatu galdetegia edo sortu berri bat",

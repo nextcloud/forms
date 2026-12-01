@@ -8,6 +8,7 @@ OC.L10N.register(
     "Submit" : "Sendi",
     "Embed" : "Enkorpigi",
     "Shared with you" : "Kunhavata kun vi",
+    "Too many requests" : "Tro da petoj",
     "Select groups" : "Elekti grupojn",
     "Comments" : "Komentoj",
     "Allow comments" : "Permesi komentojn",

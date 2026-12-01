@@ -51,6 +51,7 @@ OC.L10N.register(
     "Shared with you" : "Bendrinama su jumis",
     "Archived forms" : "Archyvuotos anketos",
     "Loading forms …" : "Įkeliamos anketos  …",
+    "Too many requests" : "Per daug užklausų",
     "No forms created yet" : "Kol kas nėra sukurtų anketų",
     "Create a form" : "Sukurti anketą",
     "Select a form or create a new one" : "Pasirinkite anketą arba sukurkite naują",

@@ -9,6 +9,7 @@ OC.L10N.register(
     "Submit" : "Gửi đi",
     "Embed" : "Nhúng",
     "Shared with you" : "Đã chia sẻ với bạn",
+    "Too many requests" : "Có quá nhiều yêu cầu",
     "Select groups" : "Chọn nhóm",
     "Comments" : "Bình luận",
     "Allow comments" : "Cho phép bình luận",

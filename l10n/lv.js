@@ -16,6 +16,7 @@ OC.L10N.register(
     "Your forms" : "Tavas veidlapas",
     "Shared with you" : "Koplietots ar jums",
     "Archived forms" : "Arhivētās veidlapas",
+    "Too many requests" : "Pārāk daudz pieprasījumu",
     "No forms created yet" : "Vēl nav izveidota neviena veidlapa",
     "Select groups" : "Atlasīt grupas",
     "Comments" : "Piebildes",

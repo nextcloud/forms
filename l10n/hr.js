@@ -43,6 +43,7 @@ OC.L10N.register(
     "Shared with you" : "Podijeljeno s vama",
     "Archived forms" : "Arhivirani obrasci",
     "Loading forms …" : "Učitavanje obrazaca …",
+    "Too many requests" : "Previše zahtjeva",
     "No forms created yet" : "Nema stvorenih obrazaca",
     "Create a form" : "Stvori obrazac",
     "Select a form or create a new one" : "Otvori obrazac ili stvori novi",
