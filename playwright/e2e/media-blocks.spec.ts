@@ -393,6 +393,43 @@ test.describe('Image and video blocks', () => {
 		await expect(question.locator('iframe')).toHaveCount(0)
 	})
 
+	test('Jumps from a block to a later question', async ({
+		page,
+		form,
+		topBar,
+		submitView,
+	}) => {
+		await addBlock(form, QuestionType.Image, 'Our logo', {
+			Address: new URL('/core/img/favicon.png', page.url()).href,
+		})
+		for (const title of ['Skipped', 'Shown']) {
+			await form.addQuestion(QuestionType.ShortAnswer)
+			await (await form.getQuestions()).at(-1)!.fillTitle(title)
+		}
+
+		const block = page.getByRole('listitem', { name: 'Question number 1' })
+		await block.getByRole('button', { name: 'Actions', exact: true }).click()
+		await page
+			.getByRole('checkbox', { name: 'Go to after this question' })
+			.click({ force: true })
+		await page.keyboard.press('Escape')
+		const saved = page.waitForResponse(
+			(response) =>
+				response.request().method() === 'PATCH'
+				&& response.url().includes('/questions/'),
+		)
+		await block.getByRole('combobox', { name: 'After question 1' }).click()
+		await page
+			.getByRole('option')
+			.filter({ hasText: 'Question 3: Shown' })
+			.click()
+		await saved
+
+		await topBar.toggleView(FormsView.View)
+		await expect(submitView.getQuestion('Shown')).toBeVisible()
+		await expect(submitView.getQuestion('Skipped')).toBeHidden()
+	})
+
 	test('Submits a form that contains image and video blocks', async ({
 		page,
 		form,

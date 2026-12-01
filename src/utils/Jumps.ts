@@ -25,11 +25,13 @@ export const QUESTION_TYPES_WITH_NEXT = [
 	'date',
 	'file',
 	'grid',
+	'image',
 	'long',
 	'multiple',
 	'ranking',
 	'short',
 	'time',
+	'video',
 ]
 
 /** The answer a jump belongs to: an option, the answer "Other", or a value of a linear scale */
