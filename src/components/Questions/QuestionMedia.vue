@@ -12,14 +12,22 @@
 		<div class="question-media" :class="{ 'question-media--edit': !readOnly }">
 			<img
 				v-if="isImage && url && !isExternal"
-				:src="url"
+				:src="mediaSrc"
 				:alt="alt"
 				class="question-media__image"
 				referrerpolicy="no-referrer"
 				loading="lazy" />
 
 			<template v-else-if="!isImage && url">
-				<div v-if="player" class="question-media__player">
+				<video
+					v-if="!isExternal && !videoFailed"
+					:src="mediaSrc"
+					:aria-label="alt || undefined"
+					class="question-media__video"
+					controls
+					preload="metadata"
+					@error="videoFailed = true" />
+				<div v-else-if="player" class="question-media__player">
 					<iframe
 						v-if="playerLoaded"
 						:src="player.src"
@@ -62,6 +70,17 @@
 			<template v-if="!readOnly">
 				<NcTextField
 					:label="t('forms', 'Address')"
+					:helperText="
+						isImage
+							? t(
+									'forms',
+									'Use the link of an image shared publicly from this Nextcloud.',
+								)
+							: t(
+									'forms',
+									'Videos shared publicly from this Nextcloud play directly in the form. YouTube and Vimeo videos play once the respondent agrees. Other addresses are shown as a link.',
+								)
+					"
 					placeholder="https://"
 					:modelValue="url"
 					@update:modelValue="onUrlChange" />
@@ -77,7 +96,7 @@
 					{{
 						t(
 							'forms',
-							'This image is on another site and will not be shown. Only images stored on this Nextcloud can be shown, for example through a public share link.',
+							'This image is on another site and will not be shown. Only images shared publicly from this Nextcloud can be shown.',
 						)
 					}}
 				</NcNoteCard>
@@ -88,6 +107,7 @@
 
 <script lang="ts">
 import { t } from '@nextcloud/l10n'
+import { generateUrl, getRootUrl } from '@nextcloud/router'
 import { computed, defineComponent, ref, watch } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
@@ -143,6 +163,32 @@ function toPlayer(address: string): { provider: string; src: string } | null {
 	return null
 }
 
+/**
+ * Get the address that serves the file itself, turning the link of a public share on
+ * this instance into the share's download address
+ *
+ * @param address the address entered for the block
+ * @return the download address for a public share link, otherwise the address itself
+ */
+function toMediaSrc(address: string): string {
+	let parsed: URL
+	try {
+		parsed = new URL(address, window.location.origin)
+	} catch {
+		return address
+	}
+	if (
+		parsed.origin !== window.location.origin
+		|| !parsed.pathname.startsWith(getRootUrl() + '/')
+	) {
+		return address
+	}
+	const token = parsed.pathname
+		.slice(getRootUrl().length)
+		.match(/^(?:\/index\.php)?\/s\/([A-Za-z0-9]+)\/?$/)?.[1]
+	return token ? generateUrl('/s/{token}/download', { token }) : address
+}
+
 export default defineComponent({
 	name: 'QuestionMedia',
 
@@ -189,10 +235,13 @@ export default defineComponent({
 			}
 		})
 
+		const mediaSrc = computed(() => toMediaSrc(url.value))
 		const player = computed(() => toPlayer(url.value))
 		const playerLoaded = ref(false)
+		const videoFailed = ref(false)
 		watch(url, () => {
 			playerLoaded.value = false
+			videoFailed.value = false
 		})
 
 		/**
@@ -223,6 +272,7 @@ export default defineComponent({
 			alt,
 			isExternal,
 			isImage,
+			mediaSrc,
 			onAltChange,
 			onUrlChange,
 			player,
@@ -230,6 +280,7 @@ export default defineComponent({
 			t,
 			url,
 			validate,
+			videoFailed,
 		}
 	},
 })
@@ -252,6 +303,14 @@ export default defineComponent({
 		max-height: 400px;
 		max-width: 100%;
 		object-fit: contain;
+	}
+
+	&__video {
+		align-self: flex-start;
+		max-width: 100%;
+		max-height: 400px;
+		border-radius: var(--border-radius-large);
+		background-color: var(--color-background-dark);
 	}
 
 	&__player {
