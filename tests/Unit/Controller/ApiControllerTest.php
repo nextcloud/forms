@@ -2013,6 +2013,43 @@ class ApiControllerTest extends TestCase {
 		$this->assertNull($form->getConfirmationEmailQuestionId());
 	}
 
+	public static function dataUpdateQuestionKeepsConfirmationEmailQuestionId(): array {
+		return [
+			'email validation sent again' => [['extraSettings' => ['validationType' => 'email']]],
+			'only text changed' => [['text' => 'Your email address']],
+		];
+	}
+
+	/**
+	 * @dataProvider dataUpdateQuestionKeepsConfirmationEmailQuestionId
+	 */
+	public function testUpdateQuestionKeepsConfirmationEmailQuestionIdWhileQuestionStaysEmail(array $keyValuePairs): void {
+		$form = new Form();
+		$form->setId(1);
+		$form->setOwnerId('currentUser');
+		$form->setConfirmationEmailQuestionId(7);
+
+		$question = new Question();
+		$question->setId(7);
+		$question->setFormId(1);
+		$question->setType(Constants::ANSWER_TYPE_SHORT);
+		$question->setExtraSettings(['validationType' => 'email']);
+
+		$this->formsService->method('getFormIfAllowed')
+			->with(1, Constants::PERMISSION_EDIT)
+			->willReturn($form);
+		$this->formsService->method('isFormArchived')
+			->willReturn(false);
+		$this->formsService->method('areExtraSettingsValid')
+			->willReturn(true);
+		$this->questionMapper->method('findById')
+			->with(7)
+			->willReturn($question);
+
+		$this->assertEquals(new DataResponse(7), $this->apiController->updateQuestion(1, 7, $keyValuePairs));
+		$this->assertSame(7, $form->getConfirmationEmailQuestionId());
+	}
+
 	public function testDeleteQuestionClearsConfirmationEmailQuestionIdWhenDeletingSelectedQuestion(): void {
 		$form = new Form();
 		$form->setId(1);

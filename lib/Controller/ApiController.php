@@ -813,7 +813,7 @@ class ApiController extends OCSController {
 		}
 
 		if ($form->getConfirmationEmailQuestionId() === $question->getId()
-			&& !$question->isEmailType($keyValuePairs['type'] ?? null, $keyValuePairs['extraSettings'] ?? null)) {
+			&& !$question->isEmailType(extraSettings: $keyValuePairs['extraSettings'] ?? null)) {
 			$form->setConfirmationEmailQuestionId(null);
 		}
 
