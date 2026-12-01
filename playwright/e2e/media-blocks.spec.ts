@@ -62,6 +62,80 @@ async function interceptPlayers(page: Page): Promise<string[]> {
 	return requests
 }
 
+/**
+ * Create a small PNG image or a one second WebM video in the browser.
+ *
+ * @param page the page to create the file in
+ * @param kind the kind of file
+ * @return the bytes of the file
+ */
+async function createMedia(page: Page, kind: 'image' | 'video'): Promise<Buffer> {
+	const bytes = await page.evaluate(async (kind) => {
+		const canvas = document.createElement('canvas')
+		canvas.width = 64
+		canvas.height = 48
+		const context = canvas.getContext('2d')!
+		context.fillStyle = '#0082c9'
+		context.fillRect(0, 0, 64, 48)
+		let blob: Blob
+		if (kind === 'image') {
+			blob = await new Promise<Blob>((resolve) => {
+				canvas.toBlob((result) => resolve(result!), 'image/png')
+			})
+		} else {
+			const recorder = new MediaRecorder(canvas.captureStream(10), {
+				mimeType: 'video/webm',
+			})
+			const chunks: Blob[] = []
+			recorder.ondataavailable = (event) => chunks.push(event.data)
+			const stopped = new Promise((resolve) => {
+				recorder.onstop = resolve
+			})
+			recorder.start()
+			const timer = setInterval(() => context.fillRect(0, 0, 64, 48), 100)
+			await new Promise((resolve) => setTimeout(resolve, 1000))
+			recorder.stop()
+			await stopped
+			clearInterval(timer)
+			blob = new Blob(chunks, { type: 'video/webm' })
+		}
+		return Array.from(new Uint8Array(await blob.arrayBuffer()))
+	}, kind)
+	return Buffer.from(bytes)
+}
+
+/**
+ * Upload a file to the logged in user's files and share it by public link.
+ *
+ * @param page the page of the logged in user
+ * @param name the file name
+ * @param content the file content
+ * @return the public link of the share
+ */
+async function sharePublicly(
+	page: Page,
+	name: string,
+	content: Buffer,
+): Promise<string> {
+	const headers = { 'OCS-APIRequest': 'true', Accept: 'application/json' }
+	const user = await page.request.get('../ocs/v2.php/cloud/user', { headers })
+	const userId = (await user.json()).ocs.data.id
+	const upload = await page.request.put(
+		`../remote.php/dav/files/${encodeURIComponent(userId)}/${name}`,
+		{ headers, data: content },
+	)
+	expect(upload.ok()).toBeTruthy()
+	const share = await page.request.post(
+		'../ocs/v2.php/apps/files_sharing/api/v1/shares',
+		{
+			headers,
+			form: { path: `/${name}`, shareType: 3 },
+		},
+	)
+	expect(share.ok()).toBeTruthy()
+	return (await share.json()).ocs.data.url
+}
+
 test.describe('Image and video blocks', () => {
 	test.beforeEach(async ({ page, appNavigation, form }) => {
 		await page.goto('apps/forms')
@@ -85,7 +159,7 @@ test.describe('Image and video blocks', () => {
 		const editorImage = page.getByRole('img', { name: 'The logo' })
 		await expect(editorImage).toHaveAttribute('src', address)
 		await expect(
-			page.getByText('Only images stored on this Nextcloud'),
+			page.getByText('Only images shared publicly from this Nextcloud'),
 		).toHaveCount(0)
 
 		await topBar.toggleView(FormsView.View)
@@ -120,6 +194,105 @@ test.describe('Image and video blocks', () => {
 		const question = submitView.getQuestion('Elsewhere')
 		await expect(question).toBeVisible()
 		await expect(question.getByRole('img')).toHaveCount(0)
+	})
+
+	test('Explains which addresses each block can show', async ({ form }) => {
+		await form.addQuestion(QuestionType.Image)
+		await form.addQuestion(QuestionType.Video)
+		const [image, video] = await form.getQuestions()
+
+		await expect(
+			image.section.getByRole('textbox', { name: 'Address' }),
+		).toHaveAccessibleDescription(
+			'Use the link of an image shared publicly from this Nextcloud.',
+		)
+		await expect(
+			video.section.getByRole('textbox', { name: 'Address' }),
+		).toHaveAccessibleDescription(
+			/Videos shared publicly from this Nextcloud play directly in the form\./,
+		)
+	})
+
+	test('Shows an image from a public share link', async ({
+		page,
+		form,
+		topBar,
+		submitView,
+	}) => {
+		const link = await sharePublicly(
+			page,
+			'picture.png',
+			await createMedia(page, 'image'),
+		)
+		await addBlock(form, QuestionType.Image, 'Shared picture', {
+			Address: link,
+			'Description for screen readers': 'A blue square',
+		})
+
+		await topBar.toggleView(FormsView.View)
+		const image = submitView
+			.getQuestion('Shared picture')
+			.getByRole('img', { name: 'A blue square' })
+		await expect(image).toHaveAttribute('src', /\/s\/[A-Za-z0-9]+\/download$/)
+		await expect
+			.poll(() =>
+				image.evaluate((element: HTMLImageElement) => element.naturalWidth),
+			)
+			.toBe(64)
+	})
+
+	test('Plays a video from a public share link without asking for consent', async ({
+		page,
+		form,
+		topBar,
+		submitView,
+	}) => {
+		const link = await sharePublicly(
+			page,
+			'clip.webm',
+			await createMedia(page, 'video'),
+		)
+		await addBlock(form, QuestionType.Video, 'Shared clip', {
+			Address: link,
+			'Link text': 'Download the clip',
+		})
+
+		await topBar.toggleView(FormsView.View)
+		const question = submitView.getQuestion('Shared clip')
+		const video = question.locator('video')
+		await expect(video).toHaveAttribute('src', /\/s\/[A-Za-z0-9]+\/download$/)
+		await expect(video).toHaveAttribute('preload', 'metadata')
+		await expect(video).toHaveAccessibleName('Download the clip')
+		await expect
+			.poll(() =>
+				video.evaluate((element: HTMLVideoElement) => element.videoWidth),
+			)
+			.toBe(64)
+		await expect(
+			question.getByRole('button', { name: 'Play video' }),
+		).toHaveCount(0)
+		await expect(
+			question.getByRole('link', { name: 'Download the clip' }),
+		).toBeVisible()
+	})
+
+	test('Shows only the link when a video on this Nextcloud cannot be played', async ({
+		page,
+		form,
+		topBar,
+		submitView,
+	}) => {
+		await addBlock(form, QuestionType.Video, 'Not a video', {
+			Address: new URL('/core/img/favicon.png', page.url()).href,
+			'Link text': 'Open the file',
+		})
+
+		await topBar.toggleView(FormsView.View)
+		const question = submitView.getQuestion('Not a video')
+		await expect(
+			question.getByRole('link', { name: 'Open the file' }),
+		).toBeVisible()
+		await expect(question.locator('video')).toHaveCount(0)
 	})
 
 	const players = [
