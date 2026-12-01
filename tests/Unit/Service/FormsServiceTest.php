@@ -1838,6 +1838,7 @@ class FormsServiceTest extends TestCase {
 			'valid-video-settings' => [
 				'extraSettings' => [
 					'url' => 'https://example.com/clip',
+					'next' => 'submit',
 				],
 				'questionType' => Constants::ANSWER_TYPE_VIDEO,
 				'expected' => true

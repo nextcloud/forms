@@ -159,6 +159,17 @@
 		"visible": [1, 3, 5, 7, 9, 11]
 	},
 	{
+		"name": "next jumps on image and video blocks",
+		"questions": [
+			{ "id": 1, "type": "image", "extraSettings": { "url": "/core/img/favicon.png", "next": 3 } },
+			{ "id": 2, "type": "short", "extraSettings": {} },
+			{ "id": 3, "type": "video", "extraSettings": { "next": "submit" } },
+			{ "id": 4, "type": "short", "extraSettings": {} }
+		],
+		"answers": {},
+		"visible": [1, 3]
+	},
+	{
 		"name": "only the first value of an answer decides",
 		"questions": [
 			{ "id": 1, "type": "multiple_unique", "extraSettings": { "goTo": [{ "optionId": 11, "target": 3 }] } },

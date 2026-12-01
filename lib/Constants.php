@@ -292,11 +292,12 @@ class Constants {
 	];
 
 	/**
-	 * Display-only blocks carry no answer; they only reference something to show.
+	 * Display-only blocks carry no answer; they reference something to show and may jump on with `next`.
 	 */
 	public const EXTRA_SETTINGS_MEDIA = [
 		'url' => ['string', 'NULL'],
 		'alt' => ['string', 'NULL'],
+		'next' => ['integer', 'string'],
 	];
 
 	/**
