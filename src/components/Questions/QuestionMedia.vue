@@ -247,8 +247,8 @@ export default defineComponent({
 		/**
 		 * @param value the new address
 		 */
-		function onUrlChange(value: string): void {
-			question.onExtraSettingsChange({ url: value || null })
+		function onUrlChange(value: string | number): void {
+			question.onExtraSettingsChange({ url: String(value) || null })
 		}
 
 		/**
@@ -263,8 +263,8 @@ export default defineComponent({
 		/**
 		 * @param value the new description or link text
 		 */
-		function onAltChange(value: string): void {
-			question.onExtraSettingsChange({ alt: value || null })
+		function onAltChange(value: string | number): void {
+			question.onExtraSettingsChange({ alt: String(value) || null })
 		}
 
 		return {
