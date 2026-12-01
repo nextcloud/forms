@@ -42,6 +42,7 @@ OC.L10N.register(
     "Shared with you" : "سىز بىلەن ئورتاقلاشتى",
     "Archived forms" : "ئارخىپ جەدۋىلى",
     "Loading forms …" : "جەدىۋەلنى يۈكلەۋاتىدۇ ...",
+    "Too many requests" : "بەك كۆپ تەلەپ",
     "No forms created yet" : "تېخى شەكىل يوق",
     "Create a form" : "جەدۋەل قۇر",
     "Select a form or create a new one" : "جەدۋەلنى تاللاڭ ياكى يېڭىسىنى قۇرۇڭ",

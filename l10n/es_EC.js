@@ -28,6 +28,7 @@ OC.L10N.register(
     "Unable to create a new form" : "No se pudo crear un nuevo formulario",
     "Unable to copy form" : "No se pudo copiar el formulario",
     "Shared with you" : "Compartido con usted",
+    "Too many requests" : "Demasiadas solicitudes",
     "No forms created yet" : "Aún no se han creado formularios",
     "Create a form" : "Crear un formulario",
     "Select a form or create a new one" : "Selecciona un formulario o crea uno nuevo",

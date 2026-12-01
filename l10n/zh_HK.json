@@ -51,6 +51,7 @@
     "No forms match your filter" : "沒有表格符合篩選條件。",
     "Archived forms" : "已封存表格",
     "Loading forms …" : "表格加載中 …",
+    "Too many requests" : "太多要求",
     "No forms created yet" : "尚未建立表格",
     "Create a form" : "建立表格",
     "Select a form or create a new one" : "選擇表格或建立新的",

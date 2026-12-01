@@ -43,6 +43,7 @@ OC.L10N.register(
     "Shared with you" : "Вам надано доступ",
     "Archived forms" : "Заархівовані форми",
     "Loading forms …" : "Завантаження форм ...",
+    "Too many requests" : "Забагато запитів",
     "No forms created yet" : "Ще не створено жодної форми",
     "Create a form" : "Створити форму",
     "Select a form or create a new one" : "Виберіть або створіть нову форму",

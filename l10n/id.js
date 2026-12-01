@@ -16,6 +16,7 @@ OC.L10N.register(
     "Submit" : "Kirim",
     "View results" : "Lihat hasil",
     "Shared with you" : "Shared with you",
+    "Too many requests" : "Terlalu banyak permintaan",
     "Select groups" : "Pilih grup",
     "Comments" : "Komentar",
     "Allow comments" : "Izinkan komentar",

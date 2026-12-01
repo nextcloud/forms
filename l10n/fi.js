@@ -40,6 +40,7 @@ OC.L10N.register(
     "Shared with you" : "Jaettu kanssasi",
     "Archived forms" : "Arkistoidut lomakkeet",
     "Loading forms …" : "Ladataa lomakkeita …",
+    "Too many requests" : "Liian monta pyyntöä",
     "No forms created yet" : "Lomakkeita ei ole vielä luotu",
     "Create a form" : "Luo lomake",
     "Select a form or create a new one" : "Valitse lomake tai luo uusi",

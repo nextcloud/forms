@@ -45,6 +45,7 @@ OC.L10N.register(
     "Shared with you" : "Διαμοιράστηκε με σας",
     "Archived forms" : "Αρχειοθετημένες φόρμες",
     "Loading forms …" : "Φόρτωση φορμών ...",
+    "Too many requests" : "Πάρα πολλά αιτήματα",
     "No forms created yet" : "Δεν δημιουργήθηκαν φόρμες ακόμα",
     "Create a form" : "Δημιουργία φόρμας",
     "Select a form or create a new one" : "Επιλέξτε φόρμα ή δημιουργήστε νέα",

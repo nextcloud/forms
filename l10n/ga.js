@@ -53,6 +53,7 @@ OC.L10N.register(
     "No forms match your filter" : "Níl aon fhoirmeacha ann a mheaitseálann do scagaire",
     "Archived forms" : "Foirmeacha cartlainne",
     "Loading forms …" : "Ag lódáil foirmeacha …",
+    "Too many requests" : "An iomarca iarratas",
     "No forms created yet" : "Níl foirmeacha cruthaithe fós",
     "Create a form" : "Cruthaigh foirm",
     "Select a form or create a new one" : "Roghnaigh foirm nó cruthaigh ceann nua",

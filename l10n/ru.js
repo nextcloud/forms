@@ -53,6 +53,7 @@ OC.L10N.register(
     "No forms match your filter" : "Ни одна форма не соответствует фильтру.",
     "Archived forms" : "Архивные формы",
     "Loading forms …" : "Загрузка форм …",
+    "Too many requests" : "Превышено количество запросов",
     "No forms created yet" : "Нет созданных форм",
     "Create a form" : "Создать форму",
     "Select a form or create a new one" : "Выберите форму или создайте новую",

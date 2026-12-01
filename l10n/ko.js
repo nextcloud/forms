@@ -27,6 +27,7 @@ OC.L10N.register(
     "Unable to create a new form" : "새 양식 생성할 수 없음",
     "Unable to copy form" : "폼을 복사할 수 없음",
     "Shared with you" : "나와 공유됨",
+    "Too many requests" : "요청이 너무 많음",
     "Create a form" : "형식 생성",
     "Create new form" : "새로운 양식 생성",
     "This form does not exist" : "존재하지 않는 양식",

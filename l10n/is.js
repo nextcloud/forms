@@ -19,6 +19,7 @@ OC.L10N.register(
     "Form not found" : "Eyðuform fannst ekki",
     "Unable to create a new form" : "Gat ekki búið til nýtt eyðuform",
     "Shared with you" : "Deilt með þér",
+    "Too many requests" : "Of margar beiðnir",
     "No forms created yet" : "Engin eyðuform útbúin ennþá",
     "Create a form" : "Búa til eyðuform",
     "Select a form or create a new one" : "Veldu eyðuform eða búðu til nýtt",

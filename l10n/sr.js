@@ -43,6 +43,7 @@ OC.L10N.register(
     "Shared with you" : "Дељено са Вама",
     "Archived forms" : "Архивирани формулари",
     "Loading forms …" : "Учитавају се формулари…",
+    "Too many requests" : "Превише захтева",
     "No forms created yet" : "Још нема направљених упитника",
     "Create a form" : "Направи упитник",
     "Select a form or create a new one" : "Одаберите упитник или направите нови",

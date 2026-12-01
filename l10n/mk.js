@@ -21,6 +21,7 @@ OC.L10N.register(
     "Form not found" : "Формата не е пронајдена",
     "Unable to create a new form" : "Неможе да се креира нова форма",
     "Shared with you" : "Споделено со вас",
+    "Too many requests" : "Премногу барања",
     "No forms created yet" : "Сеуште нема креирано форми",
     "Create a form" : "Креирај форма",
     "Select a form or create a new one" : "Избери форма или креирај нова",

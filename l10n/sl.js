@@ -34,6 +34,7 @@ OC.L10N.register(
     "Your forms" : "Moji vprašalniki",
     "Shared with you" : "V souporabi z vami",
     "Archived forms" : "Arhivirani vprašalniki",
+    "Too many requests" : "Zaznanih je preveč sočasnih zahtev",
     "No forms created yet" : "Ni še ustvarjenih vprašalnikov",
     "Create a form" : "Ustvarite vprašalnik",
     "Select a form or create a new one" : "Izberite vprašalnik oziroma ustvarite novega",

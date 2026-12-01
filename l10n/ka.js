@@ -8,6 +8,7 @@ OC.L10N.register(
     "Read" : "Read",
     "Submit" : "Submit",
     "Shared with you" : "Shared with you",
+    "Too many requests" : "მეტისმეტად ბევრი მოთხოვნა",
     "Select groups" : "Select groups",
     "Comments" : "კომენტარები",
     "Allow comments" : "Allow comments",

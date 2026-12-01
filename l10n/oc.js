@@ -9,6 +9,7 @@ OC.L10N.register(
     "Read" : "Legit",
     "Submit" : "Transmetre",
     "Shared with you" : "Partejat amb vos",
+    "Too many requests" : "Tròp de requèstas",
     "No forms created yet" : "Cap de formulari pas encara creat",
     "Comments" : "Comentaris",
     "Allow comments" : "Permetre los comentaris",

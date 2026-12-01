@@ -38,6 +38,7 @@ OC.L10N.register(
     "Your forms" : "あなたのフォーム",
     "Shared with you" : "共有中",
     "Archived forms" : "アーカイブされたフォーム",
+    "Too many requests" : "要求が多すぎます",
     "No forms created yet" : "まだフォームが作成されていません",
     "Create a form" : "フォームの作成",
     "Select a form or create a new one" : "フォームを選択するか、新しく作成します",

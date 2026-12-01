@@ -53,6 +53,7 @@ OC.L10N.register(
     "No forms match your filter" : "No forms match your filter",
     "Archived forms" : "Archived forms",
     "Loading forms …" : "Loading forms …",
+    "Too many requests" : "Too many requests",
     "No forms created yet" : "No forms created yet",
     "Create a form" : "Create a form",
     "Select a form or create a new one" : "Select a form or create a new one",

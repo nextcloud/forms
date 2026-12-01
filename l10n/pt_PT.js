@@ -45,6 +45,7 @@ OC.L10N.register(
     "Shared with you" : "Partilhado consigo",
     "Archived forms" : "Formulários arquivados",
     "Loading forms …" : "Carregando formulários …",
+    "Too many requests" : "Muitos pedidos",
     "No forms created yet" : "Nenhum formulário ainda criado",
     "Create a form" : "Crie um formulário",
     "Select a form or create a new one" : "Selecione um formulário ou crie um novo",

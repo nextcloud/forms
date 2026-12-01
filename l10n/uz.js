@@ -8,6 +8,7 @@ OC.L10N.register(
     "Copy" : "Copy",
     "Submit" : "Submit",
     "Shared with you" : "Shared with you",
+    "Too many requests" : "Juda koʻp soʻrovlar",
     "Comments" : "Izohlar",
     "Expires {relativeDate}" : "{relativeDate}",
     "Cancel" : "Bekor qilish",

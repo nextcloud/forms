@@ -92,6 +92,7 @@ OC.L10N.register(
     "Move option up" : "نقل الخيار لأعلى ",
     "Move option down" : "نقل الخيار لأسفل",
     "Delete answer" : "حذف الإجابة ",
+    "Go to" : "إذهب إلى",
     "This question needs a title!" : "هذا السؤال بحاجه إلى عنوان!",
     "Question number {index}" : "رقم السؤال {index}",
     "Move question up" : "رفع السؤال لأعلى",

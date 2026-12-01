@@ -30,6 +30,7 @@ OC.L10N.register(
     "Unable to create a new form" : "Kan het formulier niet aanmaken",
     "Unable to copy form" : "Kon formulier niet kopiëren",
     "Shared with you" : "Gedeeld met jou",
+    "Too many requests" : "Te veel aanvragen",
     "No forms created yet" : "Nog geen formulieren gecreëerd",
     "Create a form" : "Formulier aanmaken",
     "Select a form or create a new one" : "Selecteer een formulier of maak een nieuw",

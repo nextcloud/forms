@@ -53,6 +53,7 @@ OC.L10N.register(
     "No forms match your filter" : "Vášmu filtru nevyhovujú žiadne formuláre",
     "Archived forms" : "Archivované formuláre",
     "Loading forms …" : "Načítavajú sa formuláre …",
+    "Too many requests" : "Priveľa požiadavok",
     "No forms created yet" : "Zatiaľ nebol vytvorený žiadny formulár",
     "Create a form" : "Vytvoriť formulár",
     "Select a form or create a new one" : "Vyberte formulár alebo vytvorte nový",
