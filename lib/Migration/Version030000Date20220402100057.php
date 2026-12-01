@@ -33,6 +33,7 @@ class Version030000Date20220402100057 extends SimpleMigrationStep {
 		// Change Type of Description from string to text. Necessary due to length restrictions.
 		$column = $schema->getTable('forms_v2_forms')->getColumn('description');
 		if ($column->getType() === Type::getType(Types::STRING)) {
+			/** @psalm-suppress InvalidArgument */
 			$column->setType(Type::getType(Types::TEXT));
 			$update_necesssary = true;
 		}
@@ -40,6 +41,7 @@ class Version030000Date20220402100057 extends SimpleMigrationStep {
 		// Change Type of Answer-Text from string to text. Necessary due to length restrictions.
 		$column = $schema->getTable('forms_v2_answers')->getColumn('text');
 		if ($column->getType() === Type::getType(Types::STRING)) {
+			/** @psalm-suppress InvalidArgument */
 			$column->setType(Type::getType(Types::TEXT));
 			$update_necesssary = true;
 		}

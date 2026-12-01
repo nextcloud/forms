@@ -24,11 +24,6 @@
       <code><![CDATA[$this->ensureColumnIsNullable($schema, 'forms_v2_questions', 'mandatory')]]></code>
     </InvalidOperand>
   </file>
-  <file src="lib/Migration/Version030000Date20220402100057.php">
-    <UndefinedClass>
-      <code><![CDATA[Type]]></code>
-    </UndefinedClass>
-  </file>
   <file src="lib/Migration/Version030100Date20230115214242.php">
     <InvalidOperand>
       <code><![CDATA[$result]]></code>
