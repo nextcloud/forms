@@ -613,7 +613,11 @@ class SubmissionService {
 		}
 		$writer->save($exportedFile);
 
-		return file_get_contents($exportedFile);
+		$content = file_get_contents($exportedFile);
+		if ($content === false) {
+			throw new \RuntimeException('Could not read exported file');
+		}
+		return $content;
 	}
 
 	/**
