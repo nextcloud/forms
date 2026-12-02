@@ -13,6 +13,7 @@ OC.L10N.register(
     "Submit" : "Адправіць",
     "Shared with you" : "Абагулена з вамі",
     "Loading forms …" : "Загрузка форм …",
+    "Too many requests" : "Занадта шмат запытаў",
     "Select groups" : "Выберыце групы",
     "Comments" : "Каментарыі",
     "Cancel" : "Скасаваць",

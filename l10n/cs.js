@@ -42,6 +42,7 @@ OC.L10N.register(
     "Shared with you" : "Sdíleno s vámi",
     "Archived forms" : "Archivované formuláře",
     "Loading forms …" : "Načítání formulářů …",
+    "Too many requests" : "Příliš mnoho požadavků",
     "No forms created yet" : "Zatím nevytvořeny žádné formuláře",
     "Create a form" : "Vytvořit formulář",
     "Select a form or create a new one" : "Vyberte formulář nebo vytvořte nový",
