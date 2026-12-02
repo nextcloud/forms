@@ -63,7 +63,15 @@ export interface FormsQuestionExtraSettings {
 	fileMaxSize?: number
 	goTo?: FormsJump[]
 	next?: FormsJumpTarget
+	media?: FormsMedia | null
 	[key: string]: unknown
+}
+
+/** One image, video or audio item of a question; the server sets `type` from `url` */
+export interface FormsMedia {
+	url?: string | null
+	alt?: string | null
+	type?: 'image' | 'video' | 'audio' | null
 }
 
 /** A later question by id, or the end of the form */

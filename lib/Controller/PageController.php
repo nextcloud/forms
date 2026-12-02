@@ -300,7 +300,7 @@ class PageController extends Controller {
 	}
 
 	/**
-	 * Create the CSP for pages showing a form, allowing the players of video blocks as frames
+	 * Create the CSP for pages showing a form, allowing the video players of question media as frames
 	 */
 	protected function createPolicy(): ContentSecurityPolicy {
 		$policy = new ContentSecurityPolicy();

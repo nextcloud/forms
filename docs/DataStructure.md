@@ -284,7 +284,7 @@ Optional extra settings for some [Question Types](#question-types). How the rest
 | `ratingIcon`            | `linearscale` with `questionType` `rating`     | string           | `'star', 'heart', 'thumb'`                  | Set the icon of the rating, default: `'star'`                               |
 | `goTo`                  | `dropdown, linearscale, multiple_unique`       | Array            | see [Jumps](#jumps)                         | Where to go next for an answer                                              |
 | `next`                  | `color, content, date, file, grid, long, multiple, ranking, short, time` | Integer / string | question id, `'submit'` | Where to go after the question, see [Jumps](#jumps) |
-| `media`                 | `content`                                      | Object / null    | see [Media](#media)                         | The image, video or audio item the block shows                              |
+| `media`                 | all                                            | Object / null    | see [Media](#media)                         | The image, video or audio item shown below the description                  |
 
 ### Jumps
 
@@ -305,7 +305,7 @@ The respondent's path starts at the first question and follows these targets. It
 
 ### Media
 
-The extra setting `media` of a `content` block holds one image, video or audio item:
+The extra setting `media` of a question of any type holds one image, video or audio item, shown below the question's description:
 
 ```json
 "media": {
@@ -315,7 +315,7 @@ The extra setting `media` of a `content` block holds one image, video or audio i
 }
 ```
 
-- `url` is the `http` or `https` address of the item, `alt` its description for screen readers (images, and the players of shared videos and audio) or the text of the link to it (YouTube and Vimeo videos and other addresses). Both are strings or `null`; `media` itself may be `null` for a block with only title and description.
+- `url` is the `http` or `https` address of the item, `alt` its description for screen readers (images, and the players of shared videos and audio) or the text of the link to it (YouTube and Vimeo videos and other addresses). Both are strings or `null`; `media` itself may be `null` for a question without an item, such as a `content` block with only title and description.
 - `type` is `image`, `video`, `audio` or `null`, and the server sets it from `url` whenever `media` is saved with a new `url`, whatever the request sent, and keeps the stored type while `url` is unchanged: `video` for a YouTube or Vimeo video, the type of the file for a public share link of this instance (or its download address) to an image, video or audio file that can be downloaded without a password, and `null` for any other address. The server does not fetch other addresses. When the stored type differs from the type sent, the response header `X-Forms-Adjusted` holds `media-type` with the id of the question, see [Adjustments by the server](API_v3.md#adjustments-by-the-server).
 - Clients show shared images from their public preview (`/apps/files_sharing/publicpreview/<token>`) and other shared files from their download address (`/s/<token>/download`) without preloading them, load YouTube (`www.youtube-nocookie.com`) and Vimeo (`player.vimeo.com`, do not track) players only after the respondent agrees, and show other addresses as a link. The pages showing a form allow these two player origins as frames.
 - Other keys in `media`, values of other types and other media types are rejected with 400 "Invalid extraSettings".

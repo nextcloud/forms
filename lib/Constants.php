@@ -301,8 +301,14 @@ class Constants {
 	 * A content block shows a title, a description and optionally one image, video or audio item; it takes no answer.
 	 */
 	public const EXTRA_SETTINGS_CONTENT = [
-		'media' => ['array', 'NULL'],
 		'next' => ['integer', 'string'],
+	];
+
+	/**
+	 * Extra settings of every question type: one image, video or audio item shown below the description
+	 */
+	public const EXTRA_SETTINGS_ALL_TYPES = [
+		'media' => ['array', 'NULL'],
 	];
 
 	/**

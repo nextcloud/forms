@@ -17,7 +17,7 @@
 			<fieldset
 				:name="name || undefined"
 				:aria-labelledby="titleId"
-				:aria-describedby="description ? descriptionId : undefined">
+				:aria-describedby="describedBy">
 				<table class="answer-grid">
 					<thead>
 						<tr>

@@ -64,7 +64,7 @@
 			:style="{ '--rating-color': ratingIcon.color }"
 			:aria-label="readOnly ? undefined : text || t('forms', 'Rating')"
 			:aria-labelledby="readOnly ? titleId : undefined"
-			:aria-describedby="readOnly && description ? descriptionId : undefined"
+			:aria-describedby="describedBy"
 			:disabled="!readOnly">
 			<label
 				v-for="option in scaleOptions"
@@ -125,9 +125,7 @@
 			<fieldset
 				class="question-linear-scale__options"
 				:aria-labelledby="readOnly ? titleId : undefined"
-				:aria-describedby="
-					readOnly && description ? descriptionId : undefined
-				">
+				:aria-describedby="describedBy">
 				<legend class="hidden-visually">
 					{{
 						t(

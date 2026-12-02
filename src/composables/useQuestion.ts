@@ -6,6 +6,7 @@
 import type { PropType, Ref } from 'vue'
 import type { AnswerTypeConfig } from '../models/AnswerTypes.ts'
 import type {
+	FormsMedia,
 	FormsOption,
 	FormsQuestion,
 	FormsQuestionExtraSettings,
@@ -191,6 +192,7 @@ interface QuestionForwardedProps {
 	canMoveUp: boolean
 	canMoveDown: boolean
 	jumps: Jumps
+	media: FormsMedia | null
 }
 
 /**
@@ -245,6 +247,10 @@ export function useQuestion(props: QuestionPropsLike, options: UseQuestionOption
 		saveExtraSettings.flush()
 	})
 
+	const media = computed(
+		() => (props.extraSettings?.media as FormsMedia | undefined) ?? null,
+	)
+
 	const questionProps = computed<QuestionForwardedProps>(() => ({
 		index: props.index,
 		text: props.text,
@@ -256,6 +262,7 @@ export function useQuestion(props: QuestionPropsLike, options: UseQuestionOption
 		canMoveUp: props.canMoveUp,
 		canMoveDown: props.canMoveDown,
 		jumps,
+		media: media.value,
 	}))
 
 	const titleId = computed(() => {
@@ -286,6 +293,9 @@ export function useQuestion(props: QuestionPropsLike, options: UseQuestionOption
 		() =>
 			[
 				props.readOnly && props.description ? descriptionId.value : '',
+				props.readOnly && media.value?.url && media.value.alt
+					? 'q' + props.index + '_media'
+					: '',
 				hasInfo.value && !hasError.value ? infoId.value : '',
 			]
 				.filter(Boolean)
@@ -454,6 +464,8 @@ export function useQuestion(props: QuestionPropsLike, options: UseQuestionOption
 			'update:description': onDescriptionChange,
 			'update:isRequired': onRequiredChange,
 			'update:name': onNameChange,
+			'update:media': (media: FormsMedia | null) =>
+				onExtraSettingsChange({ media }),
 			moveDown: (...args: unknown[]) => options.emit('moveDown', ...args),
 			moveUp: (...args: unknown[]) => options.emit('moveUp', ...args),
 		}

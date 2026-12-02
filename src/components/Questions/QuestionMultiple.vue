@@ -74,7 +74,7 @@
 			<fieldset
 				:name="name || undefined"
 				:aria-labelledby="titleId"
-				:aria-describedby="description ? descriptionId : undefined">
+				:aria-describedby="describedBy">
 				<NcCheckboxRadioSwitch
 					v-for="answer in choices"
 					:key="answer.id"

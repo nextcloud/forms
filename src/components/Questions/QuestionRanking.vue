@@ -33,7 +33,7 @@
 			class="question__content"
 			role="group"
 			:aria-labelledby="titleId"
-			:aria-describedby="description ? descriptionId : undefined"
+			:aria-describedby="describedBy"
 			:aria-errormessage="hasError ? errorId : undefined"
 			:aria-invalid="hasError ? 'true' : undefined">
 			<!-- Unranked pool -->

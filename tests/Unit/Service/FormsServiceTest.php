@@ -1867,9 +1867,24 @@ class FormsServiceTest extends TestCase {
 				'questionType' => Constants::ANSWER_TYPE_CONTENT,
 				'expected' => false
 			],
-			'media not allowed on a short question' => [
+			'media on a short question' => [
 				'extraSettings' => ['media' => ['url' => 'https://example.com/clip']],
 				'questionType' => Constants::ANSWER_TYPE_SHORT,
+				'expected' => true
+			],
+			'media on a question without other extra settings' => [
+				'extraSettings' => ['media' => ['url' => 'https://example.com/clip', 'type' => 'video']],
+				'questionType' => Constants::ANSWER_TYPE_DATETIME,
+				'expected' => true
+			],
+			'invalid media on a short question' => [
+				'extraSettings' => ['media' => ['url' => 'ftp://example.com/clip']],
+				'questionType' => Constants::ANSWER_TYPE_SHORT,
+				'expected' => false
+			],
+			'media on an unknown question type' => [
+				'extraSettings' => ['media' => null],
+				'questionType' => 'unknown',
 				'expected' => false
 			],
 			'empty-extra-settings' => [

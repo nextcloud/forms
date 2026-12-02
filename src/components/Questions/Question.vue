@@ -79,10 +79,12 @@
 				<NcActions
 					v-if="!readOnly"
 					:id="actionsId"
+					ref="actions"
 					v-model:open="isActionsOpen"
 					forceMenu
 					placement="bottom-end"
-					class="question__header__title__menu">
+					class="question__header__title__menu"
+					@closed="onActionsClosed">
 					<template v-if="isRequired" #icon>
 						<IconOverlay>
 							<template #overlay>
@@ -109,6 +111,24 @@
 						}}
 					</NcActionCheckbox>
 					<slot name="actions" />
+					<NcActionButton
+						v-if="!showMedia"
+						closeAfterClick
+						@click="onAddMedia">
+						<template #icon>
+							<NcIconSvgWrapper :svg="IconAddMedia" />
+						</template>
+						{{ t('forms', 'Add image, video or audio') }}
+					</NcActionButton>
+					<NcActionButton
+						v-else-if="!displayOnly"
+						closeAfterClick
+						@click="onRemoveMedia">
+						<template #icon>
+							<NcIconSvgWrapper :svg="IconRemoveMedia" />
+						</template>
+						{{ t('forms', 'Remove image, video or audio') }}
+					</NcActionButton>
 					<NcActionInput
 						v-if="!displayOnly"
 						:label="t('forms', 'Technical name of the question')"
@@ -165,6 +185,17 @@
 					v-html="computedDescription" />
 				<!-- eslint-enable vue/no-v-html -->
 			</div>
+			<QuestionMedia
+				v-if="showMedia"
+				ref="mediaFields"
+				class="question__header__media"
+				:index="index"
+				:media="media"
+				:readOnly="readOnly"
+				@update:media="$emit('update:media', $event)" />
+			<span v-if="readOnly && media?.url && media.alt" :id="mediaId" hidden>
+				{{ media.alt }}
+			</span>
 			<NcNoteCard v-if="hasInfo" :id="infoId" type="info">
 				{{ infoMessage }}
 			</NcNoteCard>
@@ -204,14 +235,16 @@
 <script lang="ts">
 import type { PropType } from 'vue'
 import type { Jumps } from '../../composables/useJumps.ts'
-import type { MaxStringLengths } from '../../types/Entities.ts'
+import type { FormsMedia, MaxStringLengths } from '../../types/Entities.ts'
 
+import IconAddMedia from '@material-symbols/svg-400/outlined/add_photo_alternate.svg?raw'
 import IconAsterisk from '@material-symbols/svg-400/outlined/asterisk.svg?raw'
 import IconIdentifier from '@material-symbols/svg-400/outlined/badge.svg?raw'
 import IconContentCopy from '@material-symbols/svg-400/outlined/content_copy.svg?raw'
 import IconDelete from '@material-symbols/svg-400/outlined/delete.svg?raw'
 import IconDragIndicator from '@material-symbols/svg-400/outlined/drag_indicator.svg?raw'
 import IconAlertCircleOutline from '@material-symbols/svg-400/outlined/error.svg?raw'
+import IconRemoveMedia from '@material-symbols/svg-400/outlined/hide_image.svg?raw'
 import IconArrowDown from '@material-symbols/svg-400/outlined/keyboard_arrow_down.svg?raw'
 import IconArrowUp from '@material-symbols/svg-400/outlined/keyboard_arrow_up.svg?raw'
 import IconDotsHorizontal from '@material-symbols/svg-400/outlined/more_horiz.svg?raw'
@@ -234,6 +267,7 @@ import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import IconOverlay from '../Icons/IconOverlay.vue'
 import JumpTargetSelect from './JumpTargetSelect.vue'
+import QuestionMedia from './QuestionMedia.vue'
 
 export default defineComponent({
 	// eslint-disable-next-line vue/multi-word-component-names
@@ -249,6 +283,7 @@ export default defineComponent({
 		NcButton,
 		NcNoteCard,
 		JumpTargetSelect,
+		QuestionMedia,
 	},
 
 	props: {
@@ -343,6 +378,14 @@ export default defineComponent({
 			type: Object as PropType<Jumps | null>,
 			default: null,
 		},
+
+		/**
+		 * The image, video or audio item shown below the description, or null for none
+		 */
+		media: {
+			type: Object as PropType<FormsMedia | null>,
+			default: null,
+		},
 	},
 
 	emits: [
@@ -350,6 +393,7 @@ export default defineComponent({
 		'update:description',
 		'update:name',
 		'update:isRequired',
+		'update:media',
 		'moveDown',
 		'moveUp',
 		'delete',
@@ -391,6 +435,7 @@ export default defineComponent({
 		const actionsId = computed(() => 'q' + props.index + '_actions')
 		const titleId = computed(() => 'q' + props.index + '_title')
 		const descriptionId = computed(() => 'q' + props.index + '_desc')
+		const mediaId = computed(() => 'q' + props.index + '_media')
 		const hasDescription = computed(() => props.description !== '')
 		const hasError = computed(() => !!props.errorMessage)
 		const hasInfo = computed(() => !!props.infoMessage)
@@ -439,6 +484,58 @@ export default defineComponent({
 		}
 
 		const isActionsOpen = ref(false)
+
+		const actions = ref<{ $el: HTMLElement } | null>(null)
+		const mediaFields = ref<{ focus: () => void } | null>(null)
+		const mediaAdded = ref(false)
+		const focusMediaFields = ref(false)
+		const focusActions = ref(false)
+		watch(
+			() => props.media?.url,
+			(url) => {
+				if (url) {
+					mediaAdded.value = true
+				}
+			},
+			{ immediate: true },
+		)
+		const showMedia = computed(() =>
+			props.readOnly
+				? !!props.media?.url
+				: props.displayOnly || mediaAdded.value,
+		)
+
+		/**
+		 * Show the fields of the image, video or audio item; its address gets the focus once the menu is closed
+		 */
+		const onAddMedia = (): void => {
+			mediaAdded.value = true
+			focusMediaFields.value = true
+		}
+
+		/**
+		 * Remove the image, video or audio item and hide its fields; the actions button gets the focus once the menu is closed
+		 */
+		const onRemoveMedia = (): void => {
+			mediaAdded.value = false
+			focusActions.value = true
+			if (props.media) {
+				emit('update:media', null)
+			}
+		}
+
+		/**
+		 * Move the focus to the address of a newly added image, video or audio item, or back to the actions button after removing it
+		 */
+		const onActionsClosed = (): void => {
+			if (focusMediaFields.value) {
+				focusMediaFields.value = false
+				mediaFields.value?.focus()
+			} else if (focusActions.value) {
+				focusActions.value = false
+				actions.value?.$el.querySelector('button')?.focus()
+			}
+		}
 
 		const hintAnnouncement = ref('')
 		watch(
@@ -507,6 +604,7 @@ export default defineComponent({
 			buttonUp,
 			buttonDown,
 			descriptionField,
+			IconAddMedia,
 			IconAsterisk,
 			IconAlertCircleOutline,
 			IconArrowDown,
@@ -516,10 +614,12 @@ export default defineComponent({
 			IconDotsHorizontal,
 			IconDragIndicator,
 			IconIdentifier,
+			IconRemoveMedia,
 			t,
 			computedText,
 			computedDescription,
 			questionValid,
+			actions,
 			actionsId,
 			titleId,
 			descriptionId,
@@ -534,6 +634,12 @@ export default defineComponent({
 			onNameChange,
 			onRequiredChange,
 			isActionsOpen,
+			mediaFields,
+			mediaId,
+			onActionsClosed,
+			onAddMedia,
+			onRemoveMedia,
+			showMedia,
 			hintAnnouncement,
 			onJumpsEnabledChange,
 			onMoveDown,
@@ -702,6 +808,20 @@ export default defineComponent({
 				@include markdown-output;
 			}
 		}
+
+		&__media {
+			width: calc(100% - var(--default-clickable-area));
+		}
+	}
+
+	&--editable &__header__media {
+		position: relative;
+		inset-inline-start: -12px;
+	}
+
+	&--editable &__header__media :deep(.notecard) {
+		inset-inline-start: 0;
+		width: 100%;
 	}
 }
 </style>
