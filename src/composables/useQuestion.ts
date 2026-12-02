@@ -19,7 +19,7 @@ import { emit as emitEvent } from '@nextcloud/event-bus'
 import { t } from '@nextcloud/l10n'
 import { generateOcsUrl } from '@nextcloud/router'
 import debounce from 'debounce'
-import { computed, nextTick, onDeactivated, ref, toRaw, watch } from 'vue'
+import { computed, nextTick, onDeactivated, ref, watch } from 'vue'
 import { INPUT_DEBOUNCE_MS } from '../models/Constants.ts'
 import logger from '../utils/Logger.ts'
 import OcsResponse2Data from '../utils/OcsResponse2Data.ts'
@@ -436,7 +436,11 @@ export function useQuestion(props: QuestionPropsLike, options: UseQuestionOption
 						})
 						return null
 					})
-				if (question && toRaw(props.extraSettings) === value) {
+				if (
+					question
+					&& !queuedValues.has('extraSettings')
+					&& Object.keys(pendingExtraSettings).length === 0
+				) {
 					options.emit('update:extraSettings', question.extraSettings)
 				}
 			}
