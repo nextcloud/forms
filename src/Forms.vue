@@ -20,19 +20,20 @@
 					isHeading
 					class="forms-navigation__list-heading"
 					headingId="forms-navigation-your-forms"
-					:name="t('forms', 'Your forms')">
+					:name="t('forms', 'Your forms')"
+					:inline="2">
 					<template v-if="canCreateForms" #actions>
-						<NcActionButton @click="onNewForm">
-							<template #icon>
-								<NcIconSvgWrapper :svg="IconPlus" />
-							</template>
-							{{ t('forms', 'New form') }}
-						</NcActionButton>
 						<NcActionButton @click="onUploadForm()">
 							<template #icon>
 								<NcIconSvgWrapper :svg="IconUpload" />
 							</template>
 							{{ t('forms', 'Import form') }}
+						</NcActionButton>
+						<NcActionButton @click="onNewForm">
+							<template #icon>
+								<NcIconSvgWrapper :svg="IconPlus" />
+							</template>
+							{{ t('forms', 'New form') }}
 						</NcActionButton>
 					</template>
 				</NcAppNavigationCaption>
