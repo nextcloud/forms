@@ -178,6 +178,26 @@ test.describe('Content blocks', () => {
 		await form.fillTitle('Content blocks test form')
 	})
 
+	test('Lists the content block in the layout group of the menu', async ({
+		page,
+	}) => {
+		await page.getByRole('button', { name: 'Add a question' }).click()
+		const menu = page.getByRole('menu')
+		await expect(menu.getByRole('menuitem', { name: 'Content' })).toBeVisible()
+		const entries = await menu
+			.locator('li')
+			.evaluateAll((items) =>
+				items.map((item) => item.textContent?.trim() ?? ''),
+			)
+
+		expect(entries.indexOf('Questions')).toBe(0)
+		expect(entries.indexOf('Layout')).toBeGreaterThan(
+			entries.indexOf('Short answer'),
+		)
+		expect(entries.indexOf('Content')).toBe(entries.indexOf('Layout') + 1)
+		await expect(menu.getByRole('menuitem', { name: 'Layout' })).toHaveCount(0)
+	})
+
 	test('Shows a block with only a title and a description', async ({
 		page,
 		form,
