@@ -422,11 +422,7 @@ export function useQuestion(props: QuestionPropsLike, options: UseQuestionOption
 				},
 			})
 			emitEvent('forms:last-updated:set', props.formId)
-			if (
-				String(response.headers['x-forms-adjusted'] ?? '').includes(
-					'removed-jumps',
-				)
-			) {
+			if (response.headers['x-forms-adjusted']) {
 				const question = await axios
 					.get(url)
 					.then((reply) => OcsResponse2Data<FormsQuestion>(reply))

@@ -92,6 +92,7 @@
 						</IconOverlay>
 					</template>
 					<NcActionCheckbox
+						v-if="!displayOnly"
 						:modelValue="isRequired"
 						@update:modelValue="onRequiredChange">
 						<!-- TRANSLATORS Making this question necessary to be answered when submitting to a form -->
@@ -109,6 +110,7 @@
 					</NcActionCheckbox>
 					<slot name="actions" />
 					<NcActionInput
+						v-if="!displayOnly"
 						:label="t('forms', 'Technical name of the question')"
 						:labelOutside="false"
 						:showTrailingButton="false"
@@ -273,6 +275,14 @@ export default defineComponent({
 		isRequired: {
 			type: Boolean,
 			required: true,
+		},
+
+		/**
+		 * Whether the question only shows content and takes no answer, so it cannot be required and has no technical name
+		 */
+		displayOnly: {
+			type: Boolean,
+			default: false,
 		},
 
 		shiftDragHandle: {

@@ -101,6 +101,7 @@ class Constants {
 
 	// Available AnswerTypes
 	public const ANSWER_TYPE_COLOR = 'color';
+	public const ANSWER_TYPE_CONTENT = 'content';
 	public const ANSWER_TYPE_DATE = 'date';
 	public const ANSWER_TYPE_DATETIME = 'datetime';
 	public const ANSWER_TYPE_DROPDOWN = 'dropdown';
@@ -110,11 +111,9 @@ class Constants {
 	public const ANSWER_TYPE_LONG = 'long';
 	public const ANSWER_TYPE_MULTIPLE = 'multiple';
 	public const ANSWER_TYPE_MULTIPLEUNIQUE = 'multiple_unique';
-	public const ANSWER_TYPE_IMAGE = 'image';
 	public const ANSWER_TYPE_RANKING = 'ranking';
 	public const ANSWER_TYPE_SHORT = 'short';
 	public const ANSWER_TYPE_TIME = 'time';
-	public const ANSWER_TYPE_VIDEO = 'video';
 
 	public const ANSWER_GRID_TYPE_CHECKBOX = 'checkbox';
 	public const ANSWER_GRID_TYPE_NUMBER = 'number';
@@ -142,6 +141,7 @@ class Constants {
 	// All AnswerTypes
 	public const ANSWER_TYPES = [
 		self::ANSWER_TYPE_COLOR,
+		self::ANSWER_TYPE_CONTENT,
 		self::ANSWER_TYPE_DATE,
 		self::ANSWER_TYPE_DATETIME,
 		self::ANSWER_TYPE_DROPDOWN,
@@ -151,11 +151,9 @@ class Constants {
 		self::ANSWER_TYPE_LONG,
 		self::ANSWER_TYPE_MULTIPLE,
 		self::ANSWER_TYPE_MULTIPLEUNIQUE,
-		self::ANSWER_TYPE_IMAGE,
 		self::ANSWER_TYPE_RANKING,
 		self::ANSWER_TYPE_SHORT,
 		self::ANSWER_TYPE_TIME,
-		self::ANSWER_TYPE_VIDEO,
 	];
 
 	// AnswerTypes, that need/have predefined Options
@@ -173,6 +171,14 @@ class Constants {
 		self::ANSWER_TYPE_DATE,
 		self::ANSWER_TYPE_DATETIME,
 		self::ANSWER_TYPE_TIME
+	];
+
+	/**
+	 * Question types that are shown but never answered, so they are skipped when
+	 * validating a submission and left out of exports.
+	 */
+	public const ANSWER_TYPES_DISPLAY_ONLY = [
+		self::ANSWER_TYPE_CONTENT,
 	];
 
 	// Formats for AnswerTypes date/datetime/time
@@ -292,29 +298,20 @@ class Constants {
 	];
 
 	/**
-	 * Display-only blocks carry no answer; they reference something to show and may jump on with `next`.
+	 * A content block shows a title, a description and optionally one image, video or audio item; it takes no answer.
 	 */
-	public const EXTRA_SETTINGS_MEDIA = [
-		'url' => ['string', 'NULL'],
-		'alt' => ['string', 'NULL'],
+	public const EXTRA_SETTINGS_CONTENT = [
+		'media' => ['array', 'NULL'],
 		'next' => ['integer', 'string'],
 	];
 
 	/**
-	 * Origins of the video players a video block may load after the respondent agrees.
+	 * Keys of the extra setting `media` with the allowed types of their values; `type` is set by the server.
 	 */
-	public const VIDEO_PLAYER_ORIGINS = [
-		'https://www.youtube-nocookie.com',
-		'https://player.vimeo.com',
-	];
-
-	/**
-	 * Question types that are shown but never answered, so they are skipped when
-	 * validating a submission and left out of exports.
-	 */
-	public const ANSWER_TYPES_DISPLAY_ONLY = [
-		self::ANSWER_TYPE_IMAGE,
-		self::ANSWER_TYPE_VIDEO,
+	public const EXTRA_SETTINGS_MEDIA = [
+		'url' => ['string', 'NULL'],
+		'alt' => ['string', 'NULL'],
+		'type' => ['string', 'NULL'],
 	];
 
 	public const EXTRA_SETTINGS_RANKING = [
@@ -343,6 +340,27 @@ class Constants {
 	public const LINEARSCALE_PROMOTER_RANGE = [
 		'optionsLowest' => 0,
 		'optionsHighest' => 10,
+	];
+
+	public const MEDIA_TYPE_IMAGE = 'image';
+	public const MEDIA_TYPE_VIDEO = 'video';
+	public const MEDIA_TYPE_AUDIO = 'audio';
+
+	/**
+	 * Types of media the server detects for the address in the extra setting `media`.
+	 */
+	public const MEDIA_TYPES = [
+		self::MEDIA_TYPE_IMAGE,
+		self::MEDIA_TYPE_VIDEO,
+		self::MEDIA_TYPE_AUDIO,
+	];
+
+	/**
+	 * Origins of the video players that media may load after the respondent agrees.
+	 */
+	public const VIDEO_PLAYER_ORIGINS = [
+		'https://www.youtube-nocookie.com',
+		'https://player.vimeo.com',
 	];
 
 	/**

@@ -394,12 +394,12 @@ class SubmissionServiceTest extends TestCase {
 	// Data for SubmissionCsv
 	public static function dataGetSubmissionsData() {
 		return [
-			'display-only-blocks-are-not-exported' => [
+			'content blocks are not exported' => [
 				// Questions
 				[
 					['id' => 1, 'text' => 'Question 1'],
-					['id' => 2, 'text' => 'Picture', 'type' => 'image'],
-					['id' => 3, 'text' => 'Clip', 'type' => 'video'],
+					['id' => 2, 'text' => 'Picture', 'type' => 'content'],
+					['id' => 3, 'text' => 'Note', 'type' => 'content'],
 				],
 				// Array of Submissions incl. Answers
 				[
@@ -1161,10 +1161,10 @@ file2.txt"
 				// Expected Result
 				null,
 			],
-			'display-only-block-not-answered' => [
+			'content block not answered' => [
 				// Questions
 				[
-					['id' => 1, 'type' => 'image', 'text' => 'picture', 'isRequired' => false],
+					['id' => 1, 'type' => 'content', 'text' => 'picture', 'isRequired' => false],
 					['id' => 2, 'type' => 'short', 'text' => 'q2', 'isRequired' => true],
 				],
 				// Answers
@@ -1174,21 +1174,20 @@ file2.txt"
 				// Expected Result
 				null,
 			],
-			'display-only-block-marked-required' => [
-				// Questions -- a block can never be answered, so a stray required flag must
-				// not make the whole form impossible to submit.
+			'content block marked required' => [
+				// Questions
 				[
-					['id' => 1, 'type' => 'video', 'text' => 'clip', 'isRequired' => true],
+					['id' => 1, 'type' => 'content', 'text' => 'clip', 'isRequired' => true],
 				],
 				// Answers
 				[],
 				// Expected Result
 				null,
 			],
-			'display-only-image-answered' => [
+			'content block answered' => [
 				// Questions
 				[
-					['id' => 1, 'type' => 'image', 'text' => 'picture', 'isRequired' => false],
+					['id' => 1, 'type' => 'content', 'text' => 'picture', 'isRequired' => false],
 				],
 				// Answers
 				[
@@ -1196,18 +1195,6 @@ file2.txt"
 				],
 				// Expected Result
 				'Question "picture" does not take an answer.',
-			],
-			'display-only-video-answered' => [
-				// Questions
-				[
-					['id' => 1, 'type' => 'video', 'text' => 'clip', 'isRequired' => false],
-				],
-				// Answers
-				[
-					'1' => ['anything'],
-				],
-				// Expected Result
-				'Question "clip" does not take an answer.',
 			],
 			'required-not-answered' => [
 				// Questions

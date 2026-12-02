@@ -8,31 +8,30 @@ import type { FormsOption, FormsQuestion } from '../types/Entities.d.ts'
 
 import IconNumeric from '@material-symbols/svg-400/outlined/123.svg?raw'
 import IconArrowDownDropCircleOutline from '@material-symbols/svg-400/outlined/arrow_drop_down_circle.svg?raw'
+import IconContent from '@material-symbols/svg-400/outlined/article.svg?raw'
 import IconCalendar from '@material-symbols/svg-400/outlined/calendar_today.svg?raw'
 import IconCheckboxOutline from '@material-symbols/svg-400/outlined/check_box.svg?raw'
 import IconFile from '@material-symbols/svg-400/outlined/draft.svg?raw'
 import IconGrid from '@material-symbols/svg-400/outlined/grid_view.svg?raw'
-import IconImage from '@material-symbols/svg-400/outlined/image.svg?raw'
 import IconLinearScale from '@material-symbols/svg-400/outlined/linear_scale.svg?raw'
 import IconPalette from '@material-symbols/svg-400/outlined/palette.svg?raw'
 import IconRadioboxMarked from '@material-symbols/svg-400/outlined/radio_button_checked.svg?raw'
 import IconRecommend from '@material-symbols/svg-400/outlined/recommend.svg?raw'
 import IconClockOutline from '@material-symbols/svg-400/outlined/schedule.svg?raw'
 import IconTextShort from '@material-symbols/svg-400/outlined/short_text.svg?raw'
-import IconVideo from '@material-symbols/svg-400/outlined/smart_display.svg?raw'
 import IconStar from '@material-symbols/svg-400/outlined/star.svg?raw'
 import IconTextLong from '@material-symbols/svg-400/outlined/subject.svg?raw'
 import IconSwapVertical from '@material-symbols/svg-400/outlined/swap_vert.svg?raw'
 import { t } from '@nextcloud/l10n'
 import { markRaw } from 'vue'
 import QuestionColor from '../components/Questions/QuestionColor.vue'
+import QuestionContent from '../components/Questions/QuestionContent.vue'
 import QuestionDate from '../components/Questions/QuestionDate.vue'
 import QuestionDropdown from '../components/Questions/QuestionDropdown.vue'
 import QuestionFile from '../components/Questions/QuestionFile.vue'
 import QuestionGrid from '../components/Questions/QuestionGrid.vue'
 import QuestionLinearScale from '../components/Questions/QuestionLinearScale.vue'
 import QuestionLong from '../components/Questions/QuestionLong.vue'
-import QuestionMedia from '../components/Questions/QuestionMedia.vue'
 import QuestionMultiple from '../components/Questions/QuestionMultiple.vue'
 import QuestionRanking from '../components/Questions/QuestionRanking.vue'
 import QuestionShort from '../components/Questions/QuestionShort.vue'
@@ -60,8 +59,8 @@ export interface AnswerTypeConfig {
 	warningInvalid: string
 	unique?: boolean
 	subtypes?: Record<string, AnswerTypeSubtype>
-	/** Which media a display-only block shows. */
-	mediaKind?: 'image' | 'video'
+	/** Listed in the "Layout" group of the menu to add a question, apart from the questions. */
+	layout?: boolean
 	pickerType?: string
 	storageFormat?: string
 	momentFormat?: string
@@ -297,26 +296,15 @@ const answerTypes: Record<string, AnswerTypeConfig> = {
 		warningInvalid: t('forms', 'This question needs a title!'),
 	},
 
-	image: {
-		component: markRaw(QuestionMedia),
-		icon: IconImage,
-		label: t('forms', 'Image'),
+	content: {
+		component: markRaw(QuestionContent),
+		icon: IconContent,
+		label: t('forms', 'Content'),
 		predefined: false,
-		mediaKind: 'image',
+		layout: true,
 
-		titlePlaceholder: t('forms', 'Image caption'),
-		warningInvalid: t('forms', 'This block needs a caption!'),
-	},
-
-	video: {
-		component: markRaw(QuestionMedia),
-		icon: IconVideo,
-		label: t('forms', 'Video'),
-		predefined: false,
-		mediaKind: 'video',
-
-		titlePlaceholder: t('forms', 'Video caption'),
-		warningInvalid: t('forms', 'This block needs a caption!'),
+		titlePlaceholder: t('forms', 'Title'),
+		warningInvalid: t('forms', 'This block needs a title!'),
 	},
 
 	color: {

@@ -229,7 +229,7 @@
 		<!-- Summary view for visualization -->
 		<section v-else-if="isSummaryView">
 			<ResultsSummary
-				v-for="question in questions"
+				v-for="question in answerableQuestions"
 				:key="question.id"
 				:question="question"
 				:submissions="submissions" />
@@ -479,6 +479,12 @@ export default defineComponent({
 				},
 			},
 		])
+
+		const answerableQuestions = computed<FormsQuestion[]>(() =>
+			questions.value.filter(
+				(question) => !answerTypes[question.type]?.layout,
+			),
+		)
 
 		const isSummaryView = computed<boolean>(
 			() => route.name === 'results.summary',
@@ -1085,6 +1091,7 @@ export default defineComponent({
 			offset,
 			linkedFileNotAvailableButtons,
 			confirmDeleteButtons,
+			answerableQuestions,
 			isSummaryView,
 			activeResponseView,
 			isFormArchived,

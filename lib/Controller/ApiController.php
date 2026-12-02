@@ -30,6 +30,7 @@ use OCA\Forms\ResponseDefinitions;
 use OCA\Forms\Service\ConfigService;
 use OCA\Forms\Service\ConfirmationEmailService;
 use OCA\Forms\Service\FormsService;
+use OCA\Forms\Service\MediaService;
 use OCA\Forms\Service\SubmissionService;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\IMapperException;
@@ -89,6 +90,7 @@ class ApiController extends OCSController {
 		private readonly ConfirmationEmailService $confirmationEmailService,
 		private readonly ConfigService $configService,
 		private readonly FormsService $formsService,
+		private readonly MediaService $mediaService,
 		private readonly SubmissionService $submissionService,
 		private readonly IL10N $l10n,
 		private readonly LoggerInterface $logger,
@@ -717,6 +719,7 @@ class ApiController extends OCSController {
 	 *
 	 * Jumps to the question itself or to an earlier question, and jumps of a linear scale for values outside its bounds, are removed before saving, and the header `X-Forms-Adjusted` then holds `removed-jumps` with the id of the question.
 	 * Jumps for options that are not options of the question are removed as well, with the same header. Jumps to questions of other forms are rejected as invalid `extraSettings`.
+	 * The server sets `extraSettings.media.type` from `extraSettings.media.url`; when it differs from the type sent, the header `X-Forms-Adjusted` holds `media-type` with the id of the question.
 	 *
 	 * @param int $formId the form id
 	 * @param int $questionId id of question to update
@@ -815,6 +818,13 @@ class ApiController extends OCSController {
 			$keyValuePairs['extraSettings'] = $updatedQuestion->getExtraSettings();
 		}
 
+		$mediaTypeChanged = false;
+		if (is_array($keyValuePairs['extraSettings']['media'] ?? null)) {
+			$sentType = $keyValuePairs['extraSettings']['media']['type'] ?? null;
+			$keyValuePairs['extraSettings'] = $this->mediaService->withDetectedType($keyValuePairs['extraSettings'], $question->getExtraSettings());
+			$mediaTypeChanged = $keyValuePairs['extraSettings']['media']['type'] !== $sentType;
+		}
+
 		if ($form->getConfirmationEmailQuestionId() === $question->getId()
 			&& !$question->isEmailType(extraSettings: $keyValuePairs['extraSettings'] ?? null)) {
 			$form->setConfirmationEmailQuestionId(null);
@@ -828,7 +838,13 @@ class ApiController extends OCSController {
 		$this->questionMapper->update($question);
 		$this->formMapper->update($form);
 
-		return new DataResponse($question->getId(), Http::STATUS_OK, $removedJumps ? self::getRemovedJumpsHeaders([$questionId]) : []);
+		$headers = $removedJumps ? self::getRemovedJumpsHeaders([$questionId]) : [];
+		if ($mediaTypeChanged) {
+			$headers['X-Forms-Adjusted'] = implode(', ', array_filter([$headers['X-Forms-Adjusted'] ?? null, 'media-type=(' . $questionId . ')']));
+			$headers['Access-Control-Expose-Headers'] = 'X-Forms-Adjusted';
+		}
+
+		return new DataResponse($question->getId(), Http::STATUS_OK, $headers);
 	}
 
 	/**

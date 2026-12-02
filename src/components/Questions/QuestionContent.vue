@@ -6,30 +6,24 @@
 <template>
 	<Question
 		v-bind="questionProps"
+		displayOnly
 		:titlePlaceholder="answerType.titlePlaceholder"
 		:warningInvalid="answerType.warningInvalid"
 		v-on="commonListeners">
 		<div class="question-media" :class="{ 'question-media--edit': !readOnly }">
-			<img
-				v-if="isImage && url && !isExternal"
-				:src="mediaSrc"
-				:alt="alt"
-				class="question-media__image"
-				referrerpolicy="no-referrer"
-				loading="lazy" />
-
-			<template v-else-if="!isImage && url">
-				<video
-					v-if="!isExternal && !videoFailed"
+			<template v-if="url">
+				<img
+					v-if="mediaType === 'image' && !mediaFailed"
 					:src="mediaSrc"
-					:aria-label="alt || undefined"
-					class="question-media__video"
-					controls
-					preload="metadata"
-					@error="videoFailed = true" />
+					:alt="alt"
+					class="question-media__image"
+					referrerpolicy="no-referrer"
+					loading="lazy"
+					@error="mediaFailed = true" />
 				<div v-else-if="player" class="question-media__player">
 					<iframe
 						v-if="playerLoaded"
+						ref="playerFrame"
 						:src="player.src"
 						:title="alt || player.provider"
 						allow="autoplay; fullscreen; picture-in-picture"
@@ -45,13 +39,39 @@
 								)
 							}}
 						</p>
-						<NcButton variant="primary" @click="playerLoaded = true">
+						<NcButton
+							variant="primary"
+							:aria-label="
+								alt
+									? t('forms', 'Play video: {title}', {
+											title: alt,
+										})
+									: undefined
+							"
+							@click="playVideo">
 							{{ t('forms', 'Play video') }}
 						</NcButton>
 					</div>
 				</div>
+				<video
+					v-else-if="mediaType === 'video' && !mediaFailed"
+					:src="mediaSrc"
+					:aria-label="alt || undefined"
+					class="question-media__video"
+					controls
+					preload="none"
+					@error="mediaFailed = true" />
+				<audio
+					v-else-if="mediaType === 'audio' && !mediaFailed"
+					:src="mediaSrc"
+					:aria-label="alt || undefined"
+					class="question-media__audio"
+					controls
+					preload="none"
+					@error="mediaFailed = true" />
 				<a
-					:href="url"
+					v-if="link && (!showsFile || mediaFailed)"
+					:href="link"
 					class="question-media__link"
 					target="_blank"
 					rel="noopener noreferrer external">
@@ -59,48 +79,52 @@
 				</a>
 			</template>
 
-			<p v-else-if="!url" class="question-media__empty">
-				{{
-					isImage
-						? t('forms', 'No image address set yet.')
-						: t('forms', 'No video address set yet.')
-				}}
-			</p>
-
-			<template v-if="!readOnly">
+			<div
+				v-if="!readOnly"
+				class="question-media__fields"
+				role="group"
+				:aria-label="
+					t('forms', 'Image, video or audio of question number {index}', {
+						index,
+					})
+				">
 				<NcTextField
-					:label="t('forms', 'Address')"
+					:label="t('forms', 'Address of an image, video or audio')"
 					:helperText="
-						isImage
-							? t(
-									'forms',
-									'Use the link of an image shared publicly from this Nextcloud.',
-								)
-							: t(
-									'forms',
-									'Videos shared publicly from this Nextcloud play directly in the form. YouTube and Vimeo videos play once the respondent agrees. Other addresses are shown as a link.',
-								)
+						t(
+							'forms',
+							'Images, videos and audio shared publicly from this Nextcloud are shown in the form, YouTube and Vimeo videos once the respondent agrees. Other addresses are shown as a link.',
+						)
 					"
 					placeholder="https://"
 					:modelValue="url"
 					@update:modelValue="onUrlChange" />
 				<NcTextField
+					v-if="url"
 					:label="
-						isImage
+						showsFile
 							? t('forms', 'Description for screen readers')
 							: t('forms', 'Link text')
 					"
 					:modelValue="alt"
 					@update:modelValue="onAltChange" />
-				<NcNoteCard v-if="isImage && isExternal" type="error">
+				<NcNoteCard v-if="mediaType === 'audio'" type="info">
 					{{
 						t(
 							'forms',
-							'This image is on another site and will not be shown. Only images shared publicly from this Nextcloud can be shown.',
+							'Add a transcript of the audio to the description, so that everyone can follow it.',
 						)
 					}}
 				</NcNoteCard>
-			</template>
+				<NcNoteCard v-else-if="mediaType === 'video'" type="info">
+					{{
+						t(
+							'forms',
+							'Add a transcript of the video to the description, so that everyone can follow it.',
+						)
+					}}
+				</NcNoteCard>
+			</div>
 		</div>
 	</Question>
 </template>
@@ -108,7 +132,7 @@
 <script lang="ts">
 import { t } from '@nextcloud/l10n'
 import { generateUrl, getRootUrl } from '@nextcloud/router'
-import { computed, defineComponent, ref, watch } from 'vue'
+import { computed, defineComponent, nextTick, onDeactivated, ref, watch } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
@@ -118,6 +142,13 @@ import {
 	QUESTION_PROPS,
 	useQuestion,
 } from '../../composables/useQuestion.ts'
+
+/** The extra setting `media`; the server sets `type` from `url` */
+interface Media {
+	url?: string | null
+	alt?: string | null
+	type?: 'image' | 'video' | 'audio' | null
+}
 
 /**
  * Get the privacy-friendly player of a YouTube or Vimeo video address
@@ -164,33 +195,40 @@ function toPlayer(address: string): { provider: string; src: string } | null {
 }
 
 /**
- * Get the address that serves the file itself, turning the link of a public share on
- * this instance into the share's download address
+ * Get the address that serves the file itself for the link of a public share, which the
+ * server only detects on trusted domains: the share's preview on this instance for an
+ * image, its download address otherwise
  *
  * @param address the address entered for the block
- * @return the download address for a public share link, otherwise the address itself
+ * @param type the type of the media
+ * @return the address of the file for a public share link, otherwise the address itself
  */
-function toMediaSrc(address: string): string {
+function toMediaSrc(address: string, type: string | null): string {
 	let parsed: URL
 	try {
-		parsed = new URL(address, window.location.origin)
+		parsed = new URL(address)
 	} catch {
 		return address
 	}
-	if (
-		parsed.origin !== window.location.origin
-		|| !parsed.pathname.startsWith(getRootUrl() + '/')
-	) {
+	if (!parsed.pathname.startsWith(getRootUrl() + '/')) {
 		return address
 	}
 	const token = parsed.pathname
 		.slice(getRootUrl().length)
-		.match(/^(?:\/index\.php)?\/s\/([A-Za-z0-9]+)\/?$/)?.[1]
-	return token ? generateUrl('/s/{token}/download', { token }) : address
+		.match(
+			/^(?:\/index\.php)?\/s\/([A-Za-z0-9-]+)(?:\/download(?:\/[^/]+)?)?\/?$/,
+		)?.[1]
+	if (!token) {
+		return address
+	}
+	return type === 'image'
+		? generateUrl('/apps/files_sharing/publicpreview/{token}', { token })
+				+ '?x=1280&y=800&a=1'
+		: generateUrl('/s/{token}/download', { token })
 }
 
 export default defineComponent({
-	name: 'QuestionMedia',
+	name: 'QuestionContent',
 
 	components: {
 		NcButton,
@@ -205,54 +243,73 @@ export default defineComponent({
 	setup(props, { emit }) {
 		const question = useQuestion(props, { emit })
 
-		const extraSettings = computed(
-			() => (props.extraSettings as Record<string, unknown> | undefined) ?? {},
-		)
-
-		const isImage = computed(
+		const media = computed<Media>(
 			() =>
-				(props.answerType as { mediaKind?: string })?.mediaKind !== 'video',
+				((props.extraSettings as Record<string, unknown> | undefined)
+					?.media as Media | null) ?? {},
 		)
+		const url = computed<string>(() => media.value.url || '')
+		const link = computed(() =>
+			/^https?:\/\//i.test(url.value) ? url.value : '',
+		)
+		const alt = computed<string>(() => media.value.alt || '')
+		const mediaType = computed(() => media.value.type ?? null)
 
-		const url = computed<string>(() => (extraSettings.value.url as string) || '')
-		const alt = computed<string>(() => (extraSettings.value.alt as string) || '')
-
-		/**
-		 * Whether the address points somewhere other than this instance; such images
-		 * are blocked by the content security policy.
-		 */
-		const isExternal = computed<boolean>(() => {
-			if (!url.value) {
-				return false
-			}
-			try {
-				return (
-					new URL(url.value, window.location.origin).origin
-					!== window.location.origin
-				)
-			} catch {
-				return false
-			}
-		})
-
-		const mediaSrc = computed(() => toMediaSrc(url.value))
-		const player = computed(() => toPlayer(url.value))
+		const mediaSrc = computed(() => toMediaSrc(url.value, mediaType.value))
+		const player = computed(() =>
+			mediaType.value === 'video' ? toPlayer(url.value) : null,
+		)
+		const showsFile = computed(
+			() =>
+				!player.value
+				&& ['image', 'video', 'audio'].includes(mediaType.value ?? ''),
+		)
 		const playerLoaded = ref(false)
-		const videoFailed = ref(false)
+		const playerFrame = ref<HTMLIFrameElement | null>(null)
+		const mediaFailed = ref(false)
 		watch(url, () => {
 			playerLoaded.value = false
-			videoFailed.value = false
+			mediaFailed.value = false
+		})
+		onDeactivated(() => {
+			playerLoaded.value = false
 		})
 
 		/**
-		 * @param value the new address
+		 * Load the player after the respondent agreed and move the focus to it
 		 */
-		function onUrlChange(value: string | number): void {
-			question.onExtraSettingsChange({ url: String(value) || null })
+		async function playVideo(): Promise<void> {
+			playerLoaded.value = true
+			await nextTick()
+			playerFrame.value?.focus()
 		}
 
 		/**
-		 * Display-only blocks take no answer, so they are always valid.
+		 * Save a new address; its type is unknown until the server has detected it
+		 *
+		 * @param value the new address
+		 */
+		function onUrlChange(value: string | number): void {
+			question.onExtraSettingsChange({
+				media: {
+					url: String(value) || null,
+					alt: alt.value || null,
+					type: null,
+				},
+			})
+		}
+
+		/**
+		 * @param value the new description or link text
+		 */
+		function onAltChange(value: string | number): void {
+			question.onExtraSettingsChange({
+				media: { ...media.value, alt: String(value) || null },
+			})
+		}
+
+		/**
+		 * Content blocks take no answer, so they are always valid.
 		 *
 		 * @return true
 		 */
@@ -260,27 +317,23 @@ export default defineComponent({
 			return true
 		}
 
-		/**
-		 * @param value the new description or link text
-		 */
-		function onAltChange(value: string | number): void {
-			question.onExtraSettingsChange({ alt: String(value) || null })
-		}
-
 		return {
 			...question,
 			alt,
-			isExternal,
-			isImage,
+			mediaType,
+			link,
+			mediaFailed,
 			mediaSrc,
 			onAltChange,
 			onUrlChange,
 			player,
+			playerFrame,
 			playerLoaded,
+			playVideo,
+			showsFile,
 			t,
 			url,
 			validate,
-			videoFailed,
 		}
 	},
 })
@@ -306,11 +359,15 @@ export default defineComponent({
 	}
 
 	&__video {
-		align-self: flex-start;
-		max-width: 100%;
-		max-height: 400px;
+		width: 100%;
+		aspect-ratio: 16 / 9;
 		border-radius: var(--border-radius-large);
 		background-color: var(--color-background-dark);
+	}
+
+	&__audio {
+		width: 100%;
+		max-width: 500px;
 	}
 
 	&__player {
@@ -338,13 +395,16 @@ export default defineComponent({
 		text-align: center;
 	}
 
-	&__link {
-		align-self: flex-start;
-		text-decoration: underline;
+	&__fields {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
 	}
 
-	&__empty {
-		color: var(--color-text-maxcontrast);
+	&__link {
+		align-self: flex-start;
+		line-height: 24px;
+		text-decoration: underline;
 	}
 }
 </style>

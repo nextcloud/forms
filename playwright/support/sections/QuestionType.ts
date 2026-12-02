@@ -6,17 +6,16 @@
 export enum QuestionType {
 	Checkboxes = 'Checkboxes',
 	Color = 'Color',
+	Content = 'Content',
 	Date = 'Date',
 	Dropdown = 'Dropdown',
 	File = 'File',
 	Grid = 'Grid',
-	Image = 'Image',
 	LinearScale = 'Linear scale',
 	LongAnswer = 'Long text',
 	Ranking = 'Ranking',
 	RadioButtons = 'Radio buttons',
 	ShortAnswer = 'Short answer',
-	Video = 'Video',
 }
 
 /**

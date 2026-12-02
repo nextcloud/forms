@@ -1827,36 +1827,49 @@ class FormsServiceTest extends TestCase {
 				'questionType' => Constants::ANSWER_TYPE_SHORT,
 				'expected' => false,
 			],
-			'valid-image-settings' => [
-				'extraSettings' => [
-					'url' => 'https://example.com/picture.png',
-					'alt' => 'A picture',
-				],
-				'questionType' => Constants::ANSWER_TYPE_IMAGE,
+			'content: media with address and description' => [
+				'extraSettings' => ['media' => ['url' => 'https://example.com/picture.png', 'alt' => 'A picture', 'type' => null]],
+				'questionType' => Constants::ANSWER_TYPE_CONTENT,
 				'expected' => true
 			],
-			'valid-video-settings' => [
-				'extraSettings' => [
-					'url' => 'https://example.com/clip',
-					'next' => 'submit',
-				],
-				'questionType' => Constants::ANSWER_TYPE_VIDEO,
+			'content: media of each type with a jump' => [
+				'extraSettings' => ['media' => ['url' => 'https://example.com/clip', 'type' => 'audio'], 'next' => 'submit'],
+				'questionType' => Constants::ANSWER_TYPE_CONTENT,
 				'expected' => true
 			],
-			'invalid-image-key' => [
-				// A block has no answer, so the answer-shaping settings of other types
-				// must not be accepted on it.
-				'extraSettings' => [
-					'shuffleOptions' => true,
-				],
-				'questionType' => Constants::ANSWER_TYPE_IMAGE,
+			'content: no media' => [
+				'extraSettings' => ['media' => null],
+				'questionType' => Constants::ANSWER_TYPE_CONTENT,
+				'expected' => true
+			],
+			'content: setting of another type' => [
+				'extraSettings' => ['shuffleOptions' => true],
+				'questionType' => Constants::ANSWER_TYPE_CONTENT,
 				'expected' => false
 			],
-			'invalid-video-type' => [
-				'extraSettings' => [
-					'url' => ['not', 'a', 'string'],
-				],
-				'questionType' => Constants::ANSWER_TYPE_VIDEO,
+			'content: media address not a string' => [
+				'extraSettings' => ['media' => ['url' => ['not', 'a', 'string']]],
+				'questionType' => Constants::ANSWER_TYPE_CONTENT,
+				'expected' => false
+			],
+			'content: unknown media key' => [
+				'extraSettings' => ['media' => ['url' => 'https://example.com/clip', 'poster' => 'x']],
+				'questionType' => Constants::ANSWER_TYPE_CONTENT,
+				'expected' => false
+			],
+			'content: media address with another scheme' => [
+				'extraSettings' => ['media' => ['url' => 'javascript:alert(1)']],
+				'questionType' => Constants::ANSWER_TYPE_CONTENT,
+				'expected' => false
+			],
+			'content: unknown media type' => [
+				'extraSettings' => ['media' => ['url' => 'https://example.com/clip', 'type' => 'document']],
+				'questionType' => Constants::ANSWER_TYPE_CONTENT,
+				'expected' => false
+			],
+			'media not allowed on a short question' => [
+				'extraSettings' => ['media' => ['url' => 'https://example.com/clip']],
+				'questionType' => Constants::ANSWER_TYPE_SHORT,
 				'expected' => false
 			],
 			'empty-extra-settings' => [

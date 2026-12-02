@@ -49,6 +49,7 @@ use OCA\Forms\Exception\NoSuchFormException;
 use OCA\Forms\Service\ConfigService;
 use OCA\Forms\Service\ConfirmationEmailService;
 use OCA\Forms\Service\FormsService;
+use OCA\Forms\Service\MediaService;
 use OCA\Forms\Service\SubmissionService;
 use OCA\Forms\Tests\Unit\AuditLog\AuditEvents;
 use OCA\Forms\Tests\Unit\UserFolderMockTrait;
@@ -93,6 +94,7 @@ class ApiControllerTest extends TestCase {
 	private LoggerInterface|MockObject $logger;
 	private IRequest|MockObject $request;
 	private IUserManager|MockObject $userManager;
+	private MediaService|MockObject $mediaService;
 	private IL10N|MockObject $l10n;
 	private IRootFolder|MockObject $storage;
 	private UploadedFileMapper|MockObject $uploadedFileMapper;
@@ -112,6 +114,7 @@ class ApiControllerTest extends TestCase {
 		$this->confirmationEmailService = $this->createMock(ConfirmationEmailService::class);
 		$this->configService = $this->createMock(ConfigService::class);
 		$this->formsService = $this->createMock(FormsService::class);
+		$this->mediaService = $this->createMock(MediaService::class);
 		$this->submissionService = $this->createMock(SubmissionService::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->request = $this->createMock(IRequest::class);
@@ -145,6 +148,7 @@ class ApiControllerTest extends TestCase {
 			$this->confirmationEmailService,
 			$this->configService,
 			$this->formsService,
+			$this->mediaService,
 			$this->submissionService,
 			$this->l10n,
 			$this->logger,
@@ -1602,6 +1606,75 @@ class ApiControllerTest extends TestCase {
 
 		$this->assertSame(7, $response->getData());
 		$this->assertSame('removed-jumps=(7)', $response->getHeaders()['X-Forms-Adjusted']);
+	}
+
+	public static function dataUpdateQuestionDetectsTheMediaType(): array {
+		return [
+			'type detected' => [['url' => 'https://example.com/s/abc', 'type' => null], 'image', 'media-type=(7)'],
+			'type changed' => [['url' => 'https://example.com/s/abc', 'type' => 'image'], 'audio', 'media-type=(7)'],
+			'type unchanged' => [['url' => 'https://example.com/s/abc', 'type' => 'video'], 'video', null],
+			'type removed' => [['url' => 'https://example.com/page', 'type' => 'image'], null, 'media-type=(7)'],
+		];
+	}
+
+	/**
+	 * @dataProvider dataUpdateQuestionDetectsTheMediaType
+	 */
+	public function testUpdateQuestionDetectsTheMediaType(array $media, ?string $detectedType, ?string $expectedHeader): void {
+		$form = new Form();
+		$form->setId(1);
+		$form->setOwnerId('currentUser');
+
+		$question = new Question();
+		$question->setId(7);
+		$question->setFormId(1);
+		$question->setType(Constants::ANSWER_TYPE_CONTENT);
+
+		$stored = ['media' => ['url' => $media['url'], 'type' => $detectedType]];
+		$this->formsService->method('getFormIfAllowed')->with(1, Constants::PERMISSION_EDIT)->willReturn($form);
+		$this->formsService->method('isFormArchived')->with($form)->willReturn(false);
+		$this->formsService->method('areExtraSettingsValid')->willReturn(true);
+		$this->mediaService->expects($this->once())->method('withDetectedType')->with(['media' => $media], $question->getExtraSettings())->willReturn($stored);
+		$this->questionMapper->method('findById')->with(7)->willReturn($question);
+		$this->questionMapper->expects($this->once())
+			->method('update')
+			->with($this->callback(fn (Question $updatedQuestion): bool => $updatedQuestion->getExtraSettings() === $stored));
+
+		$response = $this->apiController->updateQuestion(1, 7, ['extraSettings' => ['media' => $media]]);
+
+		$this->assertSame($expectedHeader, $response->getHeaders()['X-Forms-Adjusted'] ?? null);
+	}
+
+	public function testUpdateQuestionReportsRemovedJumpsAndTheMediaType(): void {
+		$form = new Form();
+		$form->setId(1);
+		$form->setOwnerId('currentUser');
+
+		$first = new Question();
+		$first->setId(6);
+		$first->setFormId(1);
+		$first->setOrder(1);
+		$first->setType(Constants::ANSWER_TYPE_SHORT);
+
+		$question = new Question();
+		$question->setId(7);
+		$question->setFormId(1);
+		$question->setOrder(2);
+		$question->setType(Constants::ANSWER_TYPE_CONTENT);
+
+		$media = ['url' => 'https://example.com/s/abc', 'type' => null];
+		$this->formsService->method('getFormIfAllowed')->with(1, Constants::PERMISSION_EDIT)->willReturn($form);
+		$this->formsService->method('isFormArchived')->with($form)->willReturn(false);
+		$this->formsService->method('areExtraSettingsValid')->willReturn(true);
+		$this->formsService->method('areJumpsOfForm')->willReturn(true);
+		$this->mediaService->method('withDetectedType')->with(['media' => $media], $this->anything())->willReturn(['media' => ['url' => $media['url'], 'type' => 'image']]);
+		$this->questionMapper->method('findById')->with(7)->willReturn($question);
+		$this->questionMapper->method('findByForm')->with(1, true)->willReturn([$first, $question]);
+
+		$response = $this->apiController->updateQuestion(1, 7, ['extraSettings' => ['media' => $media, 'next' => 6]]);
+
+		$this->assertSame('removed-jumps=(7), media-type=(7)', $response->getHeaders()['X-Forms-Adjusted']);
+		$this->assertSame('X-Forms-Adjusted', $response->getHeaders()['Access-Control-Expose-Headers']);
 	}
 
 	public static function dataUpdateQuestionRemovesJumpsOutsideTheScale(): array {
