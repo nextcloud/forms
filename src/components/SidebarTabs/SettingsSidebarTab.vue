@@ -183,8 +183,7 @@
 				class="submission-message__input"
 				@blur="editMessage = false"
 				@change="onSubmissionMessageChange" />
-			<!-- eslint-disable vue/no-v-html -->
-			<div
+			<NcRichText
 				v-else
 				role="textbox"
 				aria-multiline="true"
@@ -193,9 +192,10 @@
 				:aria-label="t('forms', 'Custom submission message')"
 				class="submission-message__output"
 				tabindex="0"
-				@focus="onEditSubmissionMessage"
-				v-html="submissionMessageHTML" />
-			<!-- eslint-enable vue/no-v-html -->
+				dir="auto"
+				:text="form.submissionMessage ?? ''"
+				useExtendedMarkdown
+				@focus="onEditSubmissionMessage" />
 			<div
 				id="forms-submission-message-description"
 				class="submission-message__description">
@@ -288,13 +288,14 @@ import { loadState } from '@nextcloud/initial-state'
 import { t } from '@nextcloud/l10n'
 import moment from '@nextcloud/moment'
 import { vOnClickOutside as ClickOutside } from '@vueuse/components'
-import { computed, defineComponent, inject, nextTick, ref, watch } from 'vue'
+import { computed, defineComponent, nextTick, ref, watch } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcDateTimePicker from '@nextcloud/vue/components/NcDateTimePicker'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcInputField from '@nextcloud/vue/components/NcInputField'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
+import NcRichText from '@nextcloud/vue/components/NcRichText'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcTextArea from '@nextcloud/vue/components/NcTextArea'
 import TransferOwnership from './TransferOwnership.vue'
@@ -315,10 +316,6 @@ interface SettingsAppConfig {
 	[key: string]: unknown
 }
 
-interface MarkdownRenderer {
-	render: (input: string) => string
-}
-
 export default defineComponent({
 	components: {
 		NcButton,
@@ -327,6 +324,7 @@ export default defineComponent({
 		NcDateTimePicker,
 		NcIconSvgWrapper,
 		NcNoteCard,
+		NcRichText,
 		NcSelect,
 		NcTextArea,
 		TransferOwnership,
@@ -426,15 +424,6 @@ export default defineComponent({
 		const expirationDate = computed(() =>
 			moment(props.form.expires, 'X').toDate(),
 		)
-		const injectMarkdownit = (): MarkdownRenderer => {
-			return (
-				(inject('$markdownit', {
-					render: (input: string) => input,
-				}) as MarkdownRenderer) ?? {
-					render: (input: string) => input,
-				}
-			)
-		}
 
 		/**
 		 * Show the submission message field in place of its preview and focus it.
@@ -447,13 +436,6 @@ export default defineComponent({
 			nextTick(() => submissionMessageInput.value?.focus())
 		}
 
-		/**
-		 * The submission message rendered as HTML
-		 */
-		const submissionMessageHTML = computed(() => {
-			const markdownit = injectMarkdownit()
-			return markdownit.render(props.form.submissionMessage || '')
-		})
 		const emailBodyPlaceholder = computed(() =>
 			t(
 				'forms',
@@ -796,7 +778,6 @@ export default defineComponent({
 			maxSubmissionsValue,
 			isExpired,
 			expirationDate,
-			submissionMessageHTML,
 			emailBodyPlaceholder,
 			emailQuestionCount,
 			confirmationEmailQuestions,

@@ -98,7 +98,20 @@
 				<label class="hidden-visually" for="form-desc">
 					{{ t('forms', 'Description') }}
 				</label>
+				<NcRichText
+					v-if="!isEditingDescription && form.description?.trim()"
+					class="form-desc form-desc--preview"
+					role="textbox"
+					aria-multiline="true"
+					:aria-label="t('forms', 'Description')"
+					dir="auto"
+					tabindex="0"
+					:text="form.description"
+					useExtendedMarkdown
+					@click="startEditingDescription"
+					@focus="startEditingDescription" />
 				<textarea
+					v-else
 					id="form-desc"
 					ref="description"
 					class="form-desc"
@@ -112,7 +125,9 @@
 						)
 					"
 					:maxlength="maxStringLengths.formDescription"
-					@input="updateDescription" />
+					@focus="startEditingDescription"
+					@input="updateDescription"
+					@blur="stopEditingDescription" />
 				<!-- Show expiration message-->
 				<p v-if="form.expires && form.showExpiration" class="info-message">
 					{{ expirationMessage }}
@@ -245,12 +260,14 @@ import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
+import NcRichText from '@nextcloud/vue/components/NcRichText'
 import AddQuestionMenu from '../components/AddQuestionMenu.vue'
 import Question from '../components/Questions/Question.vue'
 import QuestionLong from '../components/Questions/QuestionLong.vue'
 import QuestionMultiple from '../components/Questions/QuestionMultiple.vue'
 import QuestionShort from '../components/Questions/QuestionShort.vue'
 import TopBar from '../components/TopBar.vue'
+import { useMarkdownPreview } from '../composables/useMarkdownPreview.ts'
 import { useViewForm } from '../composables/useViewForm.ts'
 import answerTypes from '../models/AnswerTypes.ts'
 import { FormState, INPUT_DEBOUNCE_MS } from '../models/Constants.ts'
@@ -277,6 +294,7 @@ export default defineComponent({
 		NcEmptyContent,
 		NcLoadingIcon,
 		NcNoteCard,
+		NcRichText,
 		Question,
 		QuestionLong,
 		QuestionShort,
@@ -375,6 +393,12 @@ export default defineComponent({
 				}
 			})
 		}
+
+		const {
+			isEditing: isEditingDescription,
+			startEditing: startEditingDescription,
+			stopEditing: stopEditingDescription,
+		} = useMarkdownPreview(description, resizeDescription)
 
 		/**
 		 * Title & description save methods
@@ -805,6 +829,9 @@ export default defineComponent({
 			answerTypes,
 			title,
 			description,
+			isEditingDescription,
+			startEditingDescription,
+			stopEditingDescription,
 			isLoadingQuestions,
 			isDragging,
 			maxStringLengths,
@@ -853,6 +880,8 @@ export default defineComponent({
 </script>
 
 <style lang="scss" scoped>
+@use '../scssmixins/markdownOutput.scss' as *;
+
 .emptycontent {
 	display: flex;
 	height: 100%;
@@ -915,6 +944,19 @@ export default defineComponent({
 			padding-block: 3px 18px; // 2px smaller because of border
 			padding-inline: 10px;
 			resize: none;
+
+			&--preview {
+				border: 2px solid var(--color-border-maxcontrast);
+				border-radius: var(--border-radius-large);
+				cursor: text;
+
+				&:hover {
+					border-color: currentColor;
+					box-shadow: 0 0 0 2px var(--color-main-background);
+				}
+
+				@include markdown-output;
+			}
 		}
 
 		.info-message {
