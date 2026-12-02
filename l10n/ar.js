@@ -40,6 +40,7 @@ OC.L10N.register(
     "Your forms" : "نماذجك",
     "Shared with you" : "تم مشاركتها معك",
     "Archived forms" : "نماذج مؤرشفة",
+    "Too many requests" : "الطلبات أقصى من الحد المسموح",
     "No forms created yet" : "لم يتم إنشاء نماذج بعد ",
     "Create a form" : "أنشى نموذج ",
     "Select a form or create a new one" : "اختر نموذج أو أنشى نموذج جديد ",

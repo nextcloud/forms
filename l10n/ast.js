@@ -25,6 +25,7 @@ OC.L10N.register(
     "Unable to copy form" : "Nun ye posible copiar el formulariu",
     "Shared with you" : "Compartióse contigo",
     "Archived forms" : "Formularios archivaos",
+    "Too many requests" : "Milenta solicitúes",
     "No forms created yet" : "Nun se creó nengún formulariu",
     "Please select a form" : "Seleiciona un formulariu",
     "Create new form" : "Crear un formulariu",

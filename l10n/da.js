@@ -54,6 +54,8 @@ OC.L10N.register(
     "Archived forms" : "Arkiverede formularer",
     "Loading forms …" : "Indlæser formularer …",
     "Too many requests" : "For mange forespørgsler",
+    "An error occurred while loading the form" : "Der opstod en fejl under indlæsning af formularen",
+    "Please reload the page or try again later." : "Genindlæs siden, eller prøv igen senere.",
     "No forms created yet" : "Ingen formularer oprettet endnu",
     "Create a form" : "Opret en formular",
     "Select a form or create a new one" : "Vælg en formular, eller opret en ny",

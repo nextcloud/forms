@@ -5,6 +5,7 @@ OC.L10N.register(
     "Copy" : "Eilañ",
     "Submit" : "Kinnig",
     "Shared with you" : "Rannet ganeoc'h",
+    "Too many requests" : "Re a goulennoù",
     "Select groups" : "Choaz ar strolladoù",
     "Cancel" : "Nullañ",
     "Delete" : "Dilemel",
