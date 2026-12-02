@@ -57,6 +57,48 @@ test.describe('Form description', () => {
 		)
 	})
 
+	test('Shows the rendered description once the field is left', async ({
+		appNavigation,
+		form,
+		page,
+	}) => {
+		await appNavigation.clickNewForm()
+		await form.fillTitle('Test form')
+		await form.fillDescription('Hello **this** is an example')
+		await expect(form.descriptionField).toHaveValue(
+			'Hello **this** is an example',
+		)
+
+		await form.titleField.focus()
+
+		const preview = page.locator('.form-desc--preview')
+		await expect(page.locator('textarea#form-desc')).toHaveCount(0)
+		await expect(form.descriptionField).toHaveText(/Hello this is/)
+		await expect(preview.locator('strong')).toHaveText('this')
+
+		await preview.click()
+		await expect(form.descriptionField).toBeFocused()
+		await expect(form.descriptionField).toHaveValue(
+			'Hello **this** is an example',
+		)
+	})
+
+	test('Opens the description field when tabbing to the preview', async ({
+		appNavigation,
+		form,
+		page,
+	}) => {
+		await appNavigation.clickNewForm()
+		await form.fillTitle('Test form')
+		await form.fillDescription('Some *context*')
+
+		await form.titleField.focus()
+		await expect(page.locator('.form-desc--preview')).toBeVisible()
+
+		await page.keyboard.press('Tab')
+		await expect(form.descriptionField).toBeFocused()
+	})
+
 	test(
 		'Markdown links are opened in a new tab',
 		{
