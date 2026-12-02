@@ -894,6 +894,60 @@ test.describe('Jumps', () => {
 		await expect(submitView.getQuestion('What can we improve?')).toBeVisible()
 	})
 
+	test('Narrowing a linear scale drops the jumps of the removed values in the editor as well', async ({
+		page,
+	}) => {
+		const form = await api(page.request, 'POST', '/forms')
+		const scale = await api(
+			page.request,
+			'POST',
+			`/forms/${form.id}/questions`,
+			{
+				type: 'linearscale',
+				text: 'How do you like it?',
+			},
+		)
+		const comments = await api(
+			page.request,
+			'POST',
+			`/forms/${form.id}/questions`,
+			{
+				type: 'short',
+				text: 'Comments',
+			},
+		)
+		await api(page.request, 'PATCH', `/forms/${form.id}/questions/${scale.id}`, {
+			keyValuePairs: {
+				extraSettings: { goTo: [{ value: 5, target: comments.id }] },
+			},
+		})
+		await page.goto(`apps/forms/${form.hash}/edit`)
+
+		const question = page.getByRole('listitem', { name: 'Question number 1' })
+		const setHighest = async (value: string) => {
+			await question
+				.getByRole('button', { name: 'Actions', exact: true })
+				.click()
+			await page.getByRole('combobox', { name: 'Highest value' }).click()
+			await page.getByRole('option', { name: value, exact: true }).click()
+			await page.keyboard.press('Escape')
+		}
+		const stored = async () => {
+			const { extraSettings } = await api(
+				page.request,
+				'GET',
+				`/forms/${form.id}/questions/${scale.id}`,
+			)
+			return [extraSettings.optionsHighest ?? 5, extraSettings.goTo]
+		}
+
+		await setHighest('4')
+		await expect.poll(stored).toEqual([4, []])
+
+		await setHighest('5')
+		await expect.poll(stored).toEqual([5, []])
+	})
+
 	test('The values of a rating and a promoter score get jumps with their own labels', async ({
 		page,
 		submitView,
