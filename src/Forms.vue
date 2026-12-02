@@ -15,21 +15,21 @@
 					:label="t('forms', 'Filter forms')">
 					<template v-if="canCreateForms" #actions>
 						<NcButton
-							:aria-label="t('forms', 'New form')"
-							:title="t('forms', 'New form')"
-							variant="tertiary"
-							@click="onNewForm">
-							<template #icon>
-								<NcIconSvgWrapper :svg="FormsAddIcon" />
-							</template>
-						</NcButton>
-						<NcButton
 							:aria-label="t('forms', 'Import form')"
 							:title="t('forms', 'Import form')"
 							variant="tertiary"
 							@click="onUploadForm()">
 							<template #icon>
 								<NcIconSvgWrapper :svg="IconUpload" />
+							</template>
+						</NcButton>
+						<NcButton
+							:aria-label="t('forms', 'New form')"
+							:title="t('forms', 'New form')"
+							variant="tertiary"
+							@click="onNewForm">
+							<template #icon>
+								<NcIconSvgWrapper :svg="FormsAddIcon" />
 							</template>
 						</NcButton>
 					</template>
