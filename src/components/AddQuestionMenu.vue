@@ -18,19 +18,22 @@
 		</template>
 
 		<template v-if="!activeQuestionType">
-			<NcActionButton
-				v-for="(answer, type) in answerTypesFilter"
-				:key="answer.label"
-				:closeAfterClick="!hasSubtypes(answer)"
-				:disabled="isLoadingQuestions"
-				:isMenu="hasSubtypes(answer)"
-				class="question-menu__question"
-				@click="onPrimaryClick(answer, type, position)">
-				<template #icon>
-					<NcIconSvgWrapper :svg="answer.icon" />
-				</template>
-				{{ answer.label }}
-			</NcActionButton>
+			<template v-for="group in groups" :key="group.name">
+				<NcActionCaption :name="group.name" />
+				<NcActionButton
+					v-for="(answer, type) in group.answerTypes"
+					:key="answer.label"
+					:closeAfterClick="!hasSubtypes(answer)"
+					:disabled="isLoadingQuestions"
+					:isMenu="hasSubtypes(answer)"
+					class="question-menu__question"
+					@click="onPrimaryClick(answer, type, position)">
+					<template #icon>
+						<NcIconSvgWrapper :svg="answer.icon" />
+					</template>
+					{{ answer.label }}
+				</NcActionButton>
+			</template>
 		</template>
 
 		<template v-else>
@@ -75,8 +78,9 @@ import type { AnswerTypeConfig } from '../models/AnswerTypes.ts'
 import IconPlus from '@material-symbols/svg-400/outlined/add.svg?raw'
 import IconChevronLeft from '@material-symbols/svg-400/outlined/chevron_left.svg?raw'
 import { t } from '@nextcloud/l10n'
-import { defineComponent, ref, watch } from 'vue'
+import { computed, defineComponent, ref, watch } from 'vue'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
+import NcActionCaption from '@nextcloud/vue/components/NcActionCaption'
 import NcActions from '@nextcloud/vue/components/NcActions'
 import NcActionSeparator from '@nextcloud/vue/components/NcActionSeparator'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
@@ -88,6 +92,7 @@ export default defineComponent({
 	components: {
 		NcActions,
 		NcActionButton,
+		NcActionCaption,
 		NcActionSeparator,
 		NcIconSvgWrapper,
 		NcLoadingIcon,
@@ -135,6 +140,24 @@ export default defineComponent({
 			}
 		})
 
+		const groups = computed(() => {
+			const entries = Object.entries(props.answerTypesFilter)
+			return [
+				{
+					name: t('forms', 'Questions'),
+					answerTypes: Object.fromEntries(
+						entries.filter(([, answer]) => !answer.layout),
+					),
+				},
+				{
+					name: t('forms', 'Layout'),
+					answerTypes: Object.fromEntries(
+						entries.filter(([, answer]) => answer.layout),
+					),
+				},
+			].filter((group) => Object.keys(group.answerTypes).length > 0)
+		})
+
 		const onPrimaryClick = (
 			answer: AnswerTypeConfig,
 			type: string,
@@ -175,6 +198,7 @@ export default defineComponent({
 
 		return {
 			activeQuestionType,
+			groups,
 			openLocal,
 			onPrimaryClick,
 			onSubtypeClick,

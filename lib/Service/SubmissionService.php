@@ -265,6 +265,14 @@ class SubmissionService {
 		$submissionEntities = array_reverse($submissionEntities);
 
 		$questions = $this->questionMapper->findByForm($form->getId());
+		$questions = array_values(array_filter(
+			$questions,
+			static fn ($question): bool => !in_array(
+				$question->getType(),
+				Constants::ANSWER_TYPES_DISPLAY_ONLY,
+				true,
+			),
+		));
 
 		$activeQuestionIds = $this->getActiveQuestionIds($questions);
 
@@ -689,6 +697,13 @@ class SubmissionService {
 
 			if ($questionAnswered && !self::isListOfValues($question['type'], $answers[$questionId])) {
 				throw new \InvalidArgumentException(sprintf('Invalid answer for question "%s".', $question['text']));
+			}
+
+			if (in_array($question['type'], Constants::ANSWER_TYPES_DISPLAY_ONLY, true)) {
+				if ($questionAnswered) {
+					throw new \InvalidArgumentException(sprintf('Question "%s" does not take an answer.', $question['text']));
+				}
+				continue;
 			}
 
 			// Check if all required questions have an answer

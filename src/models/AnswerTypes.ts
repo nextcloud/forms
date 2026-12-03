@@ -8,6 +8,7 @@ import type { FormsOption, FormsQuestion } from '../types/Entities.d.ts'
 
 import IconNumeric from '@material-symbols/svg-400/outlined/123.svg?raw'
 import IconArrowDownDropCircleOutline from '@material-symbols/svg-400/outlined/arrow_drop_down_circle.svg?raw'
+import IconContent from '@material-symbols/svg-400/outlined/article.svg?raw'
 import IconCalendar from '@material-symbols/svg-400/outlined/calendar_today.svg?raw'
 import IconCheckboxOutline from '@material-symbols/svg-400/outlined/check_box.svg?raw'
 import IconFile from '@material-symbols/svg-400/outlined/draft.svg?raw'
@@ -24,6 +25,7 @@ import IconSwapVertical from '@material-symbols/svg-400/outlined/swap_vert.svg?r
 import { t } from '@nextcloud/l10n'
 import { markRaw } from 'vue'
 import QuestionColor from '../components/Questions/QuestionColor.vue'
+import QuestionContent from '../components/Questions/QuestionContent.vue'
 import QuestionDate from '../components/Questions/QuestionDate.vue'
 import QuestionDropdown from '../components/Questions/QuestionDropdown.vue'
 import QuestionFile from '../components/Questions/QuestionFile.vue'
@@ -57,6 +59,8 @@ export interface AnswerTypeConfig {
 	warningInvalid: string
 	unique?: boolean
 	subtypes?: Record<string, AnswerTypeSubtype>
+	/** Listed in the "Layout" group of the menu to add a question, apart from the questions. */
+	layout?: boolean
 	pickerType?: string
 	storageFormat?: string
 	momentFormat?: string
@@ -290,6 +294,17 @@ const answerTypes: Record<string, AnswerTypeConfig> = {
 
 		titlePlaceholder: t('forms', 'Linear scale question title'),
 		warningInvalid: t('forms', 'This question needs a title!'),
+	},
+
+	content: {
+		component: markRaw(QuestionContent),
+		icon: IconContent,
+		label: t('forms', 'Content'),
+		predefined: false,
+		layout: true,
+
+		titlePlaceholder: t('forms', 'Title'),
+		warningInvalid: t('forms', 'This block needs a title!'),
 	},
 
 	color: {

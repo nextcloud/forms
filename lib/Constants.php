@@ -101,6 +101,7 @@ class Constants {
 
 	// Available AnswerTypes
 	public const ANSWER_TYPE_COLOR = 'color';
+	public const ANSWER_TYPE_CONTENT = 'content';
 	public const ANSWER_TYPE_DATE = 'date';
 	public const ANSWER_TYPE_DATETIME = 'datetime';
 	public const ANSWER_TYPE_DROPDOWN = 'dropdown';
@@ -140,6 +141,7 @@ class Constants {
 	// All AnswerTypes
 	public const ANSWER_TYPES = [
 		self::ANSWER_TYPE_COLOR,
+		self::ANSWER_TYPE_CONTENT,
 		self::ANSWER_TYPE_DATE,
 		self::ANSWER_TYPE_DATETIME,
 		self::ANSWER_TYPE_DROPDOWN,
@@ -169,6 +171,14 @@ class Constants {
 		self::ANSWER_TYPE_DATE,
 		self::ANSWER_TYPE_DATETIME,
 		self::ANSWER_TYPE_TIME
+	];
+
+	/**
+	 * Question types that are shown but never answered, so they are skipped when
+	 * validating a submission and left out of exports.
+	 */
+	public const ANSWER_TYPES_DISPLAY_ONLY = [
+		self::ANSWER_TYPE_CONTENT,
 	];
 
 	// Formats for AnswerTypes date/datetime/time
@@ -287,6 +297,23 @@ class Constants {
 		'next' => ['integer', 'string'],
 	];
 
+	/**
+	 * A content block shows a title, a description and optionally one image, video or audio item; it takes no answer.
+	 */
+	public const EXTRA_SETTINGS_CONTENT = [
+		'media' => ['array', 'NULL'],
+		'next' => ['integer', 'string'],
+	];
+
+	/**
+	 * Keys of the extra setting `media` with the allowed types of their values; `type` is set by the server.
+	 */
+	public const EXTRA_SETTINGS_MEDIA = [
+		'url' => ['string', 'NULL'],
+		'alt' => ['string', 'NULL'],
+		'type' => ['string', 'NULL'],
+	];
+
 	public const EXTRA_SETTINGS_RANKING = [
 		'shuffleOptions' => ['boolean'],
 		'next' => ['integer', 'string'],
@@ -313,6 +340,27 @@ class Constants {
 	public const LINEARSCALE_PROMOTER_RANGE = [
 		'optionsLowest' => 0,
 		'optionsHighest' => 10,
+	];
+
+	public const MEDIA_TYPE_IMAGE = 'image';
+	public const MEDIA_TYPE_VIDEO = 'video';
+	public const MEDIA_TYPE_AUDIO = 'audio';
+
+	/**
+	 * Types of media the server detects for the address in the extra setting `media`.
+	 */
+	public const MEDIA_TYPES = [
+		self::MEDIA_TYPE_IMAGE,
+		self::MEDIA_TYPE_VIDEO,
+		self::MEDIA_TYPE_AUDIO,
+	];
+
+	/**
+	 * Origins of the video players that media may load after the respondent agrees.
+	 */
+	public const VIDEO_PLAYER_ORIGINS = [
+		'https://www.youtube-nocookie.com',
+		'https://player.vimeo.com',
 	];
 
 	/**

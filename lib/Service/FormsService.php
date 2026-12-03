@@ -905,6 +905,7 @@ class FormsService {
 			Constants::ANSWER_TYPE_FILE => Constants::EXTRA_SETTINGS_FILE,
 			Constants::ANSWER_TYPE_DATE => Constants::EXTRA_SETTINGS_DATE,
 			Constants::ANSWER_TYPE_GRID => Constants::EXTRA_SETTINGS_GRID,
+			Constants::ANSWER_TYPE_CONTENT => Constants::EXTRA_SETTINGS_CONTENT,
 			Constants::ANSWER_TYPE_RANKING => Constants::EXTRA_SETTINGS_RANKING,
 			Constants::ANSWER_TYPE_COLOR => Constants::EXTRA_SETTINGS_COLOR,
 			Constants::ANSWER_TYPE_TIME => Constants::EXTRA_SETTINGS_TIME,
@@ -939,6 +940,10 @@ class FormsService {
 				// Not allowed type
 				return false;
 			}
+		}
+
+		if (isset($extraSettings['media']) && !self::isMediaValid($extraSettings['media'])) {
+			return false;
 		}
 
 		if (array_key_exists('next', $extraSettings) && !JumpHelper::isJumpTarget($extraSettings['next'])) {
@@ -1107,6 +1112,23 @@ class FormsService {
 			}
 		}
 		return true;
+	}
+
+	/**
+	 * Whether the extra setting `media` has only known keys, values of the allowed types and a known media type
+	 *
+	 * @param array<array-key, mixed> $media the extra setting `media`
+	 */
+	private static function isMediaValid(array $media): bool {
+		foreach ($media as $key => $value) {
+			if (!isset(Constants::EXTRA_SETTINGS_MEDIA[$key]) || !in_array(gettype($value), Constants::EXTRA_SETTINGS_MEDIA[$key], true)) {
+				return false;
+			}
+		}
+		if (isset($media['url']) && !in_array(parse_url($media['url'], PHP_URL_SCHEME), ['http', 'https'], true)) {
+			return false;
+		}
+		return !isset($media['type']) || in_array($media['type'], Constants::MEDIA_TYPES, true);
 	}
 
 	/**

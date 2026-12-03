@@ -22,6 +22,7 @@ export const QUESTION_TYPES_WITH_GOTO = [
 
 export const QUESTION_TYPES_WITH_NEXT = [
 	'color',
+	'content',
 	'date',
 	'file',
 	'grid',

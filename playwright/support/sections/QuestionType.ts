@@ -6,6 +6,7 @@
 export enum QuestionType {
 	Checkboxes = 'Checkboxes',
 	Color = 'Color',
+	Content = 'Content',
 	Date = 'Date',
 	Dropdown = 'Dropdown',
 	File = 'File',

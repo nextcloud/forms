@@ -22,6 +22,7 @@ use OCA\Forms\Db\Submission;
 use OCA\Forms\Db\SubmissionMapper;
 use OCA\Forms\Helper\JumpHelper;
 use OCA\Forms\Service\FormsService;
+use OCA\Forms\Service\MediaService;
 use OCA\Forms\Service\SubmissionService;
 use OCP\IL10N;
 use OCP\IUser;
@@ -47,6 +48,7 @@ class FormsMigrator implements IMigrator {
 		private QuestionMapper $questionMapper,
 		private SubmissionMapper $submissionMapper,
 		private FormsService $formsService,
+		private MediaService $mediaService,
 		private SubmissionService $submissionService,
 		private IL10N $l10n,
 		private IUserManager $userManager,
@@ -178,7 +180,7 @@ class FormsMigrator implements IMigrator {
 					$question->setIsRequired($questionData['isRequired']);
 					$question->setText($questionData['text']);
 					$question->setDescription($questionData['description']);
-					$question->setExtraSettings($questionData['extraSettings']);
+					$question->setExtraSettings($this->mediaService->withDetectedType($questionData['extraSettings']));
 
 					$this->questionMapper->insert($question);
 

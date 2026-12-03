@@ -241,6 +241,7 @@ Currently supported Question-Types are:
 | `color`           | A color answer, hex string representation (e. g. `#123456`)                                                                                                                       |
 | `ranking`         | Using pre-defined options, the user ranks them from most to least preferred. Needs at least one option available. Answers are stored in ranked order (one answer row per option). |
 | `grid`            | A two-dimensional selection matrix built from `rows` and `columns`, where each cell is a `checkbox`, `number` or `radio` input (set via `questionType`).                          |
+| `content`         | A content block without an answer: its title, its description and optionally one image, video or audio item (see [Media](#media)). Submissions must not answer it, and exports leave it out. |
 
 ## Extra Settings
 
@@ -282,7 +283,8 @@ Optional extra settings for some [Question Types](#question-types). How the rest
 | `questionType`          | `linearscale`                                  | String           | `rating`, `promoter`                        | Sub type, fixed at creation; `rating` is a 1 to N scale drawn as icons, `promoter` is a 0 to 10 scale whose results show the promoter score; absent for a plain scale |
 | `ratingIcon`            | `linearscale` with `questionType` `rating`     | string           | `'star', 'heart', 'thumb'`                  | Set the icon of the rating, default: `'star'`                               |
 | `goTo`                  | `dropdown, linearscale, multiple_unique`       | Array            | see [Jumps](#jumps)                         | Where to go next for an answer                                              |
-| `next`                  | `color, date, file, grid, long, multiple, ranking, short, time` | Integer / string | question id, `'submit'` | Where to go after the question, see [Jumps](#jumps) |
+| `next`                  | `color, content, date, file, grid, long, multiple, ranking, short, time` | Integer / string | question id, `'submit'` | Where to go after the question, see [Jumps](#jumps) |
+| `media`                 | `content`                                      | Object / null    | see [Media](#media)                         | The image, video or audio item the block shows                              |
 
 ### Jumps
 
@@ -300,6 +302,23 @@ An answer can lead to a later question or to the end of the form, as in Microsof
 - `next` also applies when the question is left unanswered.
 
 The respondent's path starts at the first question and follows these targets. It ends at a question that has no answer yet and a jump per answer past the following question, a jump of the answer "Other" only while `allowOtherAnswer` is on, and the questions after it appear once it is answered, as in Microsoft Forms. If such a question is optional and left empty, the form can be submitted without the questions after it. The first value of an answer decides, and answers to questions the submit view does not show, such as questions without a title, do not count. A target that is not a later question of the form, for example after the target was deleted, counts as the following question, and a jump of an option that no longer exists never matches. Questions off the path are skipped: answers to them are ignored, and their required flag does not apply. Editing a submission replaces all its stored answers, so answers to questions that are skipped now are removed.
+
+### Media
+
+The extra setting `media` of a `content` block holds one image, video or audio item:
+
+```json
+"media": {
+  "url": "https://cloud.example.com/s/Ab12Cd34",
+  "alt": "Rock formation under a starry night sky",
+  "type": "image"
+}
+```
+
+- `url` is the `http` or `https` address of the item, `alt` its description for screen readers (images, and the players of shared videos and audio) or the text of the link to it (YouTube and Vimeo videos and other addresses). Both are strings or `null`; `media` itself may be `null` for a block with only title and description.
+- `type` is `image`, `video`, `audio` or `null`, and the server sets it from `url` whenever `media` is saved with a new `url`, whatever the request sent, and keeps the stored type while `url` is unchanged: `video` for a YouTube or Vimeo video, the type of the file for a public share link of this instance (or its download address) to an image, video or audio file that can be downloaded without a password, and `null` for any other address. The server does not fetch other addresses. When the stored type differs from the type sent, the response header `X-Forms-Adjusted` holds `media-type` with the id of the question, see [Adjustments by the server](API_v3.md#adjustments-by-the-server).
+- Clients show shared images from their public preview (`/apps/files_sharing/publicpreview/<token>`) and other shared files from their download address (`/s/<token>/download`) without preloading them, load YouTube (`www.youtube-nocookie.com`) and Vimeo (`player.vimeo.com`, do not track) players only after the respondent agrees, and show other addresses as a link. The pages showing a form allow these two player origins as frames.
+- Other keys in `media`, values of other types and other media types are rejected with 400 "Invalid extraSettings".
 
 ### Option Types
 

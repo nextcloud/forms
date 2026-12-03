@@ -17,6 +17,7 @@ use OCA\Forms\Db\QuestionMapper;
 use OCA\Forms\Db\SubmissionMapper;
 use OCA\Forms\FormsMigrator;
 use OCA\Forms\Service\FormsService;
+use OCA\Forms\Service\MediaService;
 use OCA\Forms\Service\SubmissionService;
 use OCP\IL10N;
 use OCP\IUser;
@@ -37,6 +38,7 @@ class FormsMigratorTest extends TestCase {
 	private QuestionMapper|MockObject $questionMapper;
 	private SubmissionMapper|MockObject $submissionMapper;
 	private FormsService|MockObject $formsService;
+	private MediaService|MockObject $mediaService;
 	private SubmissionService|MockObject $submissionService;
 	private IL10N|MockObject $l10n;
 	private IUserManager|MockObject $userManager;
@@ -50,6 +52,8 @@ class FormsMigratorTest extends TestCase {
 		$this->questionMapper = $this->createMock(QuestionMapper::class);
 		$this->submissionMapper = $this->createMock(SubmissionMapper::class);
 		$this->formsService = $this->createMock(FormsService::class);
+		$this->mediaService = $this->createMock(MediaService::class);
+		$this->mediaService->method('withDetectedType')->willReturnArgument(0);
 		$this->submissionService = $this->createMock(SubmissionService::class);
 		$this->l10n = $this->createMock(IL10N::class);
 		$this->userManager = $this->createMock(IUserManager::class);
@@ -61,6 +65,7 @@ class FormsMigratorTest extends TestCase {
 			$this->questionMapper,
 			$this->submissionMapper,
 			$this->formsService,
+			$this->mediaService,
 			$this->submissionService,
 			$this->l10n,
 			$this->userManager
@@ -474,6 +479,40 @@ JSON
 				&& $question->getExtraSettings() === ['goTo' => [['optionId' => 500, 'target' => 'submit']]]));
 
 		$this->formsMigrator->import($user, $importSource, $this->createMock(OutputInterface::class));
+	}
+
+	public function testImportDetectsTheMediaType(): void {
+		$inputJson = '[{"title":"Link","description":"","created":1646251830,"access":{"permitAllUsers":false,"showToAllUsers":false},"expires":0,"state":0,"isAnonymous":false,"submitMultiple":false,"allowEditSubmissions":false,"showExpiration":false,"lastUpdated":123456789,'
+			. '"questions":[{"id":14,"order":1,"type":"content","isRequired":false,"text":"Look","description":"","extraSettings":{"media":{"url":"https://other.example.com/s/Ab12Cd34","alt":null,"type":"image"}},"options":[]}],'
+			. '"submissions":[]}]';
+		$imported = ['media' => ['url' => 'https://other.example.com/s/Ab12Cd34', 'alt' => null, 'type' => 'image']];
+		$detected = ['media' => ['url' => 'https://other.example.com/s/Ab12Cd34', 'alt' => null, 'type' => null]];
+
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('someUser');
+		$importSource = $this->createMock(IImportSource::class);
+		$importSource->method('getMigratorVersion')->willReturn(1);
+		$importSource->method('getFileContents')->willReturn($inputJson);
+		$mediaService = $this->createMock(MediaService::class);
+		$mediaService->expects($this->once())->method('withDetectedType')->with($imported)->willReturn($detected);
+		$this->questionMapper->expects($this->once())
+			->method('insert')
+			->with($this->callback(fn ($question) => $question->getExtraSettings() === $detected))
+			->willReturnArgument(0);
+
+		$migrator = new FormsMigrator(
+			$this->answerMapper,
+			$this->formMapper,
+			$this->optionMapper,
+			$this->questionMapper,
+			$this->submissionMapper,
+			$this->formsService,
+			$mediaService,
+			$this->submissionService,
+			$this->l10n,
+			$this->userManager
+		);
+		$migrator->import($user, $importSource, $this->createMock(OutputInterface::class));
 	}
 
 	public function testImport_NoVersion() {
