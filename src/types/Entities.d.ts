@@ -112,6 +112,7 @@ export interface FormsForm {
 	title: string
 	description: string
 	partial?: boolean
+	favorite?: boolean
 	ownerId: string
 	created: number
 	access: FormsAccess | Record<string, unknown>

@@ -9,6 +9,7 @@ export class AppNavigationSection {
 	public readonly navigationLocator: Locator
 	public readonly newFormLocator: Locator
 	public readonly filterLocator: Locator
+	public readonly favoriteFormsLocator: Locator
 	public readonly ownFormsLocator: Locator
 	public readonly sharedFormsLocator: Locator
 
@@ -22,6 +23,9 @@ export class AppNavigationSection {
 		this.filterLocator = this.navigationLocator.getByRole('searchbox', {
 			name: 'Filter forms',
 		})
+		this.favoriteFormsLocator = this.navigationLocator
+			.getByRole('list', { name: 'Favorites' })
+			.getByRole('listitem')
 		this.ownFormsLocator = this.navigationLocator
 			.getByRole('list', { name: 'Your forms' })
 			.getByRole('listitem')
@@ -43,5 +47,21 @@ export class AppNavigationSection {
 
 	public getOwnForm(name: string | RegExp): Locator {
 		return this.ownFormsLocator.getByRole('link', { name })
+	}
+
+	public getFavoriteForm(name: string | RegExp): Locator {
+		return this.favoriteFormsLocator.getByRole('link', { name })
+	}
+
+	public async clickFormAction(
+		form: string | RegExp,
+		action: string | RegExp,
+	): Promise<void> {
+		const item = this.navigationLocator
+			.getByRole('listitem')
+			.filter({ has: this.page.getByRole('link', { name: form }) })
+		await item.hover()
+		await item.getByRole('button', { name: 'Form actions' }).click()
+		await this.page.getByRole('menuitem', { name: action }).click()
 	}
 }
