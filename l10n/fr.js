@@ -376,6 +376,8 @@ OC.L10N.register(
     "The form has changed since your last visit." : "Le formulaire a changé depuis votre dernière visite.",
     "Your answers to questions that no longer exist were removed." : "Vos réponses aux questions qui n'existent plus ont été supprimées.",
     "Some of your answers are no longer offered and were removed from these questions:" : "Certaines de vos réponses ne sont plus proposées et ont été supprimées de ces questions :",
+    "Next question" : "Question suivante",
+    "End of the form" : "Fin du formulaire",
     "Error while saving question" : "Erreur lors de l’enregistrement de la question",
     "Error while saving question options" : "Erreur lors de l’enregistrement des options de la question",
     "There was an issue deleting this option" : "Un problème est survenu lors de la suppression de cette option",
