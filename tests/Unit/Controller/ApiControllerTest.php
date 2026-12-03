@@ -36,6 +36,7 @@ use OCA\Forms\Constants;
 use OCA\Forms\Controller\ApiController;
 use OCA\Forms\Db\Answer;
 use OCA\Forms\Db\AnswerMapper;
+use OCA\Forms\Db\FavoriteMapper;
 use OCA\Forms\Db\Form;
 use OCA\Forms\Db\FormMapper;
 use OCA\Forms\Db\Option;
@@ -101,6 +102,7 @@ class ApiControllerTest extends TestCase {
 	private UploadedFileMapper|MockObject $uploadedFileMapper;
 	private IMimeTypeDetector|MockObject $mimeTypeDetector;
 	private IJobList|MockObject $jobList;
+	private FavoriteMapper|MockObject $favoriteMapper;
 	private ISecureRandom|MockObject $secureRandom;
 	private IEventDispatcher|MockObject $eventDispatcher;
 	/** @var list<object> */
@@ -128,6 +130,7 @@ class ApiControllerTest extends TestCase {
 		$this->uploadedFileMapper = $this->createMock(UploadedFileMapper::class);
 		$this->mimeTypeDetector = $this->createMock(IMimeTypeDetector::class);
 		$this->jobList = $this->createMock(IJobList::class);
+		$this->favoriteMapper = $this->createMock(FavoriteMapper::class);
 		$this->secureRandom = $this->createMock(ISecureRandom::class);
 		$this->secureRandom->method('generate')->willReturn('abcdefghijklmnopqrstuvwxyz012345');
 		$this->dispatchedEvents = [];
@@ -160,6 +163,7 @@ class ApiControllerTest extends TestCase {
 			$this->jobList,
 			$this->secureRandom,
 			new AuditLogger($this->eventDispatcher),
+			$this->favoriteMapper,
 		);
 	}
 
@@ -3713,6 +3717,9 @@ class ApiControllerTest extends TestCase {
 			->method('get')
 			->with('newOwner')
 			->willReturn($newOwner);
+		$this->formsService->expects($this->once())
+			->method('removeFormFavoritesWithoutAccess')
+			->with($form, null, 'currentUser');
 
 		$this->assertEquals(new DataResponse('newOwner'), $this->apiController->updateForm(1, ['ownerId' => 'newOwner']));
 		$this->assertEquals('newOwner', $form->getOwnerId());
@@ -3738,6 +3745,53 @@ class ApiControllerTest extends TestCase {
 		$this->assertAuditLogged([
 			[Operation::FormDeleted, 'Form %s of "%s" was deleted', ['formId' => 1, 'ownerId' => 'formOwner']],
 		]);
+	}
+
+	public function testAddFavorite(): void {
+		$form = new Form();
+		$form->setId(5);
+		$this->formsService->expects($this->once())
+			->method('getFormIfAllowed')
+			->with(5, Constants::PERMISSION_SUBMIT)
+			->willReturn($form);
+		$this->formsService->method('isFormListed')->with($form)->willReturn(true);
+		$this->favoriteMapper->expects($this->once())
+			->method('add')
+			->with('currentUser', 5);
+
+		$this->assertEquals(new DataResponse(5), $this->apiController->addFavorite(5));
+	}
+
+	public function testAddFavoriteNotListed(): void {
+		$form = new Form();
+		$form->setId(5);
+		$this->formsService->method('getFormIfAllowed')->willReturn($form);
+		$this->formsService->method('isFormListed')->with($form)->willReturn(false);
+		$this->favoriteMapper->expects($this->never())
+			->method('add');
+
+		$this->expectException(OCSForbiddenException::class);
+		$this->apiController->addFavorite(5);
+	}
+
+	public function testAddFavoriteWithoutAccess(): void {
+		$this->formsService->expects($this->once())
+			->method('getFormIfAllowed')
+			->with(5, Constants::PERMISSION_SUBMIT)
+			->willThrowException(new NoSuchFormException('User has no permissions to get this form', Http::STATUS_FORBIDDEN));
+		$this->favoriteMapper->expects($this->never())
+			->method('add');
+
+		$this->expectException(NoSuchFormException::class);
+		$this->apiController->addFavorite(5);
+	}
+
+	public function testRemoveFavorite(): void {
+		$this->favoriteMapper->expects($this->once())
+			->method('deleteByUserAndForms')
+			->with('currentUser', [5]);
+
+		$this->assertEquals(new DataResponse(5), $this->apiController->removeFavorite(5));
 	}
 
 	public function testDeleteFormNotAllowed(): void {
@@ -3777,6 +3831,8 @@ class ApiControllerTest extends TestCase {
 	public function testUpdateFormLogsAccessChange(): void {
 		$this->createUpdatableForm();
 		$this->configService->method('getAllowPermitAll')->willReturn(true);
+		$this->formsService->expects($this->never())
+			->method('removeFormFavoritesWithoutAccess');
 
 		$this->apiController->updateForm(1, ['access' => ['permitAllUsers' => true, 'showToAllUsers' => false]]);
 
@@ -3785,8 +3841,20 @@ class ApiControllerTest extends TestCase {
 		]);
 	}
 
+	public function testUpdateFormRemovesFavoritesWhenPermitAllIsSwitchedOff(): void {
+		$form = $this->createUpdatableForm();
+		$form->setAccess(['permitAllUsers' => true, 'showToAllUsers' => true]);
+		$this->formsService->expects($this->once())
+			->method('removeFormFavoritesWithoutAccess')
+			->with($form);
+
+		$this->apiController->updateForm(1, ['access' => ['permitAllUsers' => false, 'showToAllUsers' => false]]);
+	}
+
 	public function testUpdateFormDoesNotLogUnchangedAccess(): void {
 		$this->createUpdatableForm();
+		$this->formsService->expects($this->never())
+			->method('removeFormFavoritesWithoutAccess');
 
 		$this->apiController->updateForm(1, ['access' => ['permitAllUsers' => false, 'showToAllUsers' => false]]);
 

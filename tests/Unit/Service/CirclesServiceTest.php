@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OCA\Forms\Tests\Unit\Service;
 
 use OCA\Circles\CirclesManager;
+use OCA\Circles\Exceptions\CircleNotFoundException;
 use OCA\Circles\Model\Circle;
 use OCA\Circles\Model\Member;
 use OCA\Forms\Service\CirclesService;
@@ -109,19 +110,21 @@ class CirclesServiceTest extends TestCase {
 		$this->assertEquals($circlesService->getCircle('circle'), $expected);
 	}
 
-	public static function dataIsUserInCircle(): array {
+	public static function dataCheckUserInCircle(): array {
 		return [
-			'member' => [1, false, true],
-			'not a member' => [0, false, false],
-			'lookup failed' => [null, true, false],
+			'member' => [true, 1, null, true],
+			'not a member' => [true, 0, null, false],
+			'team not found' => [true, null, CircleNotFoundException::class, false],
+			'lookup failed' => [true, null, \RuntimeException::class, null],
+			'app disabled' => [false, null, null, null],
 		];
 	}
 
-	#[DataProvider('dataIsUserInCircle')]
-	public function testIsUserInCircle(?int $level, bool $throws, bool $expected): void {
+	#[DataProvider('dataCheckUserInCircle')]
+	public function testCheckUserInCircle(bool $enabled, ?int $level, ?string $exception, ?bool $expected): void {
 		$this->appManager->method('isEnabledForUser')
 			->with('circles')
-			->willReturn(true);
+			->willReturn($enabled);
 		$circlesManager = $this->createMock(CirclesManager::class);
 		$this->container->method('get')
 			->with(CirclesManager::class)
@@ -136,19 +139,42 @@ class CirclesServiceTest extends TestCase {
 				$openSessions--;
 			});
 		$getCircle = $circlesManager->method('getCircle')->with('team');
-		if ($throws) {
-			$getCircle->willThrowException(new \RuntimeException());
+		if ($exception !== null) {
+			$getCircle->willThrowException(new $exception());
 		} else {
 			$member = $this->createMock(Member::class);
-			$member->method('getLevel')->willReturn($level);
+			$member->method('getLevel')->willReturn($level ?? 0);
 			$circle = $this->createMock(Circle::class);
 			$circle->method('getInitiator')->willReturn($member);
 			$getCircle->willReturn($circle);
 		}
 
 		$circlesService = new CirclesService($this->appManager, $this->container, $this->logger);
-		$this->assertSame($expected, $circlesService->isUserInCircle('team', 'user'));
+		$this->assertSame($expected, $circlesService->checkUserInCircle('team', 'user'));
 		$this->assertSame(0, $openSessions);
+	}
+
+	public function testCheckUserInCircleRetriesFailedLookups(): void {
+		$this->appManager->method('isEnabledForUser')->willReturn(true);
+		$circlesManager = $this->createMock(CirclesManager::class);
+		$this->container->method('get')->willReturn($circlesManager);
+		$member = $this->createMock(Member::class);
+		$member->method('getLevel')->willReturn(Member::LEVEL_MEMBER);
+		$circle = $this->createMock(Circle::class);
+		$circle->method('getInitiator')->willReturn($member);
+		$calls = 0;
+		$circlesManager->expects($this->exactly(2))
+			->method('getCircle')
+			->willReturnCallback(function () use (&$calls, $circle): Circle {
+				if ($calls++ === 0) {
+					throw new \RuntimeException('unavailable');
+				}
+				return $circle;
+			});
+
+		$circlesService = new CirclesService($this->appManager, $this->container, $this->logger);
+		$this->assertNull($circlesService->checkUserInCircle('team', 'user'));
+		$this->assertTrue($circlesService->checkUserInCircle('team', 'user'));
 	}
 
 	public function testGetCircleUsers_circlesDisabled() {

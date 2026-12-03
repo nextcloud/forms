@@ -14,6 +14,7 @@ use OCA\Forms\AuditLog\Operation;
 use OCA\Forms\Constants;
 use OCA\Forms\Db\FormMapper;
 use OCA\Forms\Db\ShareMapper;
+use OCA\Forms\Service\FormsService;
 use OCA\Forms\Service\UploadedFilesShareService;
 use OCP\AppFramework\Db\IMapperException;
 use OCP\DB\Exception;
@@ -46,6 +47,7 @@ class ShareReviewSource implements IShareReviewSource {
 		private readonly LoggerInterface $logger,
 		private readonly IL10N $l10n,
 		private readonly AuditLogger $auditLogger,
+		private readonly FormsService $formsService,
 	) {
 	}
 
@@ -108,6 +110,7 @@ class ShareReviewSource implements IShareReviewSource {
 		}
 
 		$this->auditLogger->logShare(Operation::ShareDeleted, 'Share %s of form %s was deleted through the share review', $share);
+		$this->formsService->removeFormFavoritesWithoutAccess($form, $share);
 		return true;
 	}
 

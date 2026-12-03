@@ -14,6 +14,7 @@ use OCA\Forms\BackgroundJob\SyncSubmissionsWithLinkedFileJob;
 use OCA\Forms\Constants;
 use OCA\Forms\Db\Answer;
 use OCA\Forms\Db\AnswerMapper;
+use OCA\Forms\Db\FavoriteMapper;
 use OCA\Forms\Db\Form;
 use OCA\Forms\Db\FormMapper;
 use OCA\Forms\Db\Option;
@@ -105,6 +106,7 @@ class ApiController extends OCSController {
 		private readonly IJobList $jobList,
 		private readonly ISecureRandom $secureRandom,
 		private readonly AuditLogger $auditLogger,
+		private readonly FavoriteMapper $favoriteMapper,
 	) {
 		parent::__construct($appName, $request);
 		$this->currentUser = $userSession->getUser();
@@ -422,6 +424,10 @@ class ApiController extends OCSController {
 
 		$this->logFormUpdate($form, $previousAccess, $previousState, $previousSettings, $fileLinked);
 
+		if ($previousAccess['permitAllUsers'] && !$form->getAccess()['permitAllUsers']) {
+			$this->formsService->removeFormFavoritesWithoutAccess($form);
+		}
+
 		return new DataResponse($form->getId());
 	}
 
@@ -450,6 +456,47 @@ class ApiController extends OCSController {
 			'formId' => $form->getId(),
 			'ownerId' => $form->getOwnerId(),
 		]);
+
+		return new DataResponse($formId);
+	}
+
+	/**
+	 * Mark a form as favorite of the current user
+	 *
+	 * @param int $formId the form id
+	 * @return DataResponse<Http::STATUS_OK, int, array{}>
+	 * @throws OCSForbiddenException User has no access to the form, or it is not listed in the user's navigation
+	 * @throws OCSNotFoundException Form not found
+	 *
+	 * 200: the id of the form
+	 */
+	#[CORS()]
+	#[NoAdminRequired()]
+	#[BruteForceProtection(action: 'form')]
+	#[ApiRoute(verb: 'POST', url: '/api/v3/forms/{formId}/favorite')]
+	public function addFavorite(int $formId): DataResponse {
+		$form = $this->formsService->getFormIfAllowed($formId, Constants::PERMISSION_SUBMIT);
+		if (!$this->formsService->isFormListed($form)) {
+			throw new OCSForbiddenException('The form is not listed for the user');
+		}
+		$this->favoriteMapper->add($this->currentUser->getUID(), $form->getId());
+
+		return new DataResponse($form->getId());
+	}
+
+	/**
+	 * Remove a form from the favorites of the current user
+	 *
+	 * @param int $formId the form id
+	 * @return DataResponse<Http::STATUS_OK, int, array{}>
+	 *
+	 * 200: the id of the form
+	 */
+	#[CORS()]
+	#[NoAdminRequired()]
+	#[ApiRoute(verb: 'DELETE', url: '/api/v3/forms/{formId}/favorite')]
+	public function removeFavorite(int $formId): DataResponse {
+		$this->favoriteMapper->deleteByUserAndForms($this->currentUser->getUID(), [$formId]);
 
 		return new DataResponse($formId);
 	}
@@ -2507,6 +2554,7 @@ class ApiController extends OCSController {
 			'oldOwnerId' => $previousOwnerId,
 			'newOwnerId' => $form->getOwnerId(),
 		]);
+		$this->formsService->removeFormFavoritesWithoutAccess($form, null, $previousOwnerId);
 		return new DataResponse($form->getOwnerId());
 	}
 

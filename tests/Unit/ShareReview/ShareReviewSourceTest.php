@@ -15,6 +15,7 @@ use OCA\Forms\Db\Form;
 use OCA\Forms\Db\FormMapper;
 use OCA\Forms\Db\Share;
 use OCA\Forms\Db\ShareMapper;
+use OCA\Forms\Service\FormsService;
 use OCA\Forms\Service\UploadedFilesShareService;
 use OCA\Forms\ShareReview\ShareReviewSource;
 use OCA\Forms\Tests\Unit\AuditLog\AuditEvents;
@@ -39,6 +40,7 @@ final class ShareReviewSourceTest extends TestCase {
 	private LoggerInterface|MockObject $logger;
 	private IL10N|MockObject $l10n;
 	private IEventDispatcher|MockObject $auditEventDispatcher;
+	private FormsService|MockObject $formsService;
 	private ShareReviewSource $source;
 
 	protected function setUp(): void {
@@ -49,6 +51,7 @@ final class ShareReviewSourceTest extends TestCase {
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->l10n = $this->createMock(IL10N::class);
 		$this->auditEventDispatcher = $this->createMock(IEventDispatcher::class);
+		$this->formsService = $this->createMock(FormsService::class);
 		$this->l10n->method('t')->willReturnCallback(
 			fn (string $text, array $params = []): string => empty($params) ? $text : vsprintf($text, $params)
 		);
@@ -60,6 +63,7 @@ final class ShareReviewSourceTest extends TestCase {
 			$this->logger,
 			$this->l10n,
 			new AuditLogger($this->auditEventDispatcher),
+			$this->formsService,
 		);
 	}
 
@@ -375,6 +379,7 @@ final class ShareReviewSourceTest extends TestCase {
 		$this->formMapper->method('findById')->with(10)->willReturn($form);
 		$this->shareMapper->expects($this->once())->method('delete')->with($share);
 		$this->formMapper->expects($this->once())->method('update')->with($form);
+		$this->formsService->expects($this->once())->method('removeFormFavoritesWithoutAccess')->with($form, $share);
 		// No results permission — the uploaded-files share must not be touched
 		$this->uploadedFilesShareService->expects($this->never())->method('removeForCollaborator');
 		$this->auditEventDispatcher->expects($this->once())
