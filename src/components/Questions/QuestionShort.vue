@@ -10,14 +10,22 @@
 		:titlePlaceholder="answerType.titlePlaceholder"
 		:warningInvalid="answerType.warningInvalid"
 		:errorMessage="errorMessage"
+		:infoMessage="hasError ? undefined : (restrictionHint ?? undefined)"
 		v-on="commonListeners">
+		<template v-if="restrictionKinds.length" #actions>
+			<NcActionCheckbox
+				:modelValue="showRestrictions"
+				@update:modelValue="
+					(shown) => toggleRestrictions(shown, onExtraSettingsChange)
+				">
+				{{ t('forms', 'Restrictions') }}
+			</NcActionCheckbox>
+		</template>
 		<div class="question__content">
 			<input
 				ref="input"
 				:aria-labelledby="readOnly ? titleId : undefined"
-				:aria-describedby="
-					readOnly && description ? descriptionId : undefined
-				"
+				:aria-describedby="describedBy"
 				:aria-errormessage="hasError ? errorId : undefined"
 				:aria-invalid="hasError ? 'true' : undefined"
 				:placeholder="submissionInputPlaceholder"
@@ -27,12 +35,14 @@
 				:value="inputValue"
 				class="question__input"
 				dir="auto"
-				:maxlength="maxStringLengths.answerText"
-				minlength="1"
+				:minlength="extraSettings.lengthMin || 1"
+				:min="hasNumberRange ? extraSettings.numberMin : undefined"
+				:max="hasNumberRange ? extraSettings.numberMax : undefined"
 				:type="validationObject.inputType"
 				:step="validationObject.inputType === 'number' ? 'any' : undefined"
 				@invalid.prevent="validate"
-				@input="onInput" />
+				@input="onInput"
+				@compositionend="onInput" />
 			<NcActions
 				v-if="!readOnly"
 				:id="validationTypeMenuId"
@@ -73,7 +83,25 @@
 					<!-- ^ Some example RegExp for the placeholder text -->
 				</NcActionInput>
 			</NcActions>
+			<p
+				v-if="readOnly && hasLengthLimit"
+				class="question__counter"
+				aria-hidden="true">
+				{{ lengthCounter }}
+			</p>
+			<p
+				v-if="readOnly && hasLengthLimit"
+				class="hidden-visually"
+				aria-live="polite">
+				{{ lengthLimitStatus }}
+			</p>
 		</div>
+		<AnswerRestrictions
+			v-if="!readOnly && restrictionKinds.length && showRestrictions"
+			:kinds="restrictionKinds"
+			:extraSettings="extraSettings"
+			:answerLengthMax="answerLengthMax"
+			@change="onExtraSettingsChange" />
 		<template #insert>
 			<slot name="insert" />
 		</template>
@@ -81,25 +109,36 @@
 </template>
 
 <script lang="ts">
+import type {
+	RestrictionKind,
+	RestrictionSettings,
+} from '../../composables/useRestrictions.ts'
+
 import IconRegex from '@material-symbols/svg-400/outlined/regular_expression.svg?raw'
 import { t } from '@nextcloud/l10n'
 import debounce from 'debounce'
 import { computed, defineComponent, onDeactivated, ref } from 'vue'
+import NcActionCheckbox from '@nextcloud/vue/components/NcActionCheckbox'
 import NcActionInput from '@nextcloud/vue/components/NcActionInput'
 import NcActionRadio from '@nextcloud/vue/components/NcActionRadio'
 import NcActions from '@nextcloud/vue/components/NcActions'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
+import AnswerRestrictions from './AnswerRestrictions.vue'
 import Question from './Question.vue'
 import {
 	QUESTION_EMITS,
 	QUESTION_PROPS,
 	useQuestion,
 } from '../../composables/useQuestion.ts'
+import {
+	NO_RESTRICTIONS,
+	useRestrictions,
+} from '../../composables/useRestrictions.ts'
 import { INPUT_DEBOUNCE_MS } from '../../models/Constants.ts'
 import validationTypes from '../../models/ValidationTypes.ts'
 import { splitRegex, validateExpression } from '../../utils/RegularExpression.ts'
 
-type QuestionShortExtraSettings = {
+type QuestionShortExtraSettings = RestrictionSettings & {
 	validationRegex?: string
 	validationType?: string
 }
@@ -108,8 +147,10 @@ export default defineComponent({
 	name: 'QuestionShort',
 
 	components: {
+		AnswerRestrictions,
 		NcIconSvgWrapper,
 		NcActions,
+		NcActionCheckbox,
 		NcActionInput,
 		NcActionRadio,
 		Question,
@@ -120,7 +161,6 @@ export default defineComponent({
 
 	setup(props, { emit }) {
 		const rootElement = ref<{ $el?: HTMLElement } | null>(null)
-		const question = useQuestion(props, { emit, rootElement })
 		const input = ref<HTMLInputElement | null>(null)
 		const regexInput = ref<{
 			$el: {
@@ -138,7 +178,15 @@ export default defineComponent({
 				(props.extraSettings as QuestionShortExtraSettings | undefined) ?? {}
 			)
 		})
-
+		const answer = computed(() => String(values.value[0] ?? ''))
+		const answerLengthMax = (props.maxStringLengths as Record<string, number>)
+			.answerText
+		const restrictions = useRestrictions(extraSettings, answer, answerLengthMax)
+		const question = useQuestion(props, {
+			emit,
+			infoMessage: restrictions.restrictionHint,
+			rootElement,
+		})
 		/**
 		 * Name of the current validation type, fallsback to 'text'
 		 */
@@ -203,6 +251,13 @@ export default defineComponent({
 				return false
 			}
 
+			const restrictionError = restrictions.restrictionError(value)
+			if (restrictionError) {
+				field.setCustomValidity(restrictionError)
+				question.errorMessage.value = restrictionError
+				return false
+			}
+
 			const isCustomValid =
 				!value
 				|| validationObject.value.validate(
@@ -228,12 +283,19 @@ export default defineComponent({
 			input.value?.setCustomValidity('')
 		})
 
-		const onInput = (): void => {
+		let composedFrom: string | null = null
+		const onInput = (event: Event): void => {
 			const field = input.value
 			if (!field) {
 				return
 			}
 			field.setCustomValidity('')
+			if ((event as InputEvent).isComposing) {
+				composedFrom ??= answer.value
+			} else {
+				restrictions.fitLength(field, composedFrom ?? answer.value)
+				composedFrom = null
+			}
 			emit('update:values', [field.value])
 			void debounceValidate()
 		}
@@ -247,6 +309,7 @@ export default defineComponent({
 			if (validationType === 'regex') {
 				// Make sure to also submit a regex (even if empty)
 				question.onExtraSettingsChange({
+					...NO_RESTRICTIONS,
 					validationType,
 					validationRegex: validationRegex.value,
 				})
@@ -254,11 +317,28 @@ export default defineComponent({
 				// For all other types except regex we close the menu (for regex we keep it open to allow entering a regex)
 				isValidationTypeMenuOpen.value = false
 				question.onExtraSettingsChange({
+					...NO_RESTRICTIONS,
 					validationType:
 						validationType === 'text' ? undefined : validationType,
 				})
 			}
 		}
+
+		/**
+		 * The kinds of restrictions the current input type offers
+		 */
+		const restrictionKinds = computed((): RestrictionKind[] => {
+			if (validationType.value === 'text') {
+				return ['length', 'contains', 'notContains']
+			}
+			return validationType.value === 'number' ? ['number', 'whole'] : []
+		})
+
+		const hasNumberRange = computed(
+			() =>
+				validationType.value === 'number'
+				&& !extraSettings.value.numberExclude,
+		)
 
 		/**
 		 * Validate and save regex if valid
@@ -307,9 +387,13 @@ export default defineComponent({
 
 		return {
 			...question,
+			...restrictions,
+			answerLengthMax,
+			extraSettings,
 			rootElement,
 			IconRegex,
 			t,
+			restrictionKinds,
 			validationTypes,
 			isValidationTypeMenuOpen,
 			submissionInputPlaceholder,
@@ -323,6 +407,7 @@ export default defineComponent({
 			validate,
 			onInput,
 			onChangeValidationType,
+			hasNumberRange,
 			onInputRegex,
 			onSubmitRegex,
 		}
@@ -331,6 +416,11 @@ export default defineComponent({
 </script>
 
 <style lang="scss" scoped>
+.question__counter {
+	color: var(--color-text-maxcontrast);
+	text-align: end;
+}
+
 .question__input {
 	width: 100%;
 	min-height: var(--default-clickable-area);

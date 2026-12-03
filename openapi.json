@@ -565,6 +565,14 @@
                             }
                         }
                     },
+                    "lengthMax": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "lengthMin": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
                     "maxAllowedFilesCount": {
                         "type": "integer",
                         "format": "int64"
@@ -581,6 +589,36 @@
                             },
                             {
                                 "type": "string"
+                            }
+                        ]
+                    },
+                    "numberExclude": {
+                        "type": "boolean"
+                    },
+                    "numberInteger": {
+                        "type": "boolean"
+                    },
+                    "numberMax": {
+                        "anyOf": [
+                            {
+                                "type": "integer",
+                                "format": "int64"
+                            },
+                            {
+                                "type": "number",
+                                "format": "double"
+                            }
+                        ]
+                    },
+                    "numberMin": {
+                        "anyOf": [
+                            {
+                                "type": "integer",
+                                "format": "int64"
+                            },
+                            {
+                                "type": "number",
+                                "format": "double"
                             }
                         ]
                     },
@@ -631,6 +669,12 @@
                     },
                     "shuffleOptions": {
                         "type": "boolean"
+                    },
+                    "textContains": {
+                        "type": "string"
+                    },
+                    "textNotContains": {
+                        "type": "string"
                     },
                     "timeMax": {
                         "type": "string"
