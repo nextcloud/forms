@@ -458,4 +458,41 @@ test.describe('Sections', () => {
 		).toBeVisible()
 		await expect(page.getByRole('menuitem', { name: 'Section' })).toBeVisible()
 	})
+
+	test('The add menu groups the question types under "Questions" and Section under "Layout"', async ({
+		page,
+	}) => {
+		const form = await api(page.request, 'POST', '/forms')
+		await page.goto(`apps/forms/${form.hash}/edit`)
+
+		await page.getByRole('button', { name: 'Add a question' }).focus()
+		await page.keyboard.press('Enter')
+		const menu = page.getByRole('menu')
+		const items = menu.getByRole('menuitem')
+		await expect(menu.getByText('Questions', { exact: true })).toBeVisible()
+		await expect(menu.getByText('Layout', { exact: true })).toBeVisible()
+		await expect(items.last()).toHaveAccessibleName('Section')
+		await expect(items.first()).toBeFocused()
+
+		await page.keyboard.press('ArrowUp')
+		await expect(items.last()).toBeFocused()
+		await page.keyboard.press('ArrowUp')
+		await expect(items.nth(-2)).toBeFocused()
+	})
+
+	test('The add menu fits a 320 px wide screen', async ({ page }) => {
+		const form = await api(page.request, 'POST', '/forms')
+		await page.setViewportSize({ width: 320, height: 640 })
+		await page.goto(`apps/forms/${form.hash}/edit`)
+
+		await page.getByRole('button', { name: 'Add a question' }).click()
+		const menu = page.getByRole('menu')
+		await expect(menu.getByText('Layout', { exact: true })).toBeVisible()
+		const box = await menu.boundingBox()
+		expect(box!.x).toBeGreaterThanOrEqual(0)
+		expect(box!.x + box!.width).toBeLessThanOrEqual(320)
+		expect(
+			await page.evaluate(() => document.documentElement.scrollWidth),
+		).toBeLessThanOrEqual(320)
+	})
 })

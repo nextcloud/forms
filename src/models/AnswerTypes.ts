@@ -344,6 +344,7 @@ const answerTypes: Record<string, AnswerTypeConfig> = {
 		icon: IconViewAgenda,
 		label: t('forms', 'Section'),
 		predefined: false,
+		layout: true,
 
 		titlePlaceholder: t('forms', 'Section title'),
 		warningInvalid: t('forms', 'This section needs a title!'),
