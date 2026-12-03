@@ -46,6 +46,7 @@ use Psr\Log\LoggerInterface;
 /**
  * @psalm-import-type FormsSubmission from ResponseDefinitions
  * @psalm-import-type FormsAnswer from ResponseDefinitions
+ * @psalm-import-type FormsQuestionSummary from ResponseDefinitions
  */
 class SubmissionService {
 	/**
@@ -156,6 +157,157 @@ class SubmissionService {
 		} finally {
 			return $submissionList;
 		}
+	}
+
+	/**
+	 * Totals of the answers to the answerable questions of a form, for the results summary
+	 *
+	 * Choice, dropdown and linear scale questions get the number of answers per answer text, ranking questions the
+	 * number of rankings and the sum of the positions per option, grid questions the number of answers and the sum of
+	 * the values per cell, and all other questions their answers, per submission in submission order, with date and
+	 * time ranges as one answer with an end.
+	 *
+	 * @param int $formId the form id
+	 * @param string|null $userId only count the submissions of this user
+	 * @return array{submissionsCount: int, summaries: list<FormsQuestionSummary>}
+	 */
+	public function getSummary(int $formId, ?string $userId = null): array {
+		$submissionIds = array_map(static fn (Submission $submission) => $submission->getId(), $this->submissionMapper->findByForm($formId, $userId));
+
+		$answersByQuestion = [];
+		foreach ($this->answerMapper->findBySubmissions($submissionIds) as $answer) {
+			$answersByQuestion[$answer->getQuestionId()][$answer->getSubmissionId()][] = $answer;
+		}
+
+		$summaries = [];
+		foreach ($this->questionMapper->findByForm($formId) as $question) {
+			if (in_array($question->getType(), Constants::ANSWER_TYPES_DISPLAY_ONLY, true)) {
+				continue;
+			}
+
+			$answersBySubmission = $answersByQuestion[$question->getId()] ?? [];
+			$summary = [
+				'questionId' => $question->getId(),
+				'noResponse' => count($submissionIds) - count($answersBySubmission),
+			];
+
+			switch ($question->getType()) {
+				case Constants::ANSWER_TYPE_RANKING:
+					$summary['ranks'] = $this->summarizeRanking($answersBySubmission);
+					break;
+				case Constants::ANSWER_TYPE_GRID:
+					$summary['cells'] = $this->summarizeGrid($answersBySubmission, $question->getExtraSettings()['questionType'] ?? null);
+					break;
+				case Constants::ANSWER_TYPE_DROPDOWN:
+				case Constants::ANSWER_TYPE_LINEARSCALE:
+				case Constants::ANSWER_TYPE_MULTIPLE:
+				case Constants::ANSWER_TYPE_MULTIPLEUNIQUE:
+					$counts = [];
+					foreach ($answersBySubmission as $answers) {
+						foreach ($answers as $answer) {
+							$counts[$answer->getText()] = ($counts[$answer->getText()] ?? 0) + 1;
+						}
+					}
+					$summary['counts'] = array_map(static fn (string|int $text, int $count) => ['text' => (string)$text, 'count' => $count], array_keys($counts), array_values($counts));
+					break;
+				default:
+					$summary['answers'] = [];
+					foreach ($submissionIds as $submissionId) {
+						$answers = $answersBySubmission[$submissionId] ?? [];
+						if (count($answers) === 2 && in_array($question->getType(), [Constants::ANSWER_TYPE_DATE, Constants::ANSWER_TYPE_TIME], true)) {
+							$summary['answers'][] = ['text' => $answers[0]->getText(), 'end' => $answers[1]->getText()];
+							continue;
+						}
+						foreach ($answers as $answer) {
+							$fileId = $answer->getFileId();
+							$summary['answers'][] = $fileId === null
+								? ['text' => $answer->getText()]
+								: ['text' => $answer->getText(), 'fileId' => $fileId];
+						}
+					}
+			}
+
+			$summaries[] = $summary;
+		}
+
+		return [
+			'submissionsCount' => count($submissionIds),
+			'summaries' => $summaries,
+		];
+	}
+
+	/**
+	 * Number of rankings and sum of the positions, counted from 1, per ranked option
+	 *
+	 * @param array<int, list<Answer>> $answersBySubmission the answers to a ranking question per submission
+	 * @return list<array{optionId: int, rankSum: int, count: int}>
+	 */
+	private function summarizeRanking(array $answersBySubmission): array {
+		$ranks = [];
+		foreach ($answersBySubmission as $answers) {
+			$ranked = json_decode($answers[0]->getText(), true);
+			if (!is_array($ranked)) {
+				continue;
+			}
+			foreach (array_values($ranked) as $index => $optionId) {
+				if (!is_numeric($optionId)) {
+					continue;
+				}
+				$rank = $ranks[(int)$optionId] ?? ['optionId' => (int)$optionId, 'rankSum' => 0, 'count' => 0];
+				$rank['rankSum'] += $index + 1;
+				$rank['count']++;
+				$ranks[(int)$optionId] = $rank;
+			}
+		}
+		return array_values($ranks);
+	}
+
+	/**
+	 * Number of answers and, for number grids, sum of the values per answered grid cell
+	 *
+	 * @param array<int, list<Answer>> $answersBySubmission the answers to a grid question per submission
+	 * @param mixed $cellType the grid cell type: radio, checkbox or number
+	 * @return list<array{rowId: int, columnId: int, count: int, sum: float}>
+	 */
+	private function summarizeGrid(array $answersBySubmission, mixed $cellType): array {
+		$cells = [];
+		$count = static function (int|string $rowId, mixed $columnId, float $value = 0) use (&$cells): void {
+			if (!is_numeric($rowId) || !is_numeric($columnId)) {
+				return;
+			}
+			$rowId = (int)$rowId;
+			$columnId = (int)$columnId;
+			$key = $rowId . '-' . $columnId;
+			$cell = $cells[$key] ?? ['rowId' => $rowId, 'columnId' => $columnId, 'count' => 0, 'sum' => 0.0];
+			$cell['count']++;
+			$cell['sum'] += $value;
+			$cells[$key] = $cell;
+		};
+
+		foreach ($answersBySubmission as $answers) {
+			foreach ($answers as $answer) {
+				$rows = json_decode($answer->getText(), true);
+				if (!is_array($rows)) {
+					continue;
+				}
+				foreach ($rows as $rowId => $row) {
+					if ($cellType === Constants::ANSWER_GRID_TYPE_RADIO) {
+						$count($rowId, $row);
+					} elseif ($cellType === Constants::ANSWER_GRID_TYPE_CHECKBOX && is_array($row)) {
+						foreach ($row as $columnId) {
+							$count($rowId, $columnId);
+						}
+					} elseif ($cellType === Constants::ANSWER_GRID_TYPE_NUMBER && is_array($row)) {
+						foreach ($row as $columnId => $value) {
+							if (is_numeric($value)) {
+								$count($rowId, $columnId, (float)$value);
+							}
+						}
+					}
+				}
+			}
+		}
+		return array_values($cells);
 	}
 
 	/**

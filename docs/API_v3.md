@@ -66,6 +66,7 @@ When more than 100 questions lost jumps, which only a reorder can cause, `remove
 ### Other API changes
 
 - Questions can jump to a later question or to the end of the form with the extra settings `goTo` (per answer, on dropdown, radio and linear scale questions) or `next` (after the question, on the other types with jumps), never both (see [Jumps](DataStructure.md#jumps)). Jumps to questions of other forms are rejected, jumps for options that are not options of the question are removed, deleting an option removes its jumps, and narrowing a linear scale removes the jumps of the values that are gone. Submissions and submission updates ignore answers to the questions the jumps skip and do not require them, the path ends at an unanswered question with a jump per answer past the following question, and an answer "Other" needs a text where the question has a jump for "Other". Updating, reordering and copying questions removes jumps to the question itself, to an earlier question or into the middle of another section; the response header `X-Forms-Adjusted` then lists the questions concerned under `removed-jumps` (see [Adjustments by the server](#adjustments-by-the-server)). Copying or importing a form drops such jumps as well, without the header, as these create a new form.
+- `GET /api/v3/forms/{formId}/summary` returns the answer totals per question for the results summary, so clients no longer need to load every submission for it (see [Get the summary of Form Submissions](#get-the-summary-of-form-submissions)).
 - In API version 3.0 the following endpoints were introduced/changed:
     - `GET /api/v3/forms/{formId}/questions` to get all questions of a form
     - `GET /api/v3/forms/{formId}/questions/{questionId}` to get a single question
@@ -833,6 +834,50 @@ Get all Submissions to a Form
     }
   ],
   "filteredSubmissionsCount": 40
+}
+```
+
+### Get the summary of Form Submissions
+
+Get the answer totals per question of a form, for the results summary. Users without the `results` permission, who may see the results of their own submissions, get the totals of their own submissions.
+
+- Endpoint: `/api/v3/forms/{formId}/summary`
+- Method: `GET`
+- Url-Parameters:
+  | Parameter | Type | Description |
+  |-----------|---------|-------------|
+  | _formId_ | Integer | ID of the form to get the summary for |
+- Response: The questions of the form as in [Get Form Submissions](#get-form-submissions), the number of submissions and one summary per question that can be answered, without answers to deleted questions. Every summary has the `questionId` and `noResponse`, the number of submissions without an answer to the question, and one of these totals:
+  | Question types | Property | Content |
+  |----------------|----------|---------|
+  | `multiple`, `multiple_unique`, `dropdown`, `linearscale` | `counts` | Number of answers per answer text |
+  | `ranking` | `ranks` | Per ranked option the number of rankings and the sum of its positions, counted from 1 |
+  | `grid` | `cells` | Per answered cell the number of answers and, for number grids, the sum of the values |
+  | all other types | `answers` | Every answer as `text`, per submission in the order of the submissions, newest first; with `fileId` for uploaded files, and date and time ranges as one answer with an `end` |
+
+```
+"data": {
+  "questions": [ … ],
+  "submissionsCount": 3,
+  "summaries": [
+    {
+      "questionId": 1,
+      "noResponse": 1,
+      "counts": [
+        { "text": "Option 2", "count": 1 },
+        { "text": "Option 3", "count": 1 }
+      ]
+    },
+    {
+      "questionId": 2,
+      "noResponse": 0,
+      "answers": [
+        { "text": "One more." },
+        { "text": "This is an answer." },
+        { "text": "Last one" }
+      ]
+    }
+  ]
 }
 ```
 

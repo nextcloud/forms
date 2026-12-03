@@ -73,6 +73,7 @@ use Psr\Log\LoggerInterface;
  * @psalm-import-type FormsQuestionSubtype from ResponseDefinitions
  * @psalm-import-type FormsSubmission from ResponseDefinitions
  * @psalm-import-type FormsSubmissions from ResponseDefinitions
+ * @psalm-import-type FormsSummary from ResponseDefinitions
  * @psalm-import-type FormsUploadedFile from ResponseDefinitions
  */
 class ApiController extends OCSController {
@@ -1453,20 +1454,14 @@ class ApiController extends OCSController {
 			$submissions = $this->submissionService->getSubmissions($formId, $userId, $query, $limit, $offset);
 			$filteredSubmissionsCount = $this->submissionMapper->countSubmissions($formId, $userId, $query);
 		}
-		$questions = [];
-		foreach ($this->formsService->getQuestions($formId) as $question) {
-			if (in_array($question['type'], Constants::ANSWER_TYPES_DISPLAY_ONLY, true)) {
-				continue;
-			}
-
-			$questions[$question['id']] = $question;
-		}
+		$questions = $this->getResultsQuestions($formId);
+		$questionNames = array_column($questions, 'name', 'id');
 
 		// Append Display Names
-		$submissions = array_map(function (array $submission) use ($questions) {
+		$submissions = array_map(function (array $submission) use ($questionNames) {
 			if (!empty($submission['answers'])) {
-				$submission['answers'] = array_map(function (array $answer) use ($questions) {
-					$name = $questions[$answer['questionId']]['name'] ?? null;
+				$submission['answers'] = array_map(function (array $answer) use ($questionNames) {
+					$name = $questionNames[$answer['questionId']] ?? null;
 					if ($name) {
 						$answer['questionName'] = $name;
 					}
@@ -1485,20 +1480,41 @@ class ApiController extends OCSController {
 			return $submission;
 		}, $submissions);
 
-		$questions = array_map(static function (array $question) {
-			if (empty($question['extraSettings'])) {
-				$question['extraSettings'] = new \stdClass();
-			}
-			return $question;
-		}, $questions);
-
 		$response = [
 			'submissions' => $submissions,
-			'questions' => array_values($questions),
+			'questions' => $questions,
 			'filteredSubmissionsCount' => $filteredSubmissionsCount,
 		];
 
 		return new DataResponse($response);
+	}
+
+	/**
+	 * Get the summary of the submissions of a given form: the answer totals per question
+	 *
+	 * Users without the `results` permission get the summary of their own submissions.
+	 *
+	 * @param int $formId of the form
+	 * @return DataResponse<Http::STATUS_OK, FormsSummary, array{}>
+	 * @throws OCSNotFoundException Could not find form
+	 * @throws OCSForbiddenException The current user has no permission to get the results for this form
+	 *
+	 * 200: the summary of the submissions of the form
+	 */
+	#[CORS()]
+	#[NoAdminRequired()]
+	#[BruteForceProtection(action: 'form')]
+	#[ApiRoute(verb: 'GET', url: '/api/v3/forms/{formId}/summary')]
+	public function getSummary(int $formId): DataResponse {
+		$form = $this->formsService->getFormIfAllowed($formId, Constants::PERMISSION_RESULTS);
+		$canSeeAllSubmissions = in_array(Constants::PERMISSION_RESULTS, $this->formsService->getPermissions($form), true);
+		$summary = $this->submissionService->getSummary($formId, $canSeeAllSubmissions ? null : $this->currentUser->getUID());
+
+		return new DataResponse([
+			'questions' => $this->getResultsQuestions($formId),
+			'submissionsCount' => $summary['submissionsCount'],
+			'summaries' => $summary['summaries'],
+		]);
 	}
 
 	/**
@@ -2325,6 +2341,24 @@ class ApiController extends OCSController {
 			'newOwnerId' => $form->getOwnerId(),
 		]);
 		return new DataResponse($form->getOwnerId());
+	}
+
+	/**
+	 * The answerable questions of a form for the results, with empty extra settings as an object
+	 *
+	 * @return list<FormsQuestion>
+	 */
+	private function getResultsQuestions(int $formId): array {
+		$questions = array_filter(
+			$this->formsService->getQuestions($formId),
+			static fn (array $question) => !in_array($question['type'], Constants::ANSWER_TYPES_DISPLAY_ONLY, true),
+		);
+		return array_values(array_map(static function (array $question) {
+			if (empty($question['extraSettings'])) {
+				$question['extraSettings'] = new \stdClass();
+			}
+			return $question;
+		}, $questions));
 	}
 
 	/**
