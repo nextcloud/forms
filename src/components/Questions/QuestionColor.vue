@@ -15,7 +15,7 @@
 			class="question__content"
 			role="group"
 			:aria-labelledby="readOnly ? titleId : undefined"
-			:aria-describedby="readOnly && description ? descriptionId : undefined">
+			:aria-describedby="describedBy">
 			<NcColorPicker
 				:modelValue="pickedColor"
 				advancedFields

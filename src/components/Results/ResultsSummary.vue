@@ -11,6 +11,10 @@
 		<p class="question-summary__detail">
 			{{ questionTypeLabel }}
 		</p>
+		<QuestionMedia
+			v-if="question.extraSettings?.media?.url"
+			:media="question.extraSettings.media"
+			readOnly />
 
 		<dl v-if="numericStats" class="question-summary__figures">
 			<div>
@@ -275,6 +279,7 @@ import { getCanonicalLocale, isRTL, n, t } from '@nextcloud/l10n'
 import { generateUrl } from '@nextcloud/router'
 import { computed, defineComponent } from 'vue'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
+import QuestionMedia from '../Questions/QuestionMedia.vue'
 import answerTypes from '../../models/AnswerTypes.ts'
 import {
 	getLinearScaleDefaultLabels,
@@ -353,6 +358,7 @@ export default defineComponent({
 
 	components: {
 		NcIconSvgWrapper,
+		QuestionMedia,
 	},
 
 	props: {

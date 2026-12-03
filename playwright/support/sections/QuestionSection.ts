@@ -52,7 +52,7 @@ export class QuestionSection {
 	}
 
 	/**
-	 * Fill a text field of a content block and wait until it is saved.
+	 * Fill a text field of the image, video or audio item of a question and wait until it is saved.
 	 *
 	 * @param label the label of the field, e.g. "Link text"
 	 * @param value the new value of the field

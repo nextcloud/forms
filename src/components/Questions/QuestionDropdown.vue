@@ -31,7 +31,7 @@
 			class="question__content"
 			role="group"
 			:aria-labelledby="titleId"
-			:aria-describedby="description ? descriptionId : undefined">
+			:aria-describedby="describedBy">
 			<NcSelect
 				:modelValue="selectedOption"
 				:name="name || undefined"

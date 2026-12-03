@@ -896,7 +896,10 @@ class FormsService {
 	 * @return array<string, list<string>> the allowed value types by extra setting
 	 */
 	public static function getAllowedExtraSettings(string $questionType): array {
-		return match ($questionType) {
+		if (!in_array($questionType, Constants::ANSWER_TYPES, true)) {
+			return [];
+		}
+		return Constants::EXTRA_SETTINGS_ALL_TYPES + match ($questionType) {
 			Constants::ANSWER_TYPE_DROPDOWN => Constants::EXTRA_SETTINGS_DROPDOWN,
 			Constants::ANSWER_TYPE_MULTIPLE => Constants::EXTRA_SETTINGS_MULTIPLE,
 			Constants::ANSWER_TYPE_MULTIPLEUNIQUE => Constants::EXTRA_SETTINGS_MULTIPLEUNIQUE,
