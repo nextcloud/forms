@@ -14,6 +14,7 @@ use OCA\Forms\BackgroundJob\SyncSubmissionsWithLinkedFileJob;
 use OCA\Forms\Constants;
 use OCA\Forms\Db\Answer;
 use OCA\Forms\Db\AnswerMapper;
+use OCA\Forms\Db\FavoriteMapper;
 use OCA\Forms\Db\Form;
 use OCA\Forms\Db\FormMapper;
 use OCA\Forms\Db\Option;
@@ -101,6 +102,7 @@ class ApiController extends OCSController {
 		private readonly IJobList $jobList,
 		private readonly ISecureRandom $secureRandom,
 		private readonly AuditLogger $auditLogger,
+		private readonly FavoriteMapper $favoriteMapper,
 	) {
 		parent::__construct($appName, $request);
 		$this->currentUser = $userSession->getUser();
@@ -140,6 +142,10 @@ class ApiController extends OCSController {
 			$forms = $this->formMapper->findAllByOwnerId($this->currentUser->getUID());
 		} elseif ($type === 'shared') {
 			$forms = $this->formsService->getSharedForms($this->currentUser);
+			$forms = [...$forms, ...$this->formsService->removeFavoritesWithoutAccess(
+				$this->currentUser->getUID(),
+				array_values(array_map(fn (Form $form) => $form->getId(), $forms)),
+			)];
 		} else {
 			throw new OCSBadRequestException('wrong form type supplied');
 		}
@@ -411,6 +417,10 @@ class ApiController extends OCSController {
 		// Update changed Columns in Db.
 		$this->formMapper->update($form);
 
+		if ($form->getAccess() !== $previousAccess) {
+			$this->formsService->removeFormFavoritesWithoutAccess($form);
+		}
+
 		$this->logFormUpdate($form, $previousAccess, $previousState, $previousSettings, $fileLinked);
 
 		return new DataResponse($form->getId());
@@ -441,6 +451,44 @@ class ApiController extends OCSController {
 			'formId' => $form->getId(),
 			'ownerId' => $form->getOwnerId(),
 		]);
+
+		return new DataResponse($formId);
+	}
+
+	/**
+	 * Mark a form as favorite of the current user
+	 *
+	 * @param int $formId the form id
+	 * @return DataResponse<Http::STATUS_OK, int, array{}>
+	 * @throws OCSForbiddenException User has no access to the form
+	 * @throws OCSNotFoundException Form not found
+	 *
+	 * 200: the id of the form
+	 */
+	#[CORS()]
+	#[NoAdminRequired()]
+	#[BruteForceProtection(action: 'form')]
+	#[ApiRoute(verb: 'POST', url: '/api/v3/forms/{formId}/favorite')]
+	public function addFavorite(int $formId): DataResponse {
+		$form = $this->formsService->getFormIfAllowed($formId, Constants::PERMISSION_SUBMIT);
+		$this->favoriteMapper->add($this->currentUser->getUID(), $form->getId());
+
+		return new DataResponse($form->getId());
+	}
+
+	/**
+	 * Remove a form from the favorites of the current user
+	 *
+	 * @param int $formId the form id
+	 * @return DataResponse<Http::STATUS_OK, int, array{}>
+	 *
+	 * 200: the id of the form
+	 */
+	#[CORS()]
+	#[NoAdminRequired()]
+	#[ApiRoute(verb: 'DELETE', url: '/api/v3/forms/{formId}/favorite')]
+	public function removeFavorite(int $formId): DataResponse {
+		$this->favoriteMapper->deleteByUserAndForms($this->currentUser->getUID(), [$formId]);
 
 		return new DataResponse($formId);
 	}
@@ -2319,6 +2367,7 @@ class ApiController extends OCSController {
 		$form->setLockedBy(null);
 		$form->setLockedUntil(null);
 		$this->formMapper->update($form);
+		$this->formsService->removeFormFavoritesWithoutAccess($form);
 		$this->auditLogger->log(Operation::FormOwnerTransferred, 'Ownership of form %s was transferred from "%s" to "%s"', [
 			'formId' => $form->getId(),
 			'oldOwnerId' => $previousOwnerId,
