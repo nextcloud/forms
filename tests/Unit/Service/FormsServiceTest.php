@@ -41,6 +41,7 @@ use OCA\Forms\Db\Share;
 use OCA\Forms\Db\ShareMapper;
 use OCA\Forms\Db\Submission;
 use OCA\Forms\Db\SubmissionMapper;
+use OCA\Forms\Exception\NoSuchFormException;
 use OCA\Forms\Helper\FilePathHelper;
 use OCA\Forms\Service\CirclesService;
 use OCA\Forms\Service\ConfigService;
@@ -1452,6 +1453,52 @@ class FormsServiceTest extends TestCase {
 		}
 
 		$this->assertSame($form, $this->formsService->loadFormForSubmission(42, ''));
+	}
+
+	public static function dataGetFormForPublicSummary(): array {
+		return [
+			'summary permission' => [42, [Constants::PERMISSION_SUBMIT, Constants::PERMISSION_RESULTS_SUMMARY], 0, null],
+			'expired form keeps its summary' => [42, [Constants::PERMISSION_SUBMIT, Constants::PERMISSION_RESULTS_SUMMARY], 0, null, time() - 60],
+			'no summary permission' => [42, [Constants::PERMISSION_SUBMIT, Constants::PERMISSION_EMBED], 0, NoSuchFormException::class],
+			'share of another form' => [43, [Constants::PERMISSION_SUBMIT, Constants::PERMISSION_RESULTS_SUMMARY], 0, NoSuchFormException::class],
+			'not yet open' => [42, [Constants::PERMISSION_SUBMIT, Constants::PERMISSION_RESULTS_SUMMARY], time() + 3600, OCSForbiddenException::class],
+		];
+	}
+
+	#[DataProvider('dataGetFormForPublicSummary')]
+	public function testGetFormForPublicSummary(int $shareFormId, array $permissions, int $opens, ?string $exception, int $expires = 0): void {
+		$share = new Share();
+		$share->setFormId($shareFormId);
+		$share->setShareType(IShare::TYPE_LINK);
+		$share->setPermissions($permissions);
+
+		$form = new Form();
+		$form->setId(42);
+		$form->setOpens($opens);
+		$form->setExpires($expires);
+
+		$this->shareMapper->expects($this->once())
+			->method('findPublicShareByHash')
+			->with('abcdefghijklmnop')
+			->willReturn($share);
+		$this->formMapper->method('findById')
+			->with(42)
+			->willReturn($form);
+
+		if ($exception !== null) {
+			$this->expectException($exception);
+		}
+
+		$this->assertSame($form, $this->formsService->getFormForPublicSummary(42, 'abcdefghijklmnop'));
+	}
+
+	public function testGetFormForPublicSummaryUnknownToken(): void {
+		$this->shareMapper->expects($this->once())
+			->method('findPublicShareByHash')
+			->willThrowException(new DoesNotExistException('not found'));
+
+		$this->expectException(NoSuchFormException::class);
+		$this->formsService->getFormForPublicSummary(42, 'abcdefghijklmnop');
 	}
 
 	public static function dataCanSeeQuestions() {
