@@ -14,6 +14,25 @@
 					:label="t('forms', 'Filter forms')" />
 			</template>
 
+			<template v-if="favoriteForms.length > 0">
+				<NcAppNavigationCaption
+					isHeading
+					class="forms-navigation__list-heading"
+					headingId="forms-navigation-favorites"
+					:name="t('forms', 'Favorites')" />
+				<ul aria-labelledby="forms-navigation-favorites">
+					<AppNavigationForm
+						v-for="form in favoriteForms"
+						:key="form.id"
+						:form="form"
+						:readOnly="!forms.includes(form)"
+						@openSharing="openSharing"
+						@mobileCloseNavigation="mobileCloseNavigation"
+						@clone="onCloneForm"
+						@delete="onDeleteForm" />
+				</ul>
+			</template>
+
 			<!-- Form-Owner-->
 			<template v-if="canCreateForms || ownedForms.length > 0">
 				<NcAppNavigationCaption
@@ -317,7 +336,10 @@ export default defineComponent({
 		const updateSelectedForm = (form: FormsForm): void => {
 			const index = forms.value.findIndex((f) => f.hash === form.hash)
 			if (index > -1) {
-				forms.value[index] = form
+				forms.value[index] = {
+					...form,
+					favorite: forms.value[index].favorite,
+				}
 				return
 			}
 
@@ -325,7 +347,10 @@ export default defineComponent({
 				(f) => f.hash === form.hash,
 			)
 			if (sharedIndex > -1) {
-				allSharedForms.value[sharedIndex] = form
+				allSharedForms.value[sharedIndex] = {
+					...form,
+					favorite: allSharedForms.value[sharedIndex].favorite,
+				}
 			}
 		}
 
@@ -368,13 +393,24 @@ export default defineComponent({
 					),
 			)
 
-		const ownedForms = computed(() => filterActiveForms(forms.value))
+		const favoriteForms = computed(() =>
+			filterActiveForms([...forms.value, ...allSharedForms.value]).filter(
+				(form) => form.favorite,
+			),
+		)
 
-		const sharedForms = computed(() => filterActiveForms(allSharedForms.value))
+		const ownedForms = computed(() =>
+			filterActiveForms(forms.value).filter((form) => !form.favorite),
+		)
+
+		const sharedForms = computed(() =>
+			filterActiveForms(allSharedForms.value).filter((form) => !form.favorite),
+		)
 
 		const hasNoFilterResults = computed(
 			() =>
 				filterQuery.value !== ''
+				&& favoriteForms.value.length === 0
 				&& ownedForms.value.length === 0
 				&& sharedForms.value.length === 0,
 		)
@@ -707,6 +743,7 @@ export default defineComponent({
 			updateSelectedForm,
 			canEdit,
 			hasForms,
+			favoriteForms,
 			ownedForms,
 			sharedForms,
 			archivedForms,

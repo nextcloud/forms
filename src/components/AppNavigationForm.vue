@@ -20,14 +20,36 @@
 		<template #icon>
 			<NcLoadingIcon v-if="loading" :size="16" />
 			<NcIconSvgWrapper v-else-if="isExpired" :svg="IconCheck" :size="16" />
+			<NcIconSvgWrapper
+				v-else-if="form.favorite"
+				:svg="IconStarFilled"
+				:size="16" />
 			<NcIconSvgWrapper v-else :svg="FormsIcon" :size="16" />
+		</template>
+		<template v-if="readOnly" #indicator>
+			<NcIconSvgWrapper
+				:svg="IconPersonAdd"
+				:name="t('forms', 'Shared with you')"
+				:size="16" />
 		</template>
 		<template v-if="hasSubtitle" #subname>
 			{{ formSubtitle }}
 		</template>
-		<template
-			v-if="!loading && (!readOnly || canEdit || canSeeResults)"
-			#actions>
+		<template v-if="!loading" #actions>
+			<NcActionButton
+				v-if="!isArchived"
+				closeAfterClick
+				@click="onToggleFavorite">
+				<template #icon>
+					<NcIconSvgWrapper
+						:svg="form.favorite ? IconStarFilled : IconStar" />
+				</template>
+				{{
+					form.favorite
+						? t('forms', 'Remove from favorites')
+						: t('forms', 'Add to favorites')
+				}}
+			</NcActionButton>
 			<NcActionRouter
 				v-if="!isArchived && canEdit"
 				closeAfterClick
@@ -107,7 +129,10 @@ import IconCheck from '@material-symbols/svg-400/outlined/check.svg?raw'
 import IconContentCopy from '@material-symbols/svg-400/outlined/content_copy.svg?raw'
 import IconDelete from '@material-symbols/svg-400/outlined/delete.svg?raw'
 import IconPencil from '@material-symbols/svg-400/outlined/edit.svg?raw'
+import IconPersonAdd from '@material-symbols/svg-400/outlined/person_add.svg?raw'
 import IconShareVariant from '@material-symbols/svg-400/outlined/share.svg?raw'
+import IconStarFilled from '@material-symbols/svg-400/outlined/star-fill.svg?raw'
+import IconStar from '@material-symbols/svg-400/outlined/star.svg?raw'
 import IconArchiveOff from '@material-symbols/svg-400/outlined/unarchive.svg?raw'
 import { getCurrentUser } from '@nextcloud/auth'
 import axios from '@nextcloud/axios'
@@ -360,6 +385,28 @@ export default defineComponent({
 			}
 		}
 
+		const onToggleFavorite = async (): Promise<void> => {
+			const favorite = !props.form.favorite
+			const url = generateOcsUrl('apps/forms/api/v3/forms/{id}/favorite', {
+				id: props.form.id,
+			})
+			try {
+				if (favorite) {
+					await axios.post(url)
+				} else {
+					await axios.delete(url)
+				}
+				;(props.form as FormsForm).favorite = favorite
+			} catch (error) {
+				logger.error('Error changing favorite state of form', { error })
+				showError(
+					favorite
+						? t('forms', 'Could not add the form to favorites')
+						: t('forms', 'Could not remove the form from favorites'),
+				)
+			}
+		}
+
 		return {
 			t,
 			FormsIcon,
@@ -369,8 +416,11 @@ export default defineComponent({
 			IconContentCopy,
 			IconDelete,
 			IconPencil,
+			IconPersonAdd,
 			IconPoll,
 			IconShareVariant,
+			IconStar,
+			IconStarFilled,
 			loading,
 			canEdit,
 			canSeeResults,
@@ -387,6 +437,7 @@ export default defineComponent({
 			onCloneForm,
 			onConfirmDelete,
 			onToggleArchive,
+			onToggleFavorite,
 			onDeleteForm,
 		}
 	},
