@@ -193,11 +193,10 @@
 		</NcCheckboxRadioSwitch>
 		<div
 			v-show="hasCustomSubmissionMessage"
-			class="settings-div--indent submission-message"
-			:tabindex="editMessage ? undefined : '0'"
-			@focus="editMessage = true">
+			class="settings-div--indent submission-message">
 			<textarea
 				v-if="!formArchived && (editMessage || !form.submissionMessage)"
+				ref="submissionMessageInput"
 				v-click-outside="
 					() => {
 						editMessage = false
@@ -220,8 +219,14 @@
 			<!-- eslint-disable vue/no-v-html -->
 			<div
 				v-else
+				role="textbox"
+				aria-multiline="true"
+				:aria-readonly="formArchived ? 'true' : undefined"
+				aria-describedby="forms-submission-message-description"
 				:aria-label="t('forms', 'Custom submission message')"
 				class="submission-message__output"
+				tabindex="0"
+				@focus="onEditSubmissionMessage"
 				v-html="submissionMessageHTML" />
 			<!-- eslint-enable vue/no-v-html -->
 			<div
@@ -316,7 +321,7 @@ import { loadState } from '@nextcloud/initial-state'
 import { t } from '@nextcloud/l10n'
 import moment from '@nextcloud/moment'
 import { vOnClickOutside as ClickOutside } from '@vueuse/components'
-import { computed, defineComponent, inject, ref, watch } from 'vue'
+import { computed, defineComponent, inject, nextTick, ref, watch } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcDateTimePicker from '@nextcloud/vue/components/NcDateTimePicker'
@@ -392,6 +397,7 @@ export default defineComponent({
 			loadState(formsAppName, 'maxStringLengths'),
 		)
 		const editMessage = ref(false)
+		const submissionMessageInput = ref<HTMLTextAreaElement | null>(null)
 		const confirmationEmailSubject = ref('')
 		const confirmationEmailBody = ref('')
 		const isCurrentUserOwner = computed(
@@ -482,6 +488,17 @@ export default defineComponent({
 					render: (input: string) => input,
 				}
 			)
+		}
+
+		/**
+		 * Show the submission message field in place of its preview and focus it.
+		 */
+		function onEditSubmissionMessage(): void {
+			if (formArchived.value) {
+				return
+			}
+			editMessage.value = true
+			nextTick(() => submissionMessageInput.value?.focus())
 		}
 
 		/**
@@ -840,6 +857,8 @@ export default defineComponent({
 			appConfig,
 			maxStringLengths,
 			editMessage,
+			submissionMessageInput,
+			onEditSubmissionMessage,
 			svgLockOpen,
 			confirmationEmailSubject,
 			confirmationEmailBody,
