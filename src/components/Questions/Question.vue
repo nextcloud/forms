@@ -461,7 +461,6 @@ export default defineComponent({
 	justify-content: stretch;
 	margin-block-end: 64px;
 	padding-inline-start: var(--default-clickable-area);
-	user-select: none;
 	background-color: var(--color-main-background);
 
 	&--editable {
@@ -483,6 +482,7 @@ export default defineComponent({
 		height: 100%;
 		color: var(--color-text-maxcontrast);
 		cursor: grab;
+		user-select: none;
 
 		&-button {
 			position: absolute;
