@@ -435,14 +435,14 @@ class FormsService {
 	}
 
 	/**
-	 * Get the form of a public link share that may show the summary of its results, also after the form has closed
+	 * Get the public link share of a form that may show the summary of its results, also after the form has closed
 	 *
 	 * @param int $formId The form ID
 	 * @param string $shareHash The token of the public link share
 	 * @throws NoSuchFormException If the form has no public link share with this token or the share has no `results_summary` permission
 	 * @throws OCSForbiddenException If the form is not yet open
 	 */
-	public function getFormForPublicSummary(int $formId, string $shareHash): Form {
+	public function getPublicResultsShare(int $formId, string $shareHash): Share {
 		try {
 			$share = $this->shareMapper->findPublicShareByHash($shareHash);
 			$form = $this->formMapper->findById($formId);
@@ -458,7 +458,7 @@ class FormsService {
 			throw new OCSForbiddenException('This form is not yet taking answers');
 		}
 
-		return $form;
+		return $share;
 	}
 
 	/**

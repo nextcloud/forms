@@ -253,5 +253,6 @@ class PageControllerTest extends TestCase {
 		$this->assertSame('abcdefghijklmnop', $initialStates['shareHash']);
 		$this->assertTrue($initialStates['isSummary']);
 		$this->assertSame('/apps/forms/s/abcdefghijklmnop', $initialStates['formUrl']);
+		$this->assertFalse($initialStates['showsResponses']);
 	}
 }

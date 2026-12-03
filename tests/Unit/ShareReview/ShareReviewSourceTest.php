@@ -276,7 +276,7 @@ final class ShareReviewSourceTest extends TestCase {
 
 	public function testPermissionsAllCapabilitiesMapOneToOne(): void {
 		$this->shareMapper->method('findAllForShareReview')->willReturn(
-			[$this->makeShareRow(['permissions_json' => json_encode(['edit', 'embed', 'results', 'results_delete', 'results_summary', 'submit'])])]
+			[$this->makeShareRow(['permissions_json' => json_encode(['edit', 'embed', 'results', 'results_delete', 'results_responses', 'results_summary', 'submit'])])]
 		);
 
 		$this->assertSame(
@@ -288,6 +288,7 @@ final class ShareReviewSourceTest extends TestCase {
 				ShareReviewSource::PERMISSION_RESULTS_DELETE,
 				ShareReviewSource::PERMISSION_EMBED,
 				ShareReviewSource::PERMISSION_RESULTS_SUMMARY,
+				ShareReviewSource::PERMISSION_RESULTS_RESPONSES,
 			],
 			$this->permissionIds($this->source->getShares()[0]->permissions)
 		);
@@ -301,6 +302,7 @@ final class ShareReviewSourceTest extends TestCase {
 		$this->assertSame('forms:results_delete', ShareReviewSource::PERMISSION_RESULTS_DELETE);
 		$this->assertSame('forms:embed', ShareReviewSource::PERMISSION_EMBED);
 		$this->assertSame('forms:results_summary', ShareReviewSource::PERMISSION_RESULTS_SUMMARY);
+		$this->assertSame('forms:results_responses', ShareReviewSource::PERMISSION_RESULTS_RESPONSES);
 	}
 
 	/**
