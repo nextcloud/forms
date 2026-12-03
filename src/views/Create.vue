@@ -1192,7 +1192,6 @@ export default defineComponent({
 					&& props.form.questions.length > 0
 					&& props.form.questions[0].type !== QUESTION_TYPE_SECTION
 				) {
-					const sectionText = t('forms', 'Untitled section')
 					const implicitResponse = await queueQuestionRequest(
 						props.form.questions.map(({ id }) => id),
 						() =>
@@ -1201,7 +1200,7 @@ export default defineComponent({
 									'apps/forms/api/v3/forms/{id}/questions',
 									{ id: props.form.id },
 								),
-								{ type, text: sectionText, subtype, position: 1 },
+								{ type, text, subtype, position: 1 },
 							),
 					)
 					if (props.form.id !== formId) {
@@ -1209,7 +1208,7 @@ export default defineComponent({
 					}
 					insertQuestion(
 						OcsResponse2Data<FormsQuestion>(implicitResponse),
-						{ text: sectionText, type, answers: [] },
+						{ text, type, answers: [] },
 						0,
 					)
 					if (position !== null) {

@@ -194,7 +194,7 @@ test.describe('Sections', () => {
 		await expect(questions.locator(':scope > ul > li')).toHaveCount(6)
 	})
 
-	test('Adding a section below questions puts them into a section "Untitled section"', async ({
+	test('Adding a section below questions puts them into an untitled section', async ({
 		page,
 	}) => {
 		const form = await api(page.request, 'POST', '/forms')
@@ -216,7 +216,7 @@ test.describe('Sections', () => {
 		await expect(items).toHaveCount(4)
 		await expect(
 			page.getByRole('textbox', { name: 'Title of section number 1' }),
-		).toHaveValue('Untitled section')
+		).toHaveValue('')
 		await expect(
 			page.getByRole('textbox', { name: 'Title of section number 2' }),
 		).toHaveValue('')
@@ -235,7 +235,7 @@ test.describe('Sections', () => {
 				text,
 			]),
 		).toEqual([
-			['section', 'Untitled section'],
+			['section', ''],
 			['short', 'First'],
 			['long', 'Second'],
 			['section', ''],
@@ -275,7 +275,7 @@ test.describe('Sections', () => {
 				text,
 			]),
 		).toEqual([
-			['section', 'Untitled section'],
+			['section', ''],
 			['short', 'First'],
 			['section', ''],
 			['long', 'Second'],
@@ -423,7 +423,7 @@ test.describe('Sections', () => {
 				text,
 			]),
 		).toEqual([
-			['section', 'Untitled section'],
+			['section', ''],
 			['short', ''],
 			['short', 'First'],
 			['section', ''],

@@ -248,7 +248,7 @@ Currently supported Question-Types are:
 
 Once a form has a section, every question is in a section: the form starts with a section, and each question belongs to the section before it.
 
-- A request that would put more questions before the first section is rejected, see [Create a new question](API_v3.md#create-a-new-question) and [Reorder questions](API_v3.md#reorder-questions). To add the first section below existing questions, first insert a section at position 1, so that it holds them. The editor does this by itself, with the title "Untitled section" filled in; the title can be changed or cleared like any other.
+- A request that would put more questions before the first section is rejected, see [Create a new question](API_v3.md#create-a-new-question) and [Reorder questions](API_v3.md#reorder-questions). To add the first section below existing questions, first insert a section at position 1, so that it holds them. The editor does this by itself and leaves the title of that section empty.
 - Deleting the first section moves the next section up to its place, so the questions of the deleted section join the next section. Deleting any other section lets its questions join the section before it. Deleting the only section leaves a form without sections.
 - A form whose questions were stored before the first section by an earlier version keeps them there, and requests that do not add to them keep working.
 
