@@ -352,6 +352,62 @@ class ApiControllerTest extends TestCase {
 		$this->assertEquals(new DataResponse($expected), $this->apiController->getSubmissions(1));
 	}
 
+	public function testGetSummary_noPermissions(): void {
+		$this->formsService->expects($this->once())
+			->method('getFormIfAllowed')
+			->with(1, Constants::PERMISSION_RESULTS)
+			->willThrowException(new NoSuchFormException('The current user has no permission to get the results for this form'));
+
+		$this->submissionService->expects($this->never())
+			->method('getSummary');
+
+		$this->expectException(NoSuchFormException::class);
+		$this->apiController->getSummary(1);
+	}
+
+	public static function dataGetSummary(): array {
+		return [
+			'results permission summarizes all submissions' => [[Constants::PERMISSION_SUBMIT, Constants::PERMISSION_RESULTS], null],
+			'respondent summarizes own submissions' => [[Constants::PERMISSION_SUBMIT], 'currentUser'],
+		];
+	}
+
+	/**
+	 * @dataProvider dataGetSummary
+	 */
+	public function testGetSummary(array $permissions, ?string $expectedUserId): void {
+		$form = new Form();
+		$form->setId(1);
+		$form->setOwnerId('otherUser');
+
+		$this->formsService->expects($this->once())
+			->method('getFormIfAllowed')
+			->with(1, Constants::PERMISSION_RESULTS)
+			->willReturn($form);
+		$this->formsService->method('getPermissions')
+			->with($form)
+			->willReturn($permissions);
+		$this->formsService->expects($this->once())
+			->method('getQuestions')
+			->with(1)
+			->willReturn([
+				['id' => 6, 'type' => Constants::ANSWER_TYPE_SECTION, 'name' => '', 'extraSettings' => []],
+				['id' => 7, 'type' => Constants::ANSWER_TYPE_SHORT, 'name' => 'q', 'extraSettings' => []],
+			]);
+
+		$summaries = [['questionId' => 7, 'noResponse' => 0, 'answers' => [['text' => 'Hi']]]];
+		$this->submissionService->expects($this->once())
+			->method('getSummary')
+			->with(1, $expectedUserId)
+			->willReturn(['submissionsCount' => 1, 'summaries' => $summaries]);
+
+		$this->assertEquals(new DataResponse([
+			'questions' => [['id' => 7, 'type' => Constants::ANSWER_TYPE_SHORT, 'name' => 'q', 'extraSettings' => new \stdClass()]],
+			'submissionsCount' => 1,
+			'summaries' => $summaries,
+		]), $this->apiController->getSummary(1));
+	}
+
 	public function testGetSubmissions_limitIsCapped(): void {
 		$form = new Form();
 		$form->setId(1);
