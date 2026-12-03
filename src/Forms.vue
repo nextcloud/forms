@@ -14,6 +14,26 @@
 					:label="t('forms', 'Filter forms')" />
 			</template>
 
+			<template v-if="favoriteForms.length > 0">
+				<NcAppNavigationCaption
+					isHeading
+					class="forms-navigation__list-heading"
+					headingId="forms-navigation-favorites"
+					:name="t('forms', 'Favorites')" />
+				<ul aria-labelledby="forms-navigation-favorites">
+					<AppNavigationForm
+						v-for="form in favoriteForms"
+						:key="form.id"
+						:form="form"
+						:readOnly="!ownFormIds.has(form.id)"
+						:sharedIndicator="!ownFormIds.has(form.id)"
+						@openSharing="openSharing"
+						@mobileCloseNavigation="mobileCloseNavigation"
+						@clone="onCloneForm"
+						@delete="onDeleteForm" />
+				</ul>
+			</template>
+
 			<!-- Form-Owner-->
 			<template v-if="canCreateForms || ownedForms.length > 0">
 				<NcAppNavigationCaption
@@ -57,6 +77,7 @@
 						:key="form.id"
 						:form="form"
 						readOnly
+						:unlisted="unlistedFormIds.has(form.id)"
 						@openSharing="openSharing"
 						@clone="onCloneForm"
 						@mobileCloseNavigation="mobileCloseNavigation" />
@@ -245,6 +266,8 @@ export default defineComponent({
 		const formsLoaded = ref(false)
 		const formLoadingError = ref<'rate-limit' | 'generic' | null>(null)
 		const preloadedFormHash = ref<string | null>(null)
+		/** Ids of the forms opened by their link that the navigation does not list */
+		const unlistedFormIds = ref(new Set<number>())
 		const initialHash = router.resolve(router.options.history.location).params
 			.hash
 		const initialFormId = loadState<number | 'invalid'>(
@@ -317,7 +340,10 @@ export default defineComponent({
 		const updateSelectedForm = (form: FormsForm): void => {
 			const index = forms.value.findIndex((f) => f.hash === form.hash)
 			if (index > -1) {
-				forms.value[index] = form
+				forms.value[index] = {
+					...form,
+					favorite: forms.value[index].favorite,
+				}
 				return
 			}
 
@@ -325,7 +351,10 @@ export default defineComponent({
 				(f) => f.hash === form.hash,
 			)
 			if (sharedIndex > -1) {
-				allSharedForms.value[sharedIndex] = form
+				allSharedForms.value[sharedIndex] = {
+					...form,
+					favorite: allSharedForms.value[sharedIndex].favorite,
+				}
 			}
 		}
 
@@ -357,24 +386,41 @@ export default defineComponent({
 		 * Filter the forms that are not archived and whose title contains the navigation filter text.
 		 *
 		 * @param list The forms to filter.
-		 * @return The matching forms.
+		 * @return The matching forms, most recently updated first.
 		 */
 		const filterActiveForms = (list: FormsForm[]): FormsForm[] =>
-			list.filter(
-				(form) =>
-					form.state !== FormState.FormArchived
-					&& foldText(form.title || t('forms', 'New form')).includes(
-						filterQuery.value,
-					),
-			)
+			list
+				.filter(
+					(form) =>
+						form.state !== FormState.FormArchived
+						&& foldText(form.title || t('forms', 'New form')).includes(
+							filterQuery.value,
+						),
+				)
+				.sort((a, b) => b.lastUpdated - a.lastUpdated)
 
-		const ownedForms = computed(() => filterActiveForms(forms.value))
+		const ownFormIds = computed(
+			() => new Set(forms.value.map((form) => form.id)),
+		)
 
-		const sharedForms = computed(() => filterActiveForms(allSharedForms.value))
+		const favoriteForms = computed(() =>
+			filterActiveForms([...forms.value, ...allSharedForms.value]).filter(
+				(form) => form.favorite,
+			),
+		)
+
+		const ownedForms = computed(() =>
+			filterActiveForms(forms.value).filter((form) => !form.favorite),
+		)
+
+		const sharedForms = computed(() =>
+			filterActiveForms(allSharedForms.value).filter((form) => !form.favorite),
+		)
 
 		const hasNoFilterResults = computed(
 			() =>
 				filterQuery.value !== ''
+				&& favoriteForms.value.length === 0
 				&& ownedForms.value.length === 0
 				&& sharedForms.value.length === 0,
 		)
@@ -541,6 +587,7 @@ export default defineComponent({
 						return
 					}
 					preloadedFormHash.value = hash
+					unlistedFormIds.value.add(form.id)
 					allSharedForms.value.push(form)
 				} catch (error: unknown) {
 					if (!active) {
@@ -693,9 +740,11 @@ export default defineComponent({
 			loading,
 			formLoadingError,
 			preloadedFormHash,
+			unlistedFormIds,
 			sidebarOpened,
 			sidebarActive,
 			forms,
+			ownFormIds,
 			allSharedForms,
 			showArchivedForms,
 			filterText,
@@ -707,6 +756,7 @@ export default defineComponent({
 			updateSelectedForm,
 			canEdit,
 			hasForms,
+			favoriteForms,
 			ownedForms,
 			sharedForms,
 			archivedForms,
