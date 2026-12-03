@@ -793,7 +793,7 @@ export default defineComponent({
 
 			&__input,
 			&__output {
-				color: var(--color-text-maxcontrast) !important;
+				color: var(--color-main-text) !important;
 				line-height: 1.5em;
 				z-index: inherit;
 				overflow-wrap: break-word;
