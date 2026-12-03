@@ -146,7 +146,7 @@ import { showConfirmation, showError } from '@nextcloud/dialogs'
 import { t } from '@nextcloud/l10n'
 import moment from '@nextcloud/moment'
 import { generateOcsUrl } from '@nextcloud/router'
-import { computed, defineComponent, nextTick, ref } from 'vue'
+import { computed, defineComponent, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 import NcActionRouter from '@nextcloud/vue/components/NcActionRouter'
@@ -204,7 +204,7 @@ export default defineComponent({
 		},
 	},
 
-	emits: ['mobileCloseNavigation', 'openSharing', 'clone', 'delete'],
+	emits: ['mobileCloseNavigation', 'openSharing', 'clone', 'delete', 'moved'],
 
 	setup(props, { emit }) {
 		const route = useRoute()
@@ -416,14 +416,7 @@ export default defineComponent({
 					await axios.delete(url)
 				}
 				;(props.form as FormsForm).favorite = favorite
-				await nextTick()
-				if (document.activeElement === document.body) {
-					document
-						.querySelector<HTMLElement>(
-							`[data-form-id="${props.form.id}"] a`,
-						)
-						?.focus()
-				}
+				emit('moved', props.form.id)
 			} catch (error) {
 				logger.error('Error changing favorite state of form', { error })
 				showError(

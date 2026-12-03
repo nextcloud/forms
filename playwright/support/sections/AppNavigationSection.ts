@@ -49,6 +49,12 @@ export class AppNavigationSection {
 		return this.ownFormsLocator.getByRole('link', { name })
 	}
 
+	public async toggleSection(name: string): Promise<void> {
+		await this.navigationLocator
+			.getByRole('button', { name, exact: true })
+			.click()
+	}
+
 	public getFavoriteForm(name: string | RegExp): Locator {
 		return this.favoriteFormsLocator.getByRole('link', { name })
 	}
