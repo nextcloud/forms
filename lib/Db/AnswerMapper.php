@@ -44,9 +44,10 @@ class AnswerMapper extends QBMapper {
 
 	/**
 	 * @param list<int> $submissionIds
+	 * @param list<int>|null $questionIds only the answers to these questions
 	 * @return Answer[]
 	 */
-	public function findBySubmissions(array $submissionIds): array {
+	public function findBySubmissions(array $submissionIds, ?array $questionIds = null): array {
 		$answers = [];
 
 		foreach (array_chunk(array_unique($submissionIds), self::CHUNK_SIZE) as $submissionIdsChunk) {
@@ -57,6 +58,9 @@ class AnswerMapper extends QBMapper {
 				->where(
 					$qb->expr()->in('submission_id', $qb->createNamedParameter($submissionIdsChunk, IQueryBuilder::PARAM_INT_ARRAY))
 				);
+			if ($questionIds !== null) {
+				$qb->andWhere($qb->expr()->in('question_id', $qb->createNamedParameter($questionIds, IQueryBuilder::PARAM_INT_ARRAY)));
+			}
 
 			$answers[] = $this->findEntities($qb);
 		}

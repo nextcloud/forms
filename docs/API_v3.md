@@ -66,6 +66,7 @@ When more than 100 questions lost jumps, which only a reorder can cause, `remove
 ### Other API changes
 
 - Questions can jump to a later question or to the end of the form with the extra settings `goTo` (per answer, on dropdown, radio and linear scale questions) or `next` (after the question, on the other types with jumps), never both (see [Jumps](DataStructure.md#jumps)). Jumps to questions of other forms are rejected, jumps for options that are not options of the question are removed, deleting an option removes its jumps, and narrowing a linear scale removes the jumps of the values that are gone. Submissions and submission updates ignore answers to the questions the jumps skip and do not require them, the path ends at an unanswered question with a jump per answer past the following question, and an answer "Other" needs a text where the question has a jump for "Other". Updating, reordering and copying questions removes jumps to the question itself, to an earlier question or into the middle of another section; the response header `X-Forms-Adjusted` then lists the questions concerned under `removed-jumps` (see [Adjustments by the server](#adjustments-by-the-server)). Copying or importing a form drops such jumps as well, without the header, as these create a new form.
+- Link shares may have the permission `results_summary`: anyone with the link can see the summary of the responses at `/apps/forms/s/{shareHash}/summary` and through `GET /api/v3/forms/{formId}/summary/{shareHash}` (see [Get the public summary of Form Submissions](#get-the-public-summary-of-form-submissions)).
 - `GET /api/v3/forms/{formId}/summary` returns the answer totals per question for the results summary, so clients no longer need to load every submission for it (see [Get the summary of Form Submissions](#get-the-summary-of-form-submissions)).
 - In API version 3.0 the following endpoints were introduced/changed:
     - `GET /api/v3/forms/{formId}/questions` to get all questions of a form
@@ -689,6 +690,7 @@ Update a single or all properties of an option-object
   - _token_ can only be updated on link shares.
   - _token_ must be unique among link shares and only contain alphanumeric characters.
   - _token_ length must be between 8 and 256 characters.
+  - _permissions_ of a link share may only contain `submit`, `embed` and `results_summary`; `results_summary` is only allowed on link shares.
 - Response: **Status-Code OK**, as well as the id of the share object.
 
 ```
@@ -880,6 +882,19 @@ Get the answer totals per question of a form, for the results summary. Users wit
   ]
 }
 ```
+
+### Get the public summary of Form Submissions
+
+Get the summary of all submissions to a form through a public link share with the `results_summary` permission, without login. Contains only the summaries of `multiple`, `multiple_unique`, `dropdown`, `linearscale`, `ranking` and `grid` questions, in the format of [Get the summary of Form Submissions](#get-the-summary-of-form-submissions), never the answers to other questions. All "Other" answers of a question are counted together under the text `system-other-answer:`. Available once the form has opened, also after it has closed.
+
+- Endpoint: `/api/v3/forms/{formId}/summary/{shareHash}`
+- Method: `GET`
+- Url-Parameters:
+  | Parameter | Type | Description |
+  |-----------|---------|-------------|
+  | _formId_ | Integer | ID of the form to get the summary for |
+  | _shareHash_ | String | Token of the public link share |
+- Response: As [Get the summary of Form Submissions](#get-the-summary-of-form-submissions). **404 Not Found** (throttled) if the form has no link share with this token that has the `results_summary` permission, **403 Forbidden** if the form is not yet open.
 
 ### Get Submissions as csv (Download)
 

@@ -437,6 +437,56 @@ class ApiControllerTest extends TestCase {
 		]), $this->apiController->getSummary(1));
 	}
 
+	public function testGetPublicSummary_withoutSummaryShare(): void {
+		$this->formsService->expects($this->once())
+			->method('getFormForPublicSummary')
+			->with(1, 'abcdefghijklmnop')
+			->willThrowException(new NoSuchFormException('Could not find form'));
+		$this->submissionService->expects($this->never())
+			->method('getSummary');
+
+		$response = $this->apiController->getPublicSummary(1, 'abcdefghijklmnop');
+
+		$this->assertSame(Http::STATUS_NOT_FOUND, $response->getStatus());
+		$this->assertTrue($response->isThrottled());
+	}
+
+	public function testGetPublicSummary(): void {
+		$form = new Form();
+		$form->setId(1);
+
+		$this->formsService->expects($this->once())
+			->method('getFormForPublicSummary')
+			->with(1, 'abcdefghijklmnop')
+			->willReturn($form);
+		$questions = [
+			['id' => 7, 'type' => Constants::ANSWER_TYPE_MULTIPLE, 'extraSettings' => new \stdClass()],
+			['id' => 8, 'type' => Constants::ANSWER_TYPE_SHORT, 'extraSettings' => new \stdClass()],
+			['id' => 9, 'type' => Constants::ANSWER_TYPE_FILE, 'extraSettings' => new \stdClass()],
+		];
+		$this->formsService->expects($this->once())
+			->method('getQuestions')
+			->with(1)
+			->willReturn($questions);
+		$this->submissionService->expects($this->once())
+			->method('getSummary')
+			->with(1, null, [7], true)
+			->willReturn([
+				'submissionsCount' => 2,
+				'summaries' => [
+					['questionId' => 7, 'noResponse' => 0, 'counts' => [['text' => 'A', 'count' => 2]]],
+				],
+			]);
+
+		$this->assertEquals(new DataResponse([
+			'questions' => $questions,
+			'submissionsCount' => 2,
+			'summaries' => [
+				['questionId' => 7, 'noResponse' => 0, 'counts' => [['text' => 'A', 'count' => 2]]],
+			],
+		]), $this->apiController->getPublicSummary(1, 'abcdefghijklmnop'));
+	}
+
 	public function testGetSubmissions_limitIsCapped(): void {
 		$form = new Form();
 		$form->setId(1);

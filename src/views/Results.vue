@@ -228,28 +228,11 @@
 
 		<!-- Summary view for visualization -->
 		<section v-else-if="isSummaryView">
-			<template v-for="question in summaryItems" :key="question.id">
-				<div
-					v-if="
-						question.type === QUESTION_TYPE_SECTION
-						&& !isEmptySection(question)
-					"
-					class="results-section">
-					<h3 v-if="hasTitle(question)" dir="auto">{{ question.text }}</h3>
-					<NcRichText
-						v-if="question.description"
-						class="results-section__description"
-						dir="auto"
-						:text="question.description"
-						useExtendedMarkdown />
-				</div>
-				<ResultsSummary
-					v-else-if="question.type !== QUESTION_TYPE_SECTION"
-					:question="question"
-					:headingLevel="questionIdsInSection.has(question.id) ? 4 : 3"
-					:summary="summaries[question.id]"
-					:submissionsCount="filteredSubmissionsCount" />
-			</template>
+			<ResultsSummaryList
+				:formQuestions="form.questions"
+				:questions="answerableQuestions"
+				:summaries="summaries"
+				:submissionsCount="filteredSubmissionsCount" />
 		</section>
 
 		<!-- Responses view for individual responses -->
@@ -289,6 +272,7 @@ import type {
 	FormsQuestion,
 	FormsQuestionSummary,
 	FormsSubmission,
+	FormsSummary,
 } from '../types/Entities.d.ts'
 
 import IconPoll from '@material-symbols/svg-400/outlined/bar_chart.svg?raw'
@@ -326,11 +310,10 @@ import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
-import NcRichText from '@nextcloud/vue/components/NcRichText'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import PaginationToolbar from '../components/PaginationToolbar.vue'
 import PillMenu from '../components/PillMenu.vue'
-import ResultsSummary from '../components/Results/ResultsSummary.vue'
+import ResultsSummaryList from '../components/Results/ResultsSummaryList.vue'
 import Submission from '../components/Results/Submission.vue'
 import TopBar from '../components/TopBar.vue'
 import { useViewForm } from '../composables/useViewForm.ts'
@@ -339,12 +322,6 @@ import { FormState, INPUT_DEBOUNCE_MS } from '../models/Constants.ts'
 import { PERMISSION_TYPES } from '../models/Permissions.ts'
 import logger from '../utils/Logger.ts'
 import OcsResponse2Data from '../utils/OcsResponse2Data.ts'
-import {
-	getQuestionIdsInSections,
-	hasTitle,
-	isEmptySection,
-	QUESTION_TYPE_SECTION,
-} from '../utils/Sections.ts'
 import SetWindowTitle from '../utils/SetWindowTitle.ts'
 
 type SupportedFileFormat = 'ods' | 'csv' | 'xlsx'
@@ -387,12 +364,6 @@ interface ResultsResponse {
 	filteredSubmissionsCount: number
 }
 
-interface SummaryResponse {
-	questions: FormsQuestion[]
-	submissionsCount: number
-	summaries: FormsQuestionSummary[]
-}
-
 interface DialogButton {
 	label: string
 	icon: string
@@ -426,13 +397,12 @@ export default defineComponent({
 		NcButton,
 		NcDialog,
 		NcIconSvgWrapper,
-		NcRichText,
 		NcTextField,
 		PaginationToolbar,
 		NcEmptyContent,
 		NcLoadingIcon,
 		PillMenu,
-		ResultsSummary,
+		ResultsSummaryList,
 		Submission,
 		TopBar,
 	},
@@ -469,23 +439,6 @@ export default defineComponent({
 			),
 		)
 
-		const summaryItems = computed<FormsQuestion[]>(() => {
-			const byId = new Map(
-				answerableQuestions.value.map((question) => [question.id, question]),
-			)
-			const items = (props.form.questions ?? []).flatMap((question) =>
-				question.type === QUESTION_TYPE_SECTION
-					? [question]
-					: (byId.get(question.id) ?? []),
-			)
-			return items.length - answerableQuestions.value.length
-				=== items.filter(({ type }) => type === QUESTION_TYPE_SECTION).length
-				? items
-				: answerableQuestions.value
-		})
-		const questionIdsInSection = computed(() =>
-			getQuestionIdsInSections(summaryItems.value),
-		)
 		const submissions = ref<FormsSubmission[]>([])
 		const filteredSubmissionsCount = ref(0)
 		const summaries = ref<Record<number, FormsQuestionSummary>>({})
@@ -682,7 +635,7 @@ export default defineComponent({
 
 			try {
 				if (isSummaryView.value) {
-					const data = OcsResponse2Data<SummaryResponse>(
+					const data = OcsResponse2Data<FormsSummary>(
 						await axios.get(
 							generateOcsUrl('apps/forms/api/v3/forms/{id}/summary', {
 								id: props.form.id,
@@ -1186,11 +1139,7 @@ export default defineComponent({
 		return {
 			...viewForm,
 			isMobile,
-			QUESTION_TYPE_SECTION,
-			hasTitle,
-			isEmptySection,
-			summaryItems,
-			questionIdsInSection,
+			answerableQuestions,
 			t,
 			responseViews,
 			questions,
@@ -1288,23 +1237,6 @@ export default defineComponent({
 
 		p {
 			padding-inline-start: 14px;
-		}
-	}
-
-	.results-section {
-		padding-inline: var(--default-clickable-area) 16px;
-		margin-block: 32px 8px;
-
-		h3 {
-			font-size: 24px;
-			font-weight: bold;
-			padding-block-end: 8px;
-			border-block-end: 1px solid var(--color-border);
-		}
-
-		&__description {
-			color: var(--color-text-maxcontrast);
-			margin-block-start: 8px;
 		}
 	}
 

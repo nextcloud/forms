@@ -761,6 +761,66 @@ class ShareApiControllerTest extends TestCase {
 				'expected' => 1,
 				'exception' => null,
 			],
+			'link-share-allows-results-summary' => [
+				'share' => [
+					'id' => 1,
+					'formId' => 5,
+					'shareType' => IShare::TYPE_LINK,
+					'shareWith' => 'somehash',
+					'permissions' => [Constants::PERMISSION_SUBMIT]
+				],
+				'formOwner' => 'currentUser',
+				'keyValuePairs' => [
+					'permissions' => [Constants::PERMISSION_SUBMIT, Constants::PERMISSION_RESULTS_SUMMARY]
+				],
+				'expected' => 1,
+				'exception' => null,
+			],
+			'link-share-allows-embed-and-results-summary' => [
+				'share' => [
+					'id' => 1,
+					'formId' => 5,
+					'shareType' => IShare::TYPE_LINK,
+					'shareWith' => 'somehash',
+					'permissions' => [Constants::PERMISSION_SUBMIT, Constants::PERMISSION_EMBED]
+				],
+				'formOwner' => 'currentUser',
+				'keyValuePairs' => [
+					'permissions' => [Constants::PERMISSION_SUBMIT, Constants::PERMISSION_EMBED, Constants::PERMISSION_RESULTS_SUMMARY]
+				],
+				'expected' => 1,
+				'exception' => null,
+			],
+			'link-share-rejects-results' => [
+				'share' => [
+					'id' => 1,
+					'formId' => 5,
+					'shareType' => IShare::TYPE_LINK,
+					'shareWith' => 'somehash',
+					'permissions' => [Constants::PERMISSION_SUBMIT]
+				],
+				'formOwner' => 'currentUser',
+				'keyValuePairs' => [
+					'permissions' => [Constants::PERMISSION_SUBMIT, Constants::PERMISSION_RESULTS_SUMMARY, Constants::PERMISSION_RESULTS]
+				],
+				'expected' => null,
+				'exception' => OCSBadRequestException::class,
+			],
+			'user-share-rejects-results-summary' => [
+				'share' => [
+					'id' => 1,
+					'formId' => 5,
+					'shareType' => IShare::TYPE_USER,
+					'shareWith' => 'user1',
+					'permissions' => [Constants::PERMISSION_SUBMIT]
+				],
+				'formOwner' => 'currentUser',
+				'keyValuePairs' => [
+					'permissions' => [Constants::PERMISSION_SUBMIT, Constants::PERMISSION_RESULTS_SUMMARY]
+				],
+				'expected' => null,
+				'exception' => OCSBadRequestException::class,
+			],
 			'no-permission' => [
 				'share' => [
 					'id' => 1,

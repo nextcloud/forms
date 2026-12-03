@@ -121,7 +121,7 @@ namespace OCA\Forms;
  *   showToAllUsers?: bool
  * }
  *
- * @psalm-type FormsPermission = "edit"|"results"|"results_delete"|"submit"|"embed"
+ * @psalm-type FormsPermission = "edit"|"results"|"results_delete"|"results_summary"|"submit"|"embed"
  *
  * @psalm-type FormsShare = array{
  *   id: int,
