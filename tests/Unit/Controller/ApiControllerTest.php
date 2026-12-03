@@ -41,6 +41,7 @@ use OCA\Forms\Db\Option;
 use OCA\Forms\Db\OptionMapper;
 use OCA\Forms\Db\Question;
 use OCA\Forms\Db\QuestionMapper;
+use OCA\Forms\Db\Share;
 use OCA\Forms\Db\Submission;
 use OCA\Forms\Db\SubmissionMapper;
 use OCA\Forms\Db\UploadedFile;
@@ -439,7 +440,7 @@ class ApiControllerTest extends TestCase {
 
 	public function testGetPublicSummary_withoutSummaryShare(): void {
 		$this->formsService->expects($this->once())
-			->method('getFormForPublicSummary')
+			->method('getPublicResultsShare')
 			->with(1, 'abcdefghijklmnop')
 			->willThrowException(new NoSuchFormException('Could not find form'));
 		$this->submissionService->expects($this->never())
@@ -451,40 +452,102 @@ class ApiControllerTest extends TestCase {
 		$this->assertTrue($response->isThrottled());
 	}
 
-	public function testGetPublicSummary(): void {
-		$form = new Form();
-		$form->setId(1);
+	public static function dataGetPublicSummary(): array {
+		return [
+			'summary only: totals' => [[Constants::PERMISSION_SUBMIT, Constants::PERMISSION_RESULTS_SUMMARY], [7]],
+			'with responses: totals and text answers, no files' => [[Constants::PERMISSION_SUBMIT, Constants::PERMISSION_RESULTS_SUMMARY, Constants::PERMISSION_RESULTS_RESPONSES], [7, 8]],
+		];
+	}
+
+	/**
+	 * @dataProvider dataGetPublicSummary
+	 */
+	public function testGetPublicSummary(array $permissions, array $expectedQuestionIds): void {
+		$share = new Share();
+		$share->setFormId(1);
+		$share->setPermissions($permissions);
+		$questions = [
+			['id' => 7, 'type' => Constants::ANSWER_TYPE_MULTIPLEUNIQUE, 'extraSettings' => ['shuffleOptions' => false]],
+			['id' => 8, 'type' => Constants::ANSWER_TYPE_SHORT, 'extraSettings' => ['shuffleOptions' => false]],
+			['id' => 9, 'type' => Constants::ANSWER_TYPE_FILE, 'extraSettings' => ['shuffleOptions' => false]],
+		];
+		$summaries = [
+			7 => ['questionId' => 7, 'noResponse' => 0, 'counts' => [['text' => 'A', 'count' => 2]]],
+			8 => ['questionId' => 8, 'noResponse' => 1, 'answers' => [['text' => 'My name is Jane']]],
+			9 => ['questionId' => 9, 'noResponse' => 1, 'answers' => [['text' => 'cv.pdf', 'fileId' => 12]]],
+		];
 
 		$this->formsService->expects($this->once())
-			->method('getFormForPublicSummary')
+			->method('getPublicResultsShare')
 			->with(1, 'abcdefghijklmnop')
-			->willReturn($form);
-		$questions = [
-			['id' => 7, 'type' => Constants::ANSWER_TYPE_MULTIPLE, 'extraSettings' => new \stdClass()],
-			['id' => 8, 'type' => Constants::ANSWER_TYPE_SHORT, 'extraSettings' => new \stdClass()],
-			['id' => 9, 'type' => Constants::ANSWER_TYPE_FILE, 'extraSettings' => new \stdClass()],
-		];
-		$this->formsService->expects($this->once())
-			->method('getQuestions')
+			->willReturn($share);
+		$this->formsService->method('getQuestions')
 			->with(1)
 			->willReturn($questions);
 		$this->submissionService->expects($this->once())
 			->method('getSummary')
-			->with(1, null, [7], true)
-			->willReturn([
-				'submissionsCount' => 2,
-				'summaries' => [
-					['questionId' => 7, 'noResponse' => 0, 'counts' => [['text' => 'A', 'count' => 2]]],
-				],
-			]);
+			->with(1, null, $expectedQuestionIds, true)
+			->willReturn(['submissionsCount' => 2, 'summaries' => array_map(static fn (int $id) => $summaries[$id], $expectedQuestionIds)]);
 
 		$this->assertEquals(new DataResponse([
 			'questions' => $questions,
 			'submissionsCount' => 2,
-			'summaries' => [
-				['questionId' => 7, 'noResponse' => 0, 'counts' => [['text' => 'A', 'count' => 2]]],
-			],
+			'summaries' => array_map(static fn (int $id) => $summaries[$id], $expectedQuestionIds),
 		]), $this->apiController->getPublicSummary(1, 'abcdefghijklmnop'));
+	}
+
+	public function testGetPublicSubmissions_withoutResponsesPermission(): void {
+		$share = new Share();
+		$share->setFormId(1);
+		$share->setPermissions([Constants::PERMISSION_SUBMIT, Constants::PERMISSION_RESULTS_SUMMARY]);
+		$this->formsService->expects($this->once())
+			->method('getPublicResultsShare')
+			->with(1, 'abcdefghijklmnop')
+			->willReturn($share);
+		$this->submissionService->expects($this->never())
+			->method('getSubmissions');
+
+		$response = $this->apiController->getPublicSubmissions(1, 'abcdefghijklmnop');
+
+		$this->assertSame(Http::STATUS_NOT_FOUND, $response->getStatus());
+		$this->assertTrue($response->isThrottled());
+	}
+
+	public function testGetPublicSubmissions(): void {
+		$share = new Share();
+		$share->setFormId(1);
+		$share->setPermissions([Constants::PERMISSION_SUBMIT, Constants::PERMISSION_RESULTS_SUMMARY, Constants::PERMISSION_RESULTS_RESPONSES]);
+		$this->formsService->method('getPublicResultsShare')->willReturn($share);
+		$this->formsService->method('getQuestions')
+			->with(1)
+			->willReturn([
+				['id' => 8, 'name' => 'name', 'type' => Constants::ANSWER_TYPE_SHORT, 'extraSettings' => ['shuffleOptions' => false]],
+				['id' => 9, 'name' => 'cv', 'type' => Constants::ANSWER_TYPE_FILE, 'extraSettings' => ['shuffleOptions' => false]],
+			]);
+		$this->submissionService->expects($this->once())
+			->method('getSubmissions')
+			->with(1, null, null, 1000, 40)
+			->willReturn([
+				['id' => 3, 'formId' => 1, 'userId' => 'jdoe', 'timestamp' => 123, 'answers' => [
+					['id' => 1, 'submissionId' => 3, 'fileId' => null, 'questionId' => 8, 'text' => 'Jane'],
+					['id' => 2, 'submissionId' => 3, 'fileId' => 12, 'questionId' => 9, 'text' => 'cv.pdf'],
+				]],
+				['id' => 4, 'formId' => 1, 'userId' => 'anon-user-abc', 'timestamp' => 456, 'answers' => []],
+				['id' => 5, 'formId' => 1, 'userId' => 'deleted.user@example.com', 'timestamp' => 789, 'answers' => []],
+			]);
+		$this->submissionMapper->method('countSubmissions')->with(1)->willReturn(42);
+		$this->userManager->method('getDisplayName')->willReturnMap([['jdoe', 'Jane Doe'], ['deleted.user@example.com', null]]);
+
+		$data = $this->apiController->getPublicSubmissions(1, 'abcdefghijklmnop', 5000, 40)->getData();
+
+		$this->assertSame(42, $data['filteredSubmissionsCount']);
+		$this->assertSame([
+			['id' => 3, 'formId' => 1, 'timestamp' => 123, 'answers' => [
+				['id' => 1, 'submissionId' => 3, 'fileId' => null, 'questionId' => 8, 'text' => 'Jane', 'questionName' => 'name'],
+			], 'userDisplayName' => 'Jane Doe'],
+			['id' => 4, 'formId' => 1, 'timestamp' => 456, 'answers' => [], 'userDisplayName' => 'Anonymous response'],
+			['id' => 5, 'formId' => 1, 'timestamp' => 789, 'answers' => [], 'userDisplayName' => 'Anonymous response'],
+		], $data['submissions']);
 	}
 
 	public function testGetSubmissions_limitIsCapped(): void {

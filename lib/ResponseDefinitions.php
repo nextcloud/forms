@@ -101,6 +101,20 @@ namespace OCA\Forms;
  *   filteredSubmissionsCount: int
  * }
  *
+ * @psalm-type FormsPublicSubmission = array{
+ *   id: int,
+ *   formId: int,
+ *   timestamp: int,
+ *   answers: list<FormsAnswer>,
+ *   userDisplayName: string
+ * }
+ *
+ * @psalm-type FormsPublicSubmissions = array{
+ *   submissions: list<FormsPublicSubmission>,
+ *   questions: list<FormsQuestion>,
+ *   filteredSubmissionsCount: int
+ * }
+ *
  * @psalm-type FormsQuestionSummary = array{
  *   questionId: int,
  *   noResponse: int,
@@ -121,7 +135,7 @@ namespace OCA\Forms;
  *   showToAllUsers?: bool
  * }
  *
- * @psalm-type FormsPermission = "edit"|"results"|"results_delete"|"results_summary"|"submit"|"embed"
+ * @psalm-type FormsPermission = "edit"|"results"|"results_delete"|"results_responses"|"results_summary"|"submit"|"embed"
  *
  * @psalm-type FormsShare = array{
  *   id: int,

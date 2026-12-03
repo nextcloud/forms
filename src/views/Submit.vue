@@ -194,7 +194,15 @@
 							" />
 					</KeepAlive>
 				</ul>
-				<p v-if="showsSummary" class="results-notice">
+				<p v-if="showsResponses" class="results-notice">
+					{{
+						t(
+							'forms',
+							'All responses are visible to anyone with the link, including the names of respondents who are logged in.',
+						)
+					}}
+				</p>
+				<p v-else-if="showsSummary" class="results-notice">
 					{{
 						t(
 							'forms',
@@ -518,6 +526,11 @@ export default defineComponent({
 		},
 
 		showsSummary: {
+			type: Boolean,
+			default: false,
+		},
+
+		showsResponses: {
 			type: Boolean,
 			default: false,
 		},

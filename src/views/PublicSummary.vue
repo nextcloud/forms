@@ -6,7 +6,11 @@
 <template>
 	<NcAppContent
 		class="app-content--public"
-		:pageHeading="t('forms', 'Summary of responses')"
+		:pageHeading="
+			activeView.id === 'summary'
+				? t('forms', 'Summary of responses')
+				: t('forms', 'Responses')
+		"
 		:pageTitle="`${form.title || t('forms', 'Form')} - ${t('forms', 'Forms')}`">
 		<header>
 			<h2 class="form-title" dir="auto">
@@ -25,6 +29,13 @@
 					)
 				}}
 			</p>
+			<PillMenu
+				v-if="showsResponses && !loading && !error && submissionsCount > 0"
+				:active="activeView"
+				:options="views"
+				:groupLabel="t('forms', 'View mode')"
+				class="view-switcher"
+				@update:active="onViewChange" />
 		</header>
 
 		<NcEmptyContent
@@ -54,12 +65,46 @@
 			</template>
 		</NcEmptyContent>
 
-		<section v-else>
+		<section v-else-if="activeView.id === 'summary'">
 			<ResultsSummaryList
 				:formQuestions="form.questions"
 				:questions="summarizedQuestions"
 				:summaries="summaries"
 				:submissionsCount="submissionsCount" />
+		</section>
+
+		<NcEmptyContent
+			v-else-if="loadingResponses"
+			class="forms-emptycontent"
+			:name="t('forms', 'Loading responses …')">
+			<template #icon>
+				<NcLoadingIcon :size="64" />
+			</template>
+		</NcEmptyContent>
+
+		<NcEmptyContent
+			v-else-if="responsesError"
+			class="forms-emptycontent"
+			:name="t('forms', 'An error occurred while loading responses')">
+			<template #icon>
+				<NcIconSvgWrapper :svg="IconPoll" :size="64" />
+			</template>
+		</NcEmptyContent>
+
+		<section v-else>
+			<Submission
+				v-for="submission in responses"
+				:key="submission.id"
+				:formHash="form.hash"
+				:submission="submission"
+				:questions="questions"
+				:canDeleteSubmission="false"
+				:canEditSubmission="false" />
+
+			<PaginationToolbar
+				v-model:offset="offset"
+				:limit="RESPONSES_PER_PAGE"
+				:totalItemsCount="submissionsCount" />
 		</section>
 	</NcAppContent>
 </template>
@@ -70,6 +115,7 @@ import type {
 	FormsForm,
 	FormsQuestion,
 	FormsQuestionSummary,
+	FormsSubmission,
 	FormsSummary,
 } from '../types/Entities.d.ts'
 
@@ -77,14 +123,31 @@ import IconPoll from '@material-symbols/svg-400/outlined/bar_chart.svg?raw'
 import axios from '@nextcloud/axios'
 import { n, t } from '@nextcloud/l10n'
 import { generateOcsUrl } from '@nextcloud/router'
-import { computed, defineComponent, onMounted, ref } from 'vue'
+import { computed, defineComponent, onMounted, ref, watch } from 'vue'
 import NcAppContent from '@nextcloud/vue/components/NcAppContent'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
+import PaginationToolbar from '../components/PaginationToolbar.vue'
+import PillMenu from '../components/PillMenu.vue'
 import ResultsSummaryList from '../components/Results/ResultsSummaryList.vue'
+import Submission from '../components/Results/Submission.vue'
+import { formatDateAnswers, formatDateSummaries } from '../utils/DateAnswers.ts'
 import logger from '../utils/Logger.ts'
 import OcsResponse2Data from '../utils/OcsResponse2Data.ts'
+
+interface ResponsesResponse {
+	submissions: FormsSubmission[]
+	questions: FormsQuestion[]
+	filteredSubmissionsCount: number
+}
+
+interface View {
+	id: 'summary' | 'responses'
+	title: string
+}
+
+const RESPONSES_PER_PAGE = 20
 
 export default defineComponent({
 	name: 'PublicSummary',
@@ -94,7 +157,10 @@ export default defineComponent({
 		NcEmptyContent,
 		NcIconSvgWrapper,
 		NcLoadingIcon,
+		PaginationToolbar,
+		PillMenu,
 		ResultsSummaryList,
+		Submission,
 	},
 
 	props: {
@@ -107,6 +173,11 @@ export default defineComponent({
 			type: String,
 			required: true,
 		},
+
+		showsResponses: {
+			type: Boolean,
+			default: false,
+		},
 	},
 
 	setup(props) {
@@ -115,6 +186,15 @@ export default defineComponent({
 		const questions = ref<FormsQuestion[]>([])
 		const summaries = ref<Record<number, FormsQuestionSummary>>({})
 		const submissionsCount = ref(0)
+		const views: View[] = [
+			{ id: 'summary', title: t('forms', 'Summary') },
+			{ id: 'responses', title: t('forms', 'Responses') },
+		]
+		const activeView = ref<View>(views[0])
+		const responses = ref<FormsSubmission[]>([])
+		const loadingResponses = ref(false)
+		const responsesError = ref(false)
+		const offset = ref(0)
 
 		const summarizedQuestions = computed(() =>
 			questions.value.filter((question) => question.id in summaries.value),
@@ -134,9 +214,7 @@ export default defineComponent({
 					),
 				)
 				questions.value = data.questions
-				summaries.value = Object.fromEntries(
-					data.summaries.map((summary) => [summary.questionId, summary]),
-				)
+				summaries.value = formatDateSummaries(data.summaries, data.questions)
 				submissionsCount.value = data.submissionsCount
 			} catch (exception) {
 				logger.error('Error while loading the summary', { exception })
@@ -146,11 +224,65 @@ export default defineComponent({
 			}
 		})
 
+		/**
+		 * Load the page of responses at the current offset
+		 */
+		async function loadResponses(): Promise<void> {
+			loadingResponses.value = true
+			responsesError.value = false
+			try {
+				const data = OcsResponse2Data<ResponsesResponse>(
+					await axios.get(
+						generateOcsUrl(
+							'apps/forms/api/v3/forms/{id}/responses/{hash}?limit={limit}&offset={offset}',
+							{
+								id: props.form.id,
+								hash: props.shareHash,
+								limit: RESPONSES_PER_PAGE,
+								offset: offset.value,
+							},
+						),
+					),
+				)
+				responses.value = formatDateAnswers(data.submissions, data.questions)
+			} catch (exception) {
+				logger.error('Error while loading the responses', { exception })
+				responsesError.value = true
+			} finally {
+				loadingResponses.value = false
+			}
+		}
+
+		/**
+		 * Switch between the summary and the responses
+		 *
+		 * @param view the view to show
+		 */
+		function onViewChange(view: View): void {
+			activeView.value = view
+			if (view.id === 'responses') {
+				void loadResponses()
+			}
+		}
+
+		watch(offset, () => {
+			void loadResponses()
+		})
+
 		return {
 			IconPoll,
+			RESPONSES_PER_PAGE,
+			activeView,
 			error,
 			loading,
+			loadingResponses,
 			n,
+			offset,
+			onViewChange,
+			questions,
+			responses,
+			responsesError,
+			views,
 			submissionsCount,
 			summaries,
 			summarizedQuestions,
@@ -194,6 +326,10 @@ export default defineComponent({
 
 		.info-message {
 			color: var(--color-text-maxcontrast);
+		}
+
+		.view-switcher {
+			margin-block-start: 12px;
 		}
 	}
 }

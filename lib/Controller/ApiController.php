@@ -20,6 +20,7 @@ use OCA\Forms\Db\Option;
 use OCA\Forms\Db\OptionMapper;
 use OCA\Forms\Db\Question;
 use OCA\Forms\Db\QuestionMapper;
+use OCA\Forms\Db\Share;
 use OCA\Forms\Db\Submission;
 use OCA\Forms\Db\SubmissionMapper;
 use OCA\Forms\Db\UploadedFile;
@@ -73,6 +74,7 @@ use Psr\Log\LoggerInterface;
  * @psalm-import-type FormsQuestionSubtype from ResponseDefinitions
  * @psalm-import-type FormsSubmission from ResponseDefinitions
  * @psalm-import-type FormsSubmissions from ResponseDefinitions
+ * @psalm-import-type FormsPublicSubmissions from ResponseDefinitions
  * @psalm-import-type FormsSummary from ResponseDefinitions
  * @psalm-import-type FormsUploadedFile from ResponseDefinitions
  */
@@ -1469,14 +1471,7 @@ class ApiController extends OCSController {
 				}, $submission['answers']);
 			}
 
-			if (str_starts_with($submission['userId'], 'anon-user-')) {
-				// Anonymous User
-				// TRANSLATORS On Results when listing the single Responses to the form, this text is shown as heading of the Response.
-				$submission['userDisplayName'] = $this->l10n->t('Anonymous response');
-			} else {
-				// Fallback to the userId, should not occur regularly.
-				$submission['userDisplayName'] = $this->userManager->getDisplayName($submission['userId']) ?? $submission['userId'];
-			}
+			$submission['userDisplayName'] = $this->getSubmissionDisplayName($submission['userId']);
 			return $submission;
 		}, $submissions);
 
@@ -1520,9 +1515,10 @@ class ApiController extends OCSController {
 	/**
 	 * Get the summary of all submissions of a form through a public link share with the `results_summary` permission
 	 *
-	 * Contains the totals of choice, dropdown, linear scale, ranking and grid questions only, never their answers or
-	 * the answers to other questions. All "Other" answers are counted together under the text `system-other-answer:`.
-	 * Available once the form has opened, also after it has closed.
+	 * Contains the totals of choice, dropdown, linear scale, ranking and grid questions. The answers to the other
+	 * questions only with the `results_responses` permission, and never those to file questions. All "Other" answers
+	 * are counted together under the text `system-other-answer:`. Available once the form has opened, also after it
+	 * has closed.
 	 *
 	 * @param int $formId of the form
 	 * @param string $shareHash the token of the public link share
@@ -1542,24 +1538,92 @@ class ApiController extends OCSController {
 	#[ApiRoute(verb: 'GET', url: '/api/v3/forms/{formId}/summary/{shareHash}', requirements: ['shareHash' => Constants::PUBLIC_SHARE_HASH_REQUIREMENT])]
 	public function getPublicSummary(int $formId, string $shareHash): DataResponse {
 		try {
-			$form = $this->formsService->getFormForPublicSummary($formId, $shareHash);
+			$share = $this->formsService->getPublicResultsShare($formId, $shareHash);
 		} catch (NoSuchFormException) {
 			$response = new DataResponse([], Http::STATUS_NOT_FOUND);
 			$response->throttle(['formId' => $formId]);
 			return $response;
 		}
 
-		$questions = $this->getResultsQuestions($form->getId());
-		$questionIds = array_column(array_filter(
-			$questions,
-			static fn (array $question) => in_array($question['type'], Constants::ANSWER_TYPES_PREDEFINED, true),
-		), 'id');
-		$summary = $this->submissionService->getSummary($form->getId(), null, $questionIds, true);
+		$questions = $this->getResultsQuestions($formId);
+		$hiddenQuestionIds = $this->getPublicResultsHiddenQuestionIds($questions, $share);
+		$questionIds = array_values(array_filter(array_column($questions, 'id'), static fn (int $id) => !isset($hiddenQuestionIds[$id])));
+		$summary = $this->submissionService->getSummary($formId, null, $questionIds, true);
 
 		return new DataResponse([
 			'questions' => $questions,
 			'submissionsCount' => $summary['submissionsCount'],
 			'summaries' => $summary['summaries'],
+		]);
+	}
+
+	/**
+	 * Get the submissions of a form through a public link share with the `results_responses` permission
+	 *
+	 * The submissions are sorted newest first and carry the display name of the respondent as in the results, but
+	 * never the user id, also not for deleted users, and no answers to file questions. Available once the form has opened, also after it has closed.
+	 *
+	 * @param int $formId of the form
+	 * @param string $shareHash the token of the public link share
+	 * @param int $limit The maximum number of submissions to retrieve, from 1 to 1000. Defaults to `20`
+	 * @param int $offset The offset for pagination. Defaults to `0`
+	 * @return DataResponse<Http::STATUS_OK, FormsPublicSubmissions, array{}>|DataResponse<Http::STATUS_NOT_FOUND, list<empty>, array{}>
+	 * @throws OCSForbiddenException This form is not yet taking answers
+	 *
+	 * 200: the submissions of the form
+	 * 404: the form has no public link share with this token that shows the responses
+	 */
+	#[CORS()]
+	#[NoAdminRequired()]
+	#[NoCSRFRequired()]
+	#[PublicPage()]
+	#[BruteForceProtection(action: 'share')]
+	#[UserRateLimit(limit: 60, period: 60)]
+	#[AnonRateLimit(limit: 60, period: 60)]
+	#[ApiRoute(verb: 'GET', url: '/api/v3/forms/{formId}/responses/{shareHash}', requirements: ['shareHash' => Constants::PUBLIC_SHARE_HASH_REQUIREMENT])]
+	public function getPublicSubmissions(int $formId, string $shareHash, int $limit = 20, int $offset = 0): DataResponse {
+		try {
+			$share = $this->formsService->getPublicResultsShare($formId, $shareHash);
+			if (!in_array(Constants::PERMISSION_RESULTS_RESPONSES, $share->getPermissions(), true)) {
+				throw new NoSuchFormException('The share does not show the responses');
+			}
+		} catch (NoSuchFormException) {
+			$response = new DataResponse([], Http::STATUS_NOT_FOUND);
+			$response->throttle(['formId' => $formId]);
+			return $response;
+		}
+
+		$questions = $this->getResultsQuestions($formId);
+		$hiddenQuestionIds = $this->getPublicResultsHiddenQuestionIds($questions, $share);
+		$questionNames = array_column($questions, 'name', 'id');
+		$limit = max(1, min($limit, Constants::SUBMISSIONS_LIMIT_MAX));
+
+		$submissions = array_map(function (array $submission) use ($hiddenQuestionIds, $questionNames) {
+			$answers = [];
+			foreach ($submission['answers'] as $answer) {
+				if (isset($hiddenQuestionIds[$answer['questionId']])) {
+					continue;
+				}
+				$name = $questionNames[$answer['questionId']] ?? null;
+				if ($name) {
+					$answer['questionName'] = $name;
+				}
+				$answers[] = $answer;
+			}
+
+			return [
+				'id' => $submission['id'],
+				'formId' => $submission['formId'],
+				'timestamp' => $submission['timestamp'],
+				'answers' => $answers,
+				'userDisplayName' => $this->getSubmissionDisplayName($submission['userId'], true),
+			];
+		}, $this->submissionService->getSubmissions($formId, null, null, $limit, $offset));
+
+		return new DataResponse([
+			'submissions' => $submissions,
+			'questions' => $questions,
+			'filteredSubmissionsCount' => $this->submissionMapper->countSubmissions($formId),
 		]);
 	}
 
@@ -1598,15 +1662,7 @@ class ApiController extends OCSController {
 			throw new OCSForbiddenException('User is not allowed to see submission');
 		}
 
-		// Append Display Names
-		if (str_starts_with($submission['userId'], 'anon-user-')) {
-			// Anonymous User
-			// TRANSLATORS On Results when listing the single Responses to the form, this text is shown as heading of the Response.
-			$submission['userDisplayName'] = $this->l10n->t('Anonymous response');
-		} else {
-			// Fallback to the userId, should not occur regularly.
-			$submission['userDisplayName'] = $this->userManager->getDisplayName($submission['userId']) ?? $submission['userId'];
-		}
+		$submission['userDisplayName'] = $this->getSubmissionDisplayName($submission['userId']);
 
 		return new DataResponse($submission);
 	}
@@ -2387,6 +2443,38 @@ class ApiController extends OCSController {
 			'newOwnerId' => $form->getOwnerId(),
 		]);
 		return new DataResponse($form->getOwnerId());
+	}
+
+	/**
+	 * The name of a respondent shown with a submission: "Anonymous response" for anonymous submissions, else the
+	 * display name of the user, or if the user does not exist any more the user id, or for public results "Anonymous
+	 * response"
+	 */
+	private function getSubmissionDisplayName(string $userId, bool $isPublic = false): string {
+		if (str_starts_with($userId, 'anon-user-')) {
+			// TRANSLATORS On Results when listing the single Responses to the form, this text is shown as heading of the Response.
+			return $this->l10n->t('Anonymous response');
+		}
+		return $this->userManager->getDisplayName($userId) ?? ($isPublic ? $this->l10n->t('Anonymous response') : $userId);
+	}
+
+	/**
+	 * The ids of the questions whose answers a public link share does not show: file questions, and without the
+	 * `results_responses` permission all questions that have no totals
+	 *
+	 * @param list<FormsQuestion> $questions the questions of the form
+	 * @return array<int, true>
+	 */
+	private function getPublicResultsHiddenQuestionIds(array $questions, Share $share): array {
+		$showsResponses = in_array(Constants::PERMISSION_RESULTS_RESPONSES, $share->getPermissions(), true);
+		$hidden = [];
+		foreach ($questions as $question) {
+			if ($question['type'] === Constants::ANSWER_TYPE_FILE
+				|| (!$showsResponses && !in_array($question['type'], Constants::ANSWER_TYPES_PREDEFINED, true))) {
+				$hidden[$question['id']] = true;
+			}
+		}
+		return $hidden;
 	}
 
 	/**

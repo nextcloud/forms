@@ -5,7 +5,11 @@
 
 <template>
 	<NcContent appName="forms" :class="{ 'app-forms-embedded': isEmbedded }">
-		<PublicSummary v-if="isSummary" :form="form" :shareHash="shareHash" />
+		<PublicSummary
+			v-if="isSummary"
+			:form="form"
+			:shareHash="shareHash"
+			:showsResponses="showsResponses" />
 		<Submit
 			v-else
 			:form="form"
@@ -13,6 +17,7 @@
 			:shareHash="shareHash"
 			:isLoggedIn="isLoggedIn"
 			:showsSummary="showsSummary"
+			:showsResponses="showsResponses"
 			:summaryUrl="summaryUrl"
 			:sidebarOpened="false" />
 	</NcContent>
@@ -52,6 +57,11 @@ export default defineComponent({
 			false,
 		) as boolean
 		const summaryUrl = loadState(formsAppName, 'summaryUrl', '') as string
+		const showsResponses = loadState(
+			formsAppName,
+			'showsResponses',
+			false,
+		) as boolean
 		let resizeObserver: ResizeObserver | undefined
 
 		const emitSubmitMessage = (id: number): void => {
@@ -140,6 +150,7 @@ export default defineComponent({
 			isEmbedded,
 			isSummary,
 			shareHash,
+			showsResponses,
 			showsSummary,
 			summaryUrl,
 		}

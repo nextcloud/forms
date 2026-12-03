@@ -791,6 +791,51 @@ class ShareApiControllerTest extends TestCase {
 				'expected' => 1,
 				'exception' => null,
 			],
+			'link-share-allows-results-responses' => [
+				'share' => [
+					'id' => 1,
+					'formId' => 5,
+					'shareType' => IShare::TYPE_LINK,
+					'shareWith' => 'somehash',
+					'permissions' => [Constants::PERMISSION_SUBMIT, Constants::PERMISSION_RESULTS_SUMMARY]
+				],
+				'formOwner' => 'currentUser',
+				'keyValuePairs' => [
+					'permissions' => [Constants::PERMISSION_SUBMIT, Constants::PERMISSION_RESULTS_SUMMARY, Constants::PERMISSION_RESULTS_RESPONSES]
+				],
+				'expected' => 1,
+				'exception' => null,
+			],
+			'link-share-rejects-results-responses-without-summary' => [
+				'share' => [
+					'id' => 1,
+					'formId' => 5,
+					'shareType' => IShare::TYPE_LINK,
+					'shareWith' => 'somehash',
+					'permissions' => [Constants::PERMISSION_SUBMIT]
+				],
+				'formOwner' => 'currentUser',
+				'keyValuePairs' => [
+					'permissions' => [Constants::PERMISSION_SUBMIT, Constants::PERMISSION_RESULTS_RESPONSES]
+				],
+				'expected' => null,
+				'exception' => OCSBadRequestException::class,
+			],
+			'user-share-rejects-results-responses' => [
+				'share' => [
+					'id' => 1,
+					'formId' => 5,
+					'shareType' => IShare::TYPE_USER,
+					'shareWith' => 'user1',
+					'permissions' => [Constants::PERMISSION_SUBMIT]
+				],
+				'formOwner' => 'currentUser',
+				'keyValuePairs' => [
+					'permissions' => [Constants::PERMISSION_SUBMIT, Constants::PERMISSION_RESULTS_SUMMARY, Constants::PERMISSION_RESULTS_RESPONSES]
+				],
+				'expected' => null,
+				'exception' => OCSBadRequestException::class,
+			],
 			'link-share-rejects-results' => [
 				'share' => [
 					'id' => 1,

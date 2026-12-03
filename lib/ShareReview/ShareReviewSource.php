@@ -35,6 +35,7 @@ class ShareReviewSource implements IShareReviewSource {
 	public const PERMISSION_RESULTS_DELETE = 'forms:results_delete';
 	public const PERMISSION_EMBED = 'forms:embed';
 	public const PERMISSION_RESULTS_SUMMARY = 'forms:results_summary';
+	public const PERMISSION_RESULTS_RESPONSES = 'forms:results_responses';
 
 	/** @var array<string, ShareReviewPermission>|null */
 	private ?array $permissionCatalog = null;
@@ -170,6 +171,7 @@ class ShareReviewSource implements IShareReviewSource {
 			Constants::PERMISSION_RESULTS_DELETE => self::PERMISSION_RESULTS_DELETE,
 			Constants::PERMISSION_EMBED => self::PERMISSION_EMBED,
 			Constants::PERMISSION_RESULTS_SUMMARY => self::PERMISSION_RESULTS_SUMMARY,
+			Constants::PERMISSION_RESULTS_RESPONSES => self::PERMISSION_RESULTS_RESPONSES,
 		] as $formPermission => $permissionId) {
 			if (in_array($formPermission, $formPermissions, true)) {
 				$permissions[] = $catalog[$permissionId];
@@ -198,6 +200,7 @@ class ShareReviewSource implements IShareReviewSource {
 			self::PERMISSION_RESULTS_DELETE => new ShareReviewPermission(self::PERMISSION_RESULTS_DELETE, $this->l10n->t('Delete results'), priority: 45),
 			self::PERMISSION_EMBED => new ShareReviewPermission(self::PERMISSION_EMBED, $this->l10n->t('Embed'), $this->l10n->t('Embed the form in external websites'), 35),
 			self::PERMISSION_RESULTS_SUMMARY => new ShareReviewPermission(self::PERMISSION_RESULTS_SUMMARY, $this->l10n->t('Show summary'), $this->l10n->t('Anyone with the link can see the summary of the responses'), 30),
+			self::PERMISSION_RESULTS_RESPONSES => new ShareReviewPermission(self::PERMISSION_RESULTS_RESPONSES, $this->l10n->t('Show responses'), $this->l10n->t('Anyone with the link can see every response, with the names of logged-in respondents'), 25),
 		];
 	}
 }

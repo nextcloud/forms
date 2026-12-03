@@ -460,6 +460,11 @@ class ShareApiController extends OCSController {
 			return false;
 		}
 
+		if (in_array(Constants::PERMISSION_RESULTS_RESPONSES, $sanitizedPermissions, true) && !in_array(Constants::PERMISSION_RESULTS_SUMMARY, $sanitizedPermissions, true)) {
+			$this->logger->debug('Permission results_responses is only allowed when permission results_summary is also set');
+			return false;
+		}
+
 		// Make sure only users can have special permissions
 		if (count($sanitizedPermissions) > 1) {
 			switch ($shareType) {
@@ -467,12 +472,12 @@ class ShareApiController extends OCSController {
 				case IShare::TYPE_GROUP:
 				case IShare::TYPE_CIRCLE:
 					if (in_array(Constants::PERMISSION_RESULTS_SUMMARY, $sanitizedPermissions, true)) {
-						$this->logger->debug('Permission results_summary is only allowed on link shares');
+						$this->logger->debug('Permissions results_summary and results_responses are only allowed on link shares');
 						return false;
 					}
 					break;
 				case IShare::TYPE_LINK:
-					if (array_diff($sanitizedPermissions, [Constants::PERMISSION_SUBMIT, Constants::PERMISSION_EMBED, Constants::PERMISSION_RESULTS_SUMMARY]) !== []) {
+					if (array_diff($sanitizedPermissions, [Constants::PERMISSION_SUBMIT, Constants::PERMISSION_EMBED, Constants::PERMISSION_RESULTS_SUMMARY, Constants::PERMISSION_RESULTS_RESPONSES]) !== []) {
 						return false;
 					}
 					break;

@@ -295,7 +295,6 @@ import { getFilePickerBuilder, showError, showSuccess } from '@nextcloud/dialogs
 import { emit as emitEvent } from '@nextcloud/event-bus'
 import { FileType } from '@nextcloud/files'
 import { t } from '@nextcloud/l10n'
-import moment from '@nextcloud/moment'
 import { generateOcsUrl, generateUrl } from '@nextcloud/router'
 import { useIsSmallMobile } from '@nextcloud/vue'
 import debounce from 'debounce'
@@ -320,6 +319,7 @@ import { useViewForm } from '../composables/useViewForm.ts'
 import answerTypes from '../models/AnswerTypes.ts'
 import { FormState, INPUT_DEBOUNCE_MS } from '../models/Constants.ts'
 import { PERMISSION_TYPES } from '../models/Permissions.ts'
+import { formatDateAnswers, formatDateSummaries } from '../utils/DateAnswers.ts'
 import logger from '../utils/Logger.ts'
 import OcsResponse2Data from '../utils/OcsResponse2Data.ts'
 import SetWindowTitle from '../utils/SetWindowTitle.ts'
@@ -914,95 +914,6 @@ export default defineComponent({
 			} finally {
 				loadingResults.value = false
 			}
-		}
-
-		/**
-		 * The types of the date, datetime and time questions by question id
-		 *
-		 * @param questions array of questions
-		 */
-		function getDateQuestionTypes(
-			questions: FormsQuestion[],
-		): Record<number, keyof typeof answerTypes> {
-			return Object.fromEntries(
-				questions
-					.filter(
-						(question) =>
-							question.type === 'date'
-							|| question.type === 'datetime'
-							|| question.type === 'time',
-					)
-					.map((question) => [question.id, question.type]),
-			)
-		}
-
-		/**
-		 * Format a stored date answer for display, unchanged if it is no valid date
-		 *
-		 * @param type the question type
-		 * @param text the stored answer
-		 */
-		function formatDate(type: keyof typeof answerTypes, text: string): string {
-			const date = moment(text, answerTypes[type].storageFormat)
-			return date.isValid()
-				? date.format(answerTypes[type].momentFormat)
-				: text
-		}
-
-		/**
-		 * Format date answers
-		 *
-		 * @param submissions array of responses
-		 * @param questions array of questions
-		 */
-		function formatDateAnswers(
-			submissions: SubmissionRecord[],
-			questions: FormsQuestion[],
-		): SubmissionRecord[] {
-			const dateQuestions = getDateQuestionTypes(questions)
-
-			submissions.forEach((submission) => {
-				submission.answers
-					.filter((answer) => answer.questionId in dateQuestions)
-					.forEach((answer) => {
-						answer.text = formatDate(
-							dateQuestions[answer.questionId],
-							answer.text,
-						)
-					})
-			})
-
-			return submissions
-		}
-
-		/**
-		 * Format the date answers of the question summaries, by question id
-		 *
-		 * @param questionSummaries the summaries of the questions
-		 * @param questions array of questions
-		 */
-		function formatDateSummaries(
-			questionSummaries: FormsQuestionSummary[],
-			questions: FormsQuestion[],
-		): Record<number, FormsQuestionSummary> {
-			const dateQuestions = getDateQuestionTypes(questions)
-
-			return Object.fromEntries(
-				questionSummaries.map((summary) => {
-					const type = dateQuestions[summary.questionId]
-					if (type && summary.answers) {
-						summary.answers = summary.answers.map((answer) => ({
-							...answer,
-							text: formatDate(type, answer.text),
-							end:
-								answer.end === undefined
-									? undefined
-									: formatDate(type, answer.end),
-						}))
-					}
-					return [summary.questionId, summary]
-				}),
-			)
 		}
 
 		/**
