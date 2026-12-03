@@ -233,6 +233,66 @@ class SubmissionServiceTest extends TestCase {
 		], $this->submissionService->getSummary(5, 'someUser'));
 	}
 
+	public function testGetSummary_unmatchedAnswersGrouped(): void {
+		$questions = [];
+		foreach ([[1, ['allowOtherAnswer' => true], Constants::ANSWER_TYPE_MULTIPLE], [2, [], Constants::ANSWER_TYPE_DROPDOWN], [3, [], Constants::ANSWER_TYPE_LINEARSCALE], [4, [], Constants::ANSWER_TYPE_MULTIPLE]] as [$id, $extraSettings, $type]) {
+			$question = new Question();
+			$question->setId($id);
+			$question->setFormId(5);
+			$question->setType($type);
+			$question->setExtraSettings($extraSettings);
+			$questions[] = $question;
+		}
+
+		$submission = new Submission();
+		$submission->setId(10);
+		$submission->setFormId(5);
+
+		$answers = [];
+		foreach ([[1, 'Yes'], [1, 'my phone number'], [1, 'my address'], [2, 'Other text kept after Other was turned off'], [3, '4']] as [$questionId, $text]) {
+			$answer = new Answer();
+			$answer->setSubmissionId(10);
+			$answer->setQuestionId($questionId);
+			$answer->setText($text);
+			$answers[] = $answer;
+		}
+
+		$option = new Option();
+		$option->setText('Yes');
+
+		$this->submissionMapper->expects($this->once())
+			->method('findByForm')
+			->with(5, null)
+			->willReturn([$submission]);
+		$this->answerMapper->expects($this->once())
+			->method('findBySubmissions')
+			->with([10], [1, 2, 3])
+			->willReturn($answers);
+		$this->questionMapper->expects($this->once())
+			->method('findByForm')
+			->with(5)
+			->willReturn($questions);
+		$this->optionMapper->expects($this->exactly(2))
+			->method('findByQuestion')
+			->willReturnCallback(fn (int $questionId) => in_array($questionId, [1, 2], true) ? [$option] : []);
+
+		$this->assertSame([
+			'submissionsCount' => 1,
+			'summaries' => [
+				['questionId' => 1, 'noResponse' => 0, 'counts' => [
+					['text' => 'Yes', 'count' => 1],
+					['text' => Constants::QUESTION_EXTRASETTINGS_OTHER_PREFIX, 'count' => 2],
+				]],
+				['questionId' => 2, 'noResponse' => 0, 'counts' => [
+					['text' => Constants::QUESTION_EXTRASETTINGS_OTHER_PREFIX, 'count' => 1],
+				]],
+				['questionId' => 3, 'noResponse' => 0, 'counts' => [
+					['text' => '4', 'count' => 1],
+				]],
+			],
+		], $this->submissionService->getSummary(5, null, [1, 2, 3], true));
+	}
+
 	public function testGetSubmissions() {
 		$submission_1 = new Submission();
 		$submission_1->setId(42);
