@@ -156,6 +156,20 @@ import logger from '../utils/Logger.ts'
 
 type NavigationTarget = 'submit' | 'formRoot'
 
+/**
+ * Focus the link of a form in the navigation, or the toggle of the collapsed section listing it.
+ *
+ * @param formId The id of the form.
+ */
+function focusNavigationForm(formId: number): void {
+	const target =
+		document.querySelector<HTMLElement>(`[data-form-id="${formId}"] a`)
+		?? document.querySelector<HTMLElement>(
+			`[data-form-ids~="${formId}"] .forms-navigation-section__toggle`,
+		)
+	target?.focus()
+}
+
 export default defineComponent({
 	name: 'AppNavigationForm',
 
@@ -400,11 +414,7 @@ export default defineComponent({
 				;(props.form as FormsForm).favorite = favorite
 				await nextTick()
 				if (document.activeElement === document.body) {
-					document
-						.querySelector<HTMLElement>(
-							`[data-form-id="${props.form.id}"] a`,
-						)
-						?.focus()
+					focusNavigationForm(props.form.id)
 				}
 			} catch (error) {
 				logger.error('Error changing favorite state of form', { error })

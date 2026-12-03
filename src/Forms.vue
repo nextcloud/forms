@@ -14,73 +14,68 @@
 					:label="t('forms', 'Filter forms')" />
 			</template>
 
-			<template v-if="favoriteForms.length > 0">
-				<NcAppNavigationCaption
-					isHeading
-					class="forms-navigation__list-heading"
-					headingId="forms-navigation-favorites"
-					:name="t('forms', 'Favorites')" />
-				<ul aria-labelledby="forms-navigation-favorites">
-					<AppNavigationForm
-						v-for="form in favoriteForms"
-						:key="form.id"
-						:form="form"
-						:readOnly="!ownFormIds.has(form.id)"
-						@openSharing="openSharing"
-						@mobileCloseNavigation="mobileCloseNavigation"
-						@clone="onCloneForm"
-						@delete="onDeleteForm" />
-				</ul>
-			</template>
+			<AppNavigationSection
+				v-if="favoriteForms.length > 0"
+				:name="t('forms', 'Favorites')"
+				:open="isSectionOpen('favorites')"
+				:alwaysOpen="isFiltering"
+				:keepList="isOpenFormIn(favoriteForms)"
+				:formIds="favoriteForms.map((form) => form.id)"
+				@update:open="setSectionOpen('favorites', $event)">
+				<AppNavigationForm
+					v-for="form in shownForms(favoriteForms, 'favorites')"
+					:key="form.id"
+					:form="form"
+					:readOnly="!ownFormIds.has(form.id)"
+					@openSharing="openSharing"
+					@mobileCloseNavigation="mobileCloseNavigation"
+					@clone="onCloneForm"
+					@delete="onDeleteForm" />
+			</AppNavigationSection>
 
-			<!-- Form-Owner-->
-			<template v-if="canCreateForms || ownedForms.length > 0">
-				<NcAppNavigationCaption
-					isHeading
-					class="forms-navigation__list-heading"
-					headingId="forms-navigation-your-forms"
-					:name="t('forms', 'Your forms')">
-					<template v-if="canCreateForms" #actions>
-						<NcActionButton @click="onNewForm">
-							<template #icon>
-								<NcIconSvgWrapper :svg="IconPlus" />
-							</template>
-							{{ t('forms', 'New form') }}
-						</NcActionButton>
-					</template>
-				</NcAppNavigationCaption>
-				<ul
-					v-if="ownedForms.length > 0"
-					aria-labelledby="forms-navigation-your-forms">
-					<AppNavigationForm
-						v-for="form in ownedForms"
-						:key="form.id"
-						:form="form"
-						@openSharing="openSharing"
-						@mobileCloseNavigation="mobileCloseNavigation"
-						@clone="onCloneForm"
-						@delete="onDeleteForm" />
-				</ul>
-			</template>
+			<AppNavigationSection
+				v-if="canCreateForms || ownedForms.length > 0"
+				:name="t('forms', 'Your forms')"
+				:open="isSectionOpen('owned')"
+				:alwaysOpen="isFiltering"
+				:keepList="isOpenFormIn(ownedForms)"
+				:formIds="ownedForms.map((form) => form.id)"
+				@update:open="setSectionOpen('owned', $event)">
+				<template v-if="canCreateForms" #actions>
+					<NcActionButton @click="onNewForm">
+						<template #icon>
+							<NcIconSvgWrapper :svg="IconPlus" />
+						</template>
+						{{ t('forms', 'New form') }}
+					</NcActionButton>
+				</template>
+				<AppNavigationForm
+					v-for="form in shownForms(ownedForms, 'owned')"
+					:key="form.id"
+					:form="form"
+					@openSharing="openSharing"
+					@mobileCloseNavigation="mobileCloseNavigation"
+					@clone="onCloneForm"
+					@delete="onDeleteForm" />
+			</AppNavigationSection>
 
-			<!-- Shared Forms-->
-			<template v-if="sharedForms.length > 0">
-				<NcAppNavigationCaption
-					isHeading
-					class="forms-navigation__list-heading"
-					headingId="forms-navigation-shared-forms"
-					:name="t('forms', 'Shared with you')" />
-				<ul aria-labelledby="forms-navigation-shared-forms">
-					<AppNavigationForm
-						v-for="form in sharedForms"
-						:key="form.id"
-						:form="form"
-						readOnly
-						@openSharing="openSharing"
-						@clone="onCloneForm"
-						@mobileCloseNavigation="mobileCloseNavigation" />
-				</ul>
-			</template>
+			<AppNavigationSection
+				v-if="sharedForms.length > 0"
+				:name="t('forms', 'Shared with you')"
+				:open="isSectionOpen('shared')"
+				:alwaysOpen="isFiltering"
+				:keepList="isOpenFormIn(sharedForms)"
+				:formIds="sharedForms.map((form) => form.id)"
+				@update:open="setSectionOpen('shared', $event)">
+				<AppNavigationForm
+					v-for="form in shownForms(sharedForms, 'shared')"
+					:key="form.id"
+					:form="form"
+					readOnly
+					@openSharing="openSharing"
+					@clone="onCloneForm"
+					@mobileCloseNavigation="mobileCloseNavigation" />
+			</AppNavigationSection>
 
 			<p role="status" class="forms-navigation__no-results">
 				<template v-if="hasNoFilterResults">
@@ -217,7 +212,6 @@ import { useRoute, useRouter } from 'vue-router'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 import NcAppContent from '@nextcloud/vue/components/NcAppContent'
 import NcAppNavigation from '@nextcloud/vue/components/NcAppNavigation'
-import NcAppNavigationCaption from '@nextcloud/vue/components/NcAppNavigationCaption'
 import NcAppNavigationSearch from '@nextcloud/vue/components/NcAppNavigationSearch'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcContent from '@nextcloud/vue/components/NcContent'
@@ -225,6 +219,7 @@ import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import AppNavigationForm from './components/AppNavigationForm.vue'
+import AppNavigationSection from './components/AppNavigationSection.vue'
 import ArchivedFormsModal from './components/ArchivedFormsModal.vue'
 import Sidebar from './views/Sidebar.vue'
 import FormsIcon from '../img/forms-dark.svg?raw'
@@ -241,12 +236,12 @@ export default defineComponent({
 
 	components: {
 		AppNavigationForm,
+		AppNavigationSection,
 		ArchivedFormsModal,
 		NcIconSvgWrapper,
 		NcActionButton,
 		NcAppContent,
 		NcAppNavigation,
-		NcAppNavigationCaption,
 		NcAppNavigationSearch,
 		NcButton,
 		NcContent,
@@ -412,6 +407,72 @@ export default defineComponent({
 		const sharedForms = computed(() =>
 			filterActiveForms(allSharedForms.value).filter((form) => !form.favorite),
 		)
+
+		const collapsedSectionsKey = 'nextcloud_forms_collapsedNavigationSections'
+		/**
+		 * The navigation sections collapsed in this browser.
+		 *
+		 * @return The section ids, none if the stored value is unreadable.
+		 */
+		const readCollapsedSections = (): string[] => {
+			try {
+				const sections = JSON.parse(
+					localStorage.getItem(collapsedSectionsKey) ?? '[]',
+				)
+				return Array.isArray(sections) ? sections : []
+			} catch {
+				return []
+			}
+		}
+		const collapsedSections = ref(readCollapsedSections())
+
+		const isFiltering = computed(() => filterQuery.value !== '')
+
+		/**
+		 * Whether a navigation section shows its forms; all do while the filter is used.
+		 *
+		 * @param section The section id.
+		 * @return True if the section is open.
+		 */
+		const isSectionOpen = (section: string): boolean =>
+			isFiltering.value || !collapsedSections.value.includes(section)
+
+		/**
+		 * Whether the form open in the app is in a list.
+		 *
+		 * @param list The forms of a section.
+		 * @return True if the open form is one of them.
+		 */
+		const isOpenFormIn = (list: FormsForm[]): boolean =>
+			list.some((form) => form.hash === routeHash.value)
+
+		/**
+		 * The forms a section shows: all while it is open, otherwise only the form open in the app.
+		 *
+		 * @param list The forms of the section.
+		 * @param section The section id.
+		 * @return The forms to show.
+		 */
+		const shownForms = (list: FormsForm[], section: string): FormsForm[] =>
+			isSectionOpen(section)
+				? list
+				: list.filter((form) => form.hash === routeHash.value)
+
+		/**
+		 * Open or collapse a navigation section and remember it in this browser.
+		 *
+		 * @param section The section id.
+		 * @param open True to show the forms of the section.
+		 */
+		const setSectionOpen = (section: string, open: boolean): void => {
+			collapsedSections.value = open
+				? collapsedSections.value.filter((id) => id !== section)
+				: [...new Set([...collapsedSections.value, section])]
+			localStorage.setItem(
+				collapsedSectionsKey,
+				JSON.stringify(collapsedSections.value),
+			)
+		}
 
 		const hasNoFilterResults = computed(
 			() =>
@@ -743,6 +804,11 @@ export default defineComponent({
 			showArchivedForms,
 			filterText,
 			hasNoFilterResults,
+			isFiltering,
+			isSectionOpen,
+			isOpenFormIn,
+			shownForms,
+			setSectionOpen,
 			canCreateForms,
 			allowComments,
 			isMobile,
@@ -776,16 +842,6 @@ export default defineComponent({
 	display: flex;
 	flex-direction: column;
 	padding: var(--app-navigation-padding);
-}
-
-// Fix the margin of the lists
-.forms-navigation__list-heading {
-	margin-block: calc(var(--default-grid-baseline) * 2) 0 !important;
-
-	:deep(h2) {
-		// Make the list more condensed
-		margin-block: 0;
-	}
 }
 
 .forms-navigation__no-results {
