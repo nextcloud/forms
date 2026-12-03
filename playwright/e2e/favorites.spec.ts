@@ -53,6 +53,101 @@ test('A favorite form is listed under Favorites until it is removed', async ({
 	await expect(appNavigation.getOwnForm('Budget review')).toBeVisible()
 })
 
+test('A collapsed section stays collapsed and opens for the filter', async ({
+	page,
+	appNavigation,
+}) => {
+	const ownFormsList = appNavigation.navigationLocator.getByRole('list', {
+		name: 'Your forms',
+	})
+	await page.goto('apps/forms', { waitUntil: 'networkidle' })
+	await expect(appNavigation.newFormLocator).toBeVisible()
+	await expect(ownFormsList).toBeHidden()
+
+	const form = await api(page.request, 'POST', '/forms')
+	await api(page.request, 'PATCH', `/forms/${form.id}`, {
+		keyValuePairs: { title: 'Team offsite' },
+	})
+	await page.reload({ waitUntil: 'networkidle' })
+	await expect(appNavigation.getOwnForm('Team offsite')).toBeVisible()
+
+	await appNavigation.toggleSection('Your forms')
+	await expect(appNavigation.getOwnForm('Team offsite')).toBeHidden()
+	await expect(appNavigation.newFormLocator).toBeVisible()
+
+	await page.reload({ waitUntil: 'networkidle' })
+	await expect(appNavigation.getOwnForm('Team offsite')).toBeHidden()
+
+	await appNavigation.filterLocator.fill('offsite')
+	await expect(appNavigation.getOwnForm('Team offsite')).toBeVisible()
+	await expect(
+		appNavigation.navigationLocator.getByRole('button', {
+			name: 'Your forms',
+			exact: true,
+		}),
+	).toBeHidden()
+	await appNavigation.filterLocator.fill('')
+	await expect(appNavigation.getOwnForm('Team offsite')).toBeHidden()
+
+	await appNavigation.toggleSection('Your forms')
+	await expect(appNavigation.getOwnForm('Team offsite')).toBeVisible()
+})
+
+test('A collapsed section keeps showing the open form', async ({
+	page,
+	appNavigation,
+}) => {
+	const forms = []
+	for (const title of ['Team offsite', 'Budget review']) {
+		const form = await api(page.request, 'POST', '/forms')
+		await api(page.request, 'PATCH', `/forms/${form.id}`, {
+			keyValuePairs: { title },
+		})
+		forms.push(form)
+	}
+	await page.goto(`apps/forms/${forms[0].hash}/submit`, {
+		waitUntil: 'networkidle',
+	})
+	await appNavigation.toggleSection('Your forms')
+
+	await expect(appNavigation.getOwnForm('Team offsite')).toBeVisible()
+	await expect(appNavigation.getOwnForm('Budget review')).toBeHidden()
+	await expect(
+		appNavigation.navigationLocator.getByRole('button', {
+			name: 'Your forms',
+			exact: true,
+		}),
+	).toHaveAttribute('aria-expanded', 'false')
+
+	await page.goto('apps/forms', { waitUntil: 'networkidle' })
+	await expect(appNavigation.getOwnForm('Team offsite')).toBeHidden()
+})
+
+test('A form added to a collapsed section hands the focus to its toggle', async ({
+	page,
+	appNavigation,
+}) => {
+	for (const title of ['Team offsite', 'Budget review']) {
+		const form = await api(page.request, 'POST', '/forms')
+		await api(page.request, 'PATCH', `/forms/${form.id}`, {
+			keyValuePairs: { title },
+		})
+		if (title === 'Team offsite') {
+			await api(page.request, 'POST', `/forms/${form.id}/favorite`)
+		}
+	}
+	await page.goto('apps/forms', { waitUntil: 'networkidle' })
+	await appNavigation.toggleSection('Favorites')
+
+	await appNavigation.clickFormAction('Budget review', 'Add to favorites')
+	await expect(
+		appNavigation.navigationLocator.getByRole('button', {
+			name: 'Favorites',
+			exact: true,
+		}),
+	).toBeFocused()
+})
+
 test('A shared favorite is removed when the share is deleted', async ({
 	page,
 	browser,
