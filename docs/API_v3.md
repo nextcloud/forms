@@ -66,6 +66,7 @@ When more than 100 questions lost jumps, which only a reorder can cause, `remove
 ### Other API changes
 
 - Questions can jump to a later question or to the end of the form with the extra settings `goTo` (per answer, on dropdown, radio and linear scale questions) or `next` (after the question, on the other types with jumps), never both (see [Jumps](DataStructure.md#jumps)). Jumps to questions of other forms are rejected, jumps for options that are not options of the question are removed, deleting an option removes its jumps, and narrowing a linear scale removes the jumps of the values that are gone. Submissions and submission updates ignore answers to the questions the jumps skip and do not require them, the path ends at an unanswered question with a jump per answer past the following question, and an answer "Other" needs a text where the question has a jump for "Other". Updating, reordering and copying questions removes jumps to the question itself, to an earlier question or into the middle of another section; the response header `X-Forms-Adjusted` then lists the questions concerned under `removed-jumps` (see [Adjustments by the server](#adjustments-by-the-server)). Copying or importing a form drops such jumps as well, without the header, as these create a new form.
+- Condensed forms in `GET /api/v3/forms` carry `favorite`, and `POST` and `DELETE /api/v3/forms/{formId}/favorite` mark a form as favorite of the current user or remove it (see [Favorite a form](#favorite-a-form)).
 - In API version 3.0 the following endpoints were introduced/changed:
     - `GET /api/v3/forms/{formId}/questions` to get all questions of a form
     - `GET /api/v3/forms/{formId}/questions/{questionId}` to get a single question
@@ -114,7 +115,8 @@ Returns condensed objects of all Forms beeing owned by the authenticated user.
     "partial": true,
     "state": 0,
     "lockedBy": null,
-    "lockedUntil": null
+    "lockedUntil": null,
+    "favorite": true
   },
   {
     "id": 3,
@@ -129,15 +131,16 @@ Returns condensed objects of all Forms beeing owned by the authenticated user.
     ],
     "partial": true,
     "state": 0,
-    "lockedBy": "someUser"
-    "lockedUntil": 123456789
+    "lockedBy": "someUser",
+    "lockedUntil": 123456789,
+    "favorite": false
   }
 ]
 ```
 
 ### List shared Forms
 
-Returns condensed objects of all Forms, that are shared & shown to the authenticated user and that have not expired yet.
+Returns condensed objects of all Forms, that are shared & shown to the authenticated user and that have not expired yet, plus the user's [favorite](#favorite-a-form) forms of other owners that the user can still access and that are not expired for the user (an expired form is only listed to users who can see its results).
 
 - Endpoint: `/api/v3/forms?type=shared`
 - Method: `GET`
@@ -319,6 +322,27 @@ Update a single or multiple properties of a form-object. Concerns **only** the F
   |-----------|---------|-------------|
   | _formId_ | Integer | ID of the form to delete |
 - Response: **Status-Code OK**, as well as the id of the deleted form.
+
+```
+"data": 3
+```
+
+### Favorite a form
+
+Marks a form as favorite of the authenticated user, or removes it from the user's favorites. Favorites are per user: they are listed with `favorite: true` in [List owned Forms](#list-owned-forms) and [List shared Forms](#list-shared-forms) and change nothing for other users.
+
+- Endpoint: `/api/v3/forms/{formId}/favorite`
+- Method: `POST` to add, `DELETE` to remove
+- Url-Parameters:
+  | Parameter | Type | Description |
+  |-----------|---------|-------------|
+  | _formId_ | Integer | ID of the form |
+- Restrictions:
+    - Adding requires access to the form (owner, shared with the user, or permitted to all users); otherwise **403** or **404**.
+    - Adding a favorite twice or removing one that does not exist succeeds without a change.
+    - A favorite is removed by the server once the user loses access to the form: right away when the form is deleted, a share is removed, "Permit all users" is switched off or the form is transferred to another owner; on the user's next [List shared Forms](#list-shared-forms) when the user leaves a group or team the form is shared with. A favorite is kept while a team membership cannot be determined, for example while the Teams app is disabled, and while the administrator does not allow forms permitted to all users.
+    - [List shared Forms](#list-shared-forms) also returns the favorite forms of other owners that the user can access but that are not listed otherwise, for example forms permitted to all users but not shown to them.
+- Response: **Status-Code OK**, as well as the id of the form.
 
 ```
 "data": 3
