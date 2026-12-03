@@ -46,7 +46,6 @@
     "@nextcloud/typings": "^1.10.0",
     "@nextcloud/vue": "^9.14.1",
     "debounce": "^4.0.0",
-    "markdown-it": "^15.0.3",
     "p-queue": "^10.0.0",
     "qrcode": "^1.5.4",
     "vue": "^3.5.46",

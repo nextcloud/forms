@@ -40,12 +40,12 @@
 				<h2 ref="title" class="form-title" dir="auto">
 					{{ formTitle }}
 				</h2>
-				<!-- eslint-disable vue/no-v-html -->
-				<div
-					v-if="!loading && !success && !!formDescription"
+				<NcRichText
+					v-if="!loading && !success && !!form.description"
 					class="form-desc"
 					dir="auto"
-					v-html="formDescription" />
+					:text="form.description"
+					useExtendedMarkdown />
 				<!-- Show expiration message-->
 				<p v-if="form.expires && form.showExpiration" class="info-message">
 					{{ expirationMessage }}
@@ -87,9 +87,12 @@
 				<template #icon>
 					<NcIconSvgWrapper :svg="IconCheckSvg" :size="64" />
 				</template>
-				<template v-if="submissionMessageHTML" #description>
-					<!-- eslint-disable-next-line vue/no-v-html -->
-					<p class="submission-message" v-html="submissionMessageHTML" />
+				<template v-if="showSubmissionMessage" #description>
+					<NcRichText
+						class="submission-message"
+						dir="auto"
+						:text="form.submissionMessage ?? ''"
+						useExtendedMarkdown />
 				</template>
 			</NcEmptyContent>
 			<NcEmptyContent
@@ -315,6 +318,7 @@ import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
+import NcRichText from '@nextcloud/vue/components/NcRichText'
 import Question from '../components/Questions/Question.vue'
 import QuestionLong from '../components/Questions/QuestionLong.vue'
 import QuestionMultiple from '../components/Questions/QuestionMultiple.vue'
@@ -417,6 +421,7 @@ export default defineComponent({
 		NcLoadingIcon,
 		NcIconSvgWrapper,
 		NcNoteCard,
+		NcRichText,
 		Question,
 		QuestionLong,
 		QuestionShort,
@@ -687,17 +692,13 @@ export default defineComponent({
 		})
 
 		/**
-		 * Rendered HTML of the custom submission message
+		 * Whether the custom submission message is shown
 		 */
-		const submissionMessageHTML = computed<string>(() => {
-			if (
-				props.form.submissionMessage
-				&& (success.value || !props.form.canSubmit)
-			) {
-				return viewForm.markdownit.render(props.form.submissionMessage)
-			}
-			return ''
-		})
+		const showSubmissionMessage = computed<boolean>(
+			() =>
+				!!props.form.submissionMessage
+				&& (success.value || !props.form.canSubmit),
+		)
 
 		const expirationMessage = computed<string>(() => {
 			const relativeDate = moment(props.form.expires, 'X')
@@ -1692,7 +1693,7 @@ export default defineComponent({
 			showConfirmEmptyModal,
 			showConfirmLeaveDialog,
 			submissionId,
-			submissionMessageHTML,
+			showSubmissionMessage,
 			success,
 			successAnnouncement,
 			updateQuestionValues,
