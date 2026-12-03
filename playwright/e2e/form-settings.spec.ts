@@ -40,6 +40,31 @@ test.describe('Form settings', () => {
 		await expect(page.getByRole('switch', { name: /Close form/ })).toBeVisible()
 	})
 
+	test('Focusing the submission message preview opens its field', async ({
+		page,
+	}) => {
+		const enabled = waitForApiResponse(page, 'PATCH')
+		await page
+			.getByRole('switch', { name: 'Custom submission message' })
+			.click({ force: true })
+		await enabled
+		const message = page.getByRole('textbox', {
+			name: 'Custom submission message',
+		})
+		await message.fill('Thank **you**')
+		const saved = waitForApiResponse(page, 'PATCH')
+		await message.blur()
+		await saved
+
+		const preview = page.locator('.submission-message__output')
+		await expect(preview.locator('strong')).toHaveText('you')
+
+		await preview.focus()
+		await expect(
+			page.locator('textarea.submission-message__input'),
+		).toBeFocused()
+	})
+
 	test('Closing a form blocks submissions', async ({ page, topBar }) => {
 		const saved = waitForApiResponse(page, 'PATCH')
 		await page.getByRole('switch', { name: /Close form/ }).click({ force: true })
