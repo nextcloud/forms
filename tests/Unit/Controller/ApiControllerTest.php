@@ -2804,6 +2804,48 @@ class ApiControllerTest extends TestCase {
 		$this->assertEquals('Source question', $inserted->getText());
 	}
 
+	public function testCloneQuestionFromAnotherFormDropsJumpsToItsQuestions(): void {
+		$targetForm = Form::fromParams(['id' => 1, 'ownerId' => 'currentUser']);
+		$sourceForm = Form::fromParams(['id' => 2, 'ownerId' => 'currentUser']);
+		$this->formsService->method('getFormIfAllowed')
+			->willReturnCallback(fn (int $id) => $id === 1 ? $targetForm : $sourceForm);
+
+		$source = Question::fromParams([
+			'id' => 10,
+			'formId' => 2,
+			'order' => 1,
+			'type' => Constants::ANSWER_TYPE_MULTIPLEUNIQUE,
+			'extraSettings' => ['goTo' => [
+				['optionId' => 100, 'target' => 11],
+				['optionId' => 101, 'target' => Constants::JUMP_TARGET_SUBMIT],
+			]],
+		]);
+		$this->questionMapper->method('findById')->with(10)->willReturn($source);
+		$this->optionMapper->method('findByQuestion')->with(10)->willReturn([
+			Option::fromParams(['id' => 100, 'questionId' => 10, 'text' => 'Yes']),
+			Option::fromParams(['id' => 101, 'questionId' => 10, 'text' => 'No']),
+		]);
+		$this->questionMapper->method('findByForm')->with(1)->willReturn([]);
+		$this->questionMapper->method('insert')->willReturnCallback(function (Question $question) {
+			$question->setId(8);
+			return $question;
+		});
+		$this->optionMapper->method('insert')->willReturnCallback(function (Option $option) {
+			$option->setId($option->getText() === 'Yes' ? 80 : 81);
+			return $option;
+		});
+
+		$expected = ['goTo' => [['optionId' => 81, 'target' => Constants::JUMP_TARGET_SUBMIT]]];
+		$this->questionMapper->expects($this->once())
+			->method('update')
+			->with($this->callback(fn (Question $question) => $question->getExtraSettings() === $expected));
+
+		$response = $this->apiController->newQuestion(1, fromId: 10);
+
+		$this->assertSame($expected, $response->getData()['extraSettings']);
+		$this->assertSame('removed-jumps=(8)', $response->getHeaders()['X-Forms-Adjusted']);
+	}
+
 	public function testCloneQuestionIntoEmptyForm(): void {
 		$targetForm = Form::fromParams(['id' => 1, 'ownerId' => 'currentUser']);
 		$sourceForm = Form::fromParams(['id' => 2, 'ownerId' => 'currentUser']);
