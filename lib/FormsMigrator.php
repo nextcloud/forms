@@ -232,7 +232,7 @@ class FormsMigrator implements IMigrator {
 						$answer->setSubmissionId($submission->getId());
 						$answer->setQuestionId($questionIdMap[$answerData['questionId']]);
 						$answerText = $answerData['text'];
-						if ($optionIdMap !== [] && in_array($questionTypeMap[$answerData['questionId']], [Constants::ANSWER_TYPE_GRID, Constants::ANSWER_TYPE_RANKING], true)) {
+						if ($optionIdMap !== [] && in_array($questionTypeMap[$answerData['questionId']], [Constants::ANSWER_TYPE_GRID, Constants::ANSWER_TYPE_RANKING, Constants::ANSWER_TYPE_DATEPOLL], true)) {
 							$answerText = $this->mapOptionIdsOfAnswer($answerText, $optionIdMap);
 						}
 						$answer->setText($answerText);
@@ -247,9 +247,10 @@ class FormsMigrator implements IMigrator {
 	}
 
 	/**
-	 * Replaces the exported option ids in the answer of a grid or ranking question with the ids of the imported options
+	 * Replaces the exported option ids in the answer of a grid, ranking, or date poll question with the ids of the imported options
 	 *
 	 * Ranking answers are a list of option ids. Grid answers map row ids to a column id, a list of column ids, or column ids with numbers.
+	 * Date poll answers map slot ids to yes, no, or maybe.
 	 *
 	 * @param string $answerText JSON answer as stored
 	 * @param array<int, int> $optionIdMap exported option id to imported option id

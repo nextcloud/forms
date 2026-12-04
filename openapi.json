@@ -490,6 +490,9 @@
             "QuestionExtraSettings": {
                 "type": "object",
                 "properties": {
+                    "allowMaybe": {
+                        "type": "boolean"
+                    },
                     "allowOtherAnswer": {
                         "type": "boolean"
                     },
@@ -691,6 +694,16 @@
                     "validationType": {
                         "type": "string"
                     },
+                    "yesLimitPerPerson": {
+                        "type": "integer",
+                        "format": "int64",
+                        "nullable": true
+                    },
+                    "yesLimitPerSlot": {
+                        "type": "integer",
+                        "format": "int64",
+                        "nullable": true
+                    },
                     "questionType": {
                         "type": "string"
                     }
@@ -736,6 +749,7 @@
                     "multiple",
                     "multiple_unique",
                     "date",
+                    "datepoll",
                     "time",
                     "short",
                     "long",
@@ -2975,7 +2989,7 @@
                         }
                     },
                     "400": {
-                        "description": "Invalid option type for this question",
+                        "description": "Invalid option type for this question\nThis date and time is already a slot",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -3420,7 +3434,7 @@
                         }
                     },
                     "400": {
-                        "description": "The given option id doesn't match the question or form",
+                        "description": "This date and time is already a slot",
                         "content": {
                             "application/json": {
                                 "schema": {
