@@ -9,18 +9,21 @@
 			:svg="IconCalendar"
 			inline
 			class="question__item__pseudoInput" />
-		<input
-			ref="input"
-			v-model="localText"
-			:aria-label="label"
-			:placeholder="label"
-			class="question__input"
-			type="datetime-local"
-			@input="debounceOnInput"
-			@keydown.enter.prevent="onEnter" />
-		<span v-if="shownTimeZone" class="question__timezone">{{
-			shownTimeZone
-		}}</span>
+		<div class="question__field">
+			<input
+				ref="input"
+				v-model="localText"
+				:aria-label="label"
+				:placeholder="label"
+				class="question__input"
+				:class="{ 'question__input--zoned': shownTimeZone }"
+				type="datetime-local"
+				@input="debounceOnInput"
+				@keydown.enter.prevent="onEnter" />
+			<span v-if="shownTimeZone" class="question__timezone">{{
+				shownTimeZone
+			}}</span>
+		</div>
 
 		<div class="option__actions">
 			<NcButton
@@ -120,8 +123,9 @@ export default defineComponent({
 		const localText = ref(datePollTimestampToInput(answer.value.text ?? ''))
 
 		const shownTimeZone = computed(() => {
-			return datePollInputToTimestamp(localText.value)
-				? datePollBrowserTimeZone()
+			const timestamp = datePollInputToTimestamp(localText.value)
+			return timestamp
+				? datePollBrowserTimeZone(new Date(Number(timestamp) * 1000))
 				: ''
 		})
 
@@ -338,27 +342,54 @@ export default defineComponent({
 
 	.option__actions {
 		display: flex;
+		align-items: center;
 		position: absolute;
 		gap: var(--default-grid-baseline);
+		inset-block-start: 0;
 		inset-inline-end: 12px;
-		height: 100%;
+		height: var(--default-clickable-area);
+	}
+
+	.question__field {
+		position: relative;
+		width: calc(100% - var(--default-clickable-area));
+		inset-inline-start: calc(-1 * var(--default-clickable-area));
+		margin-inline-end: -12px;
 	}
 
 	.question__input {
-		width: calc(100% - var(--default-clickable-area));
-		position: relative;
-		inset-inline-start: calc(-1 * var(--default-clickable-area));
-		margin-inline-end: -12px !important;
+		width: 100%;
 		padding-inline-start: calc(
 			var(--default-clickable-area) + var(--default-grid-baseline)
 		) !important;
+
+		&--zoned {
+			padding-inline-end: 14em !important;
+		}
+
+		&::-webkit-calendar-picker-indicator {
+			position: absolute;
+			inset-inline-end: 8px;
+			inset-block-start: 50%;
+			width: 16px;
+			height: 16px;
+			margin: 0;
+			transform: translateY(-50%);
+			cursor: pointer;
+		}
 	}
 
 	.question__timezone {
-		flex: 1 0 100%;
-		margin-inline-start: var(--default-clickable-area);
+		position: absolute;
+		inset-block: 0;
+		inset-inline-end: 32px;
+		display: flex;
+		align-items: center;
+		transform: translateY(1px);
 		color: var(--color-text-maxcontrast);
 		font-size: var(--font-size-small);
+		white-space: nowrap;
+		pointer-events: none;
 	}
 }
 </style>

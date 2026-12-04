@@ -14,10 +14,27 @@ import { getCanonicalLocale, t } from '@nextcloud/l10n'
 import { DATEPOLL_VOTES } from '../models/Constants.ts'
 
 /**
- * The timezone of the computer that is showing the slot.
+ * The timezone of the computer that is showing the slot, with its UTC offset at that moment.
+ *
+ * @param date The moment the offset is for
  */
-export function datePollBrowserTimeZone(): string {
-	return Intl.DateTimeFormat().resolvedOptions().timeZone ?? ''
+export function datePollBrowserTimeZone(date: Date = new Date()): string {
+	const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone ?? ''
+	if (!timeZone) {
+		return ''
+	}
+	const offset = new Intl.DateTimeFormat('en-US', {
+		timeZone,
+		timeZoneName: 'shortOffset',
+	})
+		.formatToParts(date)
+		.find((part) => part.type === 'timeZoneName')
+		?.value
+		?.replace(/^GMT/, 'UTC')
+	if (!offset || offset === timeZone) {
+		return timeZone
+	}
+	return `${timeZone}, ${offset}`
 }
 
 /**
@@ -75,7 +92,7 @@ export function datePollTimestampToInput(text: string): string {
 
 /**
  * Show a stored slot in the date and time of this computer, in the Nextcloud language.
- * The timezone is included unless the caller is showing many slots side by side.
+ * The timezone and its UTC offset are included unless the caller is showing many slots side by side.
  *
  * @param text The stored slot, a Unix timestamp in seconds
  * @param withTimeZone Whether to append the timezone name
@@ -92,7 +109,7 @@ export function formatDatePollSlot(text: string, withTimeZone = true): string {
 	if (!withTimeZone) {
 		return formatted
 	}
-	const timeZone = datePollBrowserTimeZone()
+	const timeZone = datePollBrowserTimeZone(new Date(timestamp * 1000))
 	return timeZone ? `${formatted} (${timeZone})` : formatted
 }
 
