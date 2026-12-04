@@ -1393,7 +1393,7 @@ class SubmissionService {
 	 * @param mixed $answer the answer
 	 */
 	private static function isListOfValues(string $questionType, mixed $answer): bool {
-		if ($questionType === Constants::ANSWER_TYPE_GRID) {
+		if ($questionType === Constants::ANSWER_TYPE_GRID || $questionType === Constants::ANSWER_TYPE_DATEPOLL) {
 			return is_array($answer);
 		}
 		if (!is_array($answer) || !array_is_list($answer)) {
