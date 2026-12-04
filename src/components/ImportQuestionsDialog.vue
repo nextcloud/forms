@@ -109,6 +109,7 @@ import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import answerTypes from '../models/AnswerTypes.ts'
 import logger from '../utils/Logger.ts'
 import OcsResponse2Data from '../utils/OcsResponse2Data.ts'
+import { QUESTION_TYPE_SECTION } from '../utils/Sections.ts'
 
 export default defineComponent({
 	name: 'ImportQuestionsDialog',
@@ -131,9 +132,17 @@ export default defineComponent({
 			type: Number as PropType<number>,
 			required: true,
 		},
+
+		/**
+		 * Type of the first question of the form, `null` for a form without questions
+		 */
+		firstQuestionType: {
+			type: String as PropType<string | null>,
+			default: null,
+		},
 	},
 
-	emits: ['update:open', 'imported'],
+	emits: ['update:open', 'imported', 'sectionAdded'],
 
 	setup(props, { emit }) {
 		const forms = ref<FormsForm[]>([])
@@ -226,19 +235,31 @@ export default defineComponent({
 		async function onImport(): Promise<void> {
 			importing.value = true
 			const created = []
+			const url = generateOcsUrl('apps/forms/api/v3/forms/{id}/questions', {
+				id: props.formId,
+			})
+			const chosenQuestions = questions.value.filter((question) =>
+				chosen.value.includes(question.id),
+			)
 			try {
+				if (
+					chosenQuestions.some(
+						({ type }) => type === QUESTION_TYPE_SECTION,
+					)
+					&& (props.firstQuestionType ?? chosenQuestions[0].type)
+						!== QUESTION_TYPE_SECTION
+				) {
+					const response = await axios.post(url, {
+						type: QUESTION_TYPE_SECTION,
+						text: '',
+						position: 1,
+					})
+					emit('sectionAdded', OcsResponse2Data<FormsQuestion>(response))
+				}
 				// Sequential rather than parallel: each copy is appended at the end of the
 				// form, so firing them at once would give an unpredictable order.
-				for (const question of questions.value) {
-					if (!chosen.value.includes(question.id)) {
-						continue
-					}
-					const response = await axios.post(
-						generateOcsUrl('apps/forms/api/v3/forms/{id}/questions', {
-							id: props.formId,
-						}),
-						{ fromId: question.id },
-					)
+				for (const question of chosenQuestions) {
+					const response = await axios.post(url, { fromId: question.id })
 					created.push(OcsResponse2Data(response))
 				}
 				emit('imported', created)
