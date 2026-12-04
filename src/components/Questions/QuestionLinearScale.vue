@@ -76,6 +76,7 @@
 					type="radio"
 					:name="`${id}-answer`"
 					:aria-label="option.toString()"
+					:aria-describedby="hasError ? errorId : undefined"
 					:aria-errormessage="hasError ? errorId : undefined"
 					:aria-invalid="hasError ? 'true' : undefined"
 					:value="option.toString()"
@@ -147,7 +148,7 @@
 					<NcCheckboxRadioSwitch
 						:id="`linear-scale-${id}-${option}`"
 						:aria-label="option.toString()"
-						:aria-describedby="optionLabelId(index)"
+						:aria-describedby="optionDescribedBy(index)"
 						:aria-errormessage="hasError ? errorId : undefined"
 						:aria-invalid="hasError ? 'true' : undefined"
 						:disabled="!readOnly"
@@ -391,25 +392,25 @@ export default defineComponent({
 		const labelHighestId = computed(() => 'q' + props.index + '__label_highest')
 
 		/**
-		 * ID of the shown label that describes an option: the lowest label for the first option,
-		 * the highest label for the last one
+		 * IDs of what describes an option: the lowest label for the first option,
+		 * the highest label for the last one, and the error while one is shown
 		 *
 		 * @param index the position of the option
 		 */
-		const optionLabelId = (index: number): string | undefined => {
+		const optionDescribedBy = (index: number): string | undefined => {
 			if (!props.readOnly) {
 				return undefined
 			}
+			const ids = question.hasError.value ? [question.errorId.value] : []
 			if (index === 0 && optionsLabelLowest.value !== '') {
-				return labelId.value
-			}
-			if (
+				ids.unshift(labelId.value)
+			} else if (
 				index === scaleOptions.value.length - 1
 				&& optionsLabelHighest.value !== ''
 			) {
-				return labelHighestId.value
+				ids.unshift(labelHighestId.value)
 			}
-			return undefined
+			return ids.join(' ') || undefined
 		}
 
 		const isUnique = computed(() => props.answerType.unique === true)
@@ -522,7 +523,7 @@ export default defineComponent({
 			questionValues,
 			labelId,
 			labelHighestId,
-			optionLabelId,
+			optionDescribedBy,
 			optionsLowest,
 			optionsHighest,
 			optionsLabelLowest,
