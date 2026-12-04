@@ -791,6 +791,133 @@ file2.txt"
 				"1","user1","User 1","1973-11-29T22:33:09+01:00","2","1","3"
 				'
 			],
+			'datepoll-submission' => [
+				// Questions
+				[
+					['id' => 1, 'type' => 'datepoll', 'text' => 'When', 'options' => [
+						['id' => 10, 'text' => '1794906000'],
+						['id' => 11, 'text' => '1794920400'],
+					]],
+					['id' => 2, 'type' => 'short', 'text' => 'Name'],
+				],
+				// Array of Submissions incl. Answers
+				[
+					[
+						'id' => 1,
+						'userId' => 'user1',
+						'timestamp' => 123456789,
+						'answers' => [
+							['questionId' => 1, 'text' => '{"11":"maybe","10":"yes","99":"no"}'],
+							['questionId' => 2, 'text' => 'Ada'],
+						]
+					],
+				],
+				// Expected CSV-Result: one column per slot, in slot order. Unknown slots are dropped.
+				'
+				"Submission ID","User ID","User display name","Timestamp","When (2026-11-17 10:00 Europe/Berlin)","When (2026-11-17 14:00 Europe/Berlin)","Name"
+				"submission_id","user_id","user_display_name","timestamp","question-id-1-10","question-id-1-11","question-id-2"
+				"1","user1","User 1","1973-11-29T22:33:09+01:00","yes","maybe","Ada"
+				'
+			],
+			'datepoll-unanswered' => [
+				// Questions
+				[
+					['id' => 1, 'type' => 'datepoll', 'text' => 'When', 'options' => [
+						['id' => 10, 'text' => '1794906000'],
+						['id' => 11, 'text' => '1794920400'],
+					]]
+				],
+				// Submission with no datepoll answer
+				[
+					[
+						'id' => 1,
+						'userId' => 'user1',
+						'timestamp' => 123456789,
+						'answers' => [
+							['questionId' => 1, 'text' => '{"10":"later"}'],
+						],
+					],
+				],
+				// A vote that is not yes, no, or maybe stays empty
+				'
+				"Submission ID","User ID","User display name","Timestamp","When (2026-11-17 10:00 Europe/Berlin)","When (2026-11-17 14:00 Europe/Berlin)"
+				"submission_id","user_id","user_display_name","timestamp","question-id-1-10","question-id-1-11"
+				"1","user1","User 1","1973-11-29T22:33:09+01:00","",""
+				'
+			],
+			'datepoll-unanswered-before-short' => [
+				[
+					['id' => 1, 'type' => 'datepoll', 'text' => 'When', 'options' => [
+						['id' => 10, 'text' => '1794906000'],
+						['id' => 11, 'text' => '1794920400'],
+					]],
+					['id' => 2, 'type' => 'short', 'text' => 'Name'],
+				],
+				[
+					[
+						'id' => 1,
+						'userId' => 'user1',
+						'timestamp' => 123456789,
+						'answers' => [
+							['questionId' => 2, 'text' => 'Ada'],
+						],
+					],
+				],
+				'
+				"Submission ID","User ID","User display name","Timestamp","When (2026-11-17 10:00 Europe/Berlin)","When (2026-11-17 14:00 Europe/Berlin)","Name"
+				"submission_id","user_id","user_display_name","timestamp","question-id-1-10","question-id-1-11","question-id-2"
+				"1","user1","User 1","1973-11-29T22:33:09+01:00","","","Ada"
+				'
+			],
+			'ranking-unanswered-before-short' => [
+				[
+					['id' => 1, 'type' => 'ranking', 'text' => 'Rank these', 'options' => [
+						['id' => 10, 'text' => 'Option A'],
+						['id' => 11, 'text' => 'Option B'],
+					]],
+					['id' => 2, 'type' => 'short', 'text' => 'Name'],
+				],
+				[
+					[
+						'id' => 1,
+						'userId' => 'user1',
+						'timestamp' => 123456789,
+						'answers' => [
+							['questionId' => 2, 'text' => 'Ada'],
+						],
+					],
+				],
+				'
+				"Submission ID","User ID","User display name","Timestamp","Rank these (Option A)","Rank these (Option B)","Name"
+				"submission_id","user_id","user_display_name","timestamp","question-id-1-10","question-id-1-11","question-id-2"
+				"1","user1","User 1","1973-11-29T22:33:09+01:00","","","Ada"
+				'
+			],
+			'grid-unanswered-before-short' => [
+				[
+					['id' => 1, 'type' => 'grid', 'text' => 'Grid', 'extraSettings' => ['questionType' => 'radio'], 'options' => [
+						['id' => 2, 'text' => 'R1', 'optionType' => 'row'],
+						['id' => 3, 'text' => 'R2', 'optionType' => 'row'],
+						['id' => 4, 'text' => 'Yes', 'optionType' => 'column'],
+					]],
+					['id' => 2, 'type' => 'short', 'text' => 'Name'],
+				],
+				[
+					[
+						'id' => 1,
+						'userId' => 'user1',
+						'timestamp' => 123456789,
+						'answers' => [
+							['questionId' => 2, 'text' => 'Ada'],
+						],
+					],
+				],
+				'
+				"Submission ID","User ID","User display name","Timestamp","Grid (R1)","Grid (R2)","Name"
+				"submission_id","user_id","user_display_name","timestamp","question-id-1-2","question-id-1-3","question-id-2"
+				"1","user1","User 1","1973-11-29T22:33:09+01:00","","","Ada"
+				'
+			],
 			'ranking-unanswered' => [
 				// Questions
 				[
@@ -1042,6 +1169,12 @@ file2.txt"
 			->with('abcdefg')
 			->willReturn($form);
 
+		// FormsService is mocked here. formatDatePollSlot() itself is covered in FormsServiceTest.
+		$this->formsService->method('formatDatePollSlot')
+			->willReturnCallback(static fn (string $text, string $timeZone): string => (new \DateTimeImmutable('@' . $text))
+				->setTimezone(new \DateTimeZone($timeZone))
+				->format('Y-m-d H:i') . ' ' . $timeZone);
+
 		$this->submissionMapper->expects($this->once())
 			->method('findByForm')
 			->with(5)
@@ -1155,6 +1288,25 @@ file2.txt"
 				],
 				[],
 				null,
+			],
+			'required-datepoll-without-options-is-not-shown' => [
+				[
+					['id' => 1, 'type' => 'datepoll', 'text' => 'Pick a date', 'isRequired' => true, 'options' => []],
+					['id' => 2, 'type' => 'short', 'text' => 'Name', 'isRequired' => true],
+				],
+				[
+					'2' => ['Ada'],
+				],
+				null,
+			],
+			'required-datepoll-with-options' => [
+				[
+					['id' => 1, 'type' => 'datepoll', 'text' => 'Pick a date', 'isRequired' => true, 'options' => [
+						['id' => 10, 'text' => '2026-11-17 10:00'],
+					]],
+				],
+				[],
+				'Question "Pick a date" is required.',
 			],
 			'required-grid-without-columns-is-not-shown' => [
 				[
@@ -2335,6 +2487,105 @@ file2.txt"
 				// Expected Result – no error
 				null,
 			],
+			'valid-datepoll-votes' => [
+				[
+					['id' => 1, 'type' => 'datepoll', 'text' => 'When can you meet?', 'isRequired' => false, 'extraSettings' => ['allowMaybe' => true], 'options' => [
+						['id' => 10],
+						['id' => 11],
+					]]
+				],
+				[
+					'1' => [
+						10 => 'yes',
+						11 => 'maybe',
+					],
+				],
+				null,
+			],
+			'invalid-datepoll-maybe-disabled' => [
+				[
+					['id' => 1, 'type' => 'datepoll', 'text' => 'When can you meet?', 'isRequired' => false, 'extraSettings' => [], 'options' => [
+						['id' => 10],
+					]]
+				],
+				[
+					'1' => [
+						10 => 'maybe',
+					],
+				],
+				'Question "When can you meet?" does not allow maybe.',
+			],
+			'invalid-datepoll-vote' => [
+				[
+					['id' => 1, 'type' => 'datepoll', 'text' => 'When can you meet?', 'isRequired' => false, 'extraSettings' => ['allowMaybe' => true], 'options' => [
+						['id' => 10],
+					]]
+				],
+				[
+					'1' => [
+						10 => 'perhaps',
+					],
+				],
+				'Answer for question "When can you meet?" must be yes, no, or maybe.',
+			],
+			'invalid-datepoll-slot' => [
+				[
+					['id' => 1, 'type' => 'datepoll', 'text' => 'When can you meet?', 'isRequired' => false, 'extraSettings' => ['allowMaybe' => true], 'options' => [
+						['id' => 10],
+					]]
+				],
+				[
+					'1' => [
+						99 => 'yes',
+					],
+				],
+				'One of the slots for question "When can you meet?" was removed. Refresh the page before submitting your answer.',
+			],
+			'valid-datepoll-yes-within-person-limit' => [
+				[
+					['id' => 1, 'type' => 'datepoll', 'text' => 'When can you meet?', 'isRequired' => false, 'extraSettings' => ['allowMaybe' => true, 'yesLimitPerPerson' => 1], 'options' => [
+						['id' => 10],
+						['id' => 11],
+					]]
+				],
+				[
+					'1' => [
+						10 => 'yes',
+						11 => 'no',
+					],
+				],
+				null,
+			],
+			'invalid-datepoll-too-many-yes' => [
+				[
+					['id' => 1, 'type' => 'datepoll', 'text' => 'When can you meet?', 'isRequired' => false, 'extraSettings' => ['allowMaybe' => true, 'yesLimitPerPerson' => 1], 'options' => [
+						['id' => 10],
+						['id' => 11],
+					]]
+				],
+				[
+					'1' => [
+						10 => 'yes',
+						11 => 'yes',
+					],
+				],
+				'Question "When can you meet?" allows at most 1 yes.',
+			],
+			'valid-datepoll-unlimited-yes' => [
+				[
+					['id' => 1, 'type' => 'datepoll', 'text' => 'When can you meet?', 'isRequired' => false, 'extraSettings' => ['allowMaybe' => true, 'yesLimitPerPerson' => null], 'options' => [
+						['id' => 10],
+						['id' => 11],
+					]]
+				],
+				[
+					'1' => [
+						10 => 'yes',
+						11 => 'yes',
+					],
+				],
+				null,
+			],
 		];
 	}
 
@@ -2531,5 +2782,113 @@ file2.txt"
 		$questions[0]['extraSettings'] = ['allowOtherAnswer' => true];
 		$this->submissionService->validateSubmission($questions, [1 => [Constants::QUESTION_EXTRASETTINGS_OTHER_PREFIX], 2 => ['Rex']], 'alice', 7);
 		$this->addToAssertionCount(1);
+	}
+
+	public function testDatePollSlotRejectsYesWhenFull(): void {
+		$this->answerMapper->method('findByQuestion')->with(1)->willReturn($this->datePollYesAnswers(10, 3));
+
+		$this->expectException(\InvalidArgumentException::class);
+		$this->expectExceptionMessage('Slot "2026-11-17 10:00" already has 3 yes.');
+
+		$this->submissionService->validateSubmission($this->datePollQuestion(3), [
+			'1' => [10 => 'yes'],
+		], 'admin', 1);
+	}
+
+	public function testDatePollSlotAllowsYesOnAnotherSlot(): void {
+		$this->answerMapper->method('findByQuestion')->with(1)->willReturn($this->datePollYesAnswers(10, 3));
+
+		$this->submissionService->validateSubmission($this->datePollQuestion(3), [
+			'1' => [11 => 'yes'],
+		], 'admin', 1);
+		$this->assertTrue(true);
+	}
+
+	public function testDatePollSlotIgnoresNoAndMaybe(): void {
+		$no = new Answer();
+		$no->setSubmissionId(2);
+		$no->setText(json_encode([10 => 'no']));
+		$maybe = new Answer();
+		$maybe->setSubmissionId(3);
+		$maybe->setText(json_encode([10 => 'maybe']));
+		$this->answerMapper->method('findByQuestion')->with(1)->willReturn([$no, $maybe]);
+
+		$this->submissionService->validateSubmission($this->datePollQuestion(1), [
+			'1' => [10 => 'yes'],
+		], 'admin', 1);
+		$this->assertTrue(true);
+	}
+
+	public function testDatePollSlotAllowsTheSavedYesAtTheLimit(): void {
+		$this->answerMapper->method('findByQuestion')->with(1)->willReturn($this->datePollYesAnswers(10, 1));
+
+		$this->submissionService->enforceDatePollSlotLimit($this->datePollQuestion(1), 1);
+		$this->assertTrue(true);
+	}
+
+	public function testDatePollSlotRejectsTheSavedYesOverTheLimit(): void {
+		$answers = $this->datePollYesAnswers(10, 2);
+		$this->answerMapper->method('findByQuestion')->with(1)->willReturn($answers);
+
+		$this->expectException(\InvalidArgumentException::class);
+		$this->expectExceptionMessage('Slot "2026-11-17 10:00" already has 1 yes.');
+
+		$this->submissionService->enforceDatePollSlotLimit($this->datePollQuestion(1), 2);
+	}
+
+	public function testDatePollSlotIgnoresAFullSlotThisSubmissionDidNotTake(): void {
+		$full = $this->datePollYesAnswers(10, 2);
+		$own = new Answer();
+		$own->setSubmissionId(8);
+		$own->setText(json_encode([11 => 'yes']));
+		$this->answerMapper->method('findByQuestion')->with(1)->willReturn([...$full, $own]);
+
+		$this->submissionService->enforceDatePollSlotLimit($this->datePollQuestion(1), 8);
+		$this->assertTrue(true);
+	}
+
+	public function testDatePollSlotKeepsTheEditedYes(): void {
+		$ownYes = new Answer();
+		$ownYes->setSubmissionId(9);
+		$ownYes->setText(json_encode([10 => 'yes']));
+		$this->answerMapper->method('findByQuestion')->with(1)->willReturn([$ownYes]);
+
+		$this->submissionService->validateSubmission($this->datePollQuestion(1), [
+			'1' => [10 => 'yes'],
+		], 'admin', 1, 9);
+		$this->assertTrue(true);
+	}
+
+	private function datePollQuestion(int $slotLimit): array {
+		return [[
+			'id' => 1,
+			'type' => 'datepoll',
+			'text' => 'When can you meet?',
+			'isRequired' => false,
+			'extraSettings' => [
+				'allowMaybe' => true,
+				'yesLimitPerPerson' => 1,
+				'yesLimitPerSlot' => $slotLimit,
+			],
+			'options' => [
+				['id' => 10, 'text' => '2026-11-17 10:00'],
+				['id' => 11, 'text' => '2026-11-17 14:00'],
+			],
+		]];
+	}
+
+	/**
+	 * @return list<Answer>
+	 */
+	private function datePollYesAnswers(int $optionId, int $count): array {
+		$answers = [];
+		for ($submissionId = 1; $submissionId <= $count; $submissionId++) {
+			$answer = new Answer();
+			$answer->setSubmissionId($submissionId);
+			$answer->setText(json_encode([$optionId => 'yes']));
+			$answers[] = $answer;
+		}
+
+		return $answers;
 	}
 };

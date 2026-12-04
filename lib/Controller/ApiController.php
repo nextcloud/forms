@@ -1065,6 +1065,8 @@ class ApiController extends OCSController {
 	 * @throws OCSBadRequestException This question is not part ot the given form
 	 * @throws OCSBadRequestException This question type takes no options
 	 * @throws OCSBadRequestException Invalid option type for this question
+	 * @throws OCSBadRequestException A datepoll slot must be a Unix timestamp in seconds
+	 * @throws OCSBadRequestException This date and time is already a slot
 	 * @throws OCSForbiddenException This form is archived and can not be modified
 	 * @throws OCSForbiddenException Current user has no permission to edit
 	 * @throws OCSNotFoundException Could not find form
@@ -1118,6 +1120,15 @@ class ApiController extends OCSController {
 			throw new OCSBadRequestException('Invalid option type for this question');
 		}
 
+		if ($question->getType() === Constants::ANSWER_TYPE_DATEPOLL) {
+			foreach ($optionTexts as $text) {
+				if (!$this->formsService->isDatePollSlot($text)) {
+					throw new OCSBadRequestException('A datepoll slot must be a Unix timestamp in seconds');
+				}
+			}
+			$this->assertDatePollSlotsAreUnique($questionId, $optionTexts);
+		}
+
 		// Retrieve all options sorted by 'order'. Takes the order of the last array-element and adds one.
 		$options = $this->optionMapper->findByQuestion($questionId, $optionType);
 		$lastOption = array_pop($options);
@@ -1146,6 +1157,13 @@ class ApiController extends OCSController {
 			}
 		}
 
+		if ($question->getType() === Constants::ANSWER_TYPE_DATEPOLL) {
+			$this->orderDatePollSlots($questionId);
+			foreach ($addedOptions as $index => $added) {
+				$addedOptions[$index] = $this->optionMapper->findById($added['id'])->read();
+			}
+		}
+
 		$this->formMapper->update($form);
 
 		return new DataResponse($addedOptions, Http::STATUS_CREATED);
@@ -1160,6 +1178,8 @@ class ApiController extends OCSController {
 	 * @param array<string, mixed> $keyValuePairs Array of key=>value pairs to update.
 	 * @return DataResponse<Http::STATUS_OK, int, array{}> Returns the id of the updated option
 	 * @throws OCSBadRequestException The given option id doesn't match the question or form
+	 * @throws OCSBadRequestException A datepoll slot must be a Unix timestamp in seconds
+	 * @throws OCSBadRequestException This date and time is already a slot
 	 * @throws OCSForbiddenException This form is archived and can not be modified
 	 * @throws OCSForbiddenException Current user has no permission to edit
 	 * @throws OCSForbiddenException Empty keyValuePairs, will not update
@@ -1214,12 +1234,24 @@ class ApiController extends OCSController {
 			throw new OCSForbiddenException('Not allowed to update id or questionId');
 		}
 
+		if ($question->getType() === Constants::ANSWER_TYPE_DATEPOLL
+			&& array_key_exists('text', $keyValuePairs)) {
+			if (!$this->formsService->isDatePollSlot((string)$keyValuePairs['text'])) {
+				throw new OCSBadRequestException('A datepoll slot must be a Unix timestamp in seconds');
+			}
+			$this->assertDatePollSlotsAreUnique($questionId, [(string)$keyValuePairs['text']], $optionId);
+		}
+
 		// Create OptionEntity with given Params & Id.
 		$option = Option::fromParams($keyValuePairs);
 		$option->setId($optionId);
 
 		// Update changed Columns in Db.
 		$this->optionMapper->update($option);
+
+		if ($question->getType() === Constants::ANSWER_TYPE_DATEPOLL) {
+			$this->orderDatePollSlots($questionId);
+		}
 
 		$this->formMapper->update($form);
 
@@ -1281,12 +1313,16 @@ class ApiController extends OCSController {
 			$headers = self::getRemovedJumpsHeaders([$questionId]);
 		}
 
-		// Reorder the remaining options
-		$options = array_values($this->optionMapper->findByQuestion($questionId));
-		foreach ($options as $order => $option) {
-			// Always start order with 1
-			$option->setOrder($order + 1);
-			$this->optionMapper->update($option);
+		if ($question->getType() === Constants::ANSWER_TYPE_DATEPOLL) {
+			$this->orderDatePollSlots($questionId);
+		} else {
+			// Reorder the remaining options
+			$options = array_values($this->optionMapper->findByQuestion($questionId));
+			foreach ($options as $order => $option) {
+				// Always start order with 1
+				$option->setOrder($order + 1);
+				$this->optionMapper->update($option);
+			}
 		}
 
 		$this->formMapper->update($form);
@@ -1302,6 +1338,7 @@ class ApiController extends OCSController {
 	 * @param string|null $optionType the new option type (e.g. 'row')
 	 * @return DataResponse<Http::STATUS_OK, array<string, FormsOrder>, array{}>
 	 * @throws OCSBadRequestException The given question id doesn't match the form
+	 * @throws OCSBadRequestException Date poll slots are ordered by time
 	 * @throws OCSBadRequestException The given array contains duplicates
 	 * @throws OCSBadRequestException The length of the given array does not match the number of stored options
 	 * @throws OCSBadRequestException This option is not part of the given question
@@ -1335,6 +1372,10 @@ class ApiController extends OCSController {
 		if ($question->getFormId() !== $formId) {
 			$this->logger->debug('The given question id doesn\'t match the form.');
 			throw new OCSBadRequestException('The given question id doesn\'t match the form.');
+		}
+
+		if ($question->getType() === Constants::ANSWER_TYPE_DATEPOLL) {
+			throw new OCSBadRequestException('Date poll slots are ordered by time');
 		}
 
 		// Check if array contains duplicates
@@ -1673,6 +1714,14 @@ class ApiController extends OCSController {
 			$this->storeAnswersForQuestion($form, $submission->getId(), $questions[$questionIndex], $answerArray);
 		}
 
+		// Two people can both pass the earlier check and take the last yes. Count again and drop this submission if a slot is over its limit.
+		try {
+			$this->submissionService->enforceDatePollSlotLimit($questions, $submission->getId());
+		} catch (\InvalidArgumentException $e) {
+			$this->submissionMapper->deleteById($form, $submission->getId());
+			throw new OCSBadRequestException($e->getMessage());
+		}
+
 		$this->formMapper->update($form);
 
 		//Create Activity
@@ -1718,8 +1767,8 @@ class ApiController extends OCSController {
 
 		$questions = $this->formsService->getQuestions($formId);
 		try {
-			// Is the submission valid
-			$answers = $this->submissionService->validateSubmission($questions, $answers, $form->getOwnerId(), $formId);
+			// Is the submission valid. Exclude this submission so its current yes votes are not counted twice.
+			$answers = $this->submissionService->validateSubmission($questions, $answers, $form->getOwnerId(), $formId, $submissionId);
 		} catch (\InvalidArgumentException $e) {
 			throw new OCSBadRequestException($e->getMessage());
 		}
@@ -1741,6 +1790,9 @@ class ApiController extends OCSController {
 			throw new OCSForbiddenException('You can only update your own submission!');
 		}
 
+		$previousAnswers = $this->answerMapper->findBySubmission($submissionId);
+		$previousTimestamp = $submission->getTimestamp();
+
 		$submission->setTimestamp(time());
 		$this->submissionMapper->update($submission);
 
@@ -1758,6 +1810,24 @@ class ApiController extends OCSController {
 			$question = $questions[$questionIndex];
 
 			$this->storeAnswersForQuestion($form, $submission->getId(), $question, $answerArray);
+		}
+
+		// The same second count applies when a submission is edited. Put the previous answers back if a slot is over its limit.
+		try {
+			$this->submissionService->enforceDatePollSlotLimit($questions, $submission->getId());
+		} catch (\InvalidArgumentException $e) {
+			$this->answerMapper->deleteBySubmission($submissionId);
+			foreach ($previousAnswers as $previous) {
+				$answer = new Answer();
+				$answer->setSubmissionId($submissionId);
+				$answer->setQuestionId($previous->getQuestionId());
+				$answer->setFileId($previous->getFileId());
+				$answer->setText($previous->getText());
+				$this->answerMapper->insert($answer);
+			}
+			$submission->setTimestamp($previousTimestamp);
+			$this->submissionMapper->update($submission);
+			throw new OCSBadRequestException($e->getMessage());
 		}
 
 		$this->auditLogger->log(Operation::SubmissionUpdated, 'Submission %s of form %s by "%s" was updated', [
@@ -2054,7 +2124,7 @@ class ApiController extends OCSController {
 	 * @param string[]|array<array{uploadedFileId: string, fileName?: string, uploadToken: string}> $answerArray
 	 */
 	private function storeAnswersForQuestion(Form $form, $submissionId, array $question, array $answerArray): void {
-		if ($question['type'] === Constants::ANSWER_TYPE_GRID || $question['type'] === Constants::ANSWER_TYPE_RANKING) {
+		if ($question['type'] === Constants::ANSWER_TYPE_GRID || $question['type'] === Constants::ANSWER_TYPE_RANKING || $question['type'] === Constants::ANSWER_TYPE_DATEPOLL) {
 			if (!$answerArray) {
 				return;
 			}
@@ -2473,5 +2543,50 @@ class ApiController extends OCSController {
 		}
 
 		return $position;
+	}
+
+	/**
+	 * @param list<string> $texts
+	 * @throws OCSBadRequestException This date and time is already a slot
+	 */
+	private function assertDatePollSlotsAreUnique(int $questionId, array $texts, ?int $exceptOptionId = null): void {
+		$existing = [];
+		foreach ($this->optionMapper->findByQuestion($questionId) as $option) {
+			if ($exceptOptionId !== null && $option->getId() === $exceptOptionId) {
+				continue;
+			}
+			$existing[$option->getText()] = true;
+		}
+
+		foreach ($texts as $text) {
+			if (isset($existing[$text])) {
+				throw new OCSBadRequestException('This date and time is already a slot');
+			}
+			$existing[$text] = true;
+		}
+	}
+
+	/**
+	 * Store date poll slots from oldest to newest.
+	 */
+	private function orderDatePollSlots(int $questionId): void {
+		$options = $this->optionMapper->findByQuestion($questionId);
+		usort(
+			$options,
+			fn (Option $left, Option $right): int => $this->formsService->compareDatePollSlots(
+				$left->getText(),
+				$left->getId(),
+				$right->getText(),
+				$right->getId(),
+			),
+		);
+
+		foreach ($options as $index => $option) {
+			$order = $index + 1;
+			if ($option->getOrder() !== $order) {
+				$option->setOrder($order);
+				$this->optionMapper->update($option);
+			}
+		}
 	}
 }
