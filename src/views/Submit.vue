@@ -297,6 +297,7 @@
 
 <script lang="ts">
 import type {
+	DatePollVote,
 	FormsOption,
 	FormsQuestion,
 	GridQuestionValues,
@@ -354,6 +355,7 @@ import {
 	QUESTION_EXTRASETTINGS_OTHER_PREFIX,
 } from '../models/Constants.ts'
 import { PERMISSION_TYPES } from '../models/Permissions.ts'
+import { formatDatePollError, parseDatePollVotes } from '../utils/DatePoll.ts'
 import { formatList, getJumps, getVisibleQuestions } from '../utils/Jumps.ts'
 import logger from '../utils/Logger.ts'
 import OcsResponse2Data from '../utils/OcsResponse2Data.ts'
@@ -368,7 +370,8 @@ import SetWindowTitle from '../utils/SetWindowTitle.ts'
 
 const formsAppName = 'forms'
 
-type AnswerValue = string[] | GridQuestionValues
+type DatePollVotes = Record<string, DatePollVote>
+type AnswerValue = string[] | GridQuestionValues | DatePollVotes
 type AnswersMap = Record<number, AnswerValue>
 
 /**
@@ -421,6 +424,7 @@ interface LoadedSubmissionResponse {
 
 interface QuestionComponentRef {
 	validate: () => Promise<boolean>
+	applySubmissionError?: (message: string) => boolean
 }
 
 interface DialogButton {
@@ -1225,6 +1229,8 @@ export default defineComponent({
 								`option ${text} could not be mapped to an option for question ${questionId}`,
 							)
 						}
+					} else if (question.type === 'datepoll') {
+						loaded[questionId] = parseDatePollVotes(text)
 					} else if (question.type === 'file') {
 						// File answers cannot be restored when editing a submission —
 						// the uploaded file has already been moved to permanent storage
@@ -1548,6 +1554,7 @@ export default defineComponent({
 		async function onConfirmedSubmit(): Promise<void> {
 			showConfirmEmptyModal.value = false
 			loading.value = true
+			let submissionError: string | null = null
 
 			try {
 				if (submissionId.value) {
@@ -1588,7 +1595,8 @@ export default defineComponent({
 						}
 					}
 				).response
-				const errorMessage = response?.data?.ocs?.meta?.message
+				submissionError =
+					response?.status === 429 ? null : submissionErrorMessage(error)
 				logger.error('Error while submitting the form', { error })
 				if (response?.status === 429) {
 					showError(
@@ -1597,13 +1605,13 @@ export default defineComponent({
 							'Too many submissions. Please wait a minute and try again.',
 						),
 					)
-				} else if (errorMessage) {
+				} else if (submissionError) {
 					showError(
 						t(
 							'forms',
 							'There was an error submitting the form: {message}',
 							{
-								message: errorMessage,
+								message: formatDatePollError(submissionError),
 							},
 						),
 					)
@@ -1614,6 +1622,42 @@ export default defineComponent({
 				loading.value = false
 				if (!props.publicView) {
 					await viewForm.fetchFullForm(props.form.id)
+				}
+				await showSubmissionError(submissionError)
+			}
+		}
+
+		/**
+		 * The message Nextcloud returned for a failed submission.
+		 *
+		 * @param error The failed request
+		 */
+		function submissionErrorMessage(error: unknown): string | null {
+			const data = (
+				error as {
+					response?: { data?: { ocs?: { meta?: { message?: string } } } }
+				}
+			).response?.data
+			const message = data?.ocs?.meta?.message
+			return message ? message : null
+		}
+
+		/**
+		 * Show a failed submission on the first question it names, after the form has rendered again.
+		 *
+		 * @param message The message returned by the server
+		 */
+		async function showSubmissionError(message: string | null): Promise<void> {
+			if (!message) {
+				return
+			}
+			await nextTick()
+			const rawQuestionRefs = Array.isArray(questionRefs.value)
+				? questionRefs.value
+				: [questionRefs.value].filter(Boolean)
+			for (const question of rawQuestionRefs as QuestionComponentRef[]) {
+				if (question.applySubmissionError?.(message)) {
+					return
 				}
 			}
 		}

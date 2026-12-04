@@ -34,6 +34,7 @@ use OCA\Forms\AuditLog\Operation;
 use OCA\Forms\BackgroundJob\SyncSubmissionsWithLinkedFileJob;
 use OCA\Forms\Constants;
 use OCA\Forms\Controller\ApiController;
+use OCA\Forms\Db\Answer;
 use OCA\Forms\Db\AnswerMapper;
 use OCA\Forms\Db\Form;
 use OCA\Forms\Db\FormMapper;
@@ -1131,6 +1132,57 @@ class ApiControllerTest extends TestCase {
 		$this->expectExceptionMessage('error message');
 
 		$this->apiController->newSubmission(1, [], '');
+	}
+
+	public function testNewSubmission_datePollSlotOverLimitDeletesSubmission() {
+		$form = new Form();
+		$form->setId(1);
+		$form->setHash('hash');
+		$form->setOwnerId('admin');
+
+		$questions = [[
+			'id' => 7,
+			'type' => Constants::ANSWER_TYPE_DATEPOLL,
+			'text' => 'When',
+			'extraSettings' => ['yesLimitPerSlot' => 1],
+			'options' => [['id' => 10, 'text' => '1800000000']],
+		]];
+		$answers = [7 => ['10' => 'yes']];
+
+		$this->formsService->expects($this->once())
+			->method('loadFormForSubmission')
+			->with(1)
+			->willReturn($form);
+		$this->formsService->expects($this->once())
+			->method('getQuestions')
+			->with(1)
+			->willReturn($questions);
+		$this->formAccess();
+
+		$this->submissionMapper->expects($this->once())
+			->method('insert')
+			->with($this->callback(function ($submission) {
+				$submission->setId(12);
+				return true;
+			}));
+		$this->answerMapper->expects($this->once())
+			->method('insert');
+
+		$this->submissionService->expects($this->once())
+			->method('enforceDatePollSlotLimit')
+			->with($questions, 12)
+			->willThrowException(new \InvalidArgumentException('Slot "1800000000" already has 1 yes.'));
+
+		$this->submissionMapper->expects($this->once())
+			->method('deleteById')
+			->with($form, 12);
+		$this->formsService->expects($this->never())
+			->method('notifyNewSubmission');
+
+		$this->expectException(OCSBadRequestException::class);
+		$this->expectExceptionMessage('Slot "1800000000" already has 1 yes.');
+
+		$this->apiController->newSubmission(1, $answers, '');
 	}
 
 	public function testDeleteSubmissionNotFound() {
@@ -3397,6 +3449,86 @@ class ApiControllerTest extends TestCase {
 
 		$this->apiController->updateSubmission(1, 42, ['1' => ['10'], '2' => ['skipped'], '3' => ['text']]);
 		$this->assertSame([1, 3], $inserted);
+	}
+
+	public function testUpdateSubmission_datePollSlotOverLimitRestoresPreviousAnswers() {
+		$formId = 1;
+		$submissionId = 42;
+		$answers = [7 => ['10' => 'yes']];
+
+		$form = new Form();
+		$form->setId($formId);
+		$form->setOwnerId('formOwner');
+		$form->setAllowEditSubmissions(true);
+
+		$submission = new Submission();
+		$submission->setId($submissionId);
+		$submission->setFormId($formId);
+		$submission->setUserId('currentUser');
+		$submission->setTimestamp(123);
+
+		$previousAnswer = new Answer();
+		$previousAnswer->setSubmissionId($submissionId);
+		$previousAnswer->setQuestionId(7);
+		$previousAnswer->setText('{"10":"no"}');
+
+		$questions = [[
+			'id' => 7,
+			'type' => Constants::ANSWER_TYPE_DATEPOLL,
+			'text' => 'When',
+			'extraSettings' => ['yesLimitPerSlot' => 1],
+			'options' => [['id' => 10, 'text' => '1800000000']],
+		]];
+
+		$this->formsService->method('loadFormForSubmission')->willReturn($form);
+		$this->formsService->method('canDeleteResults')->willReturn(true);
+		$this->formsService->method('getPermissions')->willReturn([]);
+		$this->formsService->method('getQuestions')->willReturn($questions);
+		$this->submissionMapper->method('findById')->with($submissionId)->willReturn($submission);
+
+		$this->answerMapper->expects($this->once())
+			->method('findBySubmission')
+			->with($submissionId)
+			->willReturn([$previousAnswer]);
+
+		$timestamps = [];
+		$this->submissionMapper->expects($this->exactly(2))
+			->method('update')
+			->with($this->callback(function (Submission $updated) use (&$timestamps) {
+				$timestamps[] = $updated->getTimestamp();
+				return true;
+			}));
+
+		$this->answerMapper->expects($this->exactly(2))
+			->method('deleteBySubmission')
+			->with($submissionId);
+
+		$inserted = [];
+		$this->answerMapper->expects($this->exactly(2))
+			->method('insert')
+			->with($this->callback(function (Answer $answer) use (&$inserted) {
+				$inserted[] = $answer->getText();
+				return true;
+			}));
+
+		$this->submissionService->expects($this->once())
+			->method('enforceDatePollSlotLimit')
+			->with($questions, $submissionId)
+			->willThrowException(new \InvalidArgumentException('Slot "1800000000" already has 1 yes.'));
+
+		$this->submissionMapper->expects($this->never())->method('deleteById');
+		$this->formsService->expects($this->never())->method('notifyNewSubmission');
+		$this->expectNoAuditLog();
+
+		try {
+			$this->apiController->updateSubmission($formId, $submissionId, $answers);
+			$this->fail('Expected OCSBadRequestException');
+		} catch (OCSBadRequestException $e) {
+			$this->assertSame('Slot "1800000000" already has 1 yes.', $e->getMessage());
+		}
+
+		$this->assertSame(['{"10":"yes"}', '{"10":"no"}'], $inserted);
+		$this->assertSame(123, end($timestamps));
 	}
 
 	public function testUpdateSubmission_noPermission() {

@@ -944,6 +944,7 @@ class FormsService {
 			Constants::ANSWER_TYPE_LONG => Constants::EXTRA_SETTINGS_LONG,
 			Constants::ANSWER_TYPE_FILE => Constants::EXTRA_SETTINGS_FILE,
 			Constants::ANSWER_TYPE_DATE => Constants::EXTRA_SETTINGS_DATE,
+			Constants::ANSWER_TYPE_DATEPOLL => Constants::EXTRA_SETTINGS_DATEPOLL,
 			Constants::ANSWER_TYPE_GRID => Constants::EXTRA_SETTINGS_GRID,
 			Constants::ANSWER_TYPE_CONTENT => Constants::EXTRA_SETTINGS_CONTENT,
 			Constants::ANSWER_TYPE_RANKING => Constants::EXTRA_SETTINGS_RANKING,
@@ -953,6 +954,51 @@ class FormsService {
 			Constants::ANSWER_TYPE_SECTION => Constants::EXTRA_SETTINGS_SECTION,
 			default => [],
 		};
+	}
+
+	/**
+	 * Oldest slot first. The same time is ordered by option id.
+	 */
+	public function compareDatePollSlots(string $leftText, int $leftId, string $rightText, int $rightId): int {
+		$byTime = (int)$leftText <=> (int)$rightText;
+		return $byTime !== 0 ? $byTime : $leftId <=> $rightId;
+	}
+
+	/**
+	 * A datepoll slot is a Unix timestamp in seconds.
+	 * The timezone is not stored. Each viewer converts the timestamp for their own computer.
+	 */
+	public function isDatePollSlot(string $text): bool {
+		if (preg_match('/^(?:0|[1-9]\d{0,11})$/', $text) !== 1) {
+			return false;
+		}
+
+		try {
+			$year = (int)(new \DateTimeImmutable('@' . $text))->format('Y');
+		} catch (\Exception) {
+			return false;
+		}
+
+		return $year >= 1970 && $year <= 9999;
+	}
+
+	/**
+	 * Show a stored slot in the given timezone. The timezone belongs to the person looking at the slot.
+	 */
+	public function formatDatePollSlot(string $text, string $timeZone): string {
+		if (!$this->isDatePollSlot($text)) {
+			return $text;
+		}
+
+		try {
+			$zone = new \DateTimeZone($timeZone !== '' ? $timeZone : 'UTC');
+		} catch (\Exception) {
+			$zone = new \DateTimeZone('UTC');
+		}
+
+		return (new \DateTimeImmutable('@' . $text))
+			->setTimezone($zone)
+			->format('Y-m-d H:i') . ' ' . $zone->getName();
 	}
 
 	/*
@@ -1150,6 +1196,13 @@ class FormsService {
 			if (isset($extraSettings['questionType'])
 				&& !in_array($extraSettings['questionType'], Constants::EXTRA_SETTINGS_GRID_QUESTION_TYPE, true)) {
 				return false;
+			}
+		} elseif ($questionType === Constants::ANSWER_TYPE_DATEPOLL) {
+			// Empty means unlimited. a set limit is at least one yes vote.
+			foreach (['yesLimitPerPerson', 'yesLimitPerSlot'] as $limitKey) {
+				if (isset($extraSettings[$limitKey]) && $extraSettings[$limitKey] < 1) {
+					return false;
+				}
 			}
 		}
 		return true;

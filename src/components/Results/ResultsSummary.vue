@@ -148,6 +148,60 @@
 			</ol>
 		</div>
 
+		<!-- Date poll: yes bar, then the people on each answer -->
+		<div v-else-if="question.type === 'datepoll'">
+			<ol class="question-summary__statistic">
+				<li v-for="slot in datePollStats" :key="slot.optionId">
+					<label :for="`datepoll-${question.id}-${slot.optionId}`">
+						<span
+							:class="{
+								'question-summary__statistic-text--best': slot.best,
+							}">
+							{{ slot.label }}
+						</span>
+						<span class="hidden-visually">
+							{{ slot.yes }} {{ datePollVoteLabel('yes') }}
+						</span>
+						<span v-if="slot.best" class="hidden-visually">
+							{{ t('forms', '(top result)') }}
+						</span>
+					</label>
+					<meter
+						:id="`datepoll-${question.id}-${slot.optionId}`"
+						min="0"
+						:max="datePollMax"
+						:value="slot.yes" />
+					<div class="datepoll-people">
+						<span
+							v-for="group in datePollGroups(slot)"
+							:key="group.vote"
+							class="datepoll-people__group">
+							<span>{{ group.count }} {{ group.label }}</span>
+							<span class="hidden-visually">
+								{{
+									group.voters
+										.map((voter) => voter.name)
+										.join(', ')
+								}}
+							</span>
+							<span
+								class="datepoll-people__avatars"
+								aria-hidden="true">
+								<NcAvatar
+									v-for="voter in group.voters"
+									:key="voter.submissionId"
+									:user="voter.userId"
+									:displayName="voter.name"
+									:isNoUser="voter.anonymous"
+									:size="24"
+									disableMenu />
+							</span>
+						</span>
+					</div>
+				</li>
+			</ol>
+		</div>
+
 		<!-- Answers with countable results for visualization -->
 		<ol
 			v-else-if="answerTypes[question.type].predefined"
@@ -273,6 +327,8 @@ import type { PropType } from 'vue'
 import type { RatingIcon } from '../../models/RatingIcons.ts'
 import type {
 	BordaRankStats,
+	DatePollCount,
+	DatePollVote,
 	FormsAnswer,
 	FormsQuestion,
 	FormsSubmission,
@@ -284,6 +340,7 @@ import IconFile from '@material-symbols/svg-400/outlined/draft.svg?raw'
 import { getCanonicalLocale, isRTL, n, t } from '@nextcloud/l10n'
 import { generateUrl } from '@nextcloud/router'
 import { computed, defineComponent } from 'vue'
+import NcAvatar from '@nextcloud/vue/components/NcAvatar'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import QuestionMedia from '../Questions/QuestionMedia.vue'
 import answerTypes from '../../models/AnswerTypes.ts'
@@ -294,6 +351,12 @@ import {
 	OptionType,
 } from '../../models/Constants.ts'
 import { getRatingIcon } from '../../models/RatingIcons.ts'
+import {
+	countDatePollVotes,
+	datePollVoteLabel,
+	formatDatePollSlot,
+	parseDatePollVotes,
+} from '../../utils/DatePoll.ts'
 
 const RATING_ICON_SIZE = 28
 /**
@@ -363,6 +426,7 @@ export default defineComponent({
 	name: 'ResultsSummary',
 
 	components: {
+		NcAvatar,
 		NcIconSvgWrapper,
 		QuestionMedia,
 	},
@@ -633,6 +697,106 @@ export default defineComponent({
 
 			return result
 		})
+
+		interface DatePollVoter {
+			submissionId: number
+			userId: string
+			name: string
+			anonymous: boolean
+		}
+
+		interface DatePollSlotStats extends DatePollCount {
+			label: string
+			best: boolean
+			voters: Record<DatePollVote, DatePollVoter[]>
+		}
+
+		const datePollStats = computed<DatePollSlotStats[]>(() => {
+			const slots = [...(props.question.options ?? [])].sort(
+				(left, right) =>
+					Number(left.text) - Number(right.text) || left.id - right.id,
+			)
+			const counts = countDatePollVotes(
+				props.question.id,
+				slots,
+				props.submissions,
+			)
+			const votersBySlot = new Map<
+				number,
+				Record<DatePollVote, DatePollVoter[]>
+			>(slots.map((slot) => [slot.id, { yes: [], no: [], maybe: [] }]))
+
+			for (const submission of props.submissions) {
+				const answer = submission.answers.find(
+					(item) => Number(item.questionId) === props.question.id,
+				)
+				const stored = parseDatePollVotes(answer?.text)
+				const voter: DatePollVoter = {
+					submissionId: submission.id,
+					userId: submission.userId,
+					name:
+						submission.userDisplayName
+						|| t('forms', 'Anonymous response'),
+					anonymous:
+						!submission.userId || submission.userId.startsWith('anon-'),
+				}
+				for (const slot of slots) {
+					const vote = stored[String(slot.id)]
+					if (!vote) {
+						continue
+					}
+					votersBySlot.get(slot.id)?.[vote].push(voter)
+				}
+			}
+
+			const maxYes = Math.max(0, ...counts.map((count) => count.yes))
+
+			return counts.map((count) => {
+				const voters = votersBySlot.get(count.optionId) ?? {
+					yes: [],
+					no: [],
+					maybe: [],
+				}
+				return {
+					...count,
+					yes: voters.yes.length,
+					no: voters.no.length,
+					maybe: voters.maybe.length,
+					label: formatDatePollSlot(count.text),
+					best: maxYes > 0 && voters.yes.length === maxYes,
+					voters,
+				}
+			})
+		})
+
+		const datePollMax = computed(() => Math.max(props.submissions.length, 1))
+
+		const datePollShowMaybe = computed(
+			() =>
+				!!props.question.extraSettings?.allowMaybe
+				|| datePollStats.value.some((slot) => slot.maybe > 0),
+		)
+
+		const datePollGroups = (
+			slot: DatePollSlotStats,
+		): {
+			vote: DatePollVote
+			label: string
+			count: number
+			voters: DatePollVoter[]
+		}[] => {
+			const votes: DatePollVote[] = datePollShowMaybe.value
+				? ['yes', 'no', 'maybe']
+				: ['yes', 'no']
+			return votes
+				.filter((vote) => slot.voters[vote].length > 0)
+				.map((vote) => ({
+					vote,
+					label: datePollVoteLabel(vote),
+					count: slot.voters[vote].length,
+					voters: slot.voters[vote],
+				}))
+		}
 
 		const maxBordaScore = computed(
 			() => (props.question.options ?? []).length * props.submissions.length,
@@ -1004,6 +1168,10 @@ export default defineComponent({
 			ratingSummary,
 			questionOptions,
 			rankingStats,
+			datePollStats,
+			datePollMax,
+			datePollGroups,
+			datePollVoteLabel,
 			maxBordaScore,
 			gridColumns,
 			gridRows,
@@ -1185,6 +1353,32 @@ export default defineComponent({
 		align-items: baseline;
 		display: flex;
 		gap: calc(var(--clickable-area-small) / 2);
+	}
+
+	.datepoll-people {
+		display: flex;
+		flex-wrap: wrap;
+		gap: calc(var(--default-grid-baseline) * 2);
+		margin-block-start: var(--default-grid-baseline);
+
+		&__group {
+			display: flex;
+			align-items: center;
+			gap: var(--default-grid-baseline);
+		}
+
+		&__avatars {
+			display: flex;
+
+			:deep(.avatardiv) {
+				margin-inline-start: -8px;
+				border: 2px solid var(--color-main-background);
+			}
+
+			:deep(.avatardiv:first-child) {
+				margin-inline-start: 0;
+			}
+		}
 	}
 
 	.answer-grid {

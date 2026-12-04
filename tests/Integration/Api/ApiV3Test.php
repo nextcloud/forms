@@ -1191,6 +1191,95 @@ class ApiV3Test extends IntegrationBase {
 		$this->assertSame([], $question['options']);
 	}
 
+	public function testDatePollSlotsAreOrderedAndUnique(): void {
+		$resp = $this->http->request('POST', 'api/v3/forms');
+		$formId = $this->OcsResponse2Data($resp)['id'];
+
+		$resp = $this->http->request('POST', "api/v3/forms/$formId/questions", [
+			'json' => [
+				'type' => 'datepoll',
+				'text' => 'When',
+			],
+		]);
+		$questionId = $this->OcsResponse2Data($resp)['id'];
+		$optionUrl = "api/v3/forms/$formId/questions/$questionId/options";
+
+		$later = '1800000000';
+		$earlier = '1700000000';
+		$oldest = '1600000000';
+
+		$this->http->request('POST', $optionUrl, [
+			'json' => ['optionTexts' => [$later]],
+		]);
+		$this->http->request('POST', $optionUrl, [
+			'json' => ['optionTexts' => [$earlier]],
+		]);
+
+		$options = $this->datePollOptions($formId, $questionId);
+		$this->assertEquals([$earlier, $later], array_column($options, 'text'));
+		$this->assertEquals([1, 2], array_column($options, 'order'));
+
+		$duplicate = $this->http->request('POST', $optionUrl, [
+			'json' => ['optionTexts' => [$later, $later]],
+			'http_errors' => false,
+		]);
+		$this->assertEquals(400, $duplicate->getStatusCode());
+		$this->assertCount(2, $this->datePollOptions($formId, $questionId));
+
+		$sameText = $this->http->request('PATCH', "$optionUrl/{$options[0]['id']}", [
+			'json' => ['keyValuePairs' => ['text' => $earlier]],
+		]);
+		$this->assertEquals(200, $sameText->getStatusCode());
+
+		$taken = $this->http->request('PATCH', "$optionUrl/{$options[0]['id']}", [
+			'json' => ['keyValuePairs' => ['text' => $later]],
+			'http_errors' => false,
+		]);
+		$this->assertEquals(400, $taken->getStatusCode());
+
+		$moved = $this->http->request('PATCH', "$optionUrl/{$options[1]['id']}", [
+			'json' => ['keyValuePairs' => ['text' => $oldest]],
+		]);
+		$this->assertEquals(200, $moved->getStatusCode());
+		$options = $this->datePollOptions($formId, $questionId);
+		$this->assertEquals([$oldest, $earlier], array_column($options, 'text'));
+		$this->assertEquals([1, 2], array_column($options, 'order'));
+
+		$reordered = $this->http->request('PATCH', $optionUrl, [
+			'json' => [
+				'newOrder' => [$options[1]['id'], $options[0]['id']],
+			],
+			'http_errors' => false,
+		]);
+		$this->assertEquals(400, $reordered->getStatusCode());
+		$this->assertEquals([$oldest, $earlier], array_column($this->datePollOptions($formId, $questionId), 'text'));
+
+		$deleted = $this->http->request('DELETE', "$optionUrl/{$options[0]['id']}");
+		$this->assertEquals(200, $deleted->getStatusCode());
+		$remaining = $this->datePollOptions($formId, $questionId);
+		$this->assertEquals([['text' => $earlier, 'order' => 1]], array_map(
+			fn (array $option): array => ['text' => $option['text'], 'order' => $option['order']],
+			$remaining,
+		));
+
+		$this->http->request('DELETE', "api/v3/forms/$formId");
+	}
+
+	/**
+	 * @return list<array<string, mixed>>
+	 */
+	private function datePollOptions(int $formId, int $questionId): array {
+		$form = $this->OcsResponse2Data($this->http->request('GET', "api/v3/forms/$formId"));
+		foreach ($form['questions'] as $question) {
+			if ($question['id'] === $questionId) {
+				return $question['options'];
+			}
+		}
+
+		$this->fail('Date poll question was not found');
+		return [];
+	}
+
 	public static function dataUpdateOptionProperties() {
 		$fullFormExpected = self::dataGetFullForm()['getFullForm']['expected'];
 		$fullFormExpected['questions'][1]['options'][0]['text'] = 'New option Text.';
