@@ -78,7 +78,7 @@
 						:name="`datepoll-${id}-${slot.id}`"
 						:value="vote"
 						:modelValue="answeredVotes[String(slot.id)]"
-						@click="onVote(slot.id, vote)">
+						@update:modelValue="onVote(slot.id, vote)">
 						{{ datePollVoteLabel(vote) }}
 					</NcCheckboxRadioSwitch>
 				</div>
