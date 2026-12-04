@@ -74,11 +74,13 @@
 			<fieldset
 				:name="name || undefined"
 				:aria-labelledby="titleId"
-				:aria-describedby="description ? descriptionId : undefined">
+				:aria-describedby="describedBy">
 				<NcCheckboxRadioSwitch
 					v-for="answer in choices"
 					:key="answer.id"
-					:aria-describedby="hasInfo ? infoId : undefined"
+					:aria-describedby="
+						hasError ? errorId : hasInfo ? infoId : undefined
+					"
 					:aria-errormessage="hasError ? errorId : undefined"
 					:aria-invalid="hasError ? 'true' : undefined"
 					:modelValue="questionValues"
@@ -93,6 +95,7 @@
 				<div v-if="allowOtherAnswer" class="question__other-answer">
 					<NcCheckboxRadioSwitch
 						:modelValue="questionValues"
+						:aria-describedby="hasError ? errorId : undefined"
 						:aria-errormessage="hasError ? errorId : undefined"
 						:aria-invalid="hasError ? 'true' : undefined"
 						:value="otherAnswer ?? QUESTION_EXTRASETTINGS_OTHER_PREFIX"

@@ -114,9 +114,7 @@
 						class="question__input-wrapper"
 						role="group"
 						:aria-labelledby="readOnly ? titleId : undefined"
-						:aria-describedby="
-							readOnly && description ? descriptionId : undefined
-						"
+						:aria-describedby="describedBy"
 						:aria-errormessage="hasError ? errorId : undefined"
 						:aria-invalid="hasError ? 'true' : undefined">
 						<label>

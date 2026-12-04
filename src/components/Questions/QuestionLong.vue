@@ -15,9 +15,7 @@
 			<textarea
 				ref="textarea"
 				:aria-labelledby="readOnly ? titleId : undefined"
-				:aria-describedby="
-					readOnly && description ? descriptionId : undefined
-				"
+				:aria-describedby="describedBy"
 				:aria-errormessage="hasError ? errorId : undefined"
 				:aria-invalid="hasError ? 'true' : undefined"
 				:placeholder="submissionInputPlaceholder"

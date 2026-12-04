@@ -149,3 +149,58 @@ test('A required linear scale clears its error once a value is picked', async ({
 		'aria-invalid',
 	)
 })
+
+test('The error of a question is part of the description of its fields', async ({
+	page,
+	submitView,
+}) => {
+	const form = await api(page.request, 'POST', '/forms')
+	const questions: Record<string, string> = {
+		short: 'Your name',
+		multiple: 'Your pets',
+		linearscale: 'Rate the event',
+	}
+	for (const [type, text] of Object.entries(questions)) {
+		const question = await api(
+			page.request,
+			'POST',
+			`/forms/${form.id}/questions`,
+			{
+				type,
+				text,
+			},
+		)
+		if (type === 'multiple') {
+			await api(
+				page.request,
+				'POST',
+				`/forms/${form.id}/questions/${question.id}/options`,
+				{ optionTexts: ['One', 'Two'] },
+			)
+		}
+		await api(
+			page.request,
+			'PATCH',
+			`/forms/${form.id}/questions/${question.id}`,
+			{ keyValuePairs: { isRequired: true } },
+		)
+	}
+	await page.goto(`apps/forms/${form.hash}/submit`)
+
+	await submitView.submitButton.click()
+	const error = /You must answer this question/
+	await expect(
+		submitView.getQuestion('Your name').getByRole('textbox'),
+	).toHaveAccessibleDescription(error)
+	await expect(
+		submitView.getQuestion('Your pets').getByRole('checkbox').first(),
+	).toHaveAccessibleDescription(error)
+	await expect(
+		submitView.getQuestion('Rate the event').getByRole('radio').first(),
+	).toHaveAccessibleDescription(error)
+
+	await submitView.fillText('Your name', 'Ada')
+	await expect(
+		submitView.getQuestion('Your name').getByRole('textbox'),
+	).not.toHaveAccessibleDescription(error)
+})
