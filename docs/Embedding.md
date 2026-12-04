@@ -27,6 +27,15 @@ Using the copy-embedding-code button on the _sharing sidebar_ will automatically
 
 The size parameters are based on our default forms styling.
 
+## Embedding the results
+
+If the embeddable link also has _Show summary_ enabled, the summary of the results can be embedded too, and with _Show responses_ also the individual responses. The embedded form then links to its results after submitting, and when it is closed or expired. The results are only shown in an iframe if the link is embeddable.
+
+The embeddable URL of the results looks like this:\
+`https://SERVER_DOMAIN/apps/forms/embed/SHARE_HASH/summary`
+
+The _Copy results embedding code_ button on the _sharing sidebar_ generates the HTML code for it, in the same format as above. The embedded results send the same `resize-iframe` messages as the embedded form.
+
 ## Window message events
 
 The embedded view provides a `MessageEvent` to communicate its size with its parent window.
