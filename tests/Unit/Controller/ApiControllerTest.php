@@ -2547,6 +2547,29 @@ class ApiControllerTest extends TestCase {
 		$this->assertSame(Http::STATUS_CREATED, $response->getStatus());
 	}
 
+	public function testNewSectionRemovesJumpsIntoItsMiddle(): void {
+		$this->allowEditingForm();
+		$questions = self::questionsOfTypes(['section', 'short', 'short']);
+		$questions[1]->setExtraSettings(['next' => 3]);
+		$stored = null;
+		$this->questionMapper->method('findByForm')->with(1)->willReturnCallback(function () use (&$stored, $questions) {
+			return $stored === null ? $questions : [$questions[0], $questions[1], $stored, $questions[2]];
+		});
+		$this->questionMapper->method('insert')->willReturnCallback(function (Question $question) use (&$stored) {
+			$question->setId(9);
+			$stored = $question;
+			return $question;
+		});
+		$this->formsService->method('getQuestion')->with(9)->willReturnCallback(function () use (&$stored) {
+			return $stored->read();
+		});
+
+		$response = $this->apiController->newQuestion(1, 'section', null, '', null, 3);
+
+		$this->assertSame([], $questions[1]->getExtraSettings());
+		$this->assertSame('removed-jumps=(2)', $response->getHeaders()['X-Forms-Adjusted']);
+	}
+
 	public function testCloneQuestionRejectsCloneAboveTheFirstSection(): void {
 		$this->allowEditingForm();
 		$questions = self::questionsOfTypes(['section', 'short']);
