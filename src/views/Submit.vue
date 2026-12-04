@@ -1416,9 +1416,26 @@ export default defineComponent({
 		let invalidShown = false
 
 		/**
+		 * Validate every question shown on the current page.
+		 *
+		 * @return One result per question, false where it is invalid
+		 */
+		function validateQuestions(): Promise<boolean[]> {
+			const rawQuestionRefs = Array.isArray(questionRefs.value)
+				? questionRefs.value
+				: [questionRefs.value].filter(Boolean)
+			return Promise.all(
+				(rawQuestionRefs as QuestionComponentRef[]).map((question) =>
+					question.validate(),
+				),
+			)
+		}
+
+		/**
 		 * Bring the first invalid question of a submit attempt into view and focus
-		 * its input. The questions handle the invalid event themselves, which
-		 * stops the browser from doing so.
+		 * its input, and show the errors of all questions, including those the
+		 * browser does not validate. The questions handle the invalid event
+		 * themselves, which stops the browser from doing so.
 		 *
 		 * @param event The invalid event of one input.
 		 */
@@ -1434,6 +1451,7 @@ export default defineComponent({
 			const input = event.target as HTMLElement
 			input.focus({ preventScroll: true })
 			input.closest('.question')?.scrollIntoView({ block: 'center' })
+			validateQuestions()
 		}
 
 		/*
@@ -1493,16 +1511,8 @@ export default defineComponent({
 		 * Submit the form after the browser validated it 🚀 or show confirmation modal if empty
 		 */
 		async function onSubmit(): Promise<void> {
-			const rawQuestionRefs = Array.isArray(questionRefs.value)
-				? questionRefs.value
-				: [questionRefs.value].filter(Boolean)
-			const validation = (rawQuestionRefs as QuestionComponentRef[]).map(
-				async (question) => await question.validate(),
-			)
-
 			try {
-				// wait for all to be validated
-				const result = await Promise.all(validation)
+				const result = await validateQuestions()
 				if (result.some((v) => !v)) {
 					throw new Error('One question did not validate sucessfully')
 				}
