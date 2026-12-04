@@ -303,6 +303,7 @@ export function useQuestion(props: QuestionPropsLike, options: UseQuestionOption
 					? 'q' + props.index + '_media'
 					: '',
 				hasInfo.value && !hasError.value ? infoId.value : '',
+				hasError.value ? errorId.value : '',
 			]
 				.filter(Boolean)
 				.join(' ') || undefined,

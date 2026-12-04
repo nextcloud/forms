@@ -40,6 +40,9 @@
 								:key="column.local ? 'option-local' : column.id">
 								<template v-if="questionType === 'radio'">
 									<NcCheckboxRadioSwitch
+										:aria-describedby="
+											hasError ? errorId : undefined
+										"
 										:aria-errormessage="
 											hasError ? errorId : undefined
 										"
@@ -56,6 +59,9 @@
 
 								<template v-if="questionType === 'checkbox'">
 									<NcCheckboxRadioSwitch
+										:aria-describedby="
+											hasError ? errorId : undefined
+										"
 										:aria-errormessage="
 											hasError ? errorId : undefined
 										"
