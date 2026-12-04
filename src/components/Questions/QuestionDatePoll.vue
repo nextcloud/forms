@@ -78,7 +78,7 @@
 						:name="`datepoll-${id}-${slot.id}`"
 						:value="vote"
 						:modelValue="votes[String(slot.id)]"
-						@click="onVote(slot.id, vote)">
+						@update:modelValue="onVote(slot.id, vote)">
 						{{ datePollVoteLabel(vote) }}
 					</NcCheckboxRadioSwitch>
 				</div>
@@ -255,7 +255,7 @@ export default defineComponent({
 		}
 
 		/**
-		 * Runs on click, so choosing the preselected No also records the votes.
+		 * Runs when the radio reports its value, so choosing the preselected No also records the votes.
 		 *
 		 * @param slotId The slot voted on
 		 * @param vote The chosen vote
