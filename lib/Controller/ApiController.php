@@ -686,6 +686,7 @@ class ApiController extends OCSController {
 	 * Add a new question
 	 *
 	 * A clone loses its jumps to itself, to an earlier question or into the middle of another section, and the header `X-Forms-Adjusted` then holds `removed-jumps` with its id.
+	 * A clone of a question of another form loses its jumps to questions, keeping its jumps to the end of the form, with the same header.
 	 * A section inserted or cloned at a position removes the jumps of other questions that would go into its middle, and the header then holds `removed-jumps` with their ids.
 	 *
 	 * @param int $formId the form id
@@ -851,7 +852,24 @@ class ApiController extends OCSController {
 
 			$extraSettings = $newQuestion->getExtraSettings();
 			if (array_key_exists('goTo', $extraSettings) || array_key_exists('next', $extraSettings)) {
-				$newQuestion->setExtraSettings(JumpHelper::mapJumps($extraSettings, $optionMap));
+				$mappedSettings = JumpHelper::mapJumps($extraSettings, $optionMap);
+				if ($sourceQuestion->getFormId() !== $formId) {
+					$withinFormSettings = $mappedSettings;
+					if (array_key_exists('next', $withinFormSettings) && $withinFormSettings['next'] !== Constants::JUMP_TARGET_SUBMIT) {
+						unset($withinFormSettings['next']);
+					}
+					if (is_array($withinFormSettings['goTo'] ?? null)) {
+						$withinFormSettings['goTo'] = array_values(array_filter(
+							$withinFormSettings['goTo'],
+							static fn (mixed $jump): bool => is_array($jump) && ($jump['target'] ?? null) === Constants::JUMP_TARGET_SUBMIT,
+						));
+					}
+					if ($withinFormSettings !== $mappedSettings) {
+						$removedJumpIds[] = $newQuestion->getId();
+					}
+					$mappedSettings = $withinFormSettings;
+				}
+				$newQuestion->setExtraSettings($mappedSettings);
 				$formQuestions = [...$allQuestions, $newQuestion];
 				usort($formQuestions, static fn (Question $a, Question $b): int => $a->getOrder() <=> $b->getOrder());
 				if (in_array($newQuestion, JumpHelper::removeDisallowedJumps($formQuestions), true)) {
