@@ -58,6 +58,7 @@
     "Allow showing form to all logged in accounts on sidebar" : "Zezwalaj na pokazywanie formularza na pasku bocznym wszystkim zalogowanym kontom",
     "Comments" : "Komentarze",
     "Allow comments" : "Zezwalaj na komentarze",
+    "Layout" : "Wygląd",
     "Form closed" : "Formularz zamknięty",
     "Expired {relativeDate}" : "Wygasł {relativeDate}",
     "Expires {relativeDate}" : "Wygasa {relativeDate}",
@@ -84,6 +85,9 @@
     "Move option up" : "Przesuń opcję wyżej",
     "Move option down" : "Przesuń opcję niżej",
     "Delete answer" : "Usuń odpowiedź",
+    "Length" : "Trwanie",
+    "Number" : "Liczba",
+    "Restrictions" : "Ograniczenia",
     "Go to" : "Przejdź do",
     "This question needs a title!" : "To pytanie wymaga tytułu!",
     "Question number {index}" : "Numer pytania {index}",
@@ -100,7 +104,6 @@
     "Maximum file size" : "Maksymalny rozmiar pliku",
     "Delete" : "Usuń",
     "Checkbox" : "Pole checkbox",
-    "Number" : "Liczba",
     "Text" : "Tekst",
     "Columns" : "Kolumny",
     "Rows" : "Wiersze",
@@ -236,12 +239,14 @@
     "Time question title" : "Tytuł pytania o czas",
     "People can pick a time" : "Ludzie mogą wybrać czas",
     "Pick a time" : "Wybierz czas",
+    "Title" : "Tytuł",
     "Color" : "Kolor",
     "Image" : "Obraz",
     "Document" : "Dokument",
     "Presentation" : "Prezentacja",
     "Spreadsheet" : "Arkusz kalkulacyjny",
     "Phone number" : "Numer telefonu",
-    "Email address" : "Adres e-mail"
+    "Email address" : "Adres e-mail",
+    "URL" : "Adres URL"
 },"pluralForm" :"nplurals=4; plural=(n==1 ? 0 : (n%10>=2 && n%10<=4) && (n%100<12 || n%100>14) ? 1 : n!=1 && (n%10>=0 && n%10<=1) || (n%10>=5 && n%10<=9) || (n%100>=12 && n%100<=14) ? 2 : 3);"
 }

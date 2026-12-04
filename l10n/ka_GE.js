@@ -38,6 +38,7 @@ OC.L10N.register(
     "File" : "ფაილი",
     "Date" : "თარიღი",
     "Time" : "დრო",
+    "Title" : "სათაური",
     "Color" : "ფერი",
     "Phone number" : "ტელეფონის ნომერი"
 },

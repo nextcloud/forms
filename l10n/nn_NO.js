@@ -7,12 +7,13 @@ OC.L10N.register(
     "Shared with you" : "Shared with you",
     "Select groups" : "Vel grupper",
     "Comments" : "Kommentarar",
+    "Layout" : "Oppsett",
     "Cancel" : "Cancel",
     "Options" : "Alternativ",
+    "Number" : "Tal",
     "Required" : "Nødvendig",
     "Delete" : "Slett",
     "Checkbox" : "Avkryssingsfelt",
-    "Number" : "Tal",
     "Text" : "Tekst",
     "Columns" : "Kolonnar",
     "Rows" : "Rader",
@@ -38,6 +39,7 @@ OC.L10N.register(
     "Date" : "Dato",
     "Time" : "Tid",
     "Color" : "Farge",
-    "Image" : "Bilete"
+    "Image" : "Bilete",
+    "URL" : "URL"
 },
 "nplurals=2; plural=(n != 1);");

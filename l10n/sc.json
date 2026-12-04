@@ -44,6 +44,8 @@
     "Answer number {index}" : "Risposta nùmeru {index}",
     "Error while saving the answer" : "Errore sarvende sa risposta",
     "Delete answer" : "Cantzella risposta",
+    "Length" : "Longària",
+    "Restrictions" : "Restritziones",
     "This question needs a title!" : "Sa pregonta bolet unu tìtulu!",
     "Question number {index}" : "Pregonta nùmeru {index}",
     "Title of question number {index}" : "Tìtulu de sa pregonta nùmeru {index}",
@@ -132,11 +134,13 @@
     "Pick a date and time" : "Sèbera data e ora",
     "Time" : "Ora",
     "Pick a time" : "Sèbera una ora",
+    "Title" : "Tìtulu",
     "Color" : "Colore",
     "Image" : "Immàgine",
     "Document" : "Documentu",
     "Presentation" : "Presentatzione",
     "Phone number" : "Nùmeru de telèfonu",
-    "Email address" : "Indiritzu de posta eletrònica"
+    "Email address" : "Indiritzu de posta eletrònica",
+    "URL" : "URL"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

@@ -42,6 +42,7 @@ OC.L10N.register(
     "Options" : "ตัวเลือก",
     "Error while saving the answer" : "ข้อผิดพลาดขณะบันทึกคำตอบ",
     "Delete answer" : "ลบคำตอบ",
+    "Length" : "ความยาวเพลง",
     "This question needs a title!" : "คำถามนี้ต้องใส่หัวข้อ!",
     "Required" : "จำเป็น",
     "Delete question" : "ลบคำถาม",
@@ -93,6 +94,7 @@ OC.L10N.register(
     "Presentation" : "งานนำเสนอ",
     "Spreadsheet" : "สเปรดชีต",
     "Phone number" : "หมายเลขโทรศัพท์",
-    "Email address" : "ที่อยู่อีเมล"
+    "Email address" : "ที่อยู่อีเมล",
+    "URL" : "URL"
 },
 "nplurals=1; plural=0;");
