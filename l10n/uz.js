@@ -10,12 +10,13 @@ OC.L10N.register(
     "Shared with you" : "Shared with you",
     "Too many requests" : "Juda koʻp soʻrovlar",
     "Comments" : "Izohlar",
+    "Layout" : "Tartib",
     "Expires {relativeDate}" : "{relativeDate}",
     "Cancel" : "Bekor qilish",
     "Options" : "Variantlar",
+    "Number" : "Raqam",
     "Delete" : "O'chirish",
     "Checkbox" : "Belgilash katagi",
-    "Number" : "Raqam",
     "Text" : "Matn",
     "Columns" : "Ustunlar",
     "Rows" : "Qatorlar",
@@ -47,7 +48,10 @@ OC.L10N.register(
     "Pick a date" : "Sana tanlang",
     "Time" : "Vaqt",
     "Pick a time" : "Vaqtni tanlang",
+    "Content" : "Tarkib",
+    "Title" : "Sarlavha",
     "Color" : "Rang",
-    "Email address" : "E-pochta manzili"
+    "Email address" : "E-pochta manzili",
+    "URL" : "URL"
 },
 "nplurals=1; plural=0;");

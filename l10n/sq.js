@@ -12,12 +12,13 @@ OC.L10N.register(
     "Select groups" : "Përzgjidhni grupe",
     "Comments" : "Komentet",
     "Allow comments" : "Lejo komentet",
+    "Layout" : "Paraqitje",
     "Cancel" : "Anuloje",
     "Options" : "Opsione",
+    "Number" : "Numër",
     "Required" : "E domosdoshme",
     "Delete" : "Fshij",
     "Checkbox" : "Checkbox",
-    "Number" : "Numër",
     "Text" : "Tekst",
     "Columns" : "Kolona",
     "Rows" : "Rreshta",
@@ -47,10 +48,12 @@ OC.L10N.register(
     "File" : "Skedar ",
     "Date" : "Data",
     "Time" : "Kohë",
+    "Title" : "Titulli",
     "Color" : "Ngjyrë ",
     "Document" : "Dokument",
     "Presentation" : "Paraqitje",
     "Spreadsheet" : "Fletëllogaritje",
-    "Phone number" : "Numri i telefonit"
+    "Phone number" : "Numri i telefonit",
+    "URL" : "URL"
 },
 "nplurals=2; plural=(n != 1);");

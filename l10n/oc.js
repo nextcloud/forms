@@ -15,6 +15,7 @@ OC.L10N.register(
     "Allow comments" : "Permetre los comentaris",
     "Cancel" : "Anullar",
     "Options" : "Opcions",
+    "Length" : "Longor",
     "Delete" : "Suprimir",
     "Text" : "Tèxt",
     "Answers" : "Responsas",
@@ -42,10 +43,12 @@ OC.L10N.register(
     "Pick a date" : "Causir una data",
     "Time" : "Ora",
     "Pick a time" : "Causir una ora",
+    "Title" : "Títol",
     "Color" : "Color",
     "Document" : "Document",
     "Presentation" : "Presentacion",
     "Phone number" : "Numèro de telefòn",
-    "Email address" : "Adreça mail"
+    "Email address" : "Adreça mail",
+    "URL" : "URL"
 },
 "nplurals=2; plural=(n > 1);");

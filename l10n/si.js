@@ -10,6 +10,8 @@ OC.L10N.register(
     "Allow comments" : "අදහස් දැක්වීමට ඉඩ දෙන්න",
     "Cancel" : "අවලංගු",
     "Responses" : "ප්‍රතිචාර",
+    "Length" : "දිග",
+    "Restrictions" : "සීමා",
     "Delete" : "Delete",
     "Other" : "වෙනත්",
     "Expiration date" : "Expiration date",
