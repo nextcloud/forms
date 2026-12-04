@@ -66,7 +66,11 @@ class CirclesService {
 			$circlesManager = $this->container->get(CirclesManager::class);
 			$federatedUser = $circlesManager->getFederatedUser($userId, Member::TYPE_USER);
 			$circlesManager->startSession($federatedUser);
-			$circle = $circlesManager->getCircle($circleId);
+			try {
+				$circle = $circlesManager->getCircle($circleId);
+			} finally {
+				$circlesManager->stopSession();
+			}
 			$member = $circle->getInitiator();
 			$isUserInCircle = $member !== null && $member->getLevel() >= Member::LEVEL_MEMBER;
 
