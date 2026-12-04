@@ -21,6 +21,46 @@ const test = mergeTests(
 	submitTest,
 )
 
+test('A required dropdown shows its error while another field is invalid', async ({
+	page,
+	submitView,
+}) => {
+	const form = await api(page.request, 'POST', '/forms')
+	for (const [type, text] of [
+		['short', 'Your name'],
+		['dropdown', 'Your city'],
+	]) {
+		const question = await api(
+			page.request,
+			'POST',
+			`/forms/${form.id}/questions`,
+			{ type, text },
+		)
+		if (type === 'dropdown') {
+			await api(
+				page.request,
+				'POST',
+				`/forms/${form.id}/questions/${question.id}/options`,
+				{ optionTexts: ['Berlin', 'Stuttgart'] },
+			)
+		}
+		await api(
+			page.request,
+			'PATCH',
+			`/forms/${form.id}/questions/${question.id}`,
+			{ keyValuePairs: { isRequired: true } },
+		)
+	}
+	await page.goto(`apps/forms/${form.hash}/submit`)
+
+	await submitView.submitButton.click()
+	const city = submitView.getQuestion('Your city')
+	await expect(city.getByText('You must answer this question')).toBeVisible()
+	await expect(
+		submitView.getQuestion('Your name').getByRole('textbox'),
+	).toBeFocused()
+})
+
 test.describe('Required field validation', () => {
 	// Setup: create form with 2 questions, mark the first as required
 	test.beforeEach(async ({ page, appNavigation, form }) => {
