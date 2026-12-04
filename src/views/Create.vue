@@ -349,6 +349,8 @@
 					v-if="showImportDialog"
 					v-model:open="showImportDialog"
 					:formId="form.id"
+					:firstQuestionType="form.questions[0]?.type ?? null"
+					@sectionAdded="insertQuestion($event, { answers: [] })"
 					@imported="onQuestionsImported" />
 			</section>
 		</template>
