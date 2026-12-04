@@ -196,19 +196,19 @@ export default defineComponent({
 					)
 					emit('forms:ownership-transfered', props.form.id)
 				} catch (error) {
-					logger.error('Error while transfering form ownership', {
+					logger.error('Error while transferring form ownership', {
 						error,
 					})
 					showError(
-						t('forms', 'An error occurred while transfering ownership'),
+						t('forms', 'An error occurred while transferring ownership'),
 					)
 				}
 			} else {
-				logger.error('Null parameters while transfering form ownership', {
+				logger.error('Null parameters while transferring form ownership', {
 					selectedUser: selected.value,
 				})
 				showError(
-					t('forms', 'An error occurred while transfering ownership'),
+					t('forms', 'An error occurred while transferring ownership'),
 				)
 			}
 		}
