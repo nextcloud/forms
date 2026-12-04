@@ -177,33 +177,20 @@ class PageController extends Controller {
 	#[BruteForceProtection(action: 'share')]
 	#[FrontpageRoute(verb: 'GET', url: '/s/{hash}/summary', requirements: ['hash' => Constants::PUBLIC_SHARE_HASH_REQUIREMENT])]
 	public function publicSummaryView(string $hash): Response {
-		try {
-			$share = $this->shareMapper->findPublicShareByHash($hash);
-			if (!in_array(Constants::PERMISSION_RESULTS_SUMMARY, $share->getPermissions(), true)) {
-				throw new DoesNotExistException('Shared form does not show the results summary');
-			}
-			$form = $this->formMapper->findById($share->getFormId());
-		} catch (DoesNotExistException) {
-			return $this->provideEmptyContent(Constants::EMPTY_NOTFOUND);
-		}
+		return $this->createPublicSummaryView($hash, false);
+	}
 
-		if (!$this->formsService->hasFormOpened($form)) {
-			$this->initialState->provideInitialState('opens', $form->getOpens());
-			return $this->provideEmptyContent(Constants::EMPTY_NOTYETOPEN, $form);
-		}
-
-		Util::addStyle($this->appName, 'forms');
-		Util::addScript($this->appName, 'forms-submit');
-
-		$this->initialState->provideInitialState('form', $this->formsService->getPublicForm($form));
-		$this->initialState->provideInitialState('isLoggedIn', $this->userSession->isLoggedIn());
-		$this->initialState->provideInitialState('shareHash', $hash);
-		$this->initialState->provideInitialState('isSummary', true);
-		$this->initialState->provideInitialState('showsResponses', in_array(Constants::PERMISSION_RESULTS_RESPONSES, $share->getPermissions(), true));
-		$response = $this->provideTemplate(self::TEMPLATE_MAIN, $form, ['id-app-navigation' => null]);
-		$response->setContentSecurityPolicy($this->createPolicy());
-
-		return $response;
+	/**
+	 * @param string $hash Public sharing hash.
+	 * @return Response Summary of the results for an iframe, if the public share is embeddable and shows it.
+	 */
+	#[NoAdminRequired()]
+	#[NoCSRFRequired()]
+	#[PublicPage()]
+	#[BruteForceProtection(action: 'share')]
+	#[FrontpageRoute(verb: 'GET', url: '/embed/{hash}/summary', requirements: ['hash' => Constants::PUBLIC_SHARE_HASH_REQUIREMENT])]
+	public function embeddedSummaryView(string $hash): Response {
+		return $this->createPublicSummaryView($hash, true);
 	}
 
 	/**
@@ -232,12 +219,57 @@ class PageController extends Controller {
 		Util::addStyle($this->appName, 'embedded');
 		$showsSummary = in_array(Constants::PERMISSION_RESULTS_SUMMARY, $share->getPermissions(), true);
 		$showsResponses = in_array(Constants::PERMISSION_RESULTS_RESPONSES, $share->getPermissions(), true);
-		$response = $this->createPublicSubmitView($form, $hash, $showsSummary, '', $showsResponses)
+		$summaryUrl = $showsSummary ? $this->urlGenerator->linkToRoute('forms.page.embeddedSummaryView', ['hash' => $hash]) : '';
+		$response = $this->createPublicSubmitView($form, $hash, $showsSummary, $summaryUrl, $showsResponses)
 			->renderAs(TemplateResponse::RENDER_AS_BASE);
 
 		$this->initialState->provideInitialState('isEmbedded', true);
 
 		return $this->setEmbeddedCSP($response);
+	}
+
+	/**
+	 * Create the page with the summary of the results of a public share, or an empty content page if the share does
+	 * not exist, does not show the summary, is not embeddable for an embedded page, or the form has not opened yet
+	 *
+	 * @param string $hash Public sharing hash.
+	 * @param bool $isEmbedded Whether the page is shown in an iframe
+	 */
+	protected function createPublicSummaryView(string $hash, bool $isEmbedded): TemplateResponse {
+		try {
+			$share = $this->shareMapper->findPublicShareByHash($hash);
+			if (!in_array(Constants::PERMISSION_RESULTS_SUMMARY, $share->getPermissions(), true)
+				|| ($isEmbedded && !in_array(Constants::PERMISSION_EMBED, $share->getPermissions(), true))) {
+				throw new DoesNotExistException('Shared form does not show the results summary');
+			}
+			$form = $this->formMapper->findById($share->getFormId());
+		} catch (DoesNotExistException) {
+			return $this->provideEmptyContent(Constants::EMPTY_NOTFOUND);
+		}
+
+		if ($this->formsService->hasFormOpened($form)) {
+			Util::addStyle($this->appName, 'forms');
+			Util::addScript($this->appName, 'forms-submit');
+
+			$this->initialState->provideInitialState('form', $this->formsService->getPublicForm($form));
+			$this->initialState->provideInitialState('isLoggedIn', $this->userSession->isLoggedIn());
+			$this->initialState->provideInitialState('shareHash', $hash);
+			$this->initialState->provideInitialState('isSummary', true);
+			$this->initialState->provideInitialState('showsResponses', in_array(Constants::PERMISSION_RESULTS_RESPONSES, $share->getPermissions(), true));
+			$response = $this->provideTemplate(self::TEMPLATE_MAIN, $form, ['id-app-navigation' => null]);
+			$response->setContentSecurityPolicy($this->createPolicy());
+		} else {
+			$this->initialState->provideInitialState('opens', $form->getOpens());
+			$response = $this->provideEmptyContent(Constants::EMPTY_NOTYETOPEN, $form);
+		}
+
+		if (!$isEmbedded) {
+			return $response;
+		}
+
+		Util::addStyle($this->appName, 'embedded');
+		$this->initialState->provideInitialState('isEmbedded', true);
+		return $this->setEmbeddedCSP($response->renderAs(TemplateResponse::RENDER_AS_BASE));
 	}
 
 	/**

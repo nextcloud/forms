@@ -114,6 +114,14 @@
 						{{ t('forms', 'Copy embedding code') }}
 					</NcActionButton>
 					<NcActionButton
+						v-if="isEmbeddingAllowed(share) && isSummaryShown(share)"
+						@click="copyEmbeddingCode($event, share, '/summary')">
+						<template #icon>
+							<NcIconSvgWrapper :svg="IconCodeBrackets" />
+						</template>
+						{{ t('forms', 'Copy results embedding code') }}
+					</NcActionButton>
+					<NcActionButton
 						v-else
 						:disabled="locked || !isCurrentUserOwner"
 						@click="makeEmbeddable(share)">

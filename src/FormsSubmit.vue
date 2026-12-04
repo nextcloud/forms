@@ -132,9 +132,11 @@ export default defineComponent({
 				emitResizeMessage(entries[0].target as HTMLElement)
 			})
 			void nextTick(() => {
-				const formEl = document.querySelector('.app-forms-embedded form')
-				if (formEl) {
-					resizeObserver?.observe(formEl)
+				const contentEl = document.querySelector(
+					'.app-forms-embedded form, .app-forms-embedded .public-summary',
+				)
+				if (contentEl) {
+					resizeObserver?.observe(contentEl)
 				}
 			})
 		})

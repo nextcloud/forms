@@ -250,5 +250,74 @@ class PageControllerTest extends TestCase {
 		$this->assertSame('abcdefghijklmnop', $initialStates['shareHash']);
 		$this->assertTrue($initialStates['isSummary']);
 		$this->assertFalse($initialStates['showsResponses']);
+		$this->assertArrayNotHasKey('isEmbedded', $initialStates);
+	}
+
+	public function testEmbeddedSummaryViewNotEmbeddable() {
+		$share = new Share();
+		$share->setFormId(5);
+		$share->setPermissions([Constants::PERMISSION_SUBMIT, Constants::PERMISSION_RESULTS_SUMMARY]);
+		$this->shareMapper->method('findPublicShareByHash')->willReturn($share);
+		$this->formsService->expects($this->never())->method('getPublicForm');
+		$this->userSession->method('isLoggedIn')->willReturn(true);
+
+		$response = $this->pageController->embeddedSummaryView('abcdefghijklmnop');
+
+		$this->assertTrue($response->isThrottled());
+		$this->assertDoesNotMatchRegularExpression('/frame-ancestors[^;]* \*/', $response->getContentSecurityPolicy()?->buildPolicy() ?? '');
+	}
+
+	public function testEmbeddedSummaryView() {
+		$share = new Share();
+		$share->setFormId(5);
+		$share->setPermissions([Constants::PERMISSION_SUBMIT, Constants::PERMISSION_EMBED, Constants::PERMISSION_RESULTS_SUMMARY, Constants::PERMISSION_RESULTS_RESPONSES]);
+		$form = new Form();
+		$form->setId(5);
+		$this->shareMapper->method('findPublicShareByHash')->with('abcdefghijklmnop')->willReturn($share);
+		$this->formMapper->method('findById')->with(5)->willReturn($form);
+		$this->formsService->method('hasFormOpened')->with($form)->willReturn(true);
+		$this->formsService->method('getPublicForm')->willReturn(['id' => 5]);
+		$this->userSession->method('isLoggedIn')->willReturn(true);
+		$initialStates = [];
+		$this->initialState->method('provideInitialState')
+			->willReturnCallback(function (string $key, $value) use (&$initialStates) {
+				$initialStates[$key] = $value;
+			});
+
+		$response = $this->pageController->embeddedSummaryView('abcdefghijklmnop');
+
+		$this->assertSame(TemplateResponse::RENDER_AS_BASE, $response->getRenderAs());
+		$this->assertMatchesRegularExpression('/frame-ancestors[^;]* \*/', $response->getContentSecurityPolicy()->buildPolicy());
+		$this->assertTrue($initialStates['isSummary']);
+		$this->assertTrue($initialStates['isEmbedded']);
+		$this->assertTrue($initialStates['showsResponses']);
+	}
+
+	public function testEmbeddedFormViewLinksToEmbeddedSummary() {
+		$share = new Share();
+		$share->setFormId(5);
+		$share->setPermissions([Constants::PERMISSION_SUBMIT, Constants::PERMISSION_EMBED, Constants::PERMISSION_RESULTS_SUMMARY]);
+		$form = new Form();
+		$form->setId(5);
+		$this->shareMapper->method('findPublicShareByHash')->willReturn($share);
+		$this->formMapper->method('findById')->with(5)->willReturn($form);
+		$this->formsService->method('hasFormExpired')->willReturn(false);
+		$this->formsService->method('hasFormOpened')->willReturn(true);
+		$this->formsService->method('getPublicForm')->willReturn([]);
+		$this->userSession->method('isLoggedIn')->willReturn(true);
+		$this->urlGenerator->expects($this->once())
+			->method('linkToRoute')
+			->with('forms.page.embeddedSummaryView', ['hash' => 'abcdefghijklmnop'])
+			->willReturn('/apps/forms/embed/abcdefghijklmnop/summary');
+		$initialStates = [];
+		$this->initialState->method('provideInitialState')
+			->willReturnCallback(function (string $key, $value) use (&$initialStates) {
+				$initialStates[$key] = $value;
+			});
+
+		$this->pageController->embeddedFormView('abcdefghijklmnop');
+
+		$this->assertTrue($initialStates['showsSummary']);
+		$this->assertSame('/apps/forms/embed/abcdefghijklmnop/summary', $initialStates['summaryUrl']);
 	}
 }
