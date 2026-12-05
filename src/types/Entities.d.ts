@@ -180,6 +180,13 @@ export interface FormsQuestionSummary {
 	answers?: { text: string; fileId?: number; end?: string }[]
 }
 
+/** Response of the summary endpoints */
+export interface FormsSummary {
+	questions: FormsQuestion[]
+	submissionsCount: number
+	summaries: FormsQuestionSummary[]
+}
+
 /** Statistics for a single option in a ranking question (Borda count) */
 export interface BordaRankStats {
 	id: number | string

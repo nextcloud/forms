@@ -397,12 +397,15 @@ class Constants {
 	public const PERMISSION_SUBMIT = 'submit';
 	/** Special internal permissions to allow embedding a form (share) into external websites */
 	public const PERMISSION_EMBED = 'embed';
+	/** Public link shares only: anyone with the link may see the summary of the results */
+	public const PERMISSION_RESULTS_SUMMARY = 'results_summary';
 
 	public const PERMISSION_ALL = [
 		self::PERMISSION_EDIT,
 		self::PERMISSION_EMBED,
 		self::PERMISSION_RESULTS,
 		self::PERMISSION_RESULTS_DELETE,
+		self::PERMISSION_RESULTS_SUMMARY,
 		self::PERMISSION_SUBMIT,
 	];
 

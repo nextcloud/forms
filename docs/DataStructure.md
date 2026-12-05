@@ -206,6 +206,7 @@ Array of permissions, the user has on the form. Permissions are named by resp. r
 | results_delete | User is allowed to delete form submissions |
 | submit | User is allowed to submit to the form |
 | embed | only for `shareType: IShare::TYPE_LINK = 3` (link shares): allow [embedding](Embedding.md) |
+| results_summary | only for `shareType: IShare::TYPE_LINK = 3` (link shares): anyone with the link can see the summary of the responses to choice, dropdown, linear scale, ranking and grid questions |
 
 ## Access Object
 

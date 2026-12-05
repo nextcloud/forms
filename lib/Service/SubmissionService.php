@@ -13,6 +13,7 @@ use OCA\Forms\Constants;
 use OCA\Forms\Db\Answer;
 use OCA\Forms\Db\AnswerMapper;
 use OCA\Forms\Db\Form;
+use OCA\Forms\Db\Option;
 use OCA\Forms\Db\OptionMapper;
 use OCA\Forms\Db\Question;
 use OCA\Forms\Db\QuestionMapper;
@@ -165,23 +166,29 @@ class SubmissionService {
 	 * Choice, dropdown and linear scale questions get the number of answers per answer text, ranking questions the
 	 * number of rankings and the sum of the positions per option, grid questions the number of answers and the sum of
 	 * the values per cell, and all other questions their answers, per submission in submission order, with date and
-	 * time ranges as one answer with an end.
+	 * time ranges as one answer with an end. With `$groupOtherAnswers`, the answers of questions with an "Other" answer
+	 * that match no option are counted together under the text `system-other-answer:`.
 	 *
 	 * @param int $formId the form id
 	 * @param string|null $userId only count the submissions of this user
+	 * @param list<int>|null $questionIds only summarize these questions
+	 * @param bool $groupOtherAnswers count all "Other" answers under one text instead of per answer text
 	 * @return array{submissionsCount: int, summaries: list<FormsQuestionSummary>}
 	 */
-	public function getSummary(int $formId, ?string $userId = null): array {
+	public function getSummary(int $formId, ?string $userId = null, ?array $questionIds = null, bool $groupOtherAnswers = false): array {
 		$submissionIds = array_map(static fn (Submission $submission) => $submission->getId(), $this->submissionMapper->findByForm($formId, $userId));
 
 		$answersByQuestion = [];
-		foreach ($this->answerMapper->findBySubmissions($submissionIds) as $answer) {
-			$answersByQuestion[$answer->getQuestionId()][$answer->getSubmissionId()][] = $answer;
+		if ($questionIds !== []) {
+			foreach ($this->answerMapper->findBySubmissions($submissionIds, $questionIds) as $answer) {
+				$answersByQuestion[$answer->getQuestionId()][$answer->getSubmissionId()][] = $answer;
+			}
 		}
 
 		$summaries = [];
 		foreach ($this->questionMapper->findByForm($formId) as $question) {
-			if (in_array($question->getType(), Constants::ANSWER_TYPES_DISPLAY_ONLY, true)) {
+			if (in_array($question->getType(), Constants::ANSWER_TYPES_DISPLAY_ONLY, true)
+				|| ($questionIds !== null && !in_array($question->getId(), $questionIds, true))) {
 				continue;
 			}
 
@@ -202,10 +209,14 @@ class SubmissionService {
 				case Constants::ANSWER_TYPE_LINEARSCALE:
 				case Constants::ANSWER_TYPE_MULTIPLE:
 				case Constants::ANSWER_TYPE_MULTIPLEUNIQUE:
+					$optionTexts = $groupOtherAnswers && !empty($question->getExtraSettings()['allowOtherAnswer'])
+						? array_flip(array_map(static fn (Option $option) => $option->getText(), $this->optionMapper->findByQuestion($question->getId())))
+						: null;
 					$counts = [];
 					foreach ($answersBySubmission as $answers) {
 						foreach ($answers as $answer) {
-							$counts[$answer->getText()] = ($counts[$answer->getText()] ?? 0) + 1;
+							$text = $optionTexts === null || isset($optionTexts[$answer->getText()]) ? $answer->getText() : Constants::QUESTION_EXTRASETTINGS_OTHER_PREFIX;
+							$counts[$text] = ($counts[$text] ?? 0) + 1;
 						}
 					}
 					$summary['counts'] = array_map(static fn (string|int $text, int $count) => ['text' => (string)$text, 'count' => $count], array_keys($counts), array_values($counts));

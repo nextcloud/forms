@@ -5,11 +5,15 @@
 
 <template>
 	<NcContent appName="forms" :class="{ 'app-forms-embedded': isEmbedded }">
+		<PublicSummary v-if="isSummary" :form="form" :shareHash="shareHash" />
 		<Submit
+			v-else
 			:form="form"
 			publicView
 			:shareHash="shareHash"
 			:isLoggedIn="isLoggedIn"
+			:showsSummary="showsSummary"
+			:summaryUrl="summaryUrl"
 			:sidebarOpened="false" />
 	</NcContent>
 </template>
@@ -22,6 +26,7 @@ import { loadState } from '@nextcloud/initial-state'
 import { defineComponent } from 'vue'
 import { nextTick, onMounted, onUnmounted } from 'vue'
 import NcContent from '@nextcloud/vue/components/NcContent'
+import PublicSummary from './views/PublicSummary.vue'
 import Submit from './views/Submit.vue'
 
 const formsAppName = 'forms'
@@ -31,6 +36,7 @@ export default defineComponent({
 
 	components: {
 		NcContent,
+		PublicSummary,
 		Submit,
 	},
 
@@ -39,6 +45,13 @@ export default defineComponent({
 		const isLoggedIn = loadState(formsAppName, 'isLoggedIn') as boolean
 		const isEmbedded = loadState(formsAppName, 'isEmbedded', false) as boolean
 		const shareHash = loadState(formsAppName, 'shareHash') as string
+		const isSummary = loadState(formsAppName, 'isSummary', false) as boolean
+		const showsSummary = loadState(
+			formsAppName,
+			'showsSummary',
+			false,
+		) as boolean
+		const summaryUrl = loadState(formsAppName, 'summaryUrl', '') as string
 		let resizeObserver: ResizeObserver | undefined
 
 		const emitSubmitMessage = (id: number): void => {
@@ -125,7 +138,10 @@ export default defineComponent({
 			form,
 			isLoggedIn,
 			isEmbedded,
+			isSummary,
 			shareHash,
+			showsSummary,
+			summaryUrl,
 		}
 	},
 })

@@ -1518,6 +1518,52 @@ class ApiController extends OCSController {
 	}
 
 	/**
+	 * Get the summary of all submissions of a form through a public link share with the `results_summary` permission
+	 *
+	 * Contains the totals of choice, dropdown, linear scale, ranking and grid questions only, never their answers or
+	 * the answers to other questions. All "Other" answers are counted together under the text `system-other-answer:`.
+	 * Available once the form has opened, also after it has closed.
+	 *
+	 * @param int $formId of the form
+	 * @param string $shareHash the token of the public link share
+	 * @return DataResponse<Http::STATUS_OK, FormsSummary, array{}>|DataResponse<Http::STATUS_NOT_FOUND, list<empty>, array{}>
+	 * @throws OCSForbiddenException This form is not yet taking answers
+	 *
+	 * 200: the summary of the submissions of the form
+	 * 404: the form has no public link share with this token that shows the summary
+	 */
+	#[CORS()]
+	#[NoAdminRequired()]
+	#[NoCSRFRequired()]
+	#[PublicPage()]
+	#[BruteForceProtection(action: 'share')]
+	#[UserRateLimit(limit: 60, period: 60)]
+	#[AnonRateLimit(limit: 60, period: 60)]
+	#[ApiRoute(verb: 'GET', url: '/api/v3/forms/{formId}/summary/{shareHash}', requirements: ['shareHash' => Constants::PUBLIC_SHARE_HASH_REQUIREMENT])]
+	public function getPublicSummary(int $formId, string $shareHash): DataResponse {
+		try {
+			$form = $this->formsService->getFormForPublicSummary($formId, $shareHash);
+		} catch (NoSuchFormException) {
+			$response = new DataResponse([], Http::STATUS_NOT_FOUND);
+			$response->throttle(['formId' => $formId]);
+			return $response;
+		}
+
+		$questions = $this->getResultsQuestions($form->getId());
+		$questionIds = array_column(array_filter(
+			$questions,
+			static fn (array $question) => in_array($question['type'], Constants::ANSWER_TYPES_PREDEFINED, true),
+		), 'id');
+		$summary = $this->submissionService->getSummary($form->getId(), null, $questionIds, true);
+
+		return new DataResponse([
+			'questions' => $questions,
+			'submissionsCount' => $summary['submissionsCount'],
+			'summaries' => $summary['summaries'],
+		]);
+	}
+
+	/**
 	 * Get a specific submission
 	 *
 	 * @param int $formId of the form

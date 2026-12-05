@@ -87,6 +87,9 @@
 				<template #icon>
 					<NcIconSvgWrapper :svg="IconCheckSvg" :size="64" />
 				</template>
+				<template v-if="summaryUrl" #action>
+					<SeeResultsButton :href="summaryUrl" />
+				</template>
 				<template v-if="showSubmissionMessage" #description>
 					<NcRichText
 						class="submission-message"
@@ -108,6 +111,9 @@
 				<template #icon>
 					<NcIconSvgWrapper :svg="IconCheckSvg" :size="64" />
 				</template>
+				<template v-if="summaryUrl" #action>
+					<SeeResultsButton :href="summaryUrl" />
+				</template>
 			</NcEmptyContent>
 			<NcEmptyContent
 				v-else-if="isExpired"
@@ -122,6 +128,9 @@
 				<template #icon>
 					<NcIconSvgWrapper :svg="IconCheckSvg" :size="64" />
 				</template>
+				<template v-if="summaryUrl" #action>
+					<SeeResultsButton :href="summaryUrl" />
+				</template>
 			</NcEmptyContent>
 			<NcEmptyContent
 				v-else-if="isClosed || isArchived"
@@ -135,6 +144,9 @@
 				">
 				<template #icon>
 					<NcIconSvgWrapper :svg="IconCheckSvg" :size="64" />
+				</template>
+				<template v-if="summaryUrl" #action>
+					<SeeResultsButton :href="summaryUrl" />
 				</template>
 			</NcEmptyContent>
 			<NcEmptyContent
@@ -182,6 +194,14 @@
 							" />
 					</KeepAlive>
 				</ul>
+				<p v-if="showsSummary" class="results-notice">
+					{{
+						t(
+							'forms',
+							'A summary of all responses is visible to anyone with the link.',
+						)
+					}}
+				</p>
 				<div class="form-buttons">
 					<NcButton
 						alignment="center-reverse"
@@ -345,6 +365,7 @@ import Question from '../components/Questions/Question.vue'
 import QuestionLong from '../components/Questions/QuestionLong.vue'
 import QuestionMultiple from '../components/Questions/QuestionMultiple.vue'
 import QuestionShort from '../components/Questions/QuestionShort.vue'
+import SeeResultsButton from '../components/SeeResultsButton.vue'
 import TopBar from '../components/TopBar.vue'
 import { useViewForm } from '../composables/useViewForm.ts'
 import answerTypes from '../models/AnswerTypes.ts'
@@ -451,6 +472,7 @@ export default defineComponent({
 		NcIconSvgWrapper,
 		NcNoteCard,
 		NcRichText,
+		SeeResultsButton,
 		Question,
 		QuestionLong,
 		QuestionShort,
@@ -493,6 +515,16 @@ export default defineComponent({
 		sidebarOpened: {
 			type: Boolean,
 			required: true,
+		},
+
+		showsSummary: {
+			type: Boolean,
+			default: false,
+		},
+
+		summaryUrl: {
+			type: String,
+			default: '',
 		},
 	},
 
@@ -1896,6 +1928,12 @@ export default defineComponent({
 		.question {
 			// Less padding needed as submit view does not have drag handles
 			padding-inline: var(--default-clickable-area);
+		}
+
+		.results-notice {
+			padding-inline: var(--default-clickable-area);
+			color: var(--color-text-maxcontrast);
+			text-align: end;
 		}
 
 		.form-buttons {

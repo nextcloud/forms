@@ -12,10 +12,12 @@ use OCA\Forms\Constants;
 use OCA\Forms\Controller\PageController;
 use OCA\Forms\Db\Form;
 use OCA\Forms\Db\FormMapper;
+use OCA\Forms\Db\Share;
 use OCA\Forms\Db\ShareMapper;
 use OCA\Forms\Service\ConfigService;
 use OCA\Forms\Service\FormsService;
 use OCP\Accounts\IAccountManager;
+use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Http\ContentSecurityPolicy;
 use OCP\AppFramework\Http\TemplateResponse;
 use OCP\AppFramework\Services\IInitialState;
@@ -25,6 +27,7 @@ use OCP\IRequest;
 use OCP\IURLGenerator;
 use OCP\IUserManager;
 use OCP\IUserSession;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use Test\TestCase;
 
@@ -160,5 +163,91 @@ class PageControllerTest extends TestCase {
 
 		$this->assertArrayHasKey('form', $initialStates);
 		$this->assertArrayNotHasKey('renderAs', $initialStates);
+	}
+
+	public function testPublicSubmitViewOfExpiredFormLinksToSummary() {
+		$form = new Form();
+		$this->formsService->method('hasFormExpired')->willReturn(true);
+		$this->userSession->method('isLoggedIn')->willReturn(true);
+		$initialStates = [];
+		$this->initialState->method('provideInitialState')
+			->willReturnCallback(function (string $key, $value) use (&$initialStates) {
+				$initialStates[$key] = $value;
+			});
+
+		TestCase::invokePrivate($this->pageController, 'createPublicSubmitView', [$form, 'hash', true, '/s/hash/summary']);
+
+		$this->assertSame([
+			'summaryUrl' => '/s/hash/summary',
+			'renderAs' => Constants::EMPTY_EXPIRED,
+		], $initialStates);
+	}
+
+	public function testPublicSubmitViewShowsSummary() {
+		$form = new Form();
+		$this->formsService->method('hasFormExpired')->willReturn(false);
+		$this->formsService->method('hasFormOpened')->willReturn(true);
+		$this->formsService->method('getPublicForm')->willReturn([]);
+		$this->userSession->method('isLoggedIn')->willReturn(true);
+		$initialStates = [];
+		$this->initialState->method('provideInitialState')
+			->willReturnCallback(function (string $key, $value) use (&$initialStates) {
+				$initialStates[$key] = $value;
+			});
+
+		TestCase::invokePrivate($this->pageController, 'createPublicSubmitView', [$form, 'hash', true, '/s/hash/summary']);
+
+		$this->assertTrue($initialStates['showsSummary']);
+		$this->assertSame('/s/hash/summary', $initialStates['summaryUrl']);
+	}
+
+	public static function dataPublicSummaryViewNotFound(): array {
+		return [
+			'unknown token' => [null],
+			'no summary permission' => [[Constants::PERMISSION_SUBMIT, Constants::PERMISSION_EMBED]],
+		];
+	}
+
+	#[DataProvider('dataPublicSummaryViewNotFound')]
+	public function testPublicSummaryViewNotFound(?array $permissions) {
+		if ($permissions === null) {
+			$this->shareMapper->method('findPublicShareByHash')->willThrowException(new DoesNotExistException('not found'));
+		} else {
+			$share = new Share();
+			$share->setFormId(5);
+			$share->setPermissions($permissions);
+			$this->shareMapper->method('findPublicShareByHash')->willReturn($share);
+		}
+		$this->formsService->expects($this->never())->method('getPublicForm');
+		$this->userSession->method('isLoggedIn')->willReturn(true);
+
+		$response = $this->pageController->publicSummaryView('abcdefghijklmnop');
+
+		$this->assertTrue($response->isThrottled());
+	}
+
+	public function testPublicSummaryView() {
+		$share = new Share();
+		$share->setFormId(5);
+		$share->setPermissions([Constants::PERMISSION_SUBMIT, Constants::PERMISSION_RESULTS_SUMMARY]);
+		$form = new Form();
+		$form->setId(5);
+		$this->shareMapper->method('findPublicShareByHash')->with('abcdefghijklmnop')->willReturn($share);
+		$this->formMapper->method('findById')->with(5)->willReturn($form);
+		$this->formsService->method('hasFormOpened')->with($form)->willReturn(true);
+		$this->formsService->expects($this->once())->method('getPublicForm')->with($form)->willReturn(['id' => 5]);
+		$this->userSession->method('isLoggedIn')->willReturn(true);
+		$initialStates = [];
+		$this->initialState->method('provideInitialState')
+			->willReturnCallback(function (string $key, $value) use (&$initialStates) {
+				$initialStates[$key] = $value;
+			});
+
+		$response = $this->pageController->publicSummaryView('abcdefghijklmnop');
+
+		$this->assertFalse($response->isThrottled());
+		$this->assertSame(['id' => 5], $initialStates['form']);
+		$this->assertSame('abcdefghijklmnop', $initialStates['shareHash']);
+		$this->assertTrue($initialStates['isSummary']);
 	}
 }

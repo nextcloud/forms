@@ -466,10 +466,13 @@ class ShareApiController extends OCSController {
 				case IShare::TYPE_USER:
 				case IShare::TYPE_GROUP:
 				case IShare::TYPE_CIRCLE:
+					if (in_array(Constants::PERMISSION_RESULTS_SUMMARY, $sanitizedPermissions, true)) {
+						$this->logger->debug('Permission results_summary is only allowed on link shares');
+						return false;
+					}
 					break;
 				case IShare::TYPE_LINK:
-					// For link shares we only allow the embedding permission
-					if (count($sanitizedPermissions) > 2 || !in_array(Constants::PERMISSION_EMBED, $sanitizedPermissions)) {
+					if (array_diff($sanitizedPermissions, [Constants::PERMISSION_SUBMIT, Constants::PERMISSION_EMBED, Constants::PERMISSION_RESULTS_SUMMARY]) !== []) {
 						return false;
 					}
 					break;
