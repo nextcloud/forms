@@ -110,7 +110,7 @@ class ShareReviewSource implements IShareReviewSource {
 		}
 
 		$this->auditLogger->logShare(Operation::ShareDeleted, 'Share %s of form %s was deleted through the share review', $share);
-		$this->formsService->removeFormFavoritesWithoutAccess($form);
+		$this->formsService->removeFormFavoritesAndLabelsWithoutAccess($form);
 		return true;
 	}
 

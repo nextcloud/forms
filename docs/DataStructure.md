@@ -34,6 +34,7 @@ This document describes the Object-Structure, that is used within the Forms App 
 | lockedBy                    | String                               |                                         | The user ID for who has exclusive edit access at the moment                                                                      |
 | lockedUntil                 | unix timestamp                       |                                         | When the form lock will expire                                                                                                   |
 | favorite                    | Boolean                              | condensed forms only                    | If the current user marked the form as favorite                                                                                  |
+| labels                      | Array of Integer                     | condensed forms only                    | IDs of the current user's [labels](#label) on the form                                                                           |
 | submitMultiple              | Boolean                              |                                         | If users are allowed to submit multiple times to the form                                                                        |
 | allowEditSubmissions        | Boolean                              |                                         | If users are allowed to edit or delete their response                                                                            |
 | showExpiration              | Boolean                              |                                         | If the expiration date will be shown on the form                                                                                 |
@@ -151,6 +152,14 @@ A share-object describes a single share of the form.
 | shareType | NC-IShareType (Int) | `IShare::TYPE_USER = 0`, `IShare::TYPE_GROUP = 1`, `IShare::TYPE_LINK = 3` | Type of the share. Thus also describes how to interpret shareWith. |
 | shareWith | String | | User/Group/Hash - depending on the shareType |
 | displayName | String | | Display name of share-target. |
+
+### Label
+
+A label a user created to group forms in the navigation. Labels are personal: only their user sees them.
+| Property | Type | Restrictions | Description |
+|----------|---------|---------------------|-------------|
+| id | Integer | unique | An instance-wide unique id of the label |
+| name | String | 1 to 64 characters, unique per user ignoring case | Name of the label |
 
 ### Submission
 

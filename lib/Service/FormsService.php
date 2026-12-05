@@ -11,6 +11,7 @@ use OCA\Forms\Activity\ActivityManager;
 use OCA\Forms\Constants;
 use OCA\Forms\Db\FavoriteMapper;
 use OCA\Forms\Db\Form;
+use OCA\Forms\Db\FormLabelMapper;
 use OCA\Forms\Db\FormMapper;
 use OCA\Forms\Db\Option;
 use OCA\Forms\Db\OptionMapper;
@@ -74,6 +75,7 @@ class FormsService {
 		private readonly IEventDispatcher $eventDispatcher,
 		private readonly ConfirmationEmailService $confirmationEmailService,
 		private readonly FavoriteMapper $favoriteMapper,
+		private readonly FormLabelMapper $formLabelMapper,
 	) {
 		$this->currentUser = $userSession->getUser();
 	}
@@ -261,9 +263,12 @@ class FormsService {
 		$results = [];
 		$formIdsWithResultsPermission = [];
 		$formIdsWithoutResultsPermission = [];
-		$favoriteFormIds = $this->currentUser !== null
-			? array_flip($this->favoriteMapper->findFormIdsByUser($this->currentUser->getUID()))
-			: [];
+		$favoriteFormIds = [];
+		$labelIds = [];
+		if ($this->currentUser !== null) {
+			$favoriteFormIds = array_flip($this->favoriteMapper->findFormIdsByUser($this->currentUser->getUID()));
+			$labelIds = $this->formLabelMapper->findLabelIdsByUser($this->currentUser->getUID());
+		}
 
 		foreach ($forms as $key => $form) {
 			$permissions = $this->getPermissions($form);
@@ -280,6 +285,7 @@ class FormsService {
 				'lockedBy' => $form->getLockedBy(),
 				'lockedUntil' => $form->getLockedUntil(),
 				'favorite' => isset($favoriteFormIds[$form->getId()]),
+				'labels' => $labelIds[$form->getId()] ?? [],
 			];
 
 			if (in_array(Constants::PERMISSION_RESULTS, $permissions)) {
@@ -632,14 +638,20 @@ class FormsService {
 	}
 
 	/**
-	 * Remove the favorites of a user on forms the user has no access to any more
+	 * Remove the favorites and labels of a user on forms the user has no access to any more
 	 *
 	 * @param string $userId the current user
 	 * @param list<int> $listedFormIds shared forms already listed for the user, not checked again
-	 * @return list<Form> the user's favorite forms of other owners outside $listedFormIds that the user can access and that are shown in the navigation
+	 * @return list<Form> the forms of other owners outside $listedFormIds that the user marked as favorite or labelled, can access and that are shown in the navigation
 	 */
-	public function removeFavoritesWithoutAccess(string $userId, array $listedFormIds = []): array {
-		$formIds = array_diff($this->favoriteMapper->findFormIdsNotOwnedByUser($userId), $listedFormIds);
+	public function removeFavoritesAndLabelsWithoutAccess(string $userId, array $listedFormIds = []): array {
+		$formIds = array_diff(
+			array_unique([
+				...$this->favoriteMapper->findFormIdsNotOwnedByUser($userId),
+				...$this->formLabelMapper->findFormIdsNotOwnedByUser($userId),
+			]),
+			$listedFormIds,
+		);
 		$staleFormIds = [];
 		$accessibleForms = [];
 		foreach ($formIds as $formId) {
@@ -659,17 +671,21 @@ class FormsService {
 
 		if ($staleFormIds !== []) {
 			$this->favoriteMapper->deleteByUserAndForms($userId, $staleFormIds);
+			$this->formLabelMapper->deleteByUserAndForms($userId, $staleFormIds);
 		}
 		return $accessibleForms;
 	}
 
 	/**
-	 * Remove the favorites on a form of every user who has no access to it any more
+	 * Remove the favorites and labels on a form of every user who has no access to it any more
 	 *
 	 * @param Form $form
 	 */
-	public function removeFormFavoritesWithoutAccess(Form $form): void {
-		$userIds = $this->favoriteMapper->findUserIdsByForm($form->getId());
+	public function removeFormFavoritesAndLabelsWithoutAccess(Form $form): void {
+		$userIds = array_unique([
+			...$this->favoriteMapper->findUserIdsByForm($form->getId()),
+			...$this->formLabelMapper->findUserIdsByForm($form->getId()),
+		]);
 		if ($userIds === []) {
 			return;
 		}
@@ -678,6 +694,7 @@ class FormsService {
 		foreach ($userIds as $userId) {
 			if ($this->userHasAccess($form, $userId, $shares) === false) {
 				$this->favoriteMapper->deleteByUserAndForms($userId, [$form->getId()]);
+				$this->formLabelMapper->deleteByUserAndForms($userId, [$form->getId()]);
 			}
 		}
 	}

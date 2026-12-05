@@ -129,7 +129,13 @@ namespace OCA\Forms;
  *   lockedBy: ?string,
  *   lockedUntil: ?int,
  *   favorite: bool,
+ *   labels: list<int>,
  *   maxSubmissions: ?int,
+ * }
+ *
+ * @psalm-type FormsLabel = array{
+ *   id: int,
+ *   name: string,
  * }
  *
  * @psalm-type FormsForm = array{
