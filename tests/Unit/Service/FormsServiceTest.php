@@ -1934,6 +1934,16 @@ class FormsServiceTest extends TestCase {
 				'questionType' => Constants::ANSWER_TYPE_TIME,
 				'expected' => true,
 			],
+			'jump: next on date poll questions' => [
+				'extraSettings' => ['allowMaybe' => true, 'next' => 'submit'],
+				'questionType' => Constants::ANSWER_TYPE_DATEPOLL,
+				'expected' => true,
+			],
+			'jump: goTo not offered on date poll questions' => [
+				'extraSettings' => ['goTo' => [['optionId' => 5, 'target' => 'submit']]],
+				'questionType' => Constants::ANSWER_TYPE_DATEPOLL,
+				'expected' => false,
+			],
 			'jump: next not offered on datetime questions' => [
 				'extraSettings' => ['next' => 5],
 				'questionType' => Constants::ANSWER_TYPE_DATETIME,

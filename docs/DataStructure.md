@@ -300,7 +300,7 @@ Optional extra settings for some [Question Types](#question-types). How the rest
 | `questionType`          | `linearscale`                                  | String           | `rating`, `promoter`                        | Sub type, fixed at creation; `rating` is a 1 to N scale drawn as icons, `promoter` is a 0 to 10 scale whose results show the promoter score; absent for a plain scale |
 | `ratingIcon`            | `linearscale` with `questionType` `rating`     | string           | `'star', 'heart', 'thumb'`                  | Set the icon of the rating, default: `'star'`                               |
 | `goTo`                  | `dropdown, linearscale, multiple_unique`       | Array            | see [Jumps](#jumps)                         | Where to go next for an answer                                              |
-| `next`                  | `color, content, date, file, grid, long, multiple, ranking, section, short, time` | Integer / string | question id, `'submit'` | Where to go after the question or, on a section, after the section, see [Jumps](#jumps) |
+| `next`                  | `color, content, date, datepoll, file, grid, long, multiple, ranking, section, short, time` | Integer / string | question id, `'submit'` | Where to go after the question or, on a section, after the section, see [Jumps](#jumps) |
 | `media`                 | all                                            | Object / null    | see [Media](#media)                         | The image, video or audio item shown below the description                  |
 
 ### Jumps
