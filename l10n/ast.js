@@ -40,6 +40,7 @@ OC.L10N.register(
     "Responses" : "Rempuestes",
     "Options" : "Opciones",
     "Go to previous page" : "Dir a la páxina anterior",
+    "Length" : "Llargura",
     "Number" : "Númberu",
     "Go to" : "Dir a",
     "This question needs a title!" : "¡Esta entruga precisa un títulu!",
@@ -79,7 +80,6 @@ OC.L10N.register(
     "Copy embedding code" : "Copiar el códigu empotráu",
     "Remove link" : "Quitar l'enllaz",
     "Internal link" : "Enllaz internu",
-    "An error occurred while transfering ownership" : "Prodúxose un error mentanto se tresfería la propiedá",
     "Transfer ownership" : "Tresferir la propiedá",
     "You're going to transfer the ownership of {name} to another account. Please select the account to which you want to transfer ownership." : "Vas tresferir la propiedá de «{name}» a otra cuenta. Seleiciona la cuenta a la que quies tresferir la propiedá.",
     "Confirmation text" : "Testu de confirmación",
@@ -141,6 +141,8 @@ OC.L10N.register(
     "Date" : "Data",
     "Pick a date" : "Escueyi una data",
     "Time" : "Data",
+    "Content" : "Conteníu",
+    "Title" : "Títulu",
     "Color" : "Color",
     "Image" : "Imaxe",
     "Document" : "Documentu",
@@ -150,6 +152,7 @@ OC.L10N.register(
     "People can enter a telephone number" : "La xente pue introducir un númberu de teléfonu",
     "Email address" : "Direición de corréu electrónicu",
     "People can enter an email address" : "La xente pue introducir una direición de corréu electrónicu",
+    "URL" : "URL",
     "People can enter a number" : "La xente pue introducir un númberu"
 },
 "nplurals=2; plural=(n != 1);");

@@ -36,6 +36,7 @@ OC.L10N.register(
     "Answer number {index}" : "תשובה מספר {index}",
     "Error while saving the answer" : "שגיאה בעת שמירת התשובה",
     "Delete answer" : "מחיקת תשובה",
+    "Length" : "אורך",
     "This question needs a title!" : "לשאלה זו דרושה כותרת!",
     "Question number {index}" : "שאלה מספר {index}",
     "Title of question number {index}" : "כותרת של שאלה מספר {index}",
@@ -116,6 +117,8 @@ OC.L10N.register(
     "Pick a date and time" : "נא לבחור תאריך ושעה",
     "Time" : "זמן",
     "Pick a time" : "בחר זמן",
+    "Content" : "תוכן",
+    "Title" : "כותרת",
     "Color" : "צבע",
     "Pick a color" : "בחירת צבע",
     "Image" : "תמונה",
@@ -123,6 +126,7 @@ OC.L10N.register(
     "Presentation" : "מצגת",
     "Spreadsheet" : "גיליון נתונים",
     "Phone number" : "מספר טלפון",
-    "Email address" : "כתובת דוא״ל"
+    "Email address" : "כתובת דוא״ל",
+    "URL" : "כתובת"
 },
 "nplurals=3; plural=(n == 1 && n % 1 == 0) ? 0 : (n == 2 && n % 1 == 0) ? 1: 2;");

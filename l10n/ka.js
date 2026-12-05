@@ -21,6 +21,7 @@ OC.L10N.register(
     "Icon" : "Icon",
     "Rating" : "Rating",
     "Other" : "Other",
+    "Save" : "Save",
     "Answers" : "Answers",
     "never" : "never",
     "Set expiration date" : "Set expiration date",
@@ -42,6 +43,8 @@ OC.L10N.register(
     "Settings" : "Settings",
     "Abort" : "Abort",
     "Clear" : "Clear",
+    "Back" : "უკან",
+    "Next" : "Next",
     "Cannot copy, please copy the link manually" : "Cannot copy, please copy the link manually",
     "No recommendations. Start typing." : "No recommendations. Start typing.",
     "No elements found." : "No elements found.",
@@ -55,6 +58,7 @@ OC.L10N.register(
     "Image" : "Image",
     "Presentation" : "Presentation",
     "Phone number" : "Phone number",
-    "Email address" : "Email address"
+    "Email address" : "Email address",
+    "URL" : "URL"
 },
 "nplurals=2; plural=(n!=1);");

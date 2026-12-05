@@ -11,12 +11,14 @@ OC.L10N.register(
     "Select groups" : "Wiel Gruppen äus",
     "Comments" : "Kommentarer",
     "Cancel" : "Cancel",
+    "Restrictions" : "Restriktiounen",
     "Required" : "Noutwendeg",
     "Delete" : "Läschen",
     "Checkbox" : "Checkbox",
     "Text" : "Text",
     "Rating" : "Bewäertung",
     "Other" : "Aner",
+    "Save" : "Save",
     "never" : "Ni",
     "Set expiration date" : "Verfallsdatum setzen",
     "Expiration date" : "Verfallsdatum",
@@ -37,6 +39,7 @@ OC.L10N.register(
     "File" : "Fichier",
     "Date" : "Datum",
     "Datetime" : "Datum an Auerzäit",
-    "Time" : "Zäit"
+    "Time" : "Zäit",
+    "URL" : "URL"
 },
 "nplurals=2; plural=(n != 1);");

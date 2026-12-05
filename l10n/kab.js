@@ -30,6 +30,7 @@ OC.L10N.register(
     "Icon" : "Tignit",
     "Rating" : "Tazmilt",
     "Other" : "Wayeḍ",
+    "Save" : "Sekles",
     "No response" : "No response",
     "never" : "werjin",
     "Expiration date" : "Azemz n tagara",
@@ -55,11 +56,14 @@ OC.L10N.register(
     "Sharing" : "Beṭṭu",
     "Settings" : "Iɣewwaren",
     "Clear" : "Ṣfeḍ",
+    "Back" : "Uɣal",
+    "Next" : "Uḍfir",
     "File" : "Afaylu",
     "Grid" : "Iẓiki",
     "Date" : "Azemz",
     "Pick a date" : "Fren azemz",
     "Time" : "Akud",
+    "Content" : "Agbur",
     "Title" : "Azwel",
     "Color" : "Ini",
     "Pick a color" : "Fren ini",
@@ -67,6 +71,7 @@ OC.L10N.register(
     "Document" : "Isemli",
     "Presentation" : "Tasmuli",
     "Phone number" : "Uṭṭun n tiliɣri",
-    "Email address" : "Tansa imayl"
+    "Email address" : "Tansa imayl",
+    "URL" : "URL"
 },
 "nplurals=2; plural=(n != 1);");

@@ -18,6 +18,7 @@ OC.L10N.register(
     "Icon" : "პიქტოგრამა",
     "Rating" : "რეიტინგი",
     "Other" : "სხვა",
+    "Save" : "Save",
     "never" : "არასდროს",
     "Set expiration date" : "მიუთითეთ ვადის გასვლის დრო",
     "Expiration date" : "გაუქმების თარიღი",
@@ -38,8 +39,10 @@ OC.L10N.register(
     "File" : "ფაილი",
     "Date" : "თარიღი",
     "Time" : "დრო",
+    "Content" : "მოცულობა",
     "Title" : "სათაური",
     "Color" : "ფერი",
-    "Phone number" : "ტელეფონის ნომერი"
+    "Phone number" : "ტელეფონის ნომერი",
+    "URL" : "URL"
 },
 "nplurals=2; plural=(n!=1);");

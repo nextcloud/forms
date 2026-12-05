@@ -33,6 +33,7 @@ OC.L10N.register(
     "Icon" : "Ikona",
     "Rating" : "Vērtējums",
     "Other" : "Cits",
+    "Save" : "Saglabāt",
     "Average" : "Vidējais",
     "never" : "nekad",
     "Set expiration date" : "Iestatīt derīguma beigu datumu",
@@ -58,6 +59,7 @@ OC.L10N.register(
     "Sharing" : "Koplietošana",
     "Settings" : "Iestatījumi",
     "Clear" : "Notīrīt",
+    "Next" : "Nākamā",
     "No recommendations. Start typing." : "Nav ieteikumu. Jāsāk rakstīt.",
     "No elements found." : "Elementi netika atrasti.",
     "File" : "Datne",
@@ -65,6 +67,7 @@ OC.L10N.register(
     "Pick a date" : "Izvēlēties datumu",
     "Time" : "Laiks",
     "Pick a time" : "Izvēlēties laiku",
+    "Content" : "Saturs",
     "Title" : "Virsraksts",
     "Color" : "Krāsa",
     "Image" : "Attēli",
@@ -73,6 +76,7 @@ OC.L10N.register(
     "Spreadsheet" : "Izklājlapa",
     "Phone number" : "Tālruņa numurs",
     "Email address" : "E-pasta adrese",
+    "URL" : "URL",
     "The form has changed since your last visit. Do you want to clear all answers?" : "Veidlapa kopš pēdējā apmeklējuma ir mainījusies. Vai notīrīt visas atbildes?"
 },
 "nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n != 0 ? 1 : 2);");

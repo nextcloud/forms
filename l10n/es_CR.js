@@ -36,6 +36,8 @@ OC.L10N.register(
     "File" : "Archivo",
     "Date" : "Fecha",
     "Time" : "Hora",
+    "Content" : "Contenido",
+    "Title" : "Título",
     "Color" : "Color",
     "Phone number" : "Número de teléfono"
 },

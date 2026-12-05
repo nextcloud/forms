@@ -18,6 +18,7 @@ OC.L10N.register(
     "Columns" : "Kolone",
     "Rows" : "Redovi",
     "Other" : "Ostali",
+    "Save" : "Sačuvaj",
     "Average" : "Prosečno",
     "never" : "nikada",
     "Set expiration date" : "Postavi datum isteka",
@@ -32,7 +33,9 @@ OC.L10N.register(
     "Sharing" : "Deljenje",
     "Settings" : "Поставке",
     "Abort" : "Prekini",
+    "Next" : "Sledeće",
     "File" : "Fajl",
-    "Date" : "Date"
+    "Date" : "Date",
+    "Content" : "Sadržaj"
 },
 "nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);");

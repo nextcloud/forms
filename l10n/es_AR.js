@@ -25,6 +25,7 @@ OC.L10N.register(
     "Select groups" : "Seleccionar grupos",
     "Comments" : "Comentarios",
     "Allow comments" : "Permitir comentarios",
+    "Layout" : "Diseño",
     "Error while deleting {title}" : "Error mientras se borraba {título}",
     "Delete form" : "Borrar formulario",
     "Are you sure you want to delete {title}?" : "Esta seguro que desea borrar {título}?",
@@ -91,7 +92,9 @@ OC.L10N.register(
     "Long text" : "Texto largo",
     "Date" : "Fecha",
     "Time" : "Hora",
+    "Content" : "Contenido",
     "Color" : "Color",
-    "Phone number" : "Número telefónico"
+    "Phone number" : "Número telefónico",
+    "URL" : "URL"
 },
 "nplurals=3; plural=n == 1 ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;");

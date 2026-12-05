@@ -46,6 +46,7 @@ OC.L10N.register(
     "Allow sharing to all logged in accounts" : "Permitir compartir a todos los usuarios con cuentas",
     "Comments" : "Comentarios",
     "Allow comments" : "Permitir comentarios",
+    "Layout" : "Disposición",
     "Expired {relativeDate}" : "Expirado {relativeDate}",
     "Expires {relativeDate}" : "Expira en {relativeDate}",
     "Error while deleting {title}" : "Error al borrar {title}",
@@ -169,12 +170,14 @@ OC.L10N.register(
     "Time question title" : "Título de la pregunta sobre el tiempo",
     "People can pick a time" : "Los usuarios puede elegir una hora",
     "Pick a time" : "Elige una hora",
+    "Content" : "Contenido",
     "Color" : "Color",
     "Image" : "Imagen",
     "Document" : "Documento",
     "Presentation" : "Presentación",
     "Spreadsheet" : "Hoja de cálculo",
     "Phone number" : "Número telefónico",
-    "Email address" : "Dirección de correo electrónico"
+    "Email address" : "Dirección de correo electrónico",
+    "URL" : "URL"
 },
 "nplurals=3; plural=n == 1 ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;");

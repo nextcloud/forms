@@ -19,6 +19,7 @@
     "Icon" : "Icon",
     "Rating" : "Rating",
     "Other" : "Other",
+    "Save" : "Save",
     "Answers" : "Answers",
     "never" : "never",
     "Set expiration date" : "Set expiration date",
@@ -40,6 +41,8 @@
     "Settings" : "Settings",
     "Abort" : "Abort",
     "Clear" : "Clear",
+    "Back" : "უკან",
+    "Next" : "Next",
     "Cannot copy, please copy the link manually" : "Cannot copy, please copy the link manually",
     "No recommendations. Start typing." : "No recommendations. Start typing.",
     "No elements found." : "No elements found.",
@@ -53,6 +56,7 @@
     "Image" : "Image",
     "Presentation" : "Presentation",
     "Phone number" : "Phone number",
-    "Email address" : "Email address"
+    "Email address" : "Email address",
+    "URL" : "URL"
 },"pluralForm" :"nplurals=2; plural=(n!=1);"
 }
