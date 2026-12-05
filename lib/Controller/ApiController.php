@@ -142,7 +142,7 @@ class ApiController extends OCSController {
 			$forms = $this->formMapper->findAllByOwnerId($this->currentUser->getUID());
 		} elseif ($type === 'shared') {
 			$forms = $this->formsService->getSharedForms($this->currentUser);
-			$forms = [...$forms, ...$this->formsService->removeFavoritesWithoutAccess(
+			$forms = [...$forms, ...$this->formsService->removeFavoritesAndLabelsWithoutAccess(
 				$this->currentUser->getUID(),
 				array_values(array_map(fn (Form $form) => $form->getId(), $forms)),
 			)];
@@ -418,7 +418,7 @@ class ApiController extends OCSController {
 		$this->formMapper->update($form);
 
 		if ($form->getAccess() !== $previousAccess) {
-			$this->formsService->removeFormFavoritesWithoutAccess($form);
+			$this->formsService->removeFormFavoritesAndLabelsWithoutAccess($form);
 		}
 
 		$this->logFormUpdate($form, $previousAccess, $previousState, $previousSettings, $fileLinked);
@@ -2367,7 +2367,7 @@ class ApiController extends OCSController {
 		$form->setLockedBy(null);
 		$form->setLockedUntil(null);
 		$this->formMapper->update($form);
-		$this->formsService->removeFormFavoritesWithoutAccess($form);
+		$this->formsService->removeFormFavoritesAndLabelsWithoutAccess($form);
 		$this->auditLogger->log(Operation::FormOwnerTransferred, 'Ownership of form %s was transferred from "%s" to "%s"', [
 			'formId' => $form->getId(),
 			'oldOwnerId' => $previousOwnerId,

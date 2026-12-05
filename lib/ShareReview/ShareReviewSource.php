@@ -104,7 +104,7 @@ class ShareReviewSource implements IShareReviewSource {
 			$this->shareMapper->delete($share);
 			// Bump the form's last_updated timestamp, matching the regular deletion flow
 			$this->formMapper->update($form);
-			$this->formsService->removeFormFavoritesWithoutAccess($form);
+			$this->formsService->removeFormFavoritesAndLabelsWithoutAccess($form);
 		} catch (\Exception $e) {
 			$this->logger->error('Forms ShareReview: failed to delete share {id}: {message}', ['id' => $shareId, 'message' => $e->getMessage()]);
 			return false;

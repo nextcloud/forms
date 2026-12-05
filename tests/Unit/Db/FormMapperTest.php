@@ -11,6 +11,7 @@ namespace OCA\Forms\Tests\Unit\Db;
 
 use OCA\Forms\Db\FavoriteMapper;
 use OCA\Forms\Db\Form;
+use OCA\Forms\Db\FormLabelMapper;
 use OCA\Forms\Db\FormMapper;
 use OCA\Forms\Db\QuestionMapper;
 use OCA\Forms\Db\ShareMapper;
@@ -30,12 +31,14 @@ class FormMapperTest extends TestCase {
 	private FormMapper $formMapper;
 	private UploadedFilesShareService|MockObject $uploadedFilesShareService;
 	private FavoriteMapper|MockObject $favoriteMapper;
+	private FormLabelMapper|MockObject $formLabelMapper;
 
 	protected function setUp(): void {
 		parent::setUp();
 
 		$this->uploadedFilesShareService = $this->createMock(UploadedFilesShareService::class);
 		$this->favoriteMapper = $this->createMock(FavoriteMapper::class);
+		$this->formLabelMapper = $this->createMock(FormLabelMapper::class);
 
 		$this->formMapper = $this->getMockBuilder(FormMapper::class)
 			->setConstructorArgs([
@@ -51,6 +54,7 @@ class FormMapperTest extends TestCase {
 				$this->uploadedFilesShareService,
 				$this->createMock(LoggerInterface::class),
 				$this->favoriteMapper,
+				$this->formLabelMapper,
 			])
 			->onlyMethods(['delete'])
 			->getMock();
@@ -68,12 +72,15 @@ class FormMapperTest extends TestCase {
 		$this->formMapper->deleteForm($form);
 	}
 
-	public function testDeleteFormRemovesFavorites(): void {
+	public function testDeleteFormRemovesFavoritesAndLabels(): void {
 		$form = new Form();
 		$form->setId(2);
 		$form->setOwnerId('alice');
 
 		$this->favoriteMapper->expects($this->once())
+			->method('deleteByForm')
+			->with(2);
+		$this->formLabelMapper->expects($this->once())
 			->method('deleteByForm')
 			->with(2);
 

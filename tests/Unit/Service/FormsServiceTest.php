@@ -33,6 +33,7 @@ use OCA\Forms\Activity\ActivityManager;
 use OCA\Forms\Constants;
 use OCA\Forms\Db\FavoriteMapper;
 use OCA\Forms\Db\Form;
+use OCA\Forms\Db\FormLabelMapper;
 use OCA\Forms\Db\FormMapper;
 use OCA\Forms\Db\Option;
 use OCA\Forms\Db\OptionMapper;
@@ -94,6 +95,9 @@ class FormsServiceTest extends TestCase {
 	/** @var FavoriteMapper|MockObject */
 	private $favoriteMapper;
 
+	/** @var FormLabelMapper|MockObject */
+	private $formLabelMapper;
+
 	public function setUp(): void {
 		parent::setUp();
 		$this->activityManager = $this->createMock(ActivityManager::class);
@@ -106,6 +110,7 @@ class FormsServiceTest extends TestCase {
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->confirmationEmailService = $this->createMock(ConfirmationEmailService::class);
 		$this->favoriteMapper = $this->createMock(FavoriteMapper::class);
+		$this->formLabelMapper = $this->createMock(FormLabelMapper::class);
 		$this->groupManager = $this->createMock(IGroupManager::class);
 		$this->userManager = $this->createMock(IUserManager::class);
 		$this->secureRandom = $this->createMock(ISecureRandom::class);
@@ -151,6 +156,7 @@ class FormsServiceTest extends TestCase {
 			\OCP\Server::get(IEventDispatcher::class),
 			$this->confirmationEmailService,
 			$this->favoriteMapper,
+			$this->formLabelMapper,
 		);
 	}
 
@@ -177,6 +183,7 @@ class FormsServiceTest extends TestCase {
 				$eventDispatcher,
 				$this->confirmationEmailService,
 				$this->favoriteMapper,
+				$this->formLabelMapper,
 			])
 			->getMock();
 	}
@@ -394,6 +401,7 @@ class FormsServiceTest extends TestCase {
 				'lockedBy' => null,
 				'lockedUntil' => null,
 				'favorite' => false,
+				'labels' => [],
 			]]
 		];
 	}
@@ -438,6 +446,7 @@ class FormsServiceTest extends TestCase {
 				'lockedBy' => null,
 				'lockedUntil' => null,
 				'favorite' => false,
+				'labels' => [],
 			]]
 		];
 	}
@@ -497,6 +506,7 @@ class FormsServiceTest extends TestCase {
 			'lockedBy' => null,
 			'lockedUntil' => null,
 			'favorite' => false,
+			'labels' => [],
 		];
 
 		$form = new Form();
@@ -575,6 +585,10 @@ class FormsServiceTest extends TestCase {
 			->method('findFormIdsByUser')
 			->with('currentUser')
 			->willReturn([43]);
+		$this->formLabelMapper->expects($this->once())
+			->method('findLabelIdsByUser')
+			->with('currentUser')
+			->willReturn([43 => [5, 7]]);
 
 		$this->submissionMapper->expects($this->exactly(2))
 			->method('countSubmissionsByForms')
@@ -602,6 +616,7 @@ class FormsServiceTest extends TestCase {
 				'lockedBy' => null,
 				'lockedUntil' => null,
 				'favorite' => false,
+				'labels' => [],
 				'submissionCount' => 7,
 			],
 			[
@@ -617,6 +632,7 @@ class FormsServiceTest extends TestCase {
 				'lockedBy' => null,
 				'lockedUntil' => null,
 				'favorite' => true,
+				'labels' => [5, 7],
 			],
 		];
 
@@ -826,6 +842,7 @@ class FormsServiceTest extends TestCase {
 			\OCP\Server::get(IEventDispatcher::class),
 			$this->confirmationEmailService,
 			$this->favoriteMapper,
+			$this->formLabelMapper,
 		);
 
 		$form = new Form();
@@ -857,13 +874,16 @@ class FormsServiceTest extends TestCase {
 			\OCP\Server::get(IEventDispatcher::class),
 			$this->confirmationEmailService,
 			$this->favoriteMapper,
+			$this->formLabelMapper,
 		);
 		$this->favoriteMapper->expects($this->never())->method('findFormIdsByUser');
+		$this->formLabelMapper->expects($this->never())->method('findLabelIdsByUser');
 		$this->submissionMapper->method('countSubmissionsByForms')->willReturn([]);
 
 		$result = $formsService->getPartialFormArrays([self::formOf(42, 'someUser')]);
 
 		$this->assertFalse($result[0]['favorite']);
+		$this->assertSame([], $result[0]['labels']);
 	}
 
 	public static function dataCanSeeResults() {
@@ -1169,6 +1189,7 @@ class FormsServiceTest extends TestCase {
 			\OCP\Server::get(IEventDispatcher::class),
 			$this->confirmationEmailService,
 			$this->favoriteMapper,
+			$this->formLabelMapper,
 		);
 
 		$this->assertEquals(true, $formsService->canSubmit($form));
@@ -1279,6 +1300,7 @@ class FormsServiceTest extends TestCase {
 			\OCP\Server::get(IEventDispatcher::class),
 			$this->confirmationEmailService,
 			$this->favoriteMapper,
+			$this->formLabelMapper,
 		);
 
 		$form = new Form();
@@ -1360,18 +1382,22 @@ class FormsServiceTest extends TestCase {
 		$this->assertTrue($this->formsService->userHasAccess(self::formOf(42, 'otherUser'), 'someUser'));
 	}
 
-	public function testRemoveFavoritesWithoutAccess(): void {
+	public function testRemoveFavoritesAndLabelsWithoutAccess(): void {
 		$hidden = self::formOf(2, 'otherUser', true);
 		$this->configService->method('getAllowPermitAll')->willReturn(true);
 		$this->favoriteMapper->expects($this->once())
 			->method('findFormIdsNotOwnedByUser')
 			->with('someUser')
 			->willReturn([1, 2, 3, 4, 5]);
+		$this->formLabelMapper->expects($this->once())
+			->method('findFormIdsNotOwnedByUser')
+			->with('someUser')
+			->willReturn([4, 6]);
 		$this->formMapper->method('findById')
 			->willReturnCallback(fn (int $id) => match ($id) {
 				2 => $hidden,
 				3 => throw new DoesNotExistException('deleted'),
-				4 => self::formOf(4, 'otherUser'),
+				4, 6 => self::formOf($id, 'otherUser'),
 				5 => self::formOf(5, 'otherUser'),
 			});
 		$this->shareMapper->method('findByForm')
@@ -1380,25 +1406,34 @@ class FormsServiceTest extends TestCase {
 
 		$this->favoriteMapper->expects($this->once())
 			->method('deleteByUserAndForms')
-			->with('someUser', [3, 4]);
+			->with('someUser', [3, 4, 6]);
+		$this->formLabelMapper->expects($this->once())
+			->method('deleteByUserAndForms')
+			->with('someUser', [3, 4, 6]);
 
-		$this->assertSame([$hidden], $this->formsService->removeFavoritesWithoutAccess('someUser', [1]));
+		$this->assertSame([$hidden], $this->formsService->removeFavoritesAndLabelsWithoutAccess('someUser', [1]));
 	}
 
-	public function testRemoveFavoritesWithoutAccess_AllListed(): void {
+	public function testRemoveFavoritesAndLabelsWithoutAccess_AllListed(): void {
 		$this->favoriteMapper->method('findFormIdsNotOwnedByUser')->willReturn([1]);
+		$this->formLabelMapper->method('findFormIdsNotOwnedByUser')->willReturn([1]);
 		$this->formMapper->expects($this->never())->method('findById');
 		$this->favoriteMapper->expects($this->never())->method('deleteByUserAndForms');
+		$this->formLabelMapper->expects($this->never())->method('deleteByUserAndForms');
 
-		$this->assertSame([], $this->formsService->removeFavoritesWithoutAccess('someUser', [1]));
+		$this->assertSame([], $this->formsService->removeFavoritesAndLabelsWithoutAccess('someUser', [1]));
 	}
 
-	public function testRemoveFormFavoritesWithoutAccess(): void {
+	public function testRemoveFormFavoritesAndLabelsWithoutAccess(): void {
 		$form = self::formOf(42, 'owner');
 		$this->favoriteMapper->expects($this->once())
 			->method('findUserIdsByForm')
 			->with(42)
 			->willReturn(['owner', 'member', 'former']);
+		$this->formLabelMapper->expects($this->once())
+			->method('findUserIdsByForm')
+			->with(42)
+			->willReturn(['member', 'labeller']);
 		$this->shareMapper->expects($this->once())
 			->method('findByForm')
 			->with(42)
@@ -1406,19 +1441,36 @@ class FormsServiceTest extends TestCase {
 		$this->groupManager->method('isInGroup')
 			->willReturnCallback(fn (string $userId) => $userId === 'member');
 
-		$this->favoriteMapper->expects($this->once())
+		$removed = [];
+		$this->favoriteMapper->expects($this->exactly(2))
 			->method('deleteByUserAndForms')
-			->with('former', [42]);
+			->willReturnCallback(function (string $userId, array $formIds) use (&$removed): void {
+				$removed[] = ['favorite', $userId, $formIds];
+			});
+		$this->formLabelMapper->expects($this->exactly(2))
+			->method('deleteByUserAndForms')
+			->willReturnCallback(function (string $userId, array $formIds) use (&$removed): void {
+				$removed[] = ['label', $userId, $formIds];
+			});
 
-		$this->formsService->removeFormFavoritesWithoutAccess($form);
+		$this->formsService->removeFormFavoritesAndLabelsWithoutAccess($form);
+
+		$this->assertSame([
+			['favorite', 'former', [42]],
+			['label', 'former', [42]],
+			['favorite', 'labeller', [42]],
+			['label', 'labeller', [42]],
+		], $removed);
 	}
 
-	public function testRemoveFormFavoritesWithoutAccess_NoFavorites(): void {
+	public function testRemoveFormFavoritesAndLabelsWithoutAccess_NoRows(): void {
 		$this->favoriteMapper->method('findUserIdsByForm')->willReturn([]);
+		$this->formLabelMapper->method('findUserIdsByForm')->willReturn([]);
 		$this->shareMapper->expects($this->never())->method('findByForm');
 		$this->favoriteMapper->expects($this->never())->method('deleteByUserAndForms');
+		$this->formLabelMapper->expects($this->never())->method('deleteByUserAndForms');
 
-		$this->formsService->removeFormFavoritesWithoutAccess(self::formOf(42, 'owner'));
+		$this->formsService->removeFormFavoritesAndLabelsWithoutAccess(self::formOf(42, 'owner'));
 	}
 
 	public static function dataHasFormExpired() {
@@ -1779,6 +1831,7 @@ class FormsServiceTest extends TestCase {
 				$eventDispatcher,
 				$this->confirmationEmailService,
 				$this->favoriteMapper,
+				$this->formLabelMapper,
 			])
 			->getMock();
 
