@@ -12,100 +12,104 @@
 				: t('forms', 'Responses')
 		"
 		:pageTitle="`${form.title || t('forms', 'Form')} - ${t('forms', 'Forms')}`">
-		<header>
-			<h2 class="form-title" dir="auto">
-				{{ form.title || t('forms', 'Form') }}
-			</h2>
-			<p v-if="!loading && !error" class="info-message">
-				{{
-					n(
-						'forms',
-						'{count} response',
-						'{count} responses',
-						submissionsCount,
-						{
-							count: submissionsCount,
-						},
-					)
-				}}
-			</p>
-			<PillMenu
-				v-if="showsResponses && !loading && !error && submissionsCount > 0"
-				:active="activeView"
-				:options="views"
-				:groupLabel="t('forms', 'View mode')"
-				class="view-switcher"
-				@update:active="onViewChange" />
-		</header>
+		<div class="public-summary">
+			<header>
+				<h2 class="form-title" dir="auto">
+					{{ form.title || t('forms', 'Form') }}
+				</h2>
+				<p v-if="!loading && !error" class="info-message">
+					{{
+						n(
+							'forms',
+							'{count} response',
+							'{count} responses',
+							submissionsCount,
+							{
+								count: submissionsCount,
+							},
+						)
+					}}
+				</p>
+				<PillMenu
+					v-if="
+						showsResponses && !loading && !error && submissionsCount > 0
+					"
+					:active="activeView"
+					:options="views"
+					:groupLabel="t('forms', 'View mode')"
+					class="view-switcher"
+					@update:active="onViewChange" />
+			</header>
 
-		<NcEmptyContent
-			v-if="loading"
-			class="forms-emptycontent"
-			:name="t('forms', 'Loading responses …')">
-			<template #icon>
-				<NcLoadingIcon :size="64" />
-			</template>
-		</NcEmptyContent>
+			<NcEmptyContent
+				v-if="loading"
+				class="forms-emptycontent"
+				:name="t('forms', 'Loading responses …')">
+				<template #icon>
+					<NcLoadingIcon :size="64" />
+				</template>
+			</NcEmptyContent>
 
-		<NcEmptyContent
-			v-else-if="error"
-			class="forms-emptycontent"
-			:name="t('forms', 'An error occurred while loading responses')">
-			<template #icon>
-				<NcIconSvgWrapper :svg="IconPoll" :size="64" />
-			</template>
-		</NcEmptyContent>
+			<NcEmptyContent
+				v-else-if="error"
+				class="forms-emptycontent"
+				:name="t('forms', 'An error occurred while loading responses')">
+				<template #icon>
+					<NcIconSvgWrapper :svg="IconPoll" :size="64" />
+				</template>
+			</NcEmptyContent>
 
-		<NcEmptyContent
-			v-else-if="submissionsCount === 0"
-			class="forms-emptycontent"
-			:name="t('forms', 'No responses yet')">
-			<template #icon>
-				<NcIconSvgWrapper :svg="IconPoll" :size="64" />
-			</template>
-		</NcEmptyContent>
+			<NcEmptyContent
+				v-else-if="submissionsCount === 0"
+				class="forms-emptycontent"
+				:name="t('forms', 'No responses yet')">
+				<template #icon>
+					<NcIconSvgWrapper :svg="IconPoll" :size="64" />
+				</template>
+			</NcEmptyContent>
 
-		<section v-else-if="activeView.id === 'summary'">
-			<ResultsSummaryList
-				:formQuestions="form.questions"
-				:questions="summarizedQuestions"
-				:summaries="summaries"
-				:submissionsCount="submissionsCount" />
-		</section>
+			<section v-else-if="activeView.id === 'summary'">
+				<ResultsSummaryList
+					:formQuestions="form.questions"
+					:questions="summarizedQuestions"
+					:summaries="summaries"
+					:submissionsCount="submissionsCount" />
+			</section>
 
-		<NcEmptyContent
-			v-else-if="loadingResponses"
-			class="forms-emptycontent"
-			:name="t('forms', 'Loading responses …')">
-			<template #icon>
-				<NcLoadingIcon :size="64" />
-			</template>
-		</NcEmptyContent>
+			<NcEmptyContent
+				v-else-if="loadingResponses"
+				class="forms-emptycontent"
+				:name="t('forms', 'Loading responses …')">
+				<template #icon>
+					<NcLoadingIcon :size="64" />
+				</template>
+			</NcEmptyContent>
 
-		<NcEmptyContent
-			v-else-if="responsesError"
-			class="forms-emptycontent"
-			:name="t('forms', 'An error occurred while loading responses')">
-			<template #icon>
-				<NcIconSvgWrapper :svg="IconPoll" :size="64" />
-			</template>
-		</NcEmptyContent>
+			<NcEmptyContent
+				v-else-if="responsesError"
+				class="forms-emptycontent"
+				:name="t('forms', 'An error occurred while loading responses')">
+				<template #icon>
+					<NcIconSvgWrapper :svg="IconPoll" :size="64" />
+				</template>
+			</NcEmptyContent>
 
-		<section v-else>
-			<Submission
-				v-for="submission in responses"
-				:key="submission.id"
-				:formHash="form.hash"
-				:submission="submission"
-				:questions="questions"
-				:canDeleteSubmission="false"
-				:canEditSubmission="false" />
+			<section v-else>
+				<Submission
+					v-for="submission in responses"
+					:key="submission.id"
+					:formHash="form.hash"
+					:submission="submission"
+					:questions="questions"
+					:canDeleteSubmission="false"
+					:canEditSubmission="false" />
 
-			<PaginationToolbar
-				v-model:offset="offset"
-				:limit="RESPONSES_PER_PAGE"
-				:totalItemsCount="submissionsCount" />
-		</section>
+				<PaginationToolbar
+					v-model:offset="offset"
+					:limit="RESPONSES_PER_PAGE"
+					:totalItemsCount="submissionsCount" />
+			</section>
+		</div>
 	</NcAppContent>
 </template>
 
@@ -293,17 +297,21 @@ export default defineComponent({
 </script>
 
 <style lang="scss" scoped>
-.forms-emptycontent {
-	height: 100%;
+.app-content--public:not(.app-forms-embedded *) {
+	padding-block-start: 50px;
 }
 
-.app-content {
+.public-summary {
 	display: flex;
 	align-items: center;
 	flex-direction: column;
 
-	&--public:not(.app-forms-embedded *) {
-		padding-block-start: 50px;
+	&:not(.app-forms-embedded *) {
+		min-height: 100%;
+	}
+
+	.forms-emptycontent {
+		flex: 1;
 	}
 
 	header,
