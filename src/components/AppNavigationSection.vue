@@ -8,6 +8,7 @@
 		<h2 :id="headingId" class="forms-navigation-section__heading">
 			<button
 				v-if="!alwaysOpen"
+				ref="toggle"
 				type="button"
 				class="forms-navigation-section__toggle"
 				:aria-expanded="open ? 'true' : 'false'"
@@ -25,8 +26,11 @@
 		</h2>
 		<NcActions
 			v-if="$slots.actions"
+			ref="actions"
 			class="forms-navigation-section__actions"
-			:inline="1">
+			:ariaLabel="actionsName"
+			:inline="actionsName ? 0 : 1"
+			@update:open="emit('update:actionsOpen', $event)">
 			<slot name="actions" />
 		</NcActions>
 	</div>
@@ -41,7 +45,7 @@
 
 <script setup lang="ts">
 import IconChevron from '@material-symbols/svg-400/outlined/keyboard_arrow_up.svg?raw'
-import { useId } from 'vue'
+import { useId, useTemplateRef } from 'vue'
 import NcActions from '@nextcloud/vue/components/NcActions'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 
@@ -52,11 +56,38 @@ defineProps<{
 	open: boolean
 	/** Whether the section is shown open without offering to collapse it */
 	alwaysOpen?: boolean
+	/** Accessible name of the menu holding the actions; without it the first action is shown as a button */
+	actionsName?: string
 }>()
 
 const emit = defineEmits<{
 	'update:open': [open: boolean]
+	'update:actionsOpen': [open: boolean]
 }>()
+
+const toggle = useTemplateRef<HTMLButtonElement>('toggle')
+const actions = useTemplateRef<{ $el: HTMLElement }>('actions')
+
+/**
+ * Focus the button of the section's actions.
+ */
+function focusActions(): void {
+	actions.value?.$el.querySelector('button')?.focus()
+}
+
+defineExpose({
+	/**
+	 * Focus the button that collapses the section, or its actions while it cannot be collapsed.
+	 */
+	focus(): void {
+		if (toggle.value) {
+			toggle.value.focus()
+		} else {
+			focusActions()
+		}
+	},
+	focusActions,
+})
 
 const id = useId()
 const headingId = `${id}-heading`
