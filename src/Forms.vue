@@ -32,7 +32,89 @@
 			</AppNavigationSection>
 
 			<AppNavigationSection
+				v-for="(section, index) in labelSections"
+				:key="section.label.id"
+				:ref="(element) => setLabelSectionRef(section.label.id, element)"
+				:name="section.label.name"
+				:open="isSectionOpen(`label-${section.label.id}`)"
+				:alwaysOpen="isFiltering"
+				:actionsName="
+					t(
+						'forms',
+						'Actions for label {name}',
+						{ name: section.label.name },
+						{ escape: false, sanitize: false },
+					)
+				"
+				@update:open="setSectionOpen(`label-${section.label.id}`, $event)"
+				@update:actionsOpen="onLabelActionsOpen(section.label, $event)">
+				<template #actions>
+					<NcActionInput
+						:modelValue="
+							labelNameDrafts[section.label.id] ?? section.label.name
+						"
+						:label="t('forms', 'Rename label')"
+						showTrailingButton
+						:trailingButtonLabel="t('forms', 'Save name')"
+						@update:modelValue="
+							labelNameDrafts[section.label.id] = $event
+						"
+						@submit="onRenameLabel(section.label)">
+						<template #icon>
+							<NcIconSvgWrapper :svg="IconPencil" />
+						</template>
+					</NcActionInput>
+					<NcActionButton
+						v-if="index > 0"
+						closeAfterClick
+						@click="
+							onMoveLabel(
+								section.label,
+								labelSections[index - 1].label,
+							)
+						">
+						<template #icon>
+							<NcIconSvgWrapper :svg="IconArrowUp" />
+						</template>
+						{{ t('forms', 'Move up') }}
+					</NcActionButton>
+					<NcActionButton
+						v-if="index < labelSections.length - 1"
+						closeAfterClick
+						@click="
+							onMoveLabel(
+								section.label,
+								labelSections[index + 1].label,
+							)
+						">
+						<template #icon>
+							<NcIconSvgWrapper :svg="IconArrowDown" />
+						</template>
+						{{ t('forms', 'Move down') }}
+					</NcActionButton>
+					<NcActionButton
+						closeAfterClick
+						@click="onDeleteLabel(section.label)">
+						<template #icon>
+							<NcIconSvgWrapper :svg="IconDelete" />
+						</template>
+						{{ t('forms', 'Delete label') }}
+					</NcActionButton>
+				</template>
+				<AppNavigationForm
+					v-for="form in section.forms"
+					:key="form.id"
+					:form="form"
+					:readOnly="!forms.includes(form)"
+					@openSharing="openSharing"
+					@mobileCloseNavigation="mobileCloseNavigation"
+					@clone="onCloneForm"
+					@delete="onDeleteForm" />
+			</AppNavigationSection>
+
+			<AppNavigationSection
 				v-if="canCreateForms || ownedForms.length > 0"
+				ref="ownedSection"
 				:name="t('forms', 'Your forms')"
 				:open="isSectionOpen('owned')"
 				:alwaysOpen="isFiltering"
@@ -57,6 +139,7 @@
 
 			<AppNavigationSection
 				v-if="sharedForms.length > 0"
+				ref="sharedSection"
 				:name="t('forms', 'Shared with you')"
 				:open="isSectionOpen('shared')"
 				:alwaysOpen="isFiltering"
@@ -188,12 +271,16 @@
 </template>
 
 <script lang="ts">
-import type { FormsForm } from './types/Entities.d.ts'
+import type { FormsForm, FormsLabel } from './types/Entities.d.ts'
 
 import IconPlus from '@material-symbols/svg-400/outlined/add.svg?raw'
 import IconArchive from '@material-symbols/svg-400/outlined/archive.svg?raw'
+import IconArrowDown from '@material-symbols/svg-400/outlined/arrow_downward.svg?raw'
+import IconArrowUp from '@material-symbols/svg-400/outlined/arrow_upward.svg?raw'
+import IconDelete from '@material-symbols/svg-400/outlined/delete.svg?raw'
+import IconPencil from '@material-symbols/svg-400/outlined/edit.svg?raw'
 import axios, { isAxiosError } from '@nextcloud/axios'
-import { showError } from '@nextcloud/dialogs'
+import { showConfirmation, showError } from '@nextcloud/dialogs'
 import { emit, subscribe, unsubscribe } from '@nextcloud/event-bus'
 import { loadState } from '@nextcloud/initial-state'
 import { t } from '@nextcloud/l10n'
@@ -201,9 +288,18 @@ import moment from '@nextcloud/moment'
 import { generateOcsUrl } from '@nextcloud/router'
 import { useIsMobile } from '@nextcloud/vue'
 import { defineComponent } from 'vue'
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import {
+	computed,
+	nextTick,
+	onMounted,
+	onUnmounted,
+	reactive,
+	ref,
+	watch,
+} from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
+import NcActionInput from '@nextcloud/vue/components/NcActionInput'
 import NcAppContent from '@nextcloud/vue/components/NcAppContent'
 import NcAppNavigation from '@nextcloud/vue/components/NcAppNavigation'
 import NcAppNavigationSearch from '@nextcloud/vue/components/NcAppNavigationSearch'
@@ -217,12 +313,15 @@ import AppNavigationSection from './components/AppNavigationSection.vue'
 import ArchivedFormsModal from './components/ArchivedFormsModal.vue'
 import Sidebar from './views/Sidebar.vue'
 import FormsIcon from '../img/forms-dark.svg?raw'
+import { useLabels } from './composables/useLabels.ts'
 import { FormState } from './models/Constants.ts'
 import { PERMISSION_TYPES } from './models/Permissions.ts'
 import logger from './utils/Logger.ts'
 import OcsResponse2Data from './utils/OcsResponse2Data.ts'
 
 const formsAppName = 'forms'
+
+type SectionHandle = InstanceType<typeof AppNavigationSection>
 
 export default defineComponent({
 	// eslint-disable-next-line vue/multi-word-component-names
@@ -234,6 +333,7 @@ export default defineComponent({
 		ArchivedFormsModal,
 		NcIconSvgWrapper,
 		NcActionButton,
+		NcActionInput,
 		NcAppContent,
 		NcAppNavigation,
 		NcAppNavigationSearch,
@@ -260,6 +360,9 @@ export default defineComponent({
 			'formId',
 			'invalid',
 		)
+		const { labels, loadLabels, renameLabel, deleteLabel, moveLabel } =
+			useLabels()
+
 		const sidebarOpened = ref(false)
 		const sidebarActive = ref('forms-sharing')
 		const forms = ref<FormsForm[]>([])
@@ -328,6 +431,7 @@ export default defineComponent({
 				forms.value[index] = {
 					...form,
 					favorite: forms.value[index].favorite,
+					labels: forms.value[index].labels,
 				}
 				return
 			}
@@ -339,6 +443,7 @@ export default defineComponent({
 				allSharedForms.value[sharedIndex] = {
 					...form,
 					favorite: allSharedForms.value[sharedIndex].favorite,
+					labels: allSharedForms.value[sharedIndex].labels,
 				}
 			}
 		}
@@ -367,6 +472,8 @@ export default defineComponent({
 
 		const filterQuery = computed(() => foldText(filterText.value.trim()))
 
+		const isFiltering = computed(() => filterQuery.value !== '')
+
 		/**
 		 * Filter the forms that are not archived and whose title contains the navigation filter text.
 		 *
@@ -388,12 +495,43 @@ export default defineComponent({
 			),
 		)
 
+		const labelSections = computed(() => {
+			const activeForms = filterActiveForms([
+				...forms.value,
+				...allSharedForms.value,
+			])
+			return labels.value
+				.map((label) => ({
+					label,
+					forms: activeForms.filter((form) =>
+						form.labels?.includes(label.id),
+					),
+				}))
+				.filter((section) => section.forms.length > 0 || !isFiltering.value)
+		})
+
+		const labelIds = computed(
+			() => new Set(labels.value.map((label) => label.id)),
+		)
+
+		/**
+		 * Whether a form is listed under Favorites or a label instead of its own group.
+		 *
+		 * @param form The form.
+		 * @return True if the form is a favorite or has one of the loaded labels.
+		 */
+		const isGrouped = (form: FormsForm): boolean =>
+			Boolean(form.favorite)
+			|| (form.labels ?? []).some((id) => labelIds.value.has(id))
+
 		const ownedForms = computed(() =>
-			filterActiveForms(forms.value).filter((form) => !form.favorite),
+			filterActiveForms(forms.value).filter((form) => !isGrouped(form)),
 		)
 
 		const sharedForms = computed(() =>
-			filterActiveForms(allSharedForms.value).filter((form) => !form.favorite),
+			filterActiveForms(allSharedForms.value).filter(
+				(form) => !isGrouped(form),
+			),
 		)
 
 		const collapsedSectionsKey = 'nextcloud_forms_collapsedNavigationSections'
@@ -413,8 +551,6 @@ export default defineComponent({
 			}
 		}
 		const collapsedSections = ref(readCollapsedSections())
-
-		const isFiltering = computed(() => filterQuery.value !== '')
 
 		/**
 		 * Whether a navigation section shows its forms; all do while the filter is used.
@@ -445,6 +581,7 @@ export default defineComponent({
 			() =>
 				filterQuery.value !== ''
 				&& favoriteForms.value.length === 0
+				&& labelSections.value.length === 0
 				&& ownedForms.value.length === 0
 				&& sharedForms.value.length === 0,
 		)
@@ -655,6 +792,88 @@ export default defineComponent({
 			}
 		}
 
+		const labelNameDrafts = reactive<Record<number, string>>({})
+
+		const labelSectionRefs = new Map<number, SectionHandle>()
+		const ownedSection = ref<SectionHandle | null>(null)
+		const sharedSection = ref<SectionHandle | null>(null)
+
+		/**
+		 * Keep track of the rendered label sections to move the focus to them.
+		 *
+		 * @param labelId The id of the section's label.
+		 * @param section The section component, null once it is removed.
+		 */
+		const setLabelSectionRef = (labelId: number, section: unknown): void => {
+			if (section) {
+				labelSectionRefs.set(labelId, section as SectionHandle)
+			} else {
+				labelSectionRefs.delete(labelId)
+			}
+		}
+
+		/**
+		 * Drop the name typed into a label's rename field when its menu closes.
+		 *
+		 * @param label The label.
+		 * @param open Whether the menu is open.
+		 */
+		const onLabelActionsOpen = (label: FormsLabel, open: boolean): void => {
+			if (!open) {
+				delete labelNameDrafts[label.id]
+			}
+		}
+
+		const onRenameLabel = async (label: FormsLabel): Promise<void> => {
+			const name = labelNameDrafts[label.id]
+			delete labelNameDrafts[label.id]
+			if (name !== undefined) {
+				await renameLabel(label, name)
+			}
+		}
+
+		const onMoveLabel = async (
+			label: FormsLabel,
+			target: FormsLabel,
+		): Promise<void> => {
+			await moveLabel(label, target)
+			await nextTick()
+			labelSectionRefs.get(label.id)?.focusActions()
+		}
+
+		const onDeleteLabel = async (label: FormsLabel): Promise<void> => {
+			const confirmed = await showConfirmation({
+				name: t('forms', 'Delete label'),
+				text: t(
+					'forms',
+					'Delete the label "{name}"? Its forms move back to "Your forms" or "Shared with you" unless they have other labels.',
+					{ name: label.name },
+					{ escape: false, sanitize: false },
+				),
+				labelConfirm: t('forms', 'Delete label'),
+				labelReject: t('forms', 'Cancel'),
+			})
+			const index = labelSections.value.findIndex(
+				(section) => section.label.id === label.id,
+			)
+			if (!confirmed || !(await deleteLabel(label))) {
+				return
+			}
+			for (const form of [...forms.value, ...allSharedForms.value]) {
+				if (form.labels?.includes(label.id)) {
+					form.labels = form.labels.filter((id) => id !== label.id)
+				}
+			}
+			setSectionOpen(`label-${label.id}`, true)
+			await nextTick()
+			const next = labelSections.value[index]?.label
+			const nextSection =
+				(next && labelSectionRefs.get(next.id))
+				?? ownedSection.value
+				?? sharedSection.value
+			nextSection?.focus()
+		}
+
 		const onCloneForm = async (id: number): Promise<void> => {
 			try {
 				const response = await axios.post(
@@ -747,7 +966,7 @@ export default defineComponent({
 		}
 
 		onMounted(async () => {
-			await loadForms()
+			await Promise.all([loadForms(), loadLabels()])
 			cleanupStaleLocalStorageEntries()
 			subscribe('forms:last-updated:set', onLastUpdatedByEventBusEvent)
 			subscribe('forms:ownership-transfered', onOwnershipTransferredEvent)
@@ -781,6 +1000,15 @@ export default defineComponent({
 			canEdit,
 			hasForms,
 			favoriteForms,
+			labelSections,
+			labelNameDrafts,
+			setLabelSectionRef,
+			ownedSection,
+			sharedSection,
+			onLabelActionsOpen,
+			onMoveLabel,
+			onRenameLabel,
+			onDeleteLabel,
 			ownedForms,
 			sharedForms,
 			archivedForms,
@@ -794,6 +1022,10 @@ export default defineComponent({
 			onDeleteForm,
 			onLastUpdatedByEventBus,
 			IconPlus,
+			IconArrowDown,
+			IconArrowUp,
+			IconDelete,
+			IconPencil,
 			IconArchive,
 			FormsIcon,
 		}
