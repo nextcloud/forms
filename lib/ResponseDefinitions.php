@@ -21,6 +21,7 @@ namespace OCA\Forms;
  * }
  *
  * @psalm-type FormsQuestionExtraSettings = array{
+ *   allowMaybe?: bool,
  *   allowOtherAnswer?: bool,
  *   allowedFileExtensions?: list<string>,
  *   allowedFileTypes?: list<string>,
@@ -52,6 +53,8 @@ namespace OCA\Forms;
  *   timeRange?: bool,
  *   validationRegex?: string,
  *   validationType?: string,
+ *   yesLimitPerPerson?: int|null,
+ *   yesLimitPerSlot?: int|null,
  *   questionType?: string,
  * }
  *
@@ -60,7 +63,7 @@ namespace OCA\Forms;
  *   extraSettings?: FormsQuestionExtraSettings|\stdClass,
  * }
  *
- * @psalm-type FormsQuestionType = "dropdown"|"multiple"|"multiple_unique"|"date"|"time"|"short"|"long"|"file"|"datetime"|"grid"|"linearscale"|"color"|"ranking"|"content"|"section"
+ * @psalm-type FormsQuestionType = "dropdown"|"multiple"|"multiple_unique"|"date"|"datepoll"|"time"|"short"|"long"|"file"|"datetime"|"grid"|"linearscale"|"color"|"ranking"|"content"|"section"
  * @psalm-type FormsQuestionSubtype = "checkbox"|"number"|"radio"|"rating"|"promoter"
  *
  * @psalm-type FormsQuestion = array{
