@@ -72,6 +72,20 @@ class Constants {
 	public const MAX_LABELS_PER_FORM = 20;
 
 	/**
+	 * Types of the rows of a user's navigation sections: their own labels, and the
+	 * built-in sections that only keep their position and collapsed state
+	 */
+	public const LABEL_TYPE_CUSTOM = 'custom';
+	public const LABEL_TYPE_FAVORITES = 'favorites';
+	public const LABEL_TYPE_OWNED = 'owned';
+	public const LABEL_TYPE_SHARED = 'shared';
+	public const LABEL_TYPES_BUILT_IN = [
+		self::LABEL_TYPE_FAVORITES,
+		self::LABEL_TYPE_OWNED,
+		self::LABEL_TYPE_SHARED,
+	];
+
+	/**
 	 * State flags of a form
 	 */
 	public const FORM_STATE_ACTIVE = 0;

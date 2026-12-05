@@ -863,10 +863,28 @@ class ApiV3Test extends IntegrationBase {
 		$resp = $this->http->request('PATCH', "api/v3/labels/{$team['id']}", ['json' => ['name' => 'Department']]);
 		$this->assertSame('Department', $this->OcsResponse2Data($resp)['name']);
 
-		$resp = $this->http->request('PUT', 'api/v3/labels/order', ['json' => ['labelIds' => [$events['id'], $team['id']]]]);
-		$this->assertSame(['Events', 'Department'], array_column($this->OcsResponse2Data($resp), 'name'));
+		$labels = $this->OcsResponse2Data($this->http->request('GET', 'api/v3/labels'));
+		$this->assertSame(
+			[['favorites', ''], ['custom', 'Department'], ['custom', 'Events'], ['owned', ''], ['shared', '']],
+			array_map(fn (array $label) => [$label['type'], $label['name']], $labels),
+		);
+		$owned = $labels[3];
+
+		$resp = $this->http->request('PUT', 'api/v3/labels/order', ['json' => ['labelIds' => [$owned['id'], $events['id'], $team['id']]]]);
+		$this->assertSame(['owned', 'Events', 'Department'], array_slice(array_map(fn (array $label) => $label['name'] ?: $label['type'], $this->OcsResponse2Data($resp)), 0, 3));
+		$resp = $this->http->request('PUT', "api/v3/labels/{$owned['id']}/collapsed", ['json' => ['collapsed' => true]]);
+		$this->assertTrue($this->OcsResponse2Data($resp)['collapsed']);
 		$resp = $this->http->request('GET', 'api/v3/labels');
-		$this->assertSame(['Events', 'Department'], array_column($this->OcsResponse2Data($resp), 'name'));
+		$this->assertSame(
+			[['owned', true], ['Events', false], ['Department', false], ['favorites', false], ['shared', false]],
+			array_map(fn (array $label) => [$label['name'] ?: $label['type'], $label['collapsed']], $this->OcsResponse2Data($resp)),
+		);
+		try {
+			$this->http->request('DELETE', "api/v3/labels/{$owned['id']}");
+			$this->fail('A built-in section was deleted');
+		} catch (ClientException $e) {
+			$this->assertEquals(400, $e->getResponse()->getStatusCode());
+		}
 
 		$resp = $this->http->request('DELETE', "api/v3/labels/{$events['id']}");
 		$this->assertEquals(200, $resp->getStatusCode());

@@ -98,6 +98,35 @@ class LabelMapperTest extends IntegrationBase {
 		);
 	}
 
+	public function testFindOrCreateByUserAddsBuiltInSectionsAroundLabels(): void {
+		$this->createLabel('label_alice', 'Team', 0);
+		$this->createLabel('label_alice', 'Events', 1);
+		$this->createLabel('label_alice', 'owned', 2);
+
+		$labels = $this->labelMapper->findOrCreateByUser('label_alice');
+		$this->assertSame(
+			[['favorites', 'favorites'], ['custom', 'Team'], ['custom', 'Events'], ['custom', 'owned'], ['owned', 'owned'], ['shared', 'shared']],
+			array_map(fn (Label $label) => [$label->getType(), $label->getName()], $labels),
+		);
+		$this->assertSame(
+			array_map(fn (Label $label) => $label->getId(), $labels),
+			array_map(fn (Label $label) => $label->getId(), $this->labelMapper->findOrCreateByUser('label_alice')),
+		);
+		$this->assertSame([], $this->labelMapper->findByUser('label_bob'));
+	}
+
+	public function testShiftSortOrders(): void {
+		$team = $this->createLabel('label_alice', 'Team', 0);
+		$events = $this->createLabel('label_alice', 'Events', 1);
+		$bobsLabel = $this->createLabel('label_bob', 'Team', 1);
+
+		$this->labelMapper->shiftSortOrders('label_alice', 1);
+
+		$this->assertSame(0, $this->labelMapper->findByIdAndUser($team, 'label_alice')->getSortOrder());
+		$this->assertSame(2, $this->labelMapper->findByIdAndUser($events, 'label_alice')->getSortOrder());
+		$this->assertSame(1, $this->labelMapper->findByIdAndUser($bobsLabel, 'label_bob')->getSortOrder());
+	}
+
 	public function testFindByIdAndUserRefusesOtherUsersLabel(): void {
 		$labelId = $this->createLabel('label_bob', 'Team');
 
