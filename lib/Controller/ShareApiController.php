@@ -401,6 +401,7 @@ class ShareApiController extends OCSController {
 
 		$this->shareMapper->delete($share);
 		$this->formMapper->update($form);
+		$this->formsService->removeFormFavoritesWithoutAccess($form);
 		$this->auditLogger->logShare(Operation::ShareDeleted, 'Share %s of form %s was deleted', $share);
 
 		return new DataResponse($shareId);

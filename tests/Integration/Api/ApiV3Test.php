@@ -12,6 +12,8 @@ use GuzzleHttp\Client;
 use GuzzleHttp\Exception\ClientException;
 use OCA\Forms\Constants;
 use OCA\Forms\Tests\Integration\IntegrationBase;
+use OCP\DB\QueryBuilder\IQueryBuilder;
+use OCP\IDBConnection;
 use OCP\IUserManager;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -318,6 +320,7 @@ class ApiV3Test extends IntegrationBase {
 						'submissionCount' => 3,
 						'lockedBy' => null,
 						'lockedUntil' => null,
+						'favorite' => false,
 					],
 					[
 						'hash' => 'zyxwvutsrq654321',
@@ -331,6 +334,7 @@ class ApiV3Test extends IntegrationBase {
 						'submissionCount' => 0,
 						'lockedBy' => null,
 						'lockedUntil' => null,
+						'favorite' => false,
 					]
 				]
 			]
@@ -369,6 +373,7 @@ class ApiV3Test extends IntegrationBase {
 						'partial' => true,
 						'lockedBy' => null,
 						'lockedUntil' => null,
+						'favorite' => false,
 						'submissionCount' => 1,
 					],
 				]
@@ -772,6 +777,56 @@ class ApiV3Test extends IntegrationBase {
 		// Check if not existent anymore.
 		try {
 			$this->http->request('GET', "api/v3/forms/{$this->testForms[0]['id']}");
+		} catch (ClientException $e) {
+			$resp = $e->getResponse();
+		}
+		$this->assertEquals(404, $resp->getStatusCode());
+	}
+
+	public function testFavoriteForm(): void {
+		$formId = $this->testForms[1]['id'];
+
+		$resp = $this->http->request('POST', "api/v3/forms/{$formId}/favorite");
+		$this->assertEquals(200, $resp->getStatusCode());
+		$this->assertEquals($formId, $this->OcsResponse2Data($resp));
+
+		$resp = $this->http->request('GET', 'api/v3/forms?type=shared');
+		$this->assertTrue($this->OcsResponse2Data($resp)[0]['favorite']);
+
+		$resp = $this->http->request('DELETE', "api/v3/forms/{$formId}/favorite");
+		$this->assertEquals(200, $resp->getStatusCode());
+
+		$resp = $this->http->request('GET', 'api/v3/forms?type=shared');
+		$this->assertFalse($this->OcsResponse2Data($resp)[0]['favorite']);
+	}
+
+	public function testFavoriteFormNotShownIsListed(): void {
+		$formId = $this->testForms[1]['id'];
+		$db = \OCP\Server::get(IDBConnection::class);
+		$qb = $db->getQueryBuilder();
+		$qb->update('forms_v2_forms')
+			->set('access_enum', $qb->createNamedParameter(Constants::FORM_ACCESS_PERMITALLUSERS, IQueryBuilder::PARAM_INT))
+			->where($qb->expr()->eq('id', $qb->createNamedParameter($formId, IQueryBuilder::PARAM_INT)))
+			->executeStatement();
+		$qb = $db->getQueryBuilder();
+		$qb->delete('forms_v2_shares')
+			->where($qb->expr()->eq('form_id', $qb->createNamedParameter($formId, IQueryBuilder::PARAM_INT)))
+			->executeStatement();
+
+		$resp = $this->http->request('GET', 'api/v3/forms?type=shared');
+		$this->assertNotContains($formId, array_column($this->OcsResponse2Data($resp), 'id'));
+
+		$resp = $this->http->request('POST', "api/v3/forms/{$formId}/favorite");
+		$this->assertEquals(200, $resp->getStatusCode());
+
+		$resp = $this->http->request('GET', 'api/v3/forms?type=shared');
+		$listed = array_column($this->OcsResponse2Data($resp), 'favorite', 'id');
+		$this->assertSame([$formId => true], $listed);
+	}
+
+	public function testFavoriteMissingForm(): void {
+		try {
+			$this->http->request('POST', 'api/v3/forms/999999/favorite');
 		} catch (ClientException $e) {
 			$resp = $e->getResponse();
 		}
