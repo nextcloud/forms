@@ -399,12 +399,15 @@ class Constants {
 	public const PERMISSION_EMBED = 'embed';
 	/** Public link shares only: anyone with the link may see the summary of the results */
 	public const PERMISSION_RESULTS_SUMMARY = 'results_summary';
+	/** Public link shares only, together with the results summary: anyone with the link may see the individual responses */
+	public const PERMISSION_RESULTS_RESPONSES = 'results_responses';
 
 	public const PERMISSION_ALL = [
 		self::PERMISSION_EDIT,
 		self::PERMISSION_EMBED,
 		self::PERMISSION_RESULTS,
 		self::PERMISSION_RESULTS_DELETE,
+		self::PERMISSION_RESULTS_RESPONSES,
 		self::PERMISSION_RESULTS_SUMMARY,
 		self::PERMISSION_SUBMIT,
 	];

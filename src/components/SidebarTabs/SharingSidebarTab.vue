@@ -130,6 +130,15 @@
 						<!-- TRANSLATORS: Anyone with this public link can see the summary of all responses -->
 						{{ t('forms', 'Show summary') }}
 					</NcActionCheckbox>
+					<NcActionCheckbox
+						:modelValue="areResponsesShown(share)"
+						:disabled="
+							locked || !isCurrentUserOwner || !isSummaryShown(share)
+						"
+						@update:modelValue="setResponsesShown(share, $event)">
+						<!-- TRANSLATORS: Anyone with this public link can see every single response -->
+						{{ t('forms', 'Show responses') }}
+					</NcActionCheckbox>
 					<NcActionButton
 						:disabled="locked || !isCurrentUserOwner"
 						@click="removeShare(share)">
@@ -547,12 +556,43 @@ export default defineComponent({
 		function setSummaryShown(share: ShareLike, shown: boolean): void {
 			const permissions = share.permissions.filter(
 				(permission) =>
-					permission !== PERMISSION_TYPES.PERMISSION_RESULTS_SUMMARY,
+					permission !== PERMISSION_TYPES.PERMISSION_RESULTS_SUMMARY
+					&& permission !== PERMISSION_TYPES.PERMISSION_RESULTS_RESPONSES,
 			)
 			updateShare({
 				...share,
 				permissions: shown
 					? [...permissions, PERMISSION_TYPES.PERMISSION_RESULTS_SUMMARY]
+					: permissions,
+			})
+		}
+
+		/**
+		 * Whether a public link share shows the individual responses
+		 *
+		 * @param share The public link share
+		 */
+		function areResponsesShown(share: ShareLike): boolean {
+			return share.permissions.includes(
+				PERMISSION_TYPES.PERMISSION_RESULTS_RESPONSES,
+			)
+		}
+
+		/**
+		 * Show or hide the individual responses on a public link share that shows the summary
+		 *
+		 * @param share The public link share
+		 * @param shown Whether the share shows the responses
+		 */
+		function setResponsesShown(share: ShareLike, shown: boolean): void {
+			const permissions = share.permissions.filter(
+				(permission) =>
+					permission !== PERMISSION_TYPES.PERMISSION_RESULTS_RESPONSES,
+			)
+			updateShare({
+				...share,
+				permissions: shown
+					? [...permissions, PERMISSION_TYPES.PERMISSION_RESULTS_RESPONSES]
 					: permissions,
 			})
 		}
@@ -726,6 +766,8 @@ export default defineComponent({
 			makeEmbeddable,
 			isSummaryShown,
 			setSummaryShown,
+			areResponsesShown,
+			setResponsesShown,
 			updateShare,
 			removeShare,
 			sortByTypeAndDisplayname,

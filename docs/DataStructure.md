@@ -207,6 +207,7 @@ Array of permissions, the user has on the form. Permissions are named by resp. r
 | submit | User is allowed to submit to the form |
 | embed | only for `shareType: IShare::TYPE_LINK = 3` (link shares): allow [embedding](Embedding.md) |
 | results_summary | only for `shareType: IShare::TYPE_LINK = 3` (link shares): anyone with the link can see the summary of the responses to choice, dropdown, linear scale, ranking and grid questions |
+| results_responses | only for `shareType: IShare::TYPE_LINK = 3` (link shares) together with `results_summary`: anyone with the link can also see every response, with the display names of logged-in respondents, and the answers to all questions except file uploads |
 
 ## Access Object
 

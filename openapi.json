@@ -415,10 +415,70 @@
                     "edit",
                     "results",
                     "results_delete",
+                    "results_responses",
                     "results_summary",
                     "submit",
                     "embed"
                 ]
+            },
+            "PublicSubmission": {
+                "type": "object",
+                "required": [
+                    "id",
+                    "formId",
+                    "timestamp",
+                    "answers",
+                    "userDisplayName"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "formId": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "timestamp": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "answers": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Answer"
+                        }
+                    },
+                    "userDisplayName": {
+                        "type": "string"
+                    }
+                }
+            },
+            "PublicSubmissions": {
+                "type": "object",
+                "required": [
+                    "submissions",
+                    "questions",
+                    "filteredSubmissionsCount"
+                ],
+                "properties": {
+                    "submissions": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PublicSubmission"
+                        }
+                    },
+                    "questions": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Question"
+                        }
+                    },
+                    "filteredSubmissionsCount": {
+                        "type": "integer",
+                        "format": "int64"
+                    }
+                }
             },
             "Question": {
                 "type": "object",
@@ -4588,7 +4648,7 @@
             "get": {
                 "operationId": "api-get-public-summary",
                 "summary": "Get the summary of all submissions of a form through a public link share with the `results_summary` permission",
-                "description": "Contains the totals of choice, dropdown, linear scale, ranking and grid questions only, never their answers or the answers to other questions. All \"Other\" answers are counted together under the text `system-other-answer:`. Available once the form has opened, also after it has closed.\nThis endpoint allows CORS requests",
+                "description": "Contains the totals of choice, dropdown, linear scale, ranking and grid questions. The answers to the other questions only with the `results_responses` permission, and never those to file questions. All \"Other\" answers are counted together under the text `system-other-answer:`. Available once the form has opened, also after it has closed.\nThis endpoint allows CORS requests",
                 "tags": [
                     "api"
                 ],
@@ -4662,6 +4722,161 @@
                     },
                     "404": {
                         "description": "the form has no public link share with this token that shows the summary",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {}
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "This form is not yet taking answers",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {}
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/ocs/v2.php/apps/forms/api/v3/forms/{formId}/responses/{shareHash}": {
+            "get": {
+                "operationId": "api-get-public-submissions",
+                "summary": "Get the submissions of a form through a public link share with the `results_responses` permission",
+                "description": "The submissions are sorted newest first and carry the display name of the respondent as in the results, but never the user id, also not for deleted users, and no answers to file questions. Available once the form has opened, also after it has closed.\nThis endpoint allows CORS requests",
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {},
+                    {
+                        "basic_auth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "formId",
+                        "in": "path",
+                        "description": "of the form",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    },
+                    {
+                        "name": "shareHash",
+                        "in": "path",
+                        "description": "the token of the public link share",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "limit",
+                        "in": "query",
+                        "description": "The maximum number of submissions to retrieve, from 1 to 1000. Defaults to `20`",
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "default": 20
+                        }
+                    },
+                    {
+                        "name": "offset",
+                        "in": "query",
+                        "description": "The offset for pagination. Defaults to `0`",
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "default": 0
+                        }
+                    },
+                    {
+                        "name": "OCS-APIRequest",
+                        "in": "header",
+                        "description": "Required to be true for the API request to pass",
+                        "required": true,
+                        "schema": {
+                            "type": "boolean",
+                            "default": true
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "the submissions of the form",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "$ref": "#/components/schemas/PublicSubmissions"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "the form has no public link share with this token that shows the responses",
                         "content": {
                             "application/json": {
                                 "schema": {
