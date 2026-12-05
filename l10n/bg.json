@@ -47,6 +47,7 @@
     "Allow sharing to all logged in accounts" : "Разрешаване на споделяне с всички вписани профили",
     "Comments" : "Коментари",
     "Allow comments" : "Позволи коментари",
+    "Layout" : "Оформление",
     "Expired {relativeDate}" : "Изтекъл на {relativeDate}",
     "Expires {relativeDate}" : "Изтича на {relativeDate}",
     "Error while deleting {title}" : "Грешка при изтриването на {title}",
@@ -62,7 +63,9 @@
     "Answer number {index}" : "Номер на отговора {index}",
     "Error while saving the answer" : "Грешка при записване на отговора",
     "Delete answer" : "Изтриване на отговора",
+    "Length" : "Времетраене",
     "Number" : "Номер",
+    "Restrictions" : "Ограничения",
     "This question needs a title!" : "Този въпрос се нуждае от заглавие!",
     "Question number {index}" : " Номер на въпрос {index} ",
     "Title of question number {index}" : "Заглавие на въпрос номер {index}",
@@ -176,11 +179,14 @@
     "Time question title" : "Час на заглавие на въпроса",
     "People can pick a time" : "Хората могат да избират час",
     "Pick a time" : "Изберете час",
+    "Content" : "Съдържание",
+    "Title" : "Заглавие",
     "Color" : "Цвят",
     "Image" : "Изображение",
     "Document" : "Документ",
     "Presentation" : "Презентация",
     "Phone number" : "Телефонен номер",
-    "Email address" : "Имейл адрес"
+    "Email address" : "Имейл адрес",
+    "URL" : "URL адрес"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

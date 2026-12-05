@@ -42,6 +42,7 @@ OC.L10N.register(
     "Answer number {index}" : "Svar númer {index}",
     "Error while saving the answer" : "Villa kom upp við að vista svarið",
     "Delete answer" : "Eyða svari",
+    "Length" : "Lengd",
     "Number" : "Tala",
     "Go to" : "Fara á",
     "This question needs a title!" : "Þessi spurning þarf að vera með titil!",
@@ -58,6 +59,7 @@ OC.L10N.register(
     "Icon" : "Táknmynd",
     "Rating" : "Einkunn",
     "Other" : "Annað",
+    "Save" : "Vista",
     "No response" : "Ekkert svar",
     "Average" : "Meðaltal",
     "Delete this response" : "Eyða þessu svari",
@@ -98,6 +100,8 @@ OC.L10N.register(
     "There was an error submitting the form" : "Það kom upp villa við að senda  eyðuformið inn",
     "Thank you for completing the form!" : "Takk fyrir að fylla út í eyðuformið!",
     "Submit form" : "Senda inn eyðuform",
+    "Back" : "Til baka",
+    "Next" : "Næst",
     "Error while saving question" : "Villa við að vista spurningu",
     "Form link copied" : "Tengill eyðuforms afritaður",
     "Cannot copy, please copy the link manually" : "Mistókst að afrita, afritaðu tengilinn handvirkt",
@@ -118,6 +122,7 @@ OC.L10N.register(
     "Pick a date" : "Veldu dagsetningu",
     "Time" : "Tími",
     "Pick a time" : "Veldu tíma",
+    "Content" : "Efni",
     "Title" : "Titill",
     "Color" : "Litur",
     "Image" : "Mynd",
@@ -125,6 +130,7 @@ OC.L10N.register(
     "Presentation" : "Kynning",
     "Spreadsheet" : "Töflureiknisskjal",
     "Phone number" : "Símanúmer",
-    "Email address" : "Tölvupóstfang"
+    "Email address" : "Tölvupóstfang",
+    "URL" : "Slóð (URL)"
 },
 "nplurals=2; plural=(n % 10 != 1 || n % 100 == 11);");

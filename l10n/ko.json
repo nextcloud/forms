@@ -45,7 +45,9 @@
     "Answer number {index}" : "응답 번호 {index}",
     "Error while saving the answer" : "응답 저장 실패",
     "Delete answer" : "답변 지우기",
+    "Length" : "길이",
     "Number" : "숫자",
+    "Restrictions" : "제한",
     "Go to" : "다음으로 이동",
     "Required" : "필요함",
     "Delete question" : "질문 삭제",
@@ -58,6 +60,7 @@
     "Icon" : "아이콘",
     "Rating" : "평가",
     "Other" : "기타",
+    "Save" : "저장",
     "No response" : "응답 없음",
     "Answers" : "답변",
     "Delete this response" : "이 응답 지우기",
@@ -96,6 +99,8 @@
     "Clear" : "비우기",
     "There was an error submitting the form" : "양식 제출 실패",
     "Thank you for completing the form!" : "양식을 작성해주셔서 감사합니다!",
+    "Back" : "뒤로",
+    "Next" : "다음",
     "You have unsaved changes! Do you still want to leave?" : "저장되지 않은 변경사항이 있습니다. 정말 돌아가시겠습니까?",
     "Error while saving question" : "질문 저장 실패",
     "Cannot copy, please copy the link manually" : "복사할 수 없습니다, 링크를 수동으로 복사하세요.",
@@ -110,6 +115,7 @@
     "Pick a date and time" : "날짜와 시간을 선택",
     "Time" : "시간",
     "Pick a time" : "시간 선택",
+    "Content" : "내용",
     "Title" : "제목",
     "Color" : "색",
     "Image" : "이미지",
@@ -117,6 +123,7 @@
     "Presentation" : "프레젠테이션",
     "Spreadsheet" : "스프레드시트",
     "Phone number" : "휴대폰 번호",
-    "Email address" : "이메일 주소"
+    "Email address" : "이메일 주소",
+    "URL" : "URL"
 },"pluralForm" :"nplurals=1; plural=0;"
 }

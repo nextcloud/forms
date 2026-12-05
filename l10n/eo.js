@@ -46,8 +46,10 @@ OC.L10N.register(
     "File" : "Dosiero",
     "Date" : "Date",
     "Time" : "Dato",
+    "Content" : "Enhavo",
     "Color" : "Koloro",
     "Phone number" : "Telefonnumero",
-    "Email address" : "Retpoŝtadreso"
+    "Email address" : "Retpoŝtadreso",
+    "URL" : "Retadreso"
 },
 "nplurals=2; plural=(n != 1);");

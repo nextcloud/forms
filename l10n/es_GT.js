@@ -37,8 +37,10 @@ OC.L10N.register(
     "File" : "Archivo",
     "Date" : "Fecha",
     "Time" : "Hora",
+    "Content" : "Contenido",
     "Color" : "Color",
     "Phone number" : "Número telefónico",
-    "Email address" : "Dirección de correo electrónico"
+    "Email address" : "Dirección de correo electrónico",
+    "URL" : "URL"
 },
 "nplurals=3; plural=n == 1 ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;");
