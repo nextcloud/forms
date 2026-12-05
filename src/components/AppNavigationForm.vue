@@ -17,7 +17,8 @@
 			name: routerTarget,
 			params: { hash: form.hash },
 		}"
-		@click="mobileCloseNavigation">
+		@click="mobileCloseNavigation"
+		@update:menuOpen="onMenuOpen">
 		<template #icon>
 			<NcLoadingIcon v-if="loading" :size="16" />
 			<NcIconSvgWrapper v-else-if="isExpired" :svg="IconCheck" :size="16" />
@@ -42,7 +43,34 @@
 		<template v-if="hasSubtitle" #subname>
 			{{ formSubtitle }}
 		</template>
-		<template v-if="!loading" #actions>
+		<template v-if="!loading && showLabels" #actions>
+			<NcActionButton @click="showLabels = false">
+				<template #icon>
+					<NcIconSvgWrapper :svg="IconArrowBack" />
+				</template>
+				{{ t('forms', 'Back') }}
+			</NcActionButton>
+			<NcActionCheckbox
+				v-for="label in labels"
+				:key="label.id"
+				:modelValue="formLabelIds.includes(label.id)"
+				@update:modelValue="onToggleLabel(label.id, $event)"
+				@change="syncLabelCheckbox(label.id, $event)">
+				{{ label.name }}
+			</NcActionCheckbox>
+			<NcActionInput
+				v-model="newLabelName"
+				:label="t('forms', 'New label')"
+				:maxlength="nameMaxLength"
+				showTrailingButton
+				:trailingButtonLabel="t('forms', 'Create label')"
+				@submit="onCreateLabel">
+				<template #icon>
+					<NcIconSvgWrapper :svg="IconNewLabel" />
+				</template>
+			</NcActionInput>
+		</template>
+		<template v-else-if="!loading" #actions>
 			<NcActionButton
 				v-if="!unlisted && (!isArchived || form.favorite)"
 				closeAfterClick
@@ -93,6 +121,15 @@
 				</template>
 				{{ t('forms', 'Copy form') }}
 			</NcActionButton>
+			<NcActionButton
+				v-if="!unlisted && !isArchived && form.labels !== undefined"
+				isMenu
+				@click="showLabels = true">
+				<template #icon>
+					<NcIconSvgWrapper :svg="IconLabel" />
+				</template>
+				{{ t('forms', 'Labels') }}
+			</NcActionButton>
 			<NcActionSeparator v-if="canEdit && !readOnly" />
 			<NcActionButton
 				v-if="canEdit && !readOnly"
@@ -131,11 +168,14 @@ import type { PropType } from 'vue'
 import type { FormsForm } from '../types/Entities.d.ts'
 
 import IconArchive from '@material-symbols/svg-400/outlined/archive.svg?raw'
+import IconArrowBack from '@material-symbols/svg-400/outlined/arrow_back.svg?raw'
 import IconCheck from '@material-symbols/svg-400/outlined/check.svg?raw'
 import IconContentCopy from '@material-symbols/svg-400/outlined/content_copy.svg?raw'
 import IconDelete from '@material-symbols/svg-400/outlined/delete.svg?raw'
 import IconPencil from '@material-symbols/svg-400/outlined/edit.svg?raw'
 import IconInsertChart from '@material-symbols/svg-400/outlined/insert_chart.svg?raw'
+import IconLabel from '@material-symbols/svg-400/outlined/label.svg?raw'
+import IconNewLabel from '@material-symbols/svg-400/outlined/new_label.svg?raw'
 import IconPersonAdd from '@material-symbols/svg-400/outlined/person_add.svg?raw'
 import IconStarFilled from '@material-symbols/svg-400/outlined/star-fill.svg?raw'
 import IconStar from '@material-symbols/svg-400/outlined/star.svg?raw'
@@ -149,12 +189,19 @@ import { generateOcsUrl } from '@nextcloud/router'
 import { computed, defineComponent, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
+import NcActionCheckbox from '@nextcloud/vue/components/NcActionCheckbox'
+import NcActionInput from '@nextcloud/vue/components/NcActionInput'
 import NcActionRouter from '@nextcloud/vue/components/NcActionRouter'
 import NcActionSeparator from '@nextcloud/vue/components/NcActionSeparator'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcListItem from '@nextcloud/vue/components/NcListItem'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import FormsIcon from '../../img/forms-dark.svg?raw'
+import {
+	maxLabelsPerForm,
+	nameMaxLength,
+	useLabels,
+} from '../composables/useLabels.ts'
 import { FormState } from '../models/Constants.ts'
 import { PERMISSION_TYPES } from '../models/Permissions.ts'
 import logger from '../utils/Logger.ts'
@@ -166,6 +213,8 @@ export default defineComponent({
 
 	components: {
 		NcActionButton,
+		NcActionCheckbox,
+		NcActionInput,
 		NcActionRouter,
 		NcActionSeparator,
 		NcIconSvgWrapper,
@@ -209,6 +258,10 @@ export default defineComponent({
 	setup(props, { emit }) {
 		const route = useRoute()
 		const loading = ref(false)
+		const { labels, createLabel, setFormLabels } = useLabels()
+		const showLabels = ref(false)
+		const newLabelName = ref('')
+		const formLabelIds = computed(() => props.form.labels ?? [])
 
 		const canEdit = computed(() => {
 			return props.form.permissions.includes(PERMISSION_TYPES.PERMISSION_EDIT)
@@ -427,10 +480,91 @@ export default defineComponent({
 			}
 		}
 
+		/**
+		 * Give the form other labels, which can move it to other navigation sections.
+		 *
+		 * @param labelIds The ids of the labels the form gets.
+		 */
+		const applyLabels = (labelIds: number[]): void => {
+			void setFormLabels(props.form, labelIds)
+			emit('moved', props.form.id)
+		}
+
+		/**
+		 * Show the main actions again when the menu closes.
+		 *
+		 * @param open Whether the menu is open.
+		 */
+		const onMenuOpen = (open: boolean): void => {
+			if (open) {
+				return
+			}
+			showLabels.value = false
+			newLabelName.value = ''
+		}
+
+		const showLabelLimitError = (): void => {
+			showError(
+				t('forms', 'A form can have at most {count} labels', {
+					count: maxLabelsPerForm,
+				}),
+			)
+		}
+
+		const onToggleLabel = (labelId: number, checked: boolean): void => {
+			if (checked && formLabelIds.value.length >= maxLabelsPerForm) {
+				showLabelLimitError()
+				return
+			}
+			applyLabels(
+				checked
+					? [...formLabelIds.value, labelId]
+					: formLabelIds.value.filter((id) => id !== labelId),
+			)
+		}
+
+		/**
+		 * Tick or untick a label checkbox as the form's labels say, after a change the
+		 * form did not take.
+		 *
+		 * @param labelId The id of the label.
+		 * @param event The change event of the checkbox.
+		 */
+		const syncLabelCheckbox = (labelId: number, event: Event): void => {
+			;(event.target as HTMLInputElement).checked =
+				formLabelIds.value.includes(labelId)
+		}
+
+		const onCreateLabel = async (): Promise<void> => {
+			const label = await createLabel(newLabelName.value)
+			if (!label) {
+				return
+			}
+			newLabelName.value = ''
+			if (formLabelIds.value.length >= maxLabelsPerForm) {
+				showLabelLimitError()
+				return
+			}
+			applyLabels([...formLabelIds.value, label.id])
+		}
+
 		return {
 			t,
 			FormsIcon,
 			IconArchive,
+			IconArrowBack,
+			IconLabel,
+			IconNewLabel,
+			labels,
+			showLabels,
+			newLabelName,
+			formLabelIds,
+			maxLabelsPerForm,
+			nameMaxLength,
+			onMenuOpen,
+			onToggleLabel,
+			syncLabelCheckbox,
+			onCreateLabel,
 			IconArchiveOff,
 			IconCheck,
 			IconContentCopy,

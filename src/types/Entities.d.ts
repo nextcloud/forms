@@ -116,6 +116,11 @@ export interface FormsAccess {
 	[key: string]: unknown
 }
 
+export interface FormsLabel {
+	id: number
+	name: string
+}
+
 export interface FormsForm {
 	id: number
 	hash: string
@@ -123,6 +128,7 @@ export interface FormsForm {
 	description: string
 	partial?: boolean
 	favorite?: boolean
+	labels?: number[]
 	ownerId: string
 	created: number
 	access: FormsAccess | Record<string, unknown>
