@@ -165,7 +165,7 @@
 				<meter
 					:id="`option-${option.questionId}-${option.id}`"
 					min="0"
-					:max="submissions.length"
+					:max="submissionsCount"
 					:value="option.count" />
 			</li>
 		</ol>
@@ -269,7 +269,7 @@ import type {
 	BordaRankStats,
 	FormsAnswer,
 	FormsQuestion,
-	FormsSubmission,
+	FormsQuestionSummary,
 	GridMatrixCell,
 	OptionStats,
 } from '../../types/Entities.d.ts'
@@ -362,8 +362,13 @@ export default defineComponent({
 	},
 
 	props: {
-		submissions: {
-			type: Array as PropType<FormsSubmission[]>,
+		summary: {
+			type: Object as PropType<FormsQuestionSummary>,
+			default: undefined,
+		},
+
+		submissionsCount: {
+			type: Number,
 			required: true,
 		},
 
@@ -512,40 +517,30 @@ export default defineComponent({
 				percentage: 0,
 			})
 
-			// Go through submissions to check which options have how many responses
-			props.submissions.forEach((submission) => {
-				const answers = submission.answers.filter(
-					(answer) => answer.questionId === props.question.id,
-				)
-				if (!answers.length) {
-					questionOptionsStats[0].count++
-					return
-				}
+			questionOptionsStats[0].count = props.summary?.noResponse ?? 0
 
-				// Check question options to find which needs to be increased
-				answers.forEach((answer) => {
-					const optionsStatIndex = questionOptionsStats.findIndex(
-						(option) => option.text === answer.text,
-					)
-					if (optionsStatIndex < 0) {
-						if (props.question.extraSettings?.allowOtherAnswer) {
-							questionOptionsStats[1].count++
-						} else {
-							questionOptionsStats.push({
-								local: false,
-								id: -1 - questionOptionsStats.length,
-								text: answer.text,
-								order: 0,
-								questionId: props.question.id,
-								optionType: '',
-								count: 1,
-								percentage: 0,
-							})
-						}
+			props.summary?.counts?.forEach(({ text, count }) => {
+				const optionsStatIndex = questionOptionsStats.findIndex(
+					(option) => option.text === text,
+				)
+				if (optionsStatIndex < 0) {
+					if (props.question.extraSettings?.allowOtherAnswer) {
+						questionOptionsStats[1].count += count
 					} else {
-						questionOptionsStats[optionsStatIndex].count++
+						questionOptionsStats.push({
+							local: false,
+							id: -1 - questionOptionsStats.length,
+							text,
+							order: 0,
+							questionId: props.question.id,
+							optionType: '',
+							count,
+							percentage: 0,
+						})
 					}
-				})
+				} else {
+					questionOptionsStats[optionsStatIndex].count += count
+				}
 			})
 
 			// Sort options by response count
@@ -564,7 +559,7 @@ export default defineComponent({
 			questionOptionsStats.forEach((questionOptionsStat) => {
 				// Fill percentage values
 				questionOptionsStat.percentage = Math.round(
-					(100 * questionOptionsStat.count) / props.submissions.length,
+					(100 * questionOptionsStat.count) / props.submissionsCount,
 				)
 				// Mark all best results
 				const maxCount = Math.max(
@@ -594,19 +589,12 @@ export default defineComponent({
 				}
 			}
 
-			for (const submission of props.submissions) {
-				const answer = submission.answers.find(
-					(a) => a.questionId === props.question.id,
-				)
-				if (!answer) continue
-				const ranked = JSON.parse(answer.text) as (string | number)[]
-				ranked.forEach((optionId, index) => {
-					if (stats[optionId]) {
-						stats[optionId].bordaTotal += n - index
-						stats[optionId].rankSum += index + 1
-						stats[optionId].count++
-					}
-				})
+			for (const { optionId, rankSum, count } of props.summary?.ranks ?? []) {
+				if (stats[optionId]) {
+					stats[optionId].bordaTotal = count * (n + 1) - rankSum
+					stats[optionId].rankSum = rankSum
+					stats[optionId].count = count
+				}
 			}
 
 			const result = Object.values(stats)
@@ -629,7 +617,7 @@ export default defineComponent({
 		})
 
 		const maxBordaScore = computed(
-			() => (props.question.options ?? []).length * props.submissions.length,
+			() => (props.question.options ?? []).length * props.submissionsCount,
 		)
 
 		const gridColumns = computed(() => {
@@ -663,69 +651,17 @@ export default defineComponent({
 				}
 			}
 
-			const answersList: FormsAnswer[] = []
-			props.submissions.forEach((submission) => {
-				submission.answers.forEach((answer) => {
-					if (answer.questionId === props.question.id) {
-						answersList.push(answer)
-					}
-				})
-			})
-
-			answersList.forEach((answer) => {
-				const answerJson = JSON.parse(answer.text)
-
-				if (
-					props.question.extraSettings?.questionType === GridCellType.Radio
-				) {
-					for (const rowId of Object.keys(answerJson)) {
-						const columnId = answerJson[rowId]
-
-						if (matrix[rowId]?.[columnId]) {
-							matrix[rowId][columnId].answersCount++
-						}
-					}
-				} else if (
-					props.question.extraSettings?.questionType
-					=== GridCellType.Checkbox
-				) {
-					for (const rowId of Object.keys(answerJson)) {
-						if (!Array.isArray(answerJson[rowId])) {
-							continue
-						}
-						for (const columnId of answerJson[rowId]) {
-							if (matrix[rowId]?.[columnId]) {
-								matrix[rowId][columnId].answersCount++
-							}
-						}
-					}
-				} else if (
-					props.question.extraSettings?.questionType
-					=== GridCellType.Number
-				) {
-					for (const rowId of Object.keys(answerJson)) {
-						if (!matrix[rowId]) {
-							continue
-						}
-						for (const columnId of Object.keys(answerJson[rowId])) {
-							if (answerJson[rowId][columnId] === '') {
-								continue
-							}
-
-							if (matrix[rowId][columnId]) {
-								matrix[rowId][columnId].totalValue += parseFloat(
-									answerJson[rowId][columnId],
-								)
-								matrix[rowId][columnId].answersCount++
-							}
-						}
-					}
+			for (const { rowId, columnId, count, sum } of props.summary?.cells
+				?? []) {
+				if (matrix[rowId]?.[columnId]) {
+					matrix[rowId][columnId].answersCount = count
+					matrix[rowId][columnId].totalValue = sum
 				}
-			})
+			}
 
 			for (const rowId of Object.keys(matrix)) {
 				for (const columnId of Object.keys(matrix[rowId])) {
-					let totalAnswersCount = props.submissions.length
+					let totalAnswersCount = props.submissionsCount
 					if (
 						props.question.extraSettings?.questionType
 						=== GridCellType.Checkbox
@@ -837,50 +773,25 @@ export default defineComponent({
 		const answers = computed<(FormsAnswer & { url?: string })[]>(() => {
 			const answersModels: (FormsAnswer & { url?: string })[] = []
 
-			// Also record 'No response'
-			let noResponseCount = 0
-			let combinedAnswerId = -1000 // Use negative IDs for combined answers
+			const noResponseCount = props.summary?.noResponse ?? 0
 
-			// Go through submissions to check which options have how many responses
-			props.submissions.forEach((submission) => {
-				const answersForQuestion = submission.answers.filter(
-					(answer) => answer.questionId === props.question.id,
-				)
-				if (!answersForQuestion.length) {
-					// Record 'No response'
-					noResponseCount++
-				}
-
-				// Add text answers
-				if (
-					['date', 'time'].includes(props.question.type)
-					&& answersForQuestion.length === 2
-				) {
-					// Combine the first two answers in order for date range questions
-					answersModels.push({
-						id: combinedAnswerId--,
-						questionId: props.question.id,
-						text: `${answersForQuestion[0].text} - ${answersForQuestion[1].text}`,
-					})
-				} else {
-					answersForQuestion.forEach((answer) => {
-						if (answer.fileId) {
-							answersModels.push({
-								...answer,
-								url: generateUrl('/f/{fileId}', {
-									fileId: answer.fileId,
-								}),
-							})
-						} else {
-							answersModels.push(answer)
-						}
-					})
-				}
+			props.summary?.answers?.forEach((answer, index) => {
+				answersModels.push({
+					id: index + 1,
+					questionId: props.question.id,
+					text:
+						answer.end === undefined
+							? answer.text
+							: `${answer.text} - ${answer.end}`,
+					url: answer.fileId
+						? generateUrl('/f/{fileId}', { fileId: answer.fileId })
+						: undefined,
+				})
 			})
 
 			// Calculate no response percentage
 			const noResponsePercentage = Math.round(
-				(100 * noResponseCount) / props.submissions.length,
+				(100 * noResponseCount) / props.submissionsCount,
 			)
 			answersModels.unshift({
 				id: -1,
