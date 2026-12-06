@@ -170,6 +170,16 @@ export interface OptionStats extends FormsOption {
 	best?: boolean
 }
 
+/** Answer totals of one question, as returned by the summary endpoint */
+export interface FormsQuestionSummary {
+	questionId: number
+	noResponse: number
+	counts?: { text: string; count: number }[]
+	ranks?: { optionId: number; rankSum: number; count: number }[]
+	cells?: { rowId: number; columnId: number; count: number; sum: number }[]
+	answers?: { text: string; fileId?: number; end?: string }[]
+}
+
 /** Statistics for a single option in a ranking question (Borda count) */
 export interface BordaRankStats {
 	id: number | string

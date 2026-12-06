@@ -247,7 +247,8 @@
 					v-else-if="question.type !== QUESTION_TYPE_SECTION"
 					:question="question"
 					:headingLevel="questionIdsInSection.has(question.id) ? 4 : 3"
-					:submissions="submissions" />
+					:summary="summaries[question.id]"
+					:submissionsCount="filteredSubmissionsCount" />
 			</template>
 		</section>
 
@@ -286,6 +287,7 @@ import type { PropType } from 'vue'
 import type {
 	FormsForm,
 	FormsQuestion,
+	FormsQuestionSummary,
 	FormsSubmission,
 } from '../types/Entities.d.ts'
 
@@ -385,6 +387,12 @@ interface ResultsResponse {
 	filteredSubmissionsCount: number
 }
 
+interface SummaryResponse {
+	questions: FormsQuestion[]
+	submissionsCount: number
+	summaries: FormsQuestionSummary[]
+}
+
 interface DialogButton {
 	label: string
 	icon: string
@@ -480,6 +488,7 @@ export default defineComponent({
 		)
 		const submissions = ref<FormsSubmission[]>([])
 		const filteredSubmissionsCount = ref(0)
+		const summaries = ref<Record<number, FormsQuestionSummary>>({})
 		const isDownloadActionOpened = ref(false)
 		const loadingResults = ref(true)
 		const skipReloadOnOffsetChange = ref(false)
@@ -672,15 +681,22 @@ export default defineComponent({
 			logger.debug(`Loading responses for form ${props.form.hash}`)
 
 			try {
-				let response = null
 				if (isSummaryView.value) {
-					response = await axios.get(
-						generateOcsUrl('apps/forms/api/v3/forms/{id}/submissions', {
-							id: props.form.id,
-						}),
+					const data = OcsResponse2Data<SummaryResponse>(
+						await axios.get(
+							generateOcsUrl('apps/forms/api/v3/forms/{id}/summary', {
+								id: props.form.id,
+							}),
+						),
 					)
+					summaries.value = formatDateSummaries(
+						data.summaries,
+						data.questions,
+					)
+					filteredSubmissionsCount.value = data.submissionsCount
+					questions.value = data.questions
 				} else {
-					response = await axios.get(
+					const response = await axios.get(
 						generateOcsUrl(
 							'apps/forms/api/v3/forms/{id}/submissions?limit={limit}&offset={offset}&query={query}',
 							{
@@ -691,15 +707,15 @@ export default defineComponent({
 							},
 						),
 					)
-				}
-				const data = OcsResponse2Data<ResultsResponse>(response)
+					const data = OcsResponse2Data<ResultsResponse>(response)
 
-				submissions.value = formatDateAnswers(
-					data.submissions,
-					data.questions,
-				) as FormsSubmission[]
-				questions.value = data.questions
-				filteredSubmissionsCount.value = data.filteredSubmissionsCount
+					submissions.value = formatDateAnswers(
+						data.submissions,
+						data.questions,
+					) as FormsSubmission[]
+					questions.value = data.questions
+					filteredSubmissionsCount.value = data.filteredSubmissionsCount
+				}
 			} catch (error) {
 				logger.error('Error while loading responses', { error })
 				showError(t('forms', 'An error occurred while loading responses'))
@@ -948,6 +964,39 @@ export default defineComponent({
 		}
 
 		/**
+		 * The types of the date, datetime and time questions by question id
+		 *
+		 * @param questions array of questions
+		 */
+		function getDateQuestionTypes(
+			questions: FormsQuestion[],
+		): Record<number, keyof typeof answerTypes> {
+			return Object.fromEntries(
+				questions
+					.filter(
+						(question) =>
+							question.type === 'date'
+							|| question.type === 'datetime'
+							|| question.type === 'time',
+					)
+					.map((question) => [question.id, question.type]),
+			)
+		}
+
+		/**
+		 * Format a stored date answer for display, unchanged if it is no valid date
+		 *
+		 * @param type the question type
+		 * @param text the stored answer
+		 */
+		function formatDate(type: keyof typeof answerTypes, text: string): string {
+			const date = moment(text, answerTypes[type].storageFormat)
+			return date.isValid()
+				? date.format(answerTypes[type].momentFormat)
+				: text
+		}
+
+		/**
 		 * Format date answers
 		 *
 		 * @param submissions array of responses
@@ -957,32 +1006,50 @@ export default defineComponent({
 			submissions: SubmissionRecord[],
 			questions: FormsQuestion[],
 		): SubmissionRecord[] {
-			const dateQuestions = Object.fromEntries(
-				questions
-					.filter(
-						(question) =>
-							question.type === 'date'
-							|| question.type === 'datetime'
-							|| question.type === 'time',
-					)
-					.map((question) => [question.id, question.type]),
-			) as Record<number, keyof typeof answerTypes>
+			const dateQuestions = getDateQuestionTypes(questions)
 
 			submissions.forEach((submission) => {
 				submission.answers
 					.filter((answer) => answer.questionId in dateQuestions)
 					.forEach((answer) => {
-						const answerType =
-							answerTypes[dateQuestions[answer.questionId]]
-						const date = moment(answer.text, answerType.storageFormat)
-
-						if (date.isValid()) {
-							answer.text = date.format(answerType.momentFormat)
-						}
+						answer.text = formatDate(
+							dateQuestions[answer.questionId],
+							answer.text,
+						)
 					})
 			})
 
 			return submissions
+		}
+
+		/**
+		 * Format the date answers of the question summaries, by question id
+		 *
+		 * @param questionSummaries the summaries of the questions
+		 * @param questions array of questions
+		 */
+		function formatDateSummaries(
+			questionSummaries: FormsQuestionSummary[],
+			questions: FormsQuestion[],
+		): Record<number, FormsQuestionSummary> {
+			const dateQuestions = getDateQuestionTypes(questions)
+
+			return Object.fromEntries(
+				questionSummaries.map((summary) => {
+					const type = dateQuestions[summary.questionId]
+					if (type && summary.answers) {
+						summary.answers = summary.answers.map((answer) => ({
+							...answer,
+							text: formatDate(type, answer.text),
+							end:
+								answer.end === undefined
+									? undefined
+									: formatDate(type, answer.end),
+						}))
+					}
+					return [summary.questionId, summary]
+				}),
+			)
 		}
 
 		/**
@@ -1128,6 +1195,7 @@ export default defineComponent({
 			responseViews,
 			questions,
 			submissions,
+			summaries,
 			filteredSubmissionsCount,
 			isDownloadActionOpened,
 			loadingResults,

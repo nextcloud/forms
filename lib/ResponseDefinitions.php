@@ -101,6 +101,21 @@ namespace OCA\Forms;
  *   filteredSubmissionsCount: int
  * }
  *
+ * @psalm-type FormsQuestionSummary = array{
+ *   questionId: int,
+ *   noResponse: int,
+ *   counts?: list<array{text: string, count: int}>,
+ *   ranks?: list<array{optionId: int, rankSum: int, count: int}>,
+ *   cells?: list<array{rowId: int, columnId: int, count: int, sum: float}>,
+ *   answers?: list<array{text: string, fileId?: int, end?: string}>
+ * }
+ *
+ * @psalm-type FormsSummary = array{
+ *   questions: list<FormsQuestion>,
+ *   submissionsCount: int,
+ *   summaries: list<FormsQuestionSummary>
+ * }
+ *
  * @psalm-type FormsAccess = array{
  *   permitAllUsers?: bool,
  *   showToAllUsers?: bool

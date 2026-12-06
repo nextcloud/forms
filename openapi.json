@@ -729,6 +729,118 @@
                     "promoter"
                 ]
             },
+            "QuestionSummary": {
+                "type": "object",
+                "required": [
+                    "questionId",
+                    "noResponse"
+                ],
+                "properties": {
+                    "questionId": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "noResponse": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "counts": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "required": [
+                                "text",
+                                "count"
+                            ],
+                            "properties": {
+                                "text": {
+                                    "type": "string"
+                                },
+                                "count": {
+                                    "type": "integer",
+                                    "format": "int64"
+                                }
+                            }
+                        }
+                    },
+                    "ranks": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "required": [
+                                "optionId",
+                                "rankSum",
+                                "count"
+                            ],
+                            "properties": {
+                                "optionId": {
+                                    "type": "integer",
+                                    "format": "int64"
+                                },
+                                "rankSum": {
+                                    "type": "integer",
+                                    "format": "int64"
+                                },
+                                "count": {
+                                    "type": "integer",
+                                    "format": "int64"
+                                }
+                            }
+                        }
+                    },
+                    "cells": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "required": [
+                                "rowId",
+                                "columnId",
+                                "count",
+                                "sum"
+                            ],
+                            "properties": {
+                                "rowId": {
+                                    "type": "integer",
+                                    "format": "int64"
+                                },
+                                "columnId": {
+                                    "type": "integer",
+                                    "format": "int64"
+                                },
+                                "count": {
+                                    "type": "integer",
+                                    "format": "int64"
+                                },
+                                "sum": {
+                                    "type": "number",
+                                    "format": "double"
+                                }
+                            }
+                        }
+                    },
+                    "answers": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "required": [
+                                "text"
+                            ],
+                            "properties": {
+                                "text": {
+                                    "type": "string"
+                                },
+                                "fileId": {
+                                    "type": "integer",
+                                    "format": "int64"
+                                },
+                                "end": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
             "QuestionType": {
                 "type": "string",
                 "enum": [
@@ -846,6 +958,32 @@
                     "filteredSubmissionsCount": {
                         "type": "integer",
                         "format": "int64"
+                    }
+                }
+            },
+            "Summary": {
+                "type": "object",
+                "required": [
+                    "questions",
+                    "submissionsCount",
+                    "summaries"
+                ],
+                "properties": {
+                    "questions": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Question"
+                        }
+                    },
+                    "submissionsCount": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "summaries": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/QuestionSummary"
+                        }
                     }
                 }
             },
@@ -4263,6 +4401,159 @@
                     },
                     "404": {
                         "description": "Could not find form",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {}
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/ocs/v2.php/apps/forms/api/v3/forms/{formId}/summary": {
+            "get": {
+                "operationId": "api-get-summary",
+                "summary": "Get the summary of the submissions of a given form: the answer totals per question",
+                "description": "Users without the `results` permission get the summary of their own submissions.\nThis endpoint allows CORS requests",
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "basic_auth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "formId",
+                        "in": "path",
+                        "description": "of the form",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    },
+                    {
+                        "name": "OCS-APIRequest",
+                        "in": "header",
+                        "description": "Required to be true for the API request to pass",
+                        "required": true,
+                        "schema": {
+                            "type": "boolean",
+                            "default": true
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "the summary of the submissions of the form",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "$ref": "#/components/schemas/Summary"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Could not find form",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {}
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The current user has no permission to get the results for this form",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {}
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Current user is not logged in",
                         "content": {
                             "application/json": {
                                 "schema": {
