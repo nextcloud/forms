@@ -20,7 +20,13 @@
 				:label="!isMobile || !pillOption.icon ? pillOption.title : undefined"
 				:disabled="disabled || pillOption.disabled">
 				<template v-if="pillOption.icon" #icon>
-					<NcIconSvgWrapper :svg="pillOption.icon" />
+					<NcIconSvgWrapper
+						:svg="
+							activeId === String(pillOption.id)
+							&& pillOption.iconActive
+								? pillOption.iconActive
+								: pillOption.icon
+						" />
 				</template>
 			</NcRadioGroupButton>
 		</NcRadioGroup>
@@ -41,6 +47,7 @@ type PillOption = {
 	title?: string
 	ariaLabel?: string
 	icon?: string
+	iconActive?: string
 	disabled?: boolean
 }
 
@@ -80,7 +87,7 @@ export default defineComponent({
 
 		/**
 		 * List of available options
-		 * `option: {id: string, title: string, ariaLabel: string, icon?: string}`
+		 * `option: {id: string, title: string, ariaLabel: string, icon?: string, iconActive?: string}`
 		 */
 		options: {
 			type: Array as PropType<PillOption[]>,

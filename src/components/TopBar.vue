@@ -32,9 +32,12 @@
 </template>
 
 <script lang="ts">
+import IconEditFill from '@material-symbols/svg-400/outlined/edit-fill.svg?raw'
 import IconEdit from '@material-symbols/svg-400/outlined/edit.svg?raw'
+import IconInsertChartFill from '@material-symbols/svg-400/outlined/insert_chart-fill.svg?raw'
 import IconInsertChart from '@material-symbols/svg-400/outlined/insert_chart.svg?raw'
 import IconPersonAdd from '@material-symbols/svg-400/outlined/person_add.svg?raw'
+import IconVisibilityFill from '@material-symbols/svg-400/outlined/visibility-fill.svg?raw'
 import IconVisibility from '@material-symbols/svg-400/outlined/visibility.svg?raw'
 import { t } from '@nextcloud/l10n'
 import { useIsMobile } from '@nextcloud/vue'
@@ -51,6 +54,7 @@ type TopBarViewId = 'submit' | 'edit' | 'results'
 type TopBarViewOption = {
 	ariaLabel: string
 	icon: string
+	iconActive: string
 	title: string
 	id: TopBarViewId
 	disabled?: boolean
@@ -59,12 +63,14 @@ type TopBarViewOption = {
 const submitView: TopBarViewOption = {
 	ariaLabel: t('forms', 'View form'),
 	icon: IconVisibility,
+	iconActive: IconVisibilityFill,
 	title: t('forms', 'View'),
 	id: 'submit',
 }
 const editView: TopBarViewOption = {
 	ariaLabel: t('forms', 'Edit form'),
 	icon: IconEdit,
+	iconActive: IconEditFill,
 	title: t('forms', 'Edit'),
 	id: 'edit',
 	disabled: false,
@@ -72,6 +78,7 @@ const editView: TopBarViewOption = {
 const resultsView: TopBarViewOption = {
 	ariaLabel: t('forms', 'Show responses'),
 	icon: IconInsertChart,
+	iconActive: IconInsertChartFill,
 	title: t('forms', 'Responses'),
 	id: 'results',
 }
