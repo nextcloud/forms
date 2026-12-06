@@ -18,7 +18,9 @@
 			<template #icon>
 				<NcIconSvgWrapper
 					:svg="
-						active === 'forms-sharing' ? IconShareFill : IconShareVariant
+						active === 'forms-sharing'
+							? IconPersonAddFill
+							: IconPersonAdd
 					" />
 			</template>
 			<SharingSidebarTab
@@ -72,10 +74,10 @@ import type { FormsForm, FormsShare } from '../types/Entities.d.ts'
 
 import IconCommentFill from '@material-symbols/svg-400/outlined/comment-fill.svg?raw'
 import IconComment from '@material-symbols/svg-400/outlined/comment.svg?raw'
+import IconPersonAddFill from '@material-symbols/svg-400/outlined/person_add-fill.svg?raw'
+import IconPersonAdd from '@material-symbols/svg-400/outlined/person_add.svg?raw'
 import IconSettingsFill from '@material-symbols/svg-400/outlined/settings-fill.svg?raw'
 import IconSettings from '@material-symbols/svg-400/outlined/settings.svg?raw'
-import IconShareFill from '@material-symbols/svg-400/outlined/share-fill.svg?raw'
-import IconShareVariant from '@material-symbols/svg-400/outlined/share.svg?raw'
 import { getCurrentUser } from '@nextcloud/auth'
 import { emit as emitEvent } from '@nextcloud/event-bus'
 import { t } from '@nextcloud/l10n'
@@ -361,8 +363,8 @@ export default defineComponent({
 			IconCommentFill,
 			IconSettings,
 			IconSettingsFill,
-			IconShareVariant,
-			IconShareFill,
+			IconPersonAdd,
+			IconPersonAddFill,
 			commentsEl,
 			canEdit,
 			sidebarForm,
