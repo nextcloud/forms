@@ -32,8 +32,8 @@
 </template>
 
 <script lang="ts">
-import IconBarChart from '@material-symbols/svg-400/outlined/bar_chart.svg?raw'
 import IconEdit from '@material-symbols/svg-400/outlined/edit.svg?raw'
+import IconInsertChart from '@material-symbols/svg-400/outlined/insert_chart.svg?raw'
 import IconPersonAdd from '@material-symbols/svg-400/outlined/person_add.svg?raw'
 import IconVisibility from '@material-symbols/svg-400/outlined/visibility.svg?raw'
 import { t } from '@nextcloud/l10n'
@@ -71,7 +71,7 @@ const editView: TopBarViewOption = {
 }
 const resultsView: TopBarViewOption = {
 	ariaLabel: t('forms', 'Show responses'),
-	icon: IconBarChart,
+	icon: IconInsertChart,
 	title: t('forms', 'Responses'),
 	id: 'results',
 }
