@@ -201,7 +201,7 @@
 				})
 			">
 			<template #icon>
-				<NcIconSvgWrapper :svg="IconPoll" :size="64" />
+				<NcIconSvgWrapper :svg="IconInsertChartFill" :size="64" />
 			</template>
 		</NcEmptyContent>
 
@@ -212,13 +212,13 @@
 			class="forms-emptycontent"
 			:description="t('forms', 'Responses will show up here')">
 			<template #icon>
-				<NcIconSvgWrapper :svg="IconPoll" :size="64" />
+				<NcIconSvgWrapper :svg="IconInsertChartFill" :size="64" />
 			</template>
 			<template #action>
 				<div class="response-actions">
 					<NcButton variant="primary" @click="onShareForm">
 						<template #icon>
-							<NcIconSvgWrapper :svg="IconShareVariant" />
+							<NcIconSvgWrapper :svg="IconPersonAdd" />
 						</template>
 						{{ t('forms', 'Share form') }}
 					</NcButton>
@@ -289,18 +289,18 @@ import type {
 	FormsSubmission,
 } from '../types/Entities.d.ts'
 
-import IconPoll from '@material-symbols/svg-400/outlined/bar_chart.svg?raw'
 import IconCancel from '@material-symbols/svg-400/outlined/block.svg?raw'
 import IconChevronLeft from '@material-symbols/svg-400/outlined/chevron_left.svg?raw'
 import IconFileDelimited from '@material-symbols/svg-400/outlined/csv.svg?raw'
 import IconDelete from '@material-symbols/svg-400/outlined/delete.svg?raw'
 import IconDownload from '@material-symbols/svg-400/outlined/download.svg?raw'
 import IconFolder from '@material-symbols/svg-400/outlined/folder.svg?raw'
+import IconInsertChartFill from '@material-symbols/svg-400/outlined/insert_chart-fill.svg?raw'
 import IconLink from '@material-symbols/svg-400/outlined/link.svg?raw'
 import IconLinkVariantOff from '@material-symbols/svg-400/outlined/link_off.svg?raw'
+import IconPersonAdd from '@material-symbols/svg-400/outlined/person_add.svg?raw'
 import IconRefresh from '@material-symbols/svg-400/outlined/refresh.svg?raw'
 import IconMagnify from '@material-symbols/svg-400/outlined/search.svg?raw'
-import IconShareVariant from '@material-symbols/svg-400/outlined/share.svg?raw'
 import IconFileExcelOutline from '@material-symbols/svg-400/outlined/table.svg?raw'
 import IconTable from '@material-symbols/svg-400/outlined/table_chart.svg?raw'
 import { getCurrentUser, getRequestToken } from '@nextcloud/auth'
@@ -1173,9 +1173,9 @@ export default defineComponent({
 			IconFolder,
 			IconLink,
 			IconLinkVariantOff,
-			IconPoll,
+			IconInsertChartFill,
 			IconRefresh,
-			IconShareVariant,
+			IconPersonAdd,
 			IconTable,
 			IconMagnify,
 		}

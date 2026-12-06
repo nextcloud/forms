@@ -44,7 +44,7 @@
 				closeAfterClick
 				@click="onShareForm">
 				<template #icon>
-					<NcIconSvgWrapper :svg="IconShareVariant" />
+					<NcIconSvgWrapper :svg="IconPersonAdd" />
 				</template>
 				{{ t('forms', 'Share form') }}
 			</NcActionButton>
@@ -54,7 +54,7 @@
 				:to="{ name: 'results', params: { hash: form.hash } }"
 				@click="mobileCloseNavigation">
 				<template #icon>
-					<NcIconSvgWrapper :svg="IconPoll" />
+					<NcIconSvgWrapper :svg="IconInsertChart" />
 				</template>
 				{{ t('forms', 'Responses') }}
 			</NcActionRouter>
@@ -102,12 +102,12 @@ import type { PropType } from 'vue'
 import type { FormsForm } from '../types/Entities.d.ts'
 
 import IconArchive from '@material-symbols/svg-400/outlined/archive.svg?raw'
-import IconPoll from '@material-symbols/svg-400/outlined/bar_chart.svg?raw'
 import IconCheck from '@material-symbols/svg-400/outlined/check.svg?raw'
 import IconContentCopy from '@material-symbols/svg-400/outlined/content_copy.svg?raw'
 import IconDelete from '@material-symbols/svg-400/outlined/delete.svg?raw'
 import IconPencil from '@material-symbols/svg-400/outlined/edit.svg?raw'
-import IconShareVariant from '@material-symbols/svg-400/outlined/share.svg?raw'
+import IconInsertChart from '@material-symbols/svg-400/outlined/insert_chart.svg?raw'
+import IconPersonAdd from '@material-symbols/svg-400/outlined/person_add.svg?raw'
 import IconArchiveOff from '@material-symbols/svg-400/outlined/unarchive.svg?raw'
 import { getCurrentUser } from '@nextcloud/auth'
 import axios from '@nextcloud/axios'
@@ -369,8 +369,8 @@ export default defineComponent({
 			IconContentCopy,
 			IconDelete,
 			IconPencil,
-			IconPoll,
-			IconShareVariant,
+			IconInsertChart,
+			IconPersonAdd,
 			loading,
 			canEdit,
 			canSeeResults,
