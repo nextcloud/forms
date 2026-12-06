@@ -17,10 +17,11 @@
 				:placeholder="label"
 				class="question__input"
 				:class="{ 'question__input--zoned': shownTimeZone }"
+				:style="{ '--time-zone-width': `${timeZoneWidth}px` }"
 				type="datetime-local"
 				@input="debounceOnInput"
 				@keydown.enter.prevent="onEnter" />
-			<span v-if="shownTimeZone" class="question__timezone">{{
+			<span v-if="shownTimeZone" ref="timeZone" class="question__timezone">{{
 				shownTimeZone
 			}}</span>
 		</div>
@@ -119,6 +120,8 @@ export default defineComponent({
 		// markRaw: PQueue relies on private class fields, which break when Vue wraps it in a reactive proxy
 		const queue = ref(markRaw(new PQueue({ concurrency: 1 })))
 		const input = ref<HTMLInputElement | null>(null)
+		const timeZone = ref<HTMLElement | null>(null)
+		const timeZoneWidth = ref(0)
 		const answer = computed(() => props.answer)
 		const localText = ref(datePollTimestampToInput(answer.value.text ?? ''))
 
@@ -128,6 +131,14 @@ export default defineComponent({
 				? datePollBrowserTimeZone(new Date(Number(timestamp) * 1000))
 				: ''
 		})
+
+		watch(
+			[timeZone, shownTimeZone],
+			() => {
+				timeZoneWidth.value = timeZone.value?.offsetWidth ?? 0
+			},
+			{ flush: 'post' },
+		)
 
 		const canCreateLocalAnswer = computed(() => {
 			return !!datePollInputToTimestamp(localText.value)
@@ -321,6 +332,8 @@ export default defineComponent({
 			onEnter,
 			shownTimeZone,
 			t,
+			timeZone,
+			timeZoneWidth,
 		}
 	},
 })
@@ -335,6 +348,8 @@ export default defineComponent({
 	width: 100%;
 
 	&__pseudoInput {
+		align-self: flex-start;
+		height: var(--default-clickable-area);
 		color: var(--color-primary-element);
 		margin-inline-start: 2px;
 		z-index: 1;
@@ -355,6 +370,7 @@ export default defineComponent({
 		width: calc(100% - var(--default-clickable-area));
 		inset-inline-start: calc(-1 * var(--default-clickable-area));
 		margin-inline-end: -12px;
+		container-type: inline-size;
 	}
 
 	.question__input {
@@ -362,34 +378,35 @@ export default defineComponent({
 		padding-inline-start: calc(
 			var(--default-clickable-area) + var(--default-grid-baseline)
 		) !important;
-
-		&--zoned {
-			padding-inline-end: 14em !important;
-		}
-
-		&::-webkit-calendar-picker-indicator {
-			position: absolute;
-			inset-inline-end: 8px;
-			inset-block-start: 50%;
-			width: 16px;
-			height: 16px;
-			margin: 0;
-			transform: translateY(-50%);
-			cursor: pointer;
-		}
 	}
 
 	.question__timezone {
-		position: absolute;
-		inset-block: 0;
-		inset-inline-end: 32px;
-		display: flex;
-		align-items: center;
-		transform: translateY(1px);
+		display: block;
+		padding-inline-start: calc(
+			var(--default-clickable-area) + var(--default-grid-baseline)
+		);
 		color: var(--color-text-maxcontrast);
 		font-size: var(--font-size-small);
 		white-space: nowrap;
 		pointer-events: none;
+	}
+
+	@container (width >= 480px) {
+		.question__input--zoned {
+			padding-inline-end: calc(
+				var(--time-zone-width) + 3 * var(--default-grid-baseline)
+			) !important;
+		}
+
+		.question__timezone {
+			position: absolute;
+			inset-block: 0;
+			inset-inline-end: calc(2 * var(--default-grid-baseline));
+			display: flex;
+			align-items: center;
+			padding-inline-start: 0;
+			transform: translateY(1px);
+		}
 	}
 }
 </style>
