@@ -22,7 +22,7 @@
 			variant="tertiary"
 			@click="onShareForm">
 			<template #icon>
-				<NcIconSvgWrapper :svg="IconShareVariant" />
+				<NcIconSvgWrapper :svg="IconPersonAdd" />
 			</template>
 			<template v-if="!isMobile" #default>
 				{{ t('forms', 'Share') }}
@@ -34,7 +34,7 @@
 <script lang="ts">
 import IconBarChart from '@material-symbols/svg-400/outlined/bar_chart.svg?raw'
 import IconEdit from '@material-symbols/svg-400/outlined/edit.svg?raw'
-import IconShareVariant from '@material-symbols/svg-400/outlined/share.svg?raw'
+import IconPersonAdd from '@material-symbols/svg-400/outlined/person_add.svg?raw'
 import IconVisibility from '@material-symbols/svg-400/outlined/visibility.svg?raw'
 import { t } from '@nextcloud/l10n'
 import { useIsMobile } from '@nextcloud/vue'
@@ -204,7 +204,7 @@ export default defineComponent({
 		return {
 			t,
 			isMobile,
-			IconShareVariant,
+			IconPersonAdd,
 			currentView,
 			availableViews,
 			canShare,
