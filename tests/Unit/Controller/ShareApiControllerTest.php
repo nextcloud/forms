@@ -569,7 +569,7 @@ class ShareApiControllerTest extends TestCase {
 			->method('delete')
 			->with($share);
 		$this->formsService->expects($this->once())
-			->method('removeFormFavoritesWithoutAccess')
+			->method('removeFormFavoritesAndLabelsWithoutAccess')
 			->with($form);
 
 		$response = new DataResponse(8);

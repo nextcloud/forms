@@ -2821,7 +2821,7 @@ class ApiControllerTest extends TestCase {
 			->with('newOwner')
 			->willReturn($newOwner);
 		$this->formsService->expects($this->once())
-			->method('removeFormFavoritesWithoutAccess')
+			->method('removeFormFavoritesAndLabelsWithoutAccess')
 			->with($form);
 
 		$this->assertEquals(new DataResponse('newOwner'), $this->apiController->updateForm(1, ['ownerId' => 'newOwner']));
@@ -2859,7 +2859,7 @@ class ApiControllerTest extends TestCase {
 			->method('getSharedForms')
 			->willReturn([$form]);
 		$this->formsService->expects($this->once())
-			->method('removeFavoritesWithoutAccess')
+			->method('removeFavoritesAndLabelsWithoutAccess')
 			->with('currentUser', [42])
 			->willReturn([$hiddenFavorite]);
 		$this->formsService->expects($this->once())
@@ -2873,7 +2873,7 @@ class ApiControllerTest extends TestCase {
 	public function testGetFormsOwnedKeepsFavorites(): void {
 		$this->formMapper->method('findAllByOwnerId')->willReturn([]);
 		$this->formsService->expects($this->never())
-			->method('removeFavoritesWithoutAccess');
+			->method('removeFavoritesAndLabelsWithoutAccess');
 		$this->formsService->method('getPartialFormArrays')->willReturn([]);
 
 		$this->assertEquals(new DataResponse([]), $this->apiController->getForms('owned'));
@@ -2951,7 +2951,7 @@ class ApiControllerTest extends TestCase {
 		$this->createUpdatableForm();
 		$this->configService->method('getAllowPermitAll')->willReturn(true);
 		$this->formsService->expects($this->never())
-			->method('removeFormFavoritesWithoutAccess');
+			->method('removeFormFavoritesAndLabelsWithoutAccess');
 
 		$this->apiController->updateForm(1, ['access' => ['permitAllUsers' => true, 'showToAllUsers' => false]]);
 
@@ -2964,7 +2964,7 @@ class ApiControllerTest extends TestCase {
 		$form = $this->createUpdatableForm();
 		$form->setAccess(['permitAllUsers' => true, 'showToAllUsers' => true]);
 		$this->formsService->expects($this->once())
-			->method('removeFormFavoritesWithoutAccess')
+			->method('removeFormFavoritesAndLabelsWithoutAccess')
 			->with($form);
 
 		$this->apiController->updateForm(1, ['access' => ['permitAllUsers' => false, 'showToAllUsers' => false]]);
@@ -2973,7 +2973,7 @@ class ApiControllerTest extends TestCase {
 	public function testUpdateFormDoesNotLogUnchangedAccess(): void {
 		$this->createUpdatableForm();
 		$this->formsService->expects($this->never())
-			->method('removeFormFavoritesWithoutAccess');
+			->method('removeFormFavoritesAndLabelsWithoutAccess');
 
 		$this->apiController->updateForm(1, ['access' => ['permitAllUsers' => false, 'showToAllUsers' => false]]);
 

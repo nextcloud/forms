@@ -17,7 +17,8 @@
 			name: routerTarget,
 			params: { hash: form.hash },
 		}"
-		@click="mobileCloseNavigation">
+		@click="mobileCloseNavigation"
+		@update:menuOpen="onMenuOpen">
 		<template #icon>
 			<NcLoadingIcon v-if="loading" :size="16" />
 			<NcIconSvgWrapper v-else-if="isExpired" :svg="IconCheck" :size="16" />
@@ -37,7 +38,32 @@
 		<template v-if="hasSubtitle" #subname>
 			{{ formSubtitle }}
 		</template>
-		<template v-if="!loading" #actions>
+		<template v-if="!loading && showLabels" #actions>
+			<NcActionButton @click="showLabels = false">
+				<template #icon>
+					<NcIconSvgWrapper :svg="IconArrowBack" />
+				</template>
+				{{ t('forms', 'Back') }}
+			</NcActionButton>
+			<NcActionCheckbox
+				v-for="label in labels"
+				:key="label.id"
+				:modelValue="formLabelIds.includes(label.id)"
+				@update:modelValue="onToggleLabel(label.id, $event)">
+				{{ label.name }}
+			</NcActionCheckbox>
+			<NcActionInput
+				v-model="newLabelName"
+				:label="t('forms', 'New label')"
+				showTrailingButton
+				:trailingButtonLabel="t('forms', 'Create label')"
+				@submit="onCreateLabel">
+				<template #icon>
+					<NcIconSvgWrapper :svg="IconNewLabel" />
+				</template>
+			</NcActionInput>
+		</template>
+		<template v-else-if="!loading" #actions>
 			<NcActionButton
 				v-if="!isArchived"
 				closeAfterClick
@@ -51,6 +77,12 @@
 						? t('forms', 'Remove from favorites')
 						: t('forms', 'Add to favorites')
 				}}
+			</NcActionButton>
+			<NcActionButton v-if="!isArchived" isMenu @click="showLabels = true">
+				<template #icon>
+					<NcIconSvgWrapper :svg="IconLabel" />
+				</template>
+				{{ t('forms', 'Labels') }}
 			</NcActionButton>
 			<NcActionRouter
 				v-if="!isArchived && canEdit"
@@ -126,11 +158,14 @@ import type { PropType } from 'vue'
 import type { FormsForm } from '../types/Entities.d.ts'
 
 import IconArchive from '@material-symbols/svg-400/outlined/archive.svg?raw'
+import IconArrowBack from '@material-symbols/svg-400/outlined/arrow_back.svg?raw'
 import IconCheck from '@material-symbols/svg-400/outlined/check.svg?raw'
 import IconContentCopy from '@material-symbols/svg-400/outlined/content_copy.svg?raw'
 import IconDelete from '@material-symbols/svg-400/outlined/delete.svg?raw'
 import IconPencil from '@material-symbols/svg-400/outlined/edit.svg?raw'
 import IconInsertChart from '@material-symbols/svg-400/outlined/insert_chart.svg?raw'
+import IconLabel from '@material-symbols/svg-400/outlined/label.svg?raw'
+import IconNewLabel from '@material-symbols/svg-400/outlined/new_label.svg?raw'
 import IconPersonAdd from '@material-symbols/svg-400/outlined/person_add.svg?raw'
 import IconStarFilled from '@material-symbols/svg-400/outlined/star-fill.svg?raw'
 import IconStar from '@material-symbols/svg-400/outlined/star.svg?raw'
@@ -141,15 +176,18 @@ import { showConfirmation, showError } from '@nextcloud/dialogs'
 import { t } from '@nextcloud/l10n'
 import moment from '@nextcloud/moment'
 import { generateOcsUrl } from '@nextcloud/router'
-import { computed, defineComponent, nextTick, ref } from 'vue'
+import { computed, defineComponent, nextTick, onBeforeUnmount, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
+import NcActionCheckbox from '@nextcloud/vue/components/NcActionCheckbox'
+import NcActionInput from '@nextcloud/vue/components/NcActionInput'
 import NcActionRouter from '@nextcloud/vue/components/NcActionRouter'
 import NcActionSeparator from '@nextcloud/vue/components/NcActionSeparator'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcListItem from '@nextcloud/vue/components/NcListItem'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import FormsIcon from '../../img/forms-dark.svg?raw'
+import { useLabels } from '../composables/useLabels.ts'
 import { FormState } from '../models/Constants.ts'
 import { PERMISSION_TYPES } from '../models/Permissions.ts'
 import logger from '../utils/Logger.ts'
@@ -175,6 +213,8 @@ export default defineComponent({
 
 	components: {
 		NcActionButton,
+		NcActionCheckbox,
+		NcActionInput,
 		NcActionRouter,
 		NcActionSeparator,
 		NcIconSvgWrapper,
@@ -205,6 +245,10 @@ export default defineComponent({
 	setup(props, { emit }) {
 		const route = useRoute()
 		const loading = ref(false)
+		const { labels, createLabel, setFormLabels } = useLabels()
+		const showLabels = ref(false)
+		const newLabelName = ref('')
+		const formLabelIds = computed(() => props.form.labels ?? [])
 
 		const canEdit = computed(() => {
 			return props.form.permissions.includes(PERMISSION_TYPES.PERMISSION_EDIT)
@@ -426,10 +470,65 @@ export default defineComponent({
 			}
 		}
 
+		const menuOpen = ref(false)
+
+		/**
+		 * Show the main actions again when the menu closes. A form whose menu is open when it
+		 * moves to another navigation section, for example after a label change, hands the
+		 * focus to its link there.
+		 *
+		 * @param open Whether the menu is open.
+		 */
+		const onMenuOpen = (open: boolean): void => {
+			menuOpen.value = open
+			if (!open) {
+				showLabels.value = false
+				newLabelName.value = ''
+			}
+		}
+
+		onBeforeUnmount(() => {
+			if (!menuOpen.value) {
+				return
+			}
+			const formId = props.form.id
+			void nextTick(() => focusNavigationForm(formId))
+		})
+
+		const onToggleLabel = async (
+			labelId: number,
+			checked: boolean,
+		): Promise<void> => {
+			await setFormLabels(
+				props.form,
+				checked
+					? [...formLabelIds.value, labelId]
+					: formLabelIds.value.filter((id) => id !== labelId),
+			)
+		}
+
+		const onCreateLabel = async (): Promise<void> => {
+			const label = await createLabel(newLabelName.value)
+			if (label) {
+				newLabelName.value = ''
+				await setFormLabels(props.form, [...formLabelIds.value, label.id])
+			}
+		}
+
 		return {
 			t,
 			FormsIcon,
 			IconArchive,
+			IconArrowBack,
+			IconLabel,
+			IconNewLabel,
+			labels,
+			showLabels,
+			newLabelName,
+			formLabelIds,
+			onMenuOpen,
+			onToggleLabel,
+			onCreateLabel,
 			IconArchiveOff,
 			IconCheck,
 			IconContentCopy,
