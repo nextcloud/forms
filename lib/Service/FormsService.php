@@ -9,6 +9,7 @@ namespace OCA\Forms\Service;
 
 use OCA\Forms\Activity\ActivityManager;
 use OCA\Forms\Constants;
+use OCA\Forms\Db\FavoriteMapper;
 use OCA\Forms\Db\Form;
 use OCA\Forms\Db\FormMapper;
 use OCA\Forms\Db\Option;
@@ -72,6 +73,7 @@ class FormsService {
 		private readonly LoggerInterface $logger,
 		private readonly IEventDispatcher $eventDispatcher,
 		private readonly ConfirmationEmailService $confirmationEmailService,
+		private readonly FavoriteMapper $favoriteMapper,
 	) {
 		$this->currentUser = $userSession->getUser();
 	}
@@ -259,6 +261,9 @@ class FormsService {
 		$results = [];
 		$formIdsWithResultsPermission = [];
 		$formIdsWithoutResultsPermission = [];
+		$favoriteFormIds = $this->currentUser !== null
+			? array_flip($this->favoriteMapper->findFormIdsByUser($this->currentUser->getUID()))
+			: [];
 
 		foreach ($forms as $key => $form) {
 			$permissions = $this->getPermissions($form);
@@ -274,6 +279,7 @@ class FormsService {
 				'state' => $form->getState(),
 				'lockedBy' => $form->getLockedBy(),
 				'lockedUntil' => $form->getLockedUntil(),
+				'favorite' => isset($favoriteFormIds[$form->getId()]),
 			];
 
 			if (in_array(Constants::PERMISSION_RESULTS, $permissions)) {
@@ -588,31 +594,92 @@ class FormsService {
 	 * @return boolean
 	 */
 	public function hasUserAccess(Form $form): bool {
-		$access = $form->getAccess();
-		$ownerId = $form->getOwnerId();
+		return $this->currentUser !== null
+			&& $this->userHasAccess($form, $this->currentUser->getUID()) === true;
+	}
 
-		// Refuse access, if no user logged in.
-		if (!$this->currentUser) {
-			return false;
-		}
-
-		// Always grant access to owner.
-		if ($ownerId === $this->currentUser->getUID()) {
+	/**
+	 * Check if a user has access to this form
+	 *
+	 * @param Form $form
+	 * @param string $userId
+	 * @param ?array<Share> $shares the shares of the form, loaded if not given
+	 * @return ?bool null if access depends on a team whose membership could not be determined,
+	 *               or on access for all users while the administrator does not allow it
+	 */
+	public function userHasAccess(Form $form, string $userId, ?array $shares = null): ?bool {
+		if ($form->getOwnerId() === $userId) {
 			return true;
 		}
 
-		// Now all remaining users are allowed, if permitAll is set.
-		if ($access['permitAllUsers'] && $this->configService->getAllowPermitAll()) {
-			return true;
+		$unknown = false;
+		if ($form->getAccess()['permitAllUsers']) {
+			if ($this->configService->getAllowPermitAll()) {
+				return true;
+			}
+			$unknown = true;
 		}
 
-		// Selected Access remains.
-		if ($this->isSharedToUser($form->getId())) {
-			return true;
+		foreach ($shares ?? $this->shareMapper->findByForm($form->getId()) as $share) {
+			$hasAccess = $this->isShareWithUser($share, $userId);
+			if ($hasAccess === true) {
+				return true;
+			}
+			$unknown = $unknown || $hasAccess === null;
 		}
 
-		// None of the possible access-options matched.
-		return false;
+		return $unknown ? null : false;
+	}
+
+	/**
+	 * Remove the favorites of a user on forms the user has no access to any more
+	 *
+	 * @param string $userId the current user
+	 * @param list<int> $listedFormIds shared forms already listed for the user, not checked again
+	 * @return list<Form> the user's favorite forms of other owners outside $listedFormIds that the user can access and that are shown in the navigation
+	 */
+	public function removeFavoritesWithoutAccess(string $userId, array $listedFormIds = []): array {
+		$formIds = array_diff($this->favoriteMapper->findFormIdsNotOwnedByUser($userId), $listedFormIds);
+		$staleFormIds = [];
+		$accessibleForms = [];
+		foreach ($formIds as $formId) {
+			try {
+				$form = $this->formMapper->findById($formId);
+			} catch (IMapperException) {
+				$staleFormIds[] = $formId;
+				continue;
+			}
+			$hasAccess = $this->userHasAccess($form, $userId);
+			if ($hasAccess === false) {
+				$staleFormIds[] = $formId;
+			} elseif ($hasAccess === true && $this->isSharedFormShown($form)) {
+				$accessibleForms[] = $form;
+			}
+		}
+
+		if ($staleFormIds !== []) {
+			$this->favoriteMapper->deleteByUserAndForms($userId, $staleFormIds);
+		}
+		return $accessibleForms;
+	}
+
+	/**
+	 * Remove the favorites on a form of every user who has no access to it any more
+	 *
+	 * @param Form $form
+	 */
+	public function removeFormFavoritesWithoutAccess(Form $form): void {
+		$userIds = $this->favoriteMapper->findUserIdsByForm($form->getId());
+		if ($userIds === []) {
+			return;
+		}
+
+		$shares = $this->shareMapper->findByForm($form->getId());
+		foreach ($userIds as $userId) {
+			if ($this->userHasAccess($form, $userId, $shares) === false) {
+				$this->favoriteMapper->deleteByUserAndForms($userId, [$form->getId()]);
+			}
+		}
 	}
 
 	/**
@@ -656,17 +723,6 @@ class FormsService {
 			return true;
 		}
 		return true;
-	}
-
-	/**
-	 * Checking all selected shares
-	 *
-	 * @param int $formId
-	 * @return bool
-	 */
-	private function isSharedToUser(int $formId): bool {
-		$shareEntities = $this->getSharesWithUser($formId, $this->currentUser->getUID());
-		return count($shareEntities) > 0;
 	}
 
 	/**
@@ -861,32 +917,27 @@ class FormsService {
 	 * @return Share[]
 	 */
 	private function getSharesWithUser(int $formId, string $userId): array {
-		$shareEntities = $this->shareMapper->findByForm($formId);
+		return array_filter(
+			$this->shareMapper->findByForm($formId),
+			fn (Share $share) => $this->isShareWithUser($share, $userId) === true,
+		);
+	}
 
-		return array_filter($shareEntities, function ($shareEntity) use ($userId) {
-			$share = $shareEntity->read();
-
-			// Needs different handling for shareTypes
-			switch ($share['shareType']) {
-				case IShare::TYPE_USER:
-					if ($share['shareWith'] === $userId) {
-						return true;
-					}
-					break;
-				case IShare::TYPE_GROUP:
-					if ($this->groupManager->isInGroup($userId, $share['shareWith'])) {
-						return true;
-					}
-					break;
-				case IShare::TYPE_CIRCLE:
-					if ($this->circlesService->isUserInCircle($share['shareWith'], $userId)) {
-						return true;
-					}
-					break;
-				default:
-					return false;
-			}
-		});
+	/**
+	 * Check if a share gives a user access
+	 *
+	 * @param Share $share
+	 * @param string $userId
+	 * @return ?bool null if the share is with a team whose membership could not be determined
+	 */
+	private function isShareWithUser(Share $share, string $userId): ?bool {
+		$shareWith = $share->getShareWith();
+		return match ($share->getShareType()) {
+			IShare::TYPE_USER => $shareWith === $userId,
+			IShare::TYPE_GROUP => $this->groupManager->isInGroup($userId, $shareWith),
+			IShare::TYPE_CIRCLE => $this->circlesService->checkUserInCircle($shareWith, $userId),
+			default => false,
+		};
 	}
 
 	/**

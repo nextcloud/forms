@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace OCA\Forms\Service;
 
 use OCA\Circles\CirclesManager;
+use OCA\Circles\Exceptions\CircleNotFoundException;
 use OCA\Circles\Model\Circle;
 use OCA\Circles\Model\Member;
 use OCP\App\IAppManager;
@@ -53,9 +54,14 @@ class CirclesService {
 		return null;
 	}
 
-	public function isUserInCircle(string $circleId, string $userId): bool {
+	/**
+	 * Check whether a user is a member of a team
+	 *
+	 * @return ?bool null if the Teams app is disabled or the membership could not be determined
+	 */
+	public function checkUserInCircle(string $circleId, string $userId): ?bool {
 		if (!$this->circlesEnabled) {
-			return false;
+			return null;
 		}
 
 		if (isset($this->userCircleCache[$circleId][$userId])) {
@@ -73,14 +79,16 @@ class CirclesService {
 			}
 			$member = $circle->getInitiator();
 			$isUserInCircle = $member !== null && $member->getLevel() >= Member::LEVEL_MEMBER;
-
-			$this->userCircleCache[$circleId] ??= [];
-			$this->userCircleCache[$circleId][$userId] = $isUserInCircle;
-
-			return $isUserInCircle;
+		} catch (CircleNotFoundException) {
+			$isUserInCircle = false;
 		} catch (Throwable) {
+			return null;
 		}
-		return false;
+
+		$this->userCircleCache[$circleId] ??= [];
+		$this->userCircleCache[$circleId][$userId] = $isUserInCircle;
+
+		return $isUserInCircle;
 	}
 
 	/**

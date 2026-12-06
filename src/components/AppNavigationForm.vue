@@ -8,6 +8,7 @@
 		:active="isActive"
 		:actions-aria-label="t('forms', 'Form actions')"
 		:counterNumber="form.submissionCount"
+		:data-form-id="form.id"
 		compact
 		forceMenu
 		:forceDisplayActions="forceDisplayActions"
@@ -20,14 +21,37 @@
 		<template #icon>
 			<NcLoadingIcon v-if="loading" :size="16" />
 			<NcIconSvgWrapper v-else-if="isExpired" :svg="IconCheck" :size="16" />
+			<NcIconSvgWrapper
+				v-else-if="form.favorite"
+				:svg="IconStarFilled"
+				:name="t('forms', 'Favorite')"
+				:size="16" />
 			<NcIconSvgWrapper v-else :svg="FormsIcon" :size="16" />
+		</template>
+		<template v-if="readOnly" #indicator>
+			<NcIconSvgWrapper
+				:svg="IconPersonAdd"
+				:name="t('forms', 'Shared with you')"
+				:size="16" />
 		</template>
 		<template v-if="hasSubtitle" #subname>
 			{{ formSubtitle }}
 		</template>
-		<template
-			v-if="!loading && (!readOnly || canEdit || canSeeResults)"
-			#actions>
+		<template v-if="!loading" #actions>
+			<NcActionButton
+				v-if="!isArchived"
+				closeAfterClick
+				@click="onToggleFavorite">
+				<template #icon>
+					<NcIconSvgWrapper
+						:svg="form.favorite ? IconStarFilled : IconStar" />
+				</template>
+				{{
+					form.favorite
+						? t('forms', 'Remove from favorites')
+						: t('forms', 'Add to favorites')
+				}}
+			</NcActionButton>
 			<NcActionRouter
 				v-if="!isArchived && canEdit"
 				closeAfterClick
@@ -108,6 +132,8 @@ import IconDelete from '@material-symbols/svg-400/outlined/delete.svg?raw'
 import IconPencil from '@material-symbols/svg-400/outlined/edit.svg?raw'
 import IconInsertChart from '@material-symbols/svg-400/outlined/insert_chart.svg?raw'
 import IconPersonAdd from '@material-symbols/svg-400/outlined/person_add.svg?raw'
+import IconStarFilled from '@material-symbols/svg-400/outlined/star-fill.svg?raw'
+import IconStar from '@material-symbols/svg-400/outlined/star.svg?raw'
 import IconArchiveOff from '@material-symbols/svg-400/outlined/unarchive.svg?raw'
 import { getCurrentUser } from '@nextcloud/auth'
 import axios from '@nextcloud/axios'
@@ -115,7 +141,7 @@ import { showConfirmation, showError } from '@nextcloud/dialogs'
 import { t } from '@nextcloud/l10n'
 import moment from '@nextcloud/moment'
 import { generateOcsUrl } from '@nextcloud/router'
-import { computed, defineComponent, ref } from 'vue'
+import { computed, defineComponent, nextTick, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 import NcActionRouter from '@nextcloud/vue/components/NcActionRouter'
@@ -129,6 +155,20 @@ import { PERMISSION_TYPES } from '../models/Permissions.ts'
 import logger from '../utils/Logger.ts'
 
 type NavigationTarget = 'submit' | 'formRoot'
+
+/**
+ * Focus the link of a form in the navigation, or the toggle of the collapsed section listing it.
+ *
+ * @param formId The id of the form.
+ */
+function focusNavigationForm(formId: number): void {
+	const target =
+		document.querySelector<HTMLElement>(`[data-form-id="${formId}"] a`)
+		?? document.querySelector<HTMLElement>(
+			`[data-form-ids~="${formId}"] .forms-navigation-section__toggle`,
+		)
+	target?.focus()
+}
 
 export default defineComponent({
 	name: 'AppNavigationForm',
@@ -360,6 +400,32 @@ export default defineComponent({
 			}
 		}
 
+		const onToggleFavorite = async (): Promise<void> => {
+			const favorite = !props.form.favorite
+			const url = generateOcsUrl('apps/forms/api/v3/forms/{id}/favorite', {
+				id: props.form.id,
+			})
+			try {
+				if (favorite) {
+					await axios.post(url)
+				} else {
+					await axios.delete(url)
+				}
+				;(props.form as FormsForm).favorite = favorite
+				await nextTick()
+				if (document.activeElement === document.body) {
+					focusNavigationForm(props.form.id)
+				}
+			} catch (error) {
+				logger.error('Error changing favorite state of form', { error })
+				showError(
+					favorite
+						? t('forms', 'Could not add the form to favorites')
+						: t('forms', 'Could not remove the form from favorites'),
+				)
+			}
+		}
+
 		return {
 			t,
 			FormsIcon,
@@ -371,6 +437,8 @@ export default defineComponent({
 			IconPencil,
 			IconInsertChart,
 			IconPersonAdd,
+			IconStar,
+			IconStarFilled,
 			loading,
 			canEdit,
 			canSeeResults,
@@ -387,6 +455,7 @@ export default defineComponent({
 			onCloneForm,
 			onConfirmDelete,
 			onToggleArchive,
+			onToggleFavorite,
 			onDeleteForm,
 		}
 	},

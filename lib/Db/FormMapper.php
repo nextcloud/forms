@@ -42,6 +42,7 @@ class FormMapper extends QBMapper {
 		private readonly IRootFolder $rootFolder,
 		private readonly UploadedFilesShareService $uploadedFilesShareService,
 		private readonly LoggerInterface $logger,
+		private readonly FavoriteMapper $favoriteMapper,
 	) {
 		parent::__construct($db, 'forms_v2_forms', Form::class);
 	}
@@ -235,6 +236,7 @@ class FormMapper extends QBMapper {
 		$this->uploadedFilesShareService->removeAllForForm($form);
 		$this->submissionMapper->deleteByForm($formId);
 		$this->shareMapper->deleteByForm($formId);
+		$this->favoriteMapper->deleteByForm($formId);
 		$this->questionMapper->deleteByForm($formId);
 		$this->commentsManager->deleteCommentsAtObject('forms', (string)$formId);
 		$this->deleteUploadedFiles($form);
