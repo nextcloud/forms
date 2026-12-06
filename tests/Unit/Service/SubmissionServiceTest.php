@@ -2859,6 +2859,77 @@ file2.txt"
 		$this->assertTrue(true);
 	}
 
+	public function testDatePollRejectsVotesWithoutSlots(): void {
+		$this->expectException(\InvalidArgumentException::class);
+		$this->expectExceptionMessage('Question "When can you meet?" votes must name a slot.');
+
+		$this->submissionService->validateSubmission($this->datePollQuestion(1), [
+			'1' => ['yes'],
+		], 'admin', 1);
+	}
+
+	public function testDatePollAcceptsNoVotes(): void {
+		$this->answerMapper->expects($this->never())->method('findByQuestion');
+
+		$this->submissionService->validateSubmission($this->datePollQuestion(1), [
+			'1' => [],
+		], 'admin', 1);
+	}
+
+	public function testDatePollSlotLimitIsNotCheckedWithoutYes(): void {
+		$this->answerMapper->expects($this->never())->method('findByQuestion');
+
+		$this->submissionService->validateSubmission($this->datePollQuestion(1), [
+			'1' => [10 => 'no', 11 => 'maybe'],
+		], 'admin', 1);
+	}
+
+	public function testDatePollSlotSkipsUnreadableStoredVotes(): void {
+		$broken = new Answer();
+		$broken->setSubmissionId(2);
+		$broken->setText('not json');
+		$this->answerMapper->method('findByQuestion')->with(1)->willReturn([$broken]);
+
+		$this->submissionService->validateSubmission($this->datePollQuestion(1), [
+			'1' => [10 => 'yes'],
+		], 'admin', 1);
+		$this->addToAssertionCount(1);
+	}
+
+	public function testEnforceDatePollSlotLimitSkipsQuestionsWithoutSlotLimit(): void {
+		$questions = $this->datePollQuestion(1);
+		unset($questions[0]['extraSettings']['yesLimitPerSlot']);
+		$questions[] = ['id' => 2, 'type' => 'short', 'text' => 'Name', 'extraSettings' => [], 'options' => []];
+		$this->answerMapper->expects($this->never())->method('findByQuestion');
+
+		$this->submissionService->enforceDatePollSlotLimit($questions, 1);
+	}
+
+	public function testEnforceDatePollSlotLimitCountsOnlyReadableYes(): void {
+		$broken = new Answer();
+		$broken->setSubmissionId(2);
+		$broken->setText('not json');
+		$no = new Answer();
+		$no->setSubmissionId(3);
+		$no->setText(json_encode([10 => 'no']));
+		$own = new Answer();
+		$own->setSubmissionId(4);
+		$own->setText(json_encode([10 => 'yes']));
+		$this->answerMapper->method('findByQuestion')->with(1)->willReturn([$broken, $no, $own]);
+
+		$this->submissionService->enforceDatePollSlotLimit($this->datePollQuestion(1), 4);
+		$this->addToAssertionCount(1);
+	}
+
+	public function testEnforceDatePollSlotLimitNamesARemovedSlotByItsId(): void {
+		$this->answerMapper->method('findByQuestion')->with(1)->willReturn($this->datePollYesAnswers(12, 2));
+
+		$this->expectException(\InvalidArgumentException::class);
+		$this->expectExceptionMessage('Slot "12" already has 1 yes.');
+
+		$this->submissionService->enforceDatePollSlotLimit($this->datePollQuestion(1), 2);
+	}
+
 	private function datePollQuestion(int $slotLimit): array {
 		return [[
 			'id' => 1,
