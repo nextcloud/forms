@@ -10,8 +10,21 @@
 			:aria-label="t('forms', 'Forms navigation')">
 			<template #search>
 				<NcAppNavigationSearch
+					ref="filterField"
 					v-model="filterText"
-					:label="t('forms', 'Filter forms')" />
+					:label="t('forms', 'Filter forms')">
+					<template v-if="canCreateForms" #actions>
+						<NcButton
+							:aria-label="t('forms', 'New form')"
+							:title="t('forms', 'New form')"
+							variant="tertiary"
+							@click="onNewForm">
+							<template #icon>
+								<NcIconSvgWrapper :svg="IconListAdd" />
+							</template>
+						</NcButton>
+					</template>
+				</NcAppNavigationSearch>
 			</template>
 
 			<AppNavigationSection
@@ -24,18 +37,16 @@
 				:ref="(element) => setSectionRef(section.label.id, element)"
 				:name="sectionName(section.label)"
 				:open="isFiltering || !section.label.collapsed"
-				:alwaysOpen="
-					isFiltering
-					|| (section.label.type === 'owned' && section.forms.length === 0)
-				"
+				:alwaysOpen="isFiltering"
 				:keepList="section.forms.some(isOpenForm)"
 				:actionsName="sectionActionsName(section.label)"
-				:inlineActions="
-					section.label.type === 'owned' && canCreateForms ? 1 : 0
-				"
 				@update:open="onSectionOpen(section.label, $event)"
 				@update:actionsOpen="onLabelActionsOpen(section.label, $event)">
-				<template v-if="renamingLabelId === section.label.id" #actions>
+				<template
+					v-if="
+						section.label.id > 0 && renamingLabelId === section.label.id
+					"
+					#actions>
 					<NcActionButton @click="renamingLabelId = null">
 						<template #icon>
 							<NcIconSvgWrapper :svg="IconArrowBack" />
@@ -59,20 +70,7 @@
 						</template>
 					</NcActionInput>
 				</template>
-				<template
-					v-else-if="
-						section.label.id > 0
-						|| (section.label.type === 'owned' && canCreateForms)
-					"
-					#actions>
-					<NcActionButton
-						v-if="section.label.type === 'owned' && canCreateForms"
-						@click="onNewForm">
-						<template #icon>
-							<NcIconSvgWrapper :svg="IconPlus" />
-						</template>
-						{{ t('forms', 'New form') }}
-					</NcActionButton>
+				<template v-else-if="section.label.id > 0" #actions>
 					<NcActionButton
 						v-if="section.label.type === 'custom'"
 						isMenu
@@ -254,15 +252,16 @@
 </template>
 
 <script lang="ts">
+import type { ComponentPublicInstance } from 'vue'
 import type { FormsForm, FormsLabel } from './types/Entities.d.ts'
 
-import IconPlus from '@material-symbols/svg-400/outlined/add.svg?raw'
 import IconArchive from '@material-symbols/svg-400/outlined/archive.svg?raw'
 import IconArrowBack from '@material-symbols/svg-400/outlined/arrow_back.svg?raw'
 import IconArrowDown from '@material-symbols/svg-400/outlined/arrow_downward.svg?raw'
 import IconArrowUp from '@material-symbols/svg-400/outlined/arrow_upward.svg?raw'
 import IconDelete from '@material-symbols/svg-400/outlined/delete.svg?raw'
 import IconPencil from '@material-symbols/svg-400/outlined/edit.svg?raw'
+import IconListAdd from '@material-symbols/svg-400/outlined/format_list_bulleted_add.svg?raw'
 import axios, { isAxiosError } from '@nextcloud/axios'
 import { getDialogBuilder, showError } from '@nextcloud/dialogs'
 import { emit, subscribe, unsubscribe } from '@nextcloud/event-bus'
@@ -561,14 +560,10 @@ export default defineComponent({
 			return (labels.value.length > 0 ? labels.value : defaultSections)
 				.map((label) => ({ label, forms: formsOf(label) }))
 				.filter(({ label, forms: sectionForms }) => {
-					switch (label.type) {
-						case 'owned':
-							return canCreateForms.value || sectionForms.length > 0
-						case 'custom':
-							return sectionForms.length > 0 || !isFiltering.value
-						default:
-							return sectionForms.length > 0
-					}
+					return (
+						sectionForms.length > 0
+						|| (label.type === 'custom' && !isFiltering.value)
+					)
 				})
 		})
 
@@ -884,6 +879,15 @@ export default defineComponent({
 			}
 		}
 
+		const filterField = ref<ComponentPublicInstance | null>(null)
+
+		/**
+		 * Move the focus to the navigation filter.
+		 */
+		const focusFilter = (): void => {
+			filterField.value?.$el.querySelector('input')?.focus()
+		}
+
 		/**
 		 * Move the focus to the link of a form that moved to another navigation section, or to
 		 * the toggle of the collapsed section listing it, unless the focus is elsewhere already.
@@ -980,6 +984,8 @@ export default defineComponent({
 				sections.value[index]?.label ?? sections.value[index - 1]?.label
 			if (next) {
 				sectionRefs.get(next.id)?.focus()
+			} else {
+				focusFilter()
 			}
 		}
 
@@ -1105,6 +1111,7 @@ export default defineComponent({
 			showArchivedForms,
 			filterText,
 			hasNoFilterResults,
+			filterField,
 			isFiltering,
 			canCreateForms,
 			allowComments,
@@ -1138,7 +1145,7 @@ export default defineComponent({
 			onCloneForm,
 			onDeleteForm,
 			onLastUpdatedByEventBus,
-			IconPlus,
+			IconListAdd,
 			IconArrowBack,
 			IconArrowDown,
 			IconArrowUp,

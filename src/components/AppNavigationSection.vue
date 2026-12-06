@@ -29,8 +29,7 @@
 			ref="actions"
 			class="forms-navigation-section__actions"
 			:ariaLabel="actionsName"
-			:inline="inlineActions"
-			:forceMenu="inlineActions === 0"
+			forceMenu
 			@update:open="emit('update:actionsOpen', $event)">
 			<slot name="actions" />
 		</NcActions>
@@ -50,23 +49,18 @@ import { useId, useTemplateRef } from 'vue'
 import NcActions from '@nextcloud/vue/components/NcActions'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 
-withDefaults(
-	defineProps<{
-		/** Name of the section, also the accessible name of its list */
-		name: string
-		/** Whether the forms of the section are shown */
-		open: boolean
-		/** Whether the section is shown open without offering to collapse it */
-		alwaysOpen?: boolean
-		/** Whether the list stays shown while the section is collapsed, for the forms that stay visible */
-		keepList?: boolean
-		/** Accessible name of the menu holding the actions */
-		actionsName?: string
-		/** Number of actions shown as buttons next to the menu */
-		inlineActions?: number
-	}>(),
-	{ actionsName: undefined, inlineActions: 0 },
-)
+defineProps<{
+	/** Name of the section, also the accessible name of its list */
+	name: string
+	/** Whether the forms of the section are shown */
+	open: boolean
+	/** Whether the section is shown open without offering to collapse it */
+	alwaysOpen?: boolean
+	/** Whether the list stays shown while the section is collapsed, for the forms that stay visible */
+	keepList?: boolean
+	/** Accessible name of the menu holding the actions */
+	actionsName?: string
+}>()
 
 const emit = defineEmits<{
 	'update:open': [open: boolean]

@@ -143,20 +143,20 @@ test('Labels can be renamed, moved and deleted', async ({ page, appNavigation })
 	const headings = appNavigation.navigationLocator.getByRole('heading', {
 		level: 2,
 	})
-	await expect(headings).toHaveText(['Finance', 'Events', 'Empty', 'Your forms'])
+	await expect(headings).toHaveText(['Finance', 'Events', 'Empty'])
 	await appNavigation.filterLocator.fill('budget')
-	await expect(headings).toHaveText(['Finance', 'Your forms'])
+	await expect(headings).toHaveText(['Finance'])
 	await appNavigation.filterLocator.fill('')
 
 	await appNavigation.clickLabelAction('Events', 'Move up')
-	await expect(headings).toHaveText(['Events', 'Finance', 'Empty', 'Your forms'])
+	await expect(headings).toHaveText(['Events', 'Finance', 'Empty'])
 	await expect(
 		appNavigation.navigationLocator.getByRole('button', {
 			name: 'Actions for label Events',
 		}),
 	).toBeFocused()
 	await page.reload({ waitUntil: 'networkidle' })
-	await expect(headings).toHaveText(['Events', 'Finance', 'Empty', 'Your forms'])
+	await expect(headings).toHaveText(['Events', 'Finance', 'Empty'])
 
 	await appNavigation.navigationLocator
 		.getByRole('button', { name: 'Actions for label Finance' })
