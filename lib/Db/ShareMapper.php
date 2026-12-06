@@ -54,16 +54,28 @@ class ShareMapper extends QBMapper {
 	 * @return Share[]
 	 */
 	public function findByForm(int $formId): array {
-		$qb = $this->db->getQueryBuilder();
+		return $this->findByForms([$formId])[$formId] ?? [];
+	}
 
+	/**
+	 * @param list<int> $formIds
+	 * @return array<int, list<Share>> the shares of each form that has any, by form id
+	 */
+	public function findByForms(array $formIds): array {
+		$qb = $this->db->getQueryBuilder();
 		$qb->select('*')
 			->from($this->getTableName())
-			->where(
-				$qb->expr()->eq('form_id', $qb->createNamedParameter($formId, IQueryBuilder::PARAM_INT))
-			)
-			->orderBy('share_type', 'ASC'); //Already order by ShareType
+			->where($qb->expr()->in('form_id', $qb->createParameter('formIds')))
+			->orderBy('share_type', 'ASC');
 
-		return $this->findEntities($qb);
+		$shares = [];
+		foreach (array_chunk(array_unique($formIds), 1000) as $chunk) {
+			$qb->setParameter('formIds', $chunk, IQueryBuilder::PARAM_INT_ARRAY);
+			foreach ($this->findEntities($qb) as $share) {
+				$shares[$share->getFormId()][] = $share;
+			}
+		}
+		return $shares;
 	}
 
 	/**

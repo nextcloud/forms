@@ -455,10 +455,11 @@ class FormsServiceTest extends TestCase {
 		$share->setShareType(IShare::TYPE_USER);
 		$share->setShareWith('currentUser');
 
-		$this->shareMapper->expects($this->any())
-			->method('findByForm')
-			->with(42)
-			->willReturn([$share]);
+		$this->shareMapper->expects($this->once())
+			->method('findByForms')
+			->with([42])
+			->willReturn([42 => [$share]]);
+		$this->shareMapper->expects($this->never())->method('findByForm');
 
 		$this->submissionMapper->expects($this->once())
 			->method('countSubmissionsByForms')
@@ -505,10 +506,11 @@ class FormsServiceTest extends TestCase {
 		$share->setShareType(IShare::TYPE_USER);
 		$share->setShareWith('currentUser');
 
-		$this->shareMapper->expects($this->any())
-			->method('findByForm')
-			->with(42)
-			->willReturn([$share]);
+		$this->shareMapper->expects($this->once())
+			->method('findByForms')
+			->with([42])
+			->willReturn([42 => [$share]]);
+		$this->shareMapper->expects($this->never())->method('findByForm');
 
 		$this->submissionMapper->expects($this->exactly(2))
 			->method('countSubmissionsByForms')
@@ -556,10 +558,11 @@ class FormsServiceTest extends TestCase {
 		$share->setShareType(IShare::TYPE_USER);
 		$share->setShareWith('currentUser');
 
-		$this->shareMapper->expects($this->any())
-			->method('findByForm')
-			->with(43)
-			->willReturn([$share]);
+		$this->shareMapper->expects($this->once())
+			->method('findByForms')
+			->with([43])
+			->willReturn([43 => [$share]]);
+		$this->shareMapper->expects($this->never())->method('findByForm');
 
 		$this->submissionMapper->expects($this->exactly(2))
 			->method('countSubmissionsByForms')
@@ -604,6 +607,29 @@ class FormsServiceTest extends TestCase {
 		];
 
 		$this->assertEquals($expected, $this->formsService->getPartialFormArrays([$ownedForm, $sharedForm]));
+	}
+
+	public function testGetPartialFormArraysPermitAllWithoutShares() {
+		$form = new Form();
+		$form->setId(44);
+		$form->setState(0);
+		$form->setHash('opqrstu');
+		$form->setTitle('Form 3');
+		$form->setOwnerId('otherUser');
+		$form->setExpires(0);
+		$form->setOpens(0);
+		$form->setLastUpdated(123456789);
+		$form->setAccess(['permitAllUsers' => true, 'showToAllUsers' => false]);
+
+		$this->configService->method('getAllowPermitAll')->willReturn(true);
+		$this->shareMapper->expects($this->once())
+			->method('findByForms')
+			->with([44])
+			->willReturn([]);
+		$this->shareMapper->expects($this->never())->method('findByForm');
+		$this->submissionMapper->method('countSubmissionsByForms')->willReturn([]);
+
+		$this->assertSame(['submit'], $this->formsService->getPartialFormArrays([$form])[0]['permissions']);
 	}
 
 	public static function dataGetPublicForm() {
@@ -780,6 +806,25 @@ class FormsServiceTest extends TestCase {
 			->willReturn(true);
 
 		$this->assertEquals($expected, $this->formsService->getPermissions($form));
+	}
+
+	public function testGetPermissionsIgnoresSharesOfOtherForms() {
+		$form = new Form();
+		$form->setId(42);
+		$form->setOwnerId('someOtherUser');
+		$form->setAccess(['permitAllUsers' => false, 'showToAllUsers' => false]);
+
+		$share = new Share();
+		$share->setId(1);
+		$share->setFormId(43);
+		$share->setShareType(IShare::TYPE_USER);
+		$share->setShareWith('currentUser');
+		$share->setPermissions([Constants::PERMISSION_SUBMIT, Constants::PERMISSION_RESULTS]);
+
+		$this->shareMapper->expects($this->never())
+			->method('findByForm');
+
+		$this->assertEquals([], $this->formsService->getPermissions($form, [$share]));
 	}
 
 	// No currentUser on public views.
@@ -1176,6 +1221,7 @@ class FormsServiceTest extends TestCase {
 		$form->setOwnerId('notCurrentUser');
 
 		$share = new Share();
+		$share->setFormId(42);
 		$share->setShareType(IShare::TYPE_USER);
 		$share->setShareWith('currentUser');
 		$this->shareMapper->expects($this->any())

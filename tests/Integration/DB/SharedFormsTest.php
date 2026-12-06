@@ -12,6 +12,7 @@ namespace OCA\Forms\Tests\Integration\Db;
 use OCA\Forms\AppInfo\Application;
 use OCA\Forms\Constants;
 use OCA\Forms\Db\FormMapper;
+use OCA\Forms\Db\ShareMapper;
 use OCA\Forms\Tests\Integration\IntegrationBase;
 use OCP\IAppConfig;
 
@@ -151,6 +152,36 @@ class SharedFormsTest extends IntegrationBase {
 		];
 
 		parent::setUp();
+	}
+
+	public function testFindSharesByForms(): void {
+		$formIds = array_map(fn (int $index) => $this->testForms[$index]['id'], [0, 2, 3, 4]);
+		$shareMapper = \OCP\Server::get(ShareMapper::class);
+		$shares = $shareMapper->findByForms($formIds);
+
+		$this->assertEqualsCanonicalizing([$formIds[0], $formIds[2], $formIds[3]], array_keys($shares));
+		$this->assertSame(['user1'], array_map(fn ($share) => $share->getShareWith(), $shares[$formIds[0]]));
+		$this->assertSame(['user1', 'user1'], array_map(fn ($share) => $share->getShareWith(), $shares[$formIds[2]]));
+		$this->assertSame(['user2'], array_map(fn ($share) => $share->getShareWith(), $shares[$formIds[3]]));
+		foreach ($shares as $formId => $formShares) {
+			foreach ($formShares as $share) {
+				$this->assertSame($formId, $share->getFormId());
+			}
+		}
+
+		$shareIds = fn (array $byForm) => array_map(fn (array $list) => array_map(fn ($share) => $share->getId(), $list), $byForm);
+		$unknownIds = range(max($formIds) + 1, max($formIds) + 1500);
+		$batched = $shareMapper->findByForms([$formIds[0], ...$unknownIds, ...$formIds]);
+		$this->assertEqualsCanonicalizing(array_keys($shares), array_keys($batched));
+		foreach ($shareIds($shares) as $formId => $ids) {
+			$this->assertEqualsCanonicalizing($ids, $shareIds($batched)[$formId]);
+		}
+
+		$this->assertEqualsCanonicalizing(
+			$shareIds($shares)[$formIds[2]],
+			array_map(fn ($share) => $share->getId(), $shareMapper->findByForm($formIds[2])),
+		);
+		$this->assertSame([], $shareMapper->findByForm($formIds[1]));
 	}
 
 	/**
