@@ -44,7 +44,7 @@
 				closeAfterClick
 				@click="onShareForm">
 				<template #icon>
-					<NcIconSvgWrapper :svg="IconShareVariant" />
+					<NcIconSvgWrapper :svg="IconPersonAdd" />
 				</template>
 				{{ t('forms', 'Share form') }}
 			</NcActionButton>
@@ -107,7 +107,7 @@ import IconCheck from '@material-symbols/svg-400/outlined/check.svg?raw'
 import IconContentCopy from '@material-symbols/svg-400/outlined/content_copy.svg?raw'
 import IconDelete from '@material-symbols/svg-400/outlined/delete.svg?raw'
 import IconPencil from '@material-symbols/svg-400/outlined/edit.svg?raw'
-import IconShareVariant from '@material-symbols/svg-400/outlined/share.svg?raw'
+import IconPersonAdd from '@material-symbols/svg-400/outlined/person_add.svg?raw'
 import IconArchiveOff from '@material-symbols/svg-400/outlined/unarchive.svg?raw'
 import { getCurrentUser } from '@nextcloud/auth'
 import axios from '@nextcloud/axios'
@@ -370,7 +370,7 @@ export default defineComponent({
 			IconDelete,
 			IconPencil,
 			IconPoll,
-			IconShareVariant,
+			IconPersonAdd,
 			loading,
 			canEdit,
 			canSeeResults,
