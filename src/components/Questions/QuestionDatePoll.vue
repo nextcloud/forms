@@ -65,9 +65,12 @@
 				class="datepoll-slot"
 				role="radiogroup"
 				:aria-label="formatDatePollSlot(slot.text)">
-				<span class="datepoll-slot__text">{{
-					formatDatePollSlot(slot.text)
-				}}</span>
+				<span class="datepoll-slot__text">
+					{{ formatDatePollSlot(slot.text, false) }}
+					<span class="datepoll-slot__timezone">{{
+						datePollSlotTimeZone(slot.text)
+					}}</span>
+				</span>
 				<div class="datepoll-slot__votes">
 					<NcCheckboxRadioSwitch
 						v-for="vote in allowedVotes"
@@ -129,6 +132,7 @@ import {
 } from '../../composables/useQuestionMultiple.ts'
 import { DATEPOLL_VOTES, OptionType } from '../../models/Constants.ts'
 import {
+	datePollSlotTimeZone,
 	datePollVoteLabel,
 	formatDatePollError,
 	formatDatePollSlot,
@@ -365,6 +369,7 @@ export default defineComponent({
 			OptionType,
 			applySubmissionError,
 			allowedVotes,
+			datePollSlotTimeZone,
 			datePollVoteLabel,
 			formatDatePollSlot,
 			onVote,
@@ -393,6 +398,12 @@ export default defineComponent({
 
 	&__text {
 		flex: 1 1 12em;
+	}
+
+	&__timezone {
+		color: var(--color-text-maxcontrast);
+		font-size: var(--font-size-small);
+		white-space: nowrap;
 	}
 
 	&__votes {

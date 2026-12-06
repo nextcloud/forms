@@ -5,10 +5,6 @@
 
 <template>
 	<li class="question__item" @focusout="handleTabbing">
-		<NcIconSvgWrapper
-			:svg="IconCalendar"
-			inline
-			class="question__item__pseudoInput" />
 		<div class="question__field">
 			<input
 				ref="input"
@@ -16,12 +12,10 @@
 				:aria-label="label"
 				:placeholder="label"
 				class="question__input"
-				:class="{ 'question__input--zoned': shownTimeZone }"
-				:style="{ '--time-zone-width': `${timeZoneWidth}px` }"
 				type="datetime-local"
 				@input="debounceOnInput"
 				@keydown.enter.prevent="onEnter" />
-			<span v-if="shownTimeZone" ref="timeZone" class="question__timezone">{{
+			<span v-if="shownTimeZone" class="question__timezone">{{
 				shownTimeZone
 			}}</span>
 		</div>
@@ -55,7 +49,6 @@ import type { PropType } from 'vue'
 import type { FormsOption } from '../../types/Entities.d.ts'
 
 import IconPlus from '@material-symbols/svg-400/outlined/add.svg?raw'
-import IconCalendar from '@material-symbols/svg-400/outlined/calendar_today.svg?raw'
 import IconDelete from '@material-symbols/svg-400/outlined/delete.svg?raw'
 import axios from '@nextcloud/axios'
 import { showError } from '@nextcloud/dialogs'
@@ -68,8 +61,8 @@ import NcButton from '@nextcloud/vue/components/NcButton'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import { INPUT_DEBOUNCE_MS } from '../../models/Constants.ts'
 import {
-	datePollBrowserTimeZone,
 	datePollInputToTimestamp,
+	datePollSlotTimeZone,
 	datePollTimestampToInput,
 } from '../../utils/DatePoll.ts'
 import logger from '../../utils/Logger.ts'
@@ -120,24 +113,11 @@ export default defineComponent({
 		// markRaw: PQueue relies on private class fields, which break when Vue wraps it in a reactive proxy
 		const queue = ref(markRaw(new PQueue({ concurrency: 1 })))
 		const input = ref<HTMLInputElement | null>(null)
-		const timeZone = ref<HTMLElement | null>(null)
-		const timeZoneWidth = ref(0)
 		const answer = computed(() => props.answer)
 		const localText = ref(datePollTimestampToInput(answer.value.text ?? ''))
 
-		const shownTimeZone = computed(() => {
-			const timestamp = datePollInputToTimestamp(localText.value)
-			return timestamp
-				? datePollBrowserTimeZone(new Date(Number(timestamp) * 1000))
-				: ''
-		})
-
-		watch(
-			[timeZone, shownTimeZone],
-			() => {
-				timeZoneWidth.value = timeZone.value?.offsetWidth ?? 0
-			},
-			{ flush: 'post' },
+		const shownTimeZone = computed(() =>
+			datePollSlotTimeZone(datePollInputToTimestamp(localText.value)),
 		)
 
 		const canCreateLocalAnswer = computed(() => {
@@ -317,7 +297,6 @@ export default defineComponent({
 		}
 
 		return {
-			IconCalendar,
 			IconDelete,
 			IconPlus,
 			canCreateLocalAnswer,
@@ -332,8 +311,6 @@ export default defineComponent({
 			onEnter,
 			shownTimeZone,
 			t,
-			timeZone,
-			timeZoneWidth,
 		}
 	},
 })
@@ -346,21 +323,14 @@ export default defineComponent({
 	flex-wrap: wrap;
 	min-height: var(--default-clickable-area);
 	width: 100%;
-
-	&__pseudoInput {
-		align-self: flex-start;
-		height: var(--default-clickable-area);
-		color: var(--color-primary-element);
-		margin-inline-start: 2px;
-		z-index: 1;
-	}
+	padding-block: calc(var(--default-grid-baseline) / 2);
 
 	.option__actions {
 		display: flex;
 		align-items: center;
 		position: absolute;
 		gap: var(--default-grid-baseline);
-		inset-block-start: 0;
+		inset-block-start: calc(var(--default-grid-baseline) / 2);
 		inset-inline-end: 12px;
 		height: var(--default-clickable-area);
 	}
@@ -368,23 +338,41 @@ export default defineComponent({
 	.question__field {
 		position: relative;
 		width: calc(100% - var(--default-clickable-area));
-		inset-inline-start: calc(-1 * var(--default-clickable-area));
-		margin-inline-end: -12px;
+		inset-inline-start: -12px;
 		container-type: inline-size;
 	}
 
 	.question__input {
 		width: 100%;
-		padding-inline-start: calc(
-			var(--default-clickable-area) + var(--default-grid-baseline)
-		) !important;
+		margin: 0;
+		[data-theme-light] &,
+		[data-themes*='light'] & {
+			color-scheme: light;
+		}
+
+		[data-theme-dark] &,
+		[data-themes*='dark'] & {
+			color-scheme: dark;
+		}
+
+		@media (prefers-color-scheme: light) {
+			[data-theme-default] &,
+			[data-themes*='default'] & {
+				color-scheme: light;
+			}
+		}
+
+		@media (prefers-color-scheme: dark) {
+			[data-theme-default] &,
+			[data-themes*='default'] & {
+				color-scheme: dark;
+			}
+		}
 	}
 
 	.question__timezone {
 		display: block;
-		padding-inline-start: calc(
-			var(--default-clickable-area) + var(--default-grid-baseline)
-		);
+		padding-inline-start: calc(3 * var(--default-grid-baseline));
 		color: var(--color-text-maxcontrast);
 		font-size: var(--font-size-small);
 		white-space: nowrap;
@@ -392,20 +380,15 @@ export default defineComponent({
 	}
 
 	@container (width >= 480px) {
-		.question__input--zoned {
-			padding-inline-end: calc(
-				var(--time-zone-width) + 3 * var(--default-grid-baseline)
-			) !important;
-		}
-
 		.question__timezone {
 			position: absolute;
 			inset-block: 0;
-			inset-inline-end: calc(2 * var(--default-grid-baseline));
+			inset-inline-end: calc(
+				var(--default-clickable-area) + var(--default-grid-baseline)
+			);
 			display: flex;
 			align-items: center;
 			padding-inline-start: 0;
-			transform: translateY(1px);
 		}
 	}
 }
