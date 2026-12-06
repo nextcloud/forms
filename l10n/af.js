@@ -13,6 +13,7 @@ OC.L10N.register(
     "Text" : "Teks",
     "Icon" : "Ikoon",
     "Other" : "Ander",
+    "Save" : "Save",
     "Set expiration date" : "Stel vervaldatum",
     "Expiration date" : "Vervaldatum",
     "Group" : "Groep",
