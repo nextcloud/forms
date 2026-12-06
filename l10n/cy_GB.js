@@ -12,6 +12,7 @@ OC.L10N.register(
     "Checkbox" : "Blwch ticio",
     "Rating" : "Graddio",
     "Other" : "Arall",
+    "Save" : "Save",
     "never" : "byth",
     "Set expiration date" : "Gosod dyddiad dod i ben",
     "Expiration date" : "Dyddiad dod i ben",

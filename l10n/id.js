@@ -77,6 +77,7 @@ OC.L10N.register(
     "Share" : "Bagikan",
     "Description" : "Deskrisi",
     "Summary" : "Kesimpulan",
+    "{amount} responses" : "{amount} tanggapan",
     "Download" : "Unduh",
     "Search" : "Cari",
     "Sharing" : "Berbagi",

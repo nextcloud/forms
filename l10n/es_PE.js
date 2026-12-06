@@ -17,6 +17,7 @@ OC.L10N.register(
     "Icon" : "Ícono",
     "Rating" : "Calificación",
     "Other" : "Otro",
+    "Save" : "Save",
     "never" : "nunca",
     "Set expiration date" : "Establecer fecha de expiración",
     "Expiration date" : "Fecha de expiración",
