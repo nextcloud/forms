@@ -1211,6 +1211,62 @@ class FormsServiceTest extends TestCase {
 		$this->assertEquals($expected, $this->formsService->hasUserAccess($form));
 	}
 
+	public function testGetSharedFormsChecksExpiredFormsInBulk(): void {
+		$forms = [];
+		foreach ([1 => 0, 2 => 1, 3 => 1, 4 => 1, 5 => 1] as $id => $expired) {
+			$form = new Form();
+			$form->setId($id);
+			$form->setOwnerId('otherUser');
+			$form->setState(0);
+			$form->setExpires($expired ? 1 : 0);
+			$form->setAccess(['permitAllUsers' => false, 'showToAllUsers' => false]);
+			$forms[$id] = $form;
+		}
+		$resultsShare = new Share();
+		$resultsShare->setFormId(3);
+		$resultsShare->setShareType(IShare::TYPE_USER);
+		$resultsShare->setShareWith('currentUser');
+		$resultsShare->setPermissions([Constants::PERMISSION_SUBMIT, Constants::PERMISSION_RESULTS]);
+		$submitShare = new Share();
+		$submitShare->setFormId(4);
+		$submitShare->setShareType(IShare::TYPE_USER);
+		$submitShare->setShareWith('currentUser');
+		$submitShare->setPermissions([Constants::PERMISSION_SUBMIT]);
+
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('currentUser');
+		$this->groupManager->method('getUserGroupIds')->willReturn([]);
+		$this->circlesService->method('getUserTeamIds')->willReturn([]);
+		$this->formMapper->method('findSharedForms')->willReturn($forms);
+		$this->submissionMapper->expects($this->once())
+			->method('countSubmissionsByForms')
+			->with([2, 3, 4, 5], 'currentUser')
+			->willReturn([2 => 1]);
+		$this->submissionMapper->expects($this->never())->method('countSubmissions');
+		$this->shareMapper->expects($this->once())
+			->method('findByForms')
+			->with([2, 3, 4, 5])
+			->willReturn([3 => [$resultsShare], 4 => [$submitShare]]);
+		$this->shareMapper->expects($this->never())->method('findByForm');
+
+		$this->assertSame([1 => $forms[1], 2 => $forms[2], 3 => $forms[3]], $this->formsService->getSharedForms($user));
+	}
+
+	public function testGetSharedFormsWithoutExpiredForms(): void {
+		$form = new Form();
+		$form->setId(1);
+		$form->setOwnerId('otherUser');
+		$form->setState(0);
+		$form->setExpires(0);
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('currentUser');
+		$this->formMapper->method('findSharedForms')->willReturn([$form]);
+		$this->submissionMapper->expects($this->never())->method('countSubmissionsByForms');
+		$this->shareMapper->expects($this->never())->method('findByForms');
+
+		$this->assertSame([$form], $this->formsService->getSharedForms($user));
+	}
+
 	public function testHasUserAccess_DirectShare() {
 		$form = new Form();
 		$form->setId(42);

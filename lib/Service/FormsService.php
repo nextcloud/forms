@@ -511,11 +511,13 @@ class FormsService {
 	 * to the form or possess the required permission to view results.
 	 *
 	 * @param Form $form The form for which the results visibility is being checked.
+	 * @param ?int $submissionCount the number of the user's submissions to the form if already counted, null to count them
+	 * @param ?list<Share> $shares all shares of the form if already loaded, null to load them
 	 * @return bool True if the user can see the results, false otherwise.
 	 */
-	public function canSeeResults(Form $form): bool {
-		return $this->submissionMapper->countSubmissions($form->getId(), $this->currentUser->getUID()) > 0
-			|| in_array(Constants::PERMISSION_RESULTS, $this->getPermissions($form));
+	public function canSeeResults(Form $form, ?int $submissionCount = null, ?array $shares = null): bool {
+		return ($submissionCount ?? $this->submissionMapper->countSubmissions($form->getId(), $this->currentUser->getUID())) > 0
+			|| in_array(Constants::PERMISSION_RESULTS, $this->getPermissions($form, $shares));
 	}
 
 	/**
@@ -642,32 +644,36 @@ class FormsService {
 			$filterShown,
 		);
 
-		// filter expired forms
-		$forms = array_filter($forms, $this->isSharedFormShown(...));
-		return $forms;
+		return $this->filterShownSharedForms($forms);
 	}
 
 	/**
-	 * Is the shared form shown on sidebar to the user.
+	 * Filter the shared forms shown on the sidebar to the current user
 	 *
-	 * @param Form $form
-	 * @return bool
+	 * Expired forms are only shown if the user submitted to them or may see their results.
+	 *
+	 * @param array<array-key, Form> $forms
+	 * @return array<array-key, Form> the shown forms, keys preserved
 	 */
-	private function isSharedFormShown(Form $form): bool {
-		// Dont show expired forms if user isn't allowed to see results.
-		if ($this->hasFormExpired($form) && !$this->canSeeResults($form)) {
-			return false;
+	private function filterShownSharedForms(array $forms): array {
+		$expired = [];
+		foreach ($forms as $form) {
+			if ($this->hasFormExpired($form)) {
+				$expired[$form->getId()] = true;
+			}
+		}
+		if ($expired === []) {
+			return $forms;
 		}
 
-		// Shown if permitAll and showToAll are both set.
-		if ($form->getAccess()['permitAllUsers']
-			&& $form->getAccess()['showToAllUsers']
-			&& $this->configService->getAllowPermitAll()
-			&& $this->configService->getAllowShowToAll()) {
-
-			return true;
-		}
-		return true;
+		$expiredFormIds = array_keys($expired);
+		$submissionCounts = $this->submissionMapper->countSubmissionsByForms($expiredFormIds, $this->currentUser->getUID());
+		$shares = $this->shareMapper->findByForms($expiredFormIds);
+		return array_filter(
+			$forms,
+			fn (Form $form) => !isset($expired[$form->getId()])
+				|| $this->canSeeResults($form, $submissionCounts[$form->getId()] ?? 0, $shares[$form->getId()] ?? []),
+		);
 	}
 
 	/**
