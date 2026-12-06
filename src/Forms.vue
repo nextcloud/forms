@@ -429,8 +429,19 @@ export default defineComponent({
 
 		const isFiltering = computed(() => filterQuery.value !== '')
 
+		const labelNames = computed(
+			() =>
+				new Map(
+					customLabels.value.map((label) => [
+						label.id,
+						foldText(label.name),
+					]),
+				),
+		)
+
 		/**
-		 * Filter the forms that are not archived and whose title contains the navigation filter text.
+		 * Filter the forms that are not archived and whose title or one of whose label names
+		 * contains the navigation filter text.
 		 *
 		 * @param list The forms to filter.
 		 * @return The matching forms, most recently updated first.
@@ -440,15 +451,16 @@ export default defineComponent({
 				.filter(
 					(form) =>
 						form.state !== FormState.FormArchived
-						&& foldText(form.title || t('forms', 'New form')).includes(
+						&& (foldText(form.title || t('forms', 'New form')).includes(
 							filterQuery.value,
-						),
+						)
+							|| (form.labels ?? []).some((id) =>
+								labelNames.value
+									.get(id)
+									?.includes(filterQuery.value),
+							)),
 				)
 				.sort((a, b) => b.lastUpdated - a.lastUpdated)
-
-		const labelIds = computed(
-			() => new Set(customLabels.value.map((label) => label.id)),
-		)
 
 		/**
 		 * Whether a form is listed under Favorites or a label instead of its own group.
@@ -458,7 +470,7 @@ export default defineComponent({
 		 */
 		const isGrouped = (form: FormsForm): boolean =>
 			Boolean(form.favorite)
-			|| (form.labels ?? []).some((id) => labelIds.value.has(id))
+			|| (form.labels ?? []).some((id) => labelNames.value.has(id))
 
 		const defaultSections = reactive<FormsLabel[]>(
 			(['favorites', 'owned', 'shared'] as const).map((type, index) => ({
