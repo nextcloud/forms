@@ -57,7 +57,7 @@ export class FormSection {
 		const count = await this.questionItems.count()
 		const created = waitForApiResponse(this.page, 'POST')
 		await this.newQuestionButton.click()
-		await this.page.getByRole('menuitem', { name: type }).click()
+		await this.page.getByRole('menuitem', { name: type, exact: true }).click()
 		if (subtype !== undefined) {
 			await this.page.getByRole('menuitem', { name: subtype }).click()
 		}
