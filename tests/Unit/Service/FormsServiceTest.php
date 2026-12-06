@@ -1646,6 +1646,31 @@ class FormsServiceTest extends TestCase {
 		$this->assertEquals($expected, $this->formsService->areExtraSettingsValid($extraSettings, $questionType));
 	}
 
+	#[DataProvider('dataIsDatePollSlot')]
+	public function testIsDatePollSlot(string $text, bool $expected) {
+		$this->assertSame($expected, $this->formsService->isDatePollSlot($text));
+	}
+
+	public static function dataIsDatePollSlot(): array {
+		return [
+			'unix timestamp' => ['1794906000', true],
+			'epoch' => ['0', true],
+			'leading zero' => ['01794906000', false],
+			'date and time' => ['2026-11-17 10:00', false],
+			'negative' => ['-1', false],
+			'words' => ['Monday 10:00', false],
+			'past year 9999' => ['253402300800', false],
+			'empty' => ['', false],
+		];
+	}
+
+	public function testFormatDatePollSlotUsesTheGivenTimezone(): void {
+		$this->assertSame('2026-11-17 10:00 Europe/Berlin', $this->formsService->formatDatePollSlot('1794906000', 'Europe/Berlin'));
+		$this->assertSame('2026-11-17 18:00 Asia/Tokyo', $this->formsService->formatDatePollSlot('1794906000', 'Asia/Tokyo'));
+		$this->assertSame('not a slot', $this->formsService->formatDatePollSlot('not a slot', 'Europe/Berlin'));
+		$this->assertSame('2026-11-17 09:00 UTC', $this->formsService->formatDatePollSlot('1794906000', 'Not/AZone'));
+	}
+
 	public function testAreExtraSettingsValidNormalizesLegacyDateLimitsAsUtcDates(): void {
 		$previousTimezone = date_default_timezone_get();
 		date_default_timezone_set('America/Los_Angeles');
@@ -1696,6 +1721,16 @@ class FormsServiceTest extends TestCase {
 				'extraSettings' => ['next' => 'submit'],
 				'questionType' => Constants::ANSWER_TYPE_TIME,
 				'expected' => true,
+			],
+			'jump: next on date poll questions' => [
+				'extraSettings' => ['allowMaybe' => true, 'next' => 'submit'],
+				'questionType' => Constants::ANSWER_TYPE_DATEPOLL,
+				'expected' => true,
+			],
+			'jump: goTo not offered on date poll questions' => [
+				'extraSettings' => ['goTo' => [['optionId' => 5, 'target' => 'submit']]],
+				'questionType' => Constants::ANSWER_TYPE_DATEPOLL,
+				'expected' => false,
 			],
 			'jump: next not offered on datetime questions' => [
 				'extraSettings' => ['next' => 5],
@@ -2467,6 +2502,48 @@ class FormsServiceTest extends TestCase {
 				'questionType' => Constants::ANSWER_TYPE_LINEARSCALE,
 				'expected' => true
 			],
+			'valid-datepoll-settings' => [
+				'extraSettings' => [
+					'allowMaybe' => true,
+					'yesLimitPerPerson' => 1,
+					'yesLimitPerSlot' => 3,
+				],
+				'questionType' => Constants::ANSWER_TYPE_DATEPOLL,
+				'expected' => true
+			],
+			'valid-datepoll-unlimited' => [
+				'extraSettings' => [
+					'allowMaybe' => false,
+					'yesLimitPerPerson' => null,
+					'yesLimitPerSlot' => null,
+				],
+				'questionType' => Constants::ANSWER_TYPE_DATEPOLL,
+				'expected' => true
+			],
+			'invalid-datepoll-limit' => [
+				'extraSettings' => [
+					'yesLimitPerPerson' => 0,
+					'yesLimitPerSlot' => -1,
+				],
+				'questionType' => Constants::ANSWER_TYPE_DATEPOLL,
+				'expected' => false
+			],
+			'invalid-datepoll-settings' => [
+				'extraSettings' => [
+					'allowMaybe' => 'yes',
+					'yesLimitPerPerson' => '1',
+				],
+				'questionType' => Constants::ANSWER_TYPE_DATEPOLL,
+				'expected' => false
+			],
+			'unknown-datepoll-setting' => [
+				'extraSettings' => [
+					'allowMaybe' => true,
+					'someInvalidOption' => true,
+				],
+				'questionType' => Constants::ANSWER_TYPE_DATEPOLL,
+				'expected' => false
+			],
 		];
 	}
 
@@ -2568,6 +2645,12 @@ class FormsServiceTest extends TestCase {
 		$result = $this->formsService->getQuestions(1);
 
 		$this->assertEmpty($result);
+	}
+
+	public function testCompareDatePollSlotsOrdersByTimeThenId(): void {
+		$this->assertSame(-1, $this->formsService->compareDatePollSlots('100', 2, '200', 1));
+		$this->assertSame(1, $this->formsService->compareDatePollSlots('200', 1, '100', 2));
+		$this->assertSame(-1, $this->formsService->compareDatePollSlots('100', 1, '100', 2));
 	}
 
 	private function createQuestionEntity(array $data): MockObject {
