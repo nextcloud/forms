@@ -70,6 +70,8 @@ test('A labelled form is listed under its label until the label is removed', asy
 
 	await appNavigation.filterLocator.fill('offsite')
 	await expect(appNavigation.getLabelForms('Finance')).toHaveCount(1)
+	await appNavigation.filterLocator.fill('FÏN')
+	await expect(appNavigation.getLabelForms('Finance')).toHaveCount(2)
 	await appNavigation.filterLocator.fill('')
 
 	await appNavigation.openFormLabels('Budget review')
