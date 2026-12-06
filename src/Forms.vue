@@ -11,7 +11,19 @@
 			<template #search>
 				<NcAppNavigationSearch
 					v-model="filterText"
-					:label="t('forms', 'Filter forms')" />
+					:label="t('forms', 'Filter forms')">
+					<template v-if="canCreateForms" #actions>
+						<NcButton
+							:aria-label="t('forms', 'New form')"
+							:title="t('forms', 'New form')"
+							variant="tertiary"
+							@click="onNewForm">
+							<template #icon>
+								<NcIconSvgWrapper :svg="IconListAdd" />
+							</template>
+						</NcButton>
+					</template>
+				</NcAppNavigationSearch>
 			</template>
 
 			<AppNavigationSection
@@ -28,25 +40,9 @@
 				:keepList="section.forms.some(isOpenForm)"
 				:formIds="section.forms.map((form) => form.id)"
 				:actionsName="sectionActionsName(section.label)"
-				:inlineActions="
-					section.label.type === 'owned' && canCreateForms ? 1 : 0
-				"
 				@update:open="onSectionOpen(section.label, $event)"
 				@update:actionsOpen="onLabelActionsOpen(section.label, $event)">
-				<template
-					v-if="
-						section.label.id > 0
-						|| (section.label.type === 'owned' && canCreateForms)
-					"
-					#actions>
-					<NcActionButton
-						v-if="section.label.type === 'owned' && canCreateForms"
-						@click="onNewForm">
-						<template #icon>
-							<NcIconSvgWrapper :svg="IconPlus" />
-						</template>
-						{{ t('forms', 'New form') }}
-					</NcActionButton>
+				<template v-if="section.label.id > 0" #actions>
 					<NcActionInput
 						v-if="section.label.type === 'custom'"
 						:modelValue="
@@ -225,12 +221,12 @@
 <script lang="ts">
 import type { FormsForm, FormsLabel } from './types/Entities.d.ts'
 
-import IconPlus from '@material-symbols/svg-400/outlined/add.svg?raw'
 import IconArchive from '@material-symbols/svg-400/outlined/archive.svg?raw'
 import IconArrowDown from '@material-symbols/svg-400/outlined/arrow_downward.svg?raw'
 import IconArrowUp from '@material-symbols/svg-400/outlined/arrow_upward.svg?raw'
 import IconDelete from '@material-symbols/svg-400/outlined/delete.svg?raw'
 import IconPencil from '@material-symbols/svg-400/outlined/edit.svg?raw'
+import IconListAdd from '@material-symbols/svg-400/outlined/format_list_bulleted_add.svg?raw'
 import axios, { isAxiosError } from '@nextcloud/axios'
 import { showConfirmation, showError } from '@nextcloud/dialogs'
 import { emit, subscribe, unsubscribe } from '@nextcloud/event-bus'
@@ -512,7 +508,10 @@ export default defineComponent({
 				.filter(({ label, forms: sectionForms }) => {
 					switch (label.type) {
 						case 'owned':
-							return canCreateForms.value || sectionForms.length > 0
+							return (
+								sectionForms.length > 0
+								|| (canCreateForms.value && !isFiltering.value)
+							)
 						case 'custom':
 							return sectionForms.length > 0 || !isFiltering.value
 						default:
@@ -1036,7 +1035,7 @@ export default defineComponent({
 			onCloneForm,
 			onDeleteForm,
 			onLastUpdatedByEventBus,
-			IconPlus,
+			IconListAdd,
 			IconArrowDown,
 			IconArrowUp,
 			IconDelete,

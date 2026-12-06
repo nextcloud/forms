@@ -29,8 +29,7 @@
 			ref="actions"
 			class="forms-navigation-section__actions"
 			:ariaLabel="actionsName"
-			:inline="inlineActions"
-			:forceMenu="inlineActions === 0"
+			forceMenu
 			@update:open="emit('update:actionsOpen', $event)">
 			<slot name="actions" />
 		</NcActions>
@@ -64,10 +63,8 @@ withDefaults(
 		formIds?: number[]
 		/** Accessible name of the menu holding the actions */
 		actionsName?: string
-		/** Number of actions shown as buttons next to the menu */
-		inlineActions?: number
 	}>(),
-	{ formIds: undefined, actionsName: undefined, inlineActions: 0 },
+	{ formIds: undefined, actionsName: undefined },
 )
 
 const emit = defineEmits<{

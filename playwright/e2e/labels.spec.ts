@@ -102,7 +102,7 @@ test('Labels can be renamed, moved and deleted', async ({ page, appNavigation })
 	})
 	await expect(headings).toHaveText(['Finance', 'Events', 'Empty', 'Your forms'])
 	await appNavigation.filterLocator.fill('budget')
-	await expect(headings).toHaveText(['Finance', 'Your forms'])
+	await expect(headings).toHaveText(['Finance'])
 	await appNavigation.filterLocator.fill('')
 
 	await appNavigation.clickLabelAction('Events', 'Move up')
