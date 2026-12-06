@@ -2989,7 +2989,7 @@
                         }
                     },
                     "400": {
-                        "description": "Invalid option type for this question\nThis date and time is already a slot",
+                        "description": "This date and time is already a slot",
                         "content": {
                             "application/json": {
                                 "schema": {

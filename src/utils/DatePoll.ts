@@ -29,8 +29,7 @@ export function datePollBrowserTimeZone(date: Date = new Date()): string {
 	})
 		.formatToParts(date)
 		.find((part) => part.type === 'timeZoneName')
-		?.value
-		?.replace(/^GMT/, 'UTC')
+		?.value?.replace(/^GMT/, 'UTC')
 	if (!offset || offset === timeZone) {
 		return timeZone
 	}
