@@ -1,5 +1,5 @@
 diff --git a/.github/workflows/playwright.yml b/.github/workflows/playwright.yml
-index 6156b86f..24f48f88 100644
+index 0bae182..5282567 100644
 --- a/.github/workflows/playwright.yml
 +++ b/.github/workflows/playwright.yml
 @@ -30,10 +30,7 @@ on:
@@ -14,7 +14,7 @@ index 6156b86f..24f48f88 100644
  
  permissions:
    contents: read
-@@ -135,61 +135,6 @@ jobs:
+@@ -138,61 +135,6 @@ jobs:
          path: blob-report
          retention-days: 1
  
@@ -23,7 +23,7 @@ index 6156b86f..24f48f88 100644
 -    if: ${{ !cancelled() }}
 -    needs: [playwright-tests]
 -
--    runs-on: ubuntu-latest-low
+-    runs-on: ${{ fromJSON(vars.RUNS_ON_UBUNTU_LATEST_LOW || '"ubuntu-latest-low"') }}
 -    steps:
 -    - name: Restore context
 -      id: cache
