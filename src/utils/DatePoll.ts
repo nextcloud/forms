@@ -37,6 +37,18 @@ export function datePollBrowserTimeZone(date: Date = new Date()): string {
 }
 
 /**
+ * The timezone of this computer at the moment of a stored slot, or empty for an unreadable slot.
+ *
+ * @param text The stored slot, a Unix timestamp in seconds
+ */
+export function datePollSlotTimeZone(text: string): string {
+	const timestamp = parseDatePollTimestamp(text)
+	return timestamp === null
+		? ''
+		: datePollBrowserTimeZone(new Date(timestamp * 1000))
+}
+
+/**
  * Read a stored slot. The value is a Unix timestamp in seconds.
  *
  * @param text The stored slot
@@ -108,7 +120,7 @@ export function formatDatePollSlot(text: string, withTimeZone = true): string {
 	if (!withTimeZone) {
 		return formatted
 	}
-	const timeZone = datePollBrowserTimeZone(new Date(timestamp * 1000))
+	const timeZone = datePollSlotTimeZone(text)
 	return timeZone ? `${formatted} (${timeZone})` : formatted
 }
 
