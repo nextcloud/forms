@@ -1596,7 +1596,8 @@ export default defineComponent({
 						}
 					}
 				).response
-				submissionError = response?.status === 429 ? null : submissionErrorMessage(error)
+				submissionError =
+					response?.status === 429 ? null : submissionErrorMessage(error)
 				logger.error('Error while submitting the form', { error })
 				if (response?.status === 429) {
 					showError(

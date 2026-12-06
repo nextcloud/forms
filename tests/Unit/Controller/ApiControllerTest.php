@@ -1060,7 +1060,11 @@ class ApiControllerTest extends TestCase {
 			['id' => 3, 'type' => Constants::ANSWER_TYPE_SHORT, 'text' => 'q3', 'isRequired' => true, 'options' => [], 'extraSettings' => []],
 		]);
 		$this->formAccess();
-		$this->submissionMapper->expects($this->once())->method('insert');
+		$this->submissionMapper->expects($this->once())->method('insert')
+			->willReturnCallback(function ($submission) {
+				$submission->setId(12);
+				return $submission;
+			});
 		$this->answerMapper->expects($this->never())->method('insert');
 
 		$response = $this->apiController->newSubmission(1, [2 => ['Rex']], '');
@@ -1157,6 +1161,7 @@ class ApiControllerTest extends TestCase {
 			->method('getQuestions')
 			->with(1)
 			->willReturn($questions);
+		$this->submissionService->method('validateSubmission')->willReturnArgument(1);
 		$this->formAccess();
 
 		$this->submissionMapper->expects($this->once())
@@ -3485,6 +3490,7 @@ class ApiControllerTest extends TestCase {
 		$this->formsService->method('getPermissions')->willReturn([]);
 		$this->formsService->method('getQuestions')->willReturn($questions);
 		$this->submissionMapper->method('findById')->with($submissionId)->willReturn($submission);
+		$this->submissionService->method('validateSubmission')->willReturnArgument(1);
 
 		$this->answerMapper->expects($this->once())
 			->method('findBySubmission')
