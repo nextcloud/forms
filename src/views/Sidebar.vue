@@ -16,7 +16,10 @@
 			:order="0"
 			:name="t('forms', 'Sharing')">
 			<template #icon>
-				<NcIconSvgWrapper :svg="IconShareVariant" />
+				<NcIconSvgWrapper
+					:svg="
+						active === 'forms-sharing' ? IconShareFill : IconShareVariant
+					" />
 			</template>
 			<SharingSidebarTab
 				:form="sidebarForm"
@@ -34,7 +37,10 @@
 			:order="1"
 			:name="t('forms', 'Settings')">
 			<template #icon>
-				<NcIconSvgWrapper :svg="IconSettings" />
+				<NcIconSvgWrapper
+					:svg="
+						active === 'forms-settings' ? IconSettingsFill : IconSettings
+					" />
 			</template>
 			<SettingsSidebarTab
 				:form="sidebarForm"
@@ -49,7 +55,10 @@
 			:order="2"
 			:name="t('forms', 'Comments')">
 			<template #icon>
-				<NcIconSvgWrapper :svg="IconComment" />
+				<NcIconSvgWrapper
+					:svg="
+						active === 'forms-comments' ? IconCommentFill : IconComment
+					" />
 			</template>
 			<!-- Comments view will be mounted here by setupComments -->
 			<div ref="commentsEl" class="forms-comments-root"></div>
@@ -61,8 +70,11 @@
 import type { PropType } from 'vue'
 import type { FormsForm, FormsShare } from '../types/Entities.d.ts'
 
+import IconCommentFill from '@material-symbols/svg-400/outlined/comment-fill.svg?raw'
 import IconComment from '@material-symbols/svg-400/outlined/comment.svg?raw'
+import IconSettingsFill from '@material-symbols/svg-400/outlined/settings-fill.svg?raw'
 import IconSettings from '@material-symbols/svg-400/outlined/settings.svg?raw'
+import IconShareFill from '@material-symbols/svg-400/outlined/share-fill.svg?raw'
 import IconShareVariant from '@material-symbols/svg-400/outlined/share.svg?raw'
 import { getCurrentUser } from '@nextcloud/auth'
 import { emit as emitEvent } from '@nextcloud/event-bus'
@@ -346,8 +358,11 @@ export default defineComponent({
 			...viewForm,
 			t,
 			IconComment,
+			IconCommentFill,
 			IconSettings,
+			IconSettingsFill,
 			IconShareVariant,
+			IconShareFill,
 			commentsEl,
 			canEdit,
 			sidebarForm,
