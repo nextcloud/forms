@@ -1870,6 +1870,11 @@ export default defineComponent({
 			resize: none;
 			color: var(--color-text-maxcontrast);
 		}
+
+		:deep(.notecard) {
+			width: calc(100% - 46px);
+			box-sizing: border-box;
+		}
 	}
 
 	// Questions container
