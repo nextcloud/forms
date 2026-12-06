@@ -973,11 +973,7 @@ class FormsService {
 			return false;
 		}
 
-		try {
-			$year = (int)(new \DateTimeImmutable('@' . $text))->format('Y');
-		} catch (\Exception) {
-			return false;
-		}
+		$year = (int)(new \DateTimeImmutable('@' . $text))->format('Y');
 
 		return $year >= 1970 && $year <= 9999;
 	}

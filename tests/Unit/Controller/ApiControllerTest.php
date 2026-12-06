@@ -1623,6 +1623,188 @@ class ApiControllerTest extends TestCase {
 		$this->assertSame(Http::STATUS_CREATED, $response->getStatus());
 	}
 
+	/**
+	 * @param list<Option> $stored
+	 */
+	private function datePollOptionSetup(array &$stored): void {
+		$form = new Form();
+		$form->setId(1);
+		$form->setOwnerId('currentUser');
+
+		$question = new Question();
+		$question->setId(7);
+		$question->setFormId(1);
+		$question->setType(Constants::ANSWER_TYPE_DATEPOLL);
+
+		$this->formsService->method('getFormIfAllowed')->with(1, Constants::PERMISSION_EDIT)->willReturn($form);
+		$this->formsService->method('isFormArchived')->with($form)->willReturn(false);
+		$this->formsService->method('isDatePollSlot')->willReturnCallback(fn (string $text): bool => ctype_digit($text));
+		$this->formsService->method('compareDatePollSlots')
+			->willReturnCallback(fn (string $leftText, int $leftId, string $rightText, int $rightId): int => [(int)$leftText, $leftId] <=> [(int)$rightText, $rightId]);
+		$this->questionMapper->method('findById')->with(7)->willReturn($question);
+		$this->optionMapper->method('findByQuestion')->willReturnCallback(function () use (&$stored): array {
+			return $stored;
+		});
+		$this->optionMapper->method('findById')->willReturnCallback(function (int $id) use (&$stored): Option {
+			foreach ($stored as $option) {
+				if ($option->getId() === $id) {
+					return $option;
+				}
+			}
+			throw new DoesNotExistException('');
+		});
+	}
+
+	private static function datePollSlot(int $id, string $text, int $order): Option {
+		$option = new Option();
+		$option->setId($id);
+		$option->setQuestionId(7);
+		$option->setText($text);
+		$option->setOrder($order);
+		$option->setOptionType(Constants::OPTION_TYPE_CHOICE);
+		return $option;
+	}
+
+	public static function dataNewOptionRejectsDatePollSlot(): array {
+		return [
+			'not a timestamp' => [['tomorrow'], 'A datepoll slot must be a Unix timestamp in seconds'],
+			'already a slot' => [['1800003600'], 'This date and time is already a slot'],
+			'twice in one request' => [['1800000000', '1800000000'], 'This date and time is already a slot'],
+		];
+	}
+
+	/**
+	 * @dataProvider dataNewOptionRejectsDatePollSlot
+	 */
+	public function testNewOptionRejectsDatePollSlot(array $texts, string $message): void {
+		$stored = [self::datePollSlot(1, '1800003600', 1)];
+		$this->datePollOptionSetup($stored);
+		$this->optionMapper->expects($this->never())->method('insert');
+
+		$this->expectException(OCSBadRequestException::class);
+		$this->expectExceptionMessage($message);
+
+		$this->apiController->newOption(1, 7, $texts);
+	}
+
+	public function testNewOptionStoresDatePollSlotsByTime(): void {
+		$stored = [self::datePollSlot(1, '1800003600', 1)];
+		$this->datePollOptionSetup($stored);
+		$this->optionMapper->method('insert')->willReturnCallback(function (Option $option) use (&$stored): Option {
+			$option->setId(2);
+			$stored[] = $option;
+			return $option;
+		});
+		$updated = [];
+		$this->optionMapper->method('update')->willReturnCallback(function (Option $option) use (&$updated): Option {
+			$updated[$option->getId()] = $option->getOrder();
+			return $option;
+		});
+
+		$response = $this->apiController->newOption(1, 7, ['1800000000']);
+
+		$this->assertSame([2 => 1, 1 => 2], $updated);
+		$this->assertSame(2, $response->getData()[0]['id']);
+		$this->assertSame(1, $response->getData()[0]['order']);
+	}
+
+	public static function dataUpdateOptionRejectsDatePollSlot(): array {
+		return [
+			'not a timestamp' => ['tomorrow', 'A datepoll slot must be a Unix timestamp in seconds'],
+			'another slot' => ['1800003600', 'This date and time is already a slot'],
+		];
+	}
+
+	/**
+	 * @dataProvider dataUpdateOptionRejectsDatePollSlot
+	 */
+	public function testUpdateOptionRejectsDatePollSlot(string $text, string $message): void {
+		$stored = [self::datePollSlot(1, '1800000000', 1), self::datePollSlot(2, '1800003600', 2)];
+		$this->datePollOptionSetup($stored);
+		$this->optionMapper->expects($this->never())->method('update');
+
+		$this->expectException(OCSBadRequestException::class);
+		$this->expectExceptionMessage($message);
+
+		$this->apiController->updateOption(1, 7, 1, ['text' => $text]);
+	}
+
+	public function testUpdateOptionKeepsDatePollSlotsByTime(): void {
+		$stored = [self::datePollSlot(1, '1800000000', 1), self::datePollSlot(2, '1800003600', 2)];
+		$this->datePollOptionSetup($stored);
+		$updated = [];
+		$this->optionMapper->method('update')->willReturnCallback(function (Option $option) use (&$stored, &$updated): Option {
+			if (!in_array($option, $stored, true)) {
+				$stored[0]->setText('1800007200');
+				return $option;
+			}
+			$updated[$option->getId()] = $option->getOrder();
+			return $option;
+		});
+
+		$this->apiController->updateOption(1, 7, 1, ['text' => '1800007200']);
+
+		$this->assertSame([2 => 1, 1 => 2], $updated);
+	}
+
+	public function testDeleteOptionKeepsDatePollSlotsByTime(): void {
+		$stored = [self::datePollSlot(1, '1800000000', 1), self::datePollSlot(2, '1800007200', 2), self::datePollSlot(3, '1800003600', 3)];
+		$this->datePollOptionSetup($stored);
+		$this->optionMapper->expects($this->once())->method('delete')->willReturnCallback(function (Option $option) use (&$stored): Option {
+			$stored = array_values(array_filter($stored, fn (Option $slot): bool => $slot->getId() !== $option->getId()));
+			return $option;
+		});
+		$updated = [];
+		$this->optionMapper->method('update')->willReturnCallback(function (Option $option) use (&$updated): Option {
+			$updated[$option->getId()] = $option->getOrder();
+			return $option;
+		});
+
+		$this->apiController->deleteOption(1, 7, 1);
+
+		$this->assertSame([3 => 1], $updated);
+	}
+
+	public function testDeleteOptionRenumbersTheRemainingOptions(): void {
+		$form = new Form();
+		$form->setId(1);
+		$form->setOwnerId('currentUser');
+
+		$question = new Question();
+		$question->setId(7);
+		$question->setFormId(1);
+		$question->setType(Constants::ANSWER_TYPE_DROPDOWN);
+
+		$deleted = self::datePollSlot(1, 'Tea', 1);
+		$remaining = [self::datePollSlot(2, 'Coffee', 2), self::datePollSlot(3, 'Water', 3)];
+
+		$this->formsService->method('getFormIfAllowed')->with(1, Constants::PERMISSION_EDIT)->willReturn($form);
+		$this->formsService->method('isFormArchived')->with($form)->willReturn(false);
+		$this->questionMapper->method('findById')->with(7)->willReturn($question);
+		$this->optionMapper->method('findById')->with(1)->willReturn($deleted);
+		$this->optionMapper->method('findByQuestion')->with(7)->willReturn($remaining);
+		$updated = [];
+		$this->optionMapper->method('update')->willReturnCallback(function (Option $option) use (&$updated): Option {
+			$updated[$option->getId()] = $option->getOrder();
+			return $option;
+		});
+
+		$this->apiController->deleteOption(1, 7, 1);
+
+		$this->assertSame([2 => 1, 3 => 2], $updated);
+	}
+
+	public function testReorderOptionsRejectsDatePollSlots(): void {
+		$stored = [self::datePollSlot(1, '1800000000', 1), self::datePollSlot(2, '1800003600', 2)];
+		$this->datePollOptionSetup($stored);
+		$this->optionMapper->expects($this->never())->method('update');
+
+		$this->expectException(OCSBadRequestException::class);
+		$this->expectExceptionMessage('Date poll slots are ordered by time');
+
+		$this->apiController->reorderOptions(1, 7, [2, 1]);
+	}
+
 	public function testUpdateQuestionRejectsTypeChange(): void {
 		$form = new Form();
 		$form->setId(1);

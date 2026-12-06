@@ -1881,6 +1881,7 @@ class FormsServiceTest extends TestCase {
 		$this->assertSame('2026-11-17 10:00 Europe/Berlin', $this->formsService->formatDatePollSlot('1794906000', 'Europe/Berlin'));
 		$this->assertSame('2026-11-17 18:00 Asia/Tokyo', $this->formsService->formatDatePollSlot('1794906000', 'Asia/Tokyo'));
 		$this->assertSame('not a slot', $this->formsService->formatDatePollSlot('not a slot', 'Europe/Berlin'));
+		$this->assertSame('2026-11-17 09:00 UTC', $this->formsService->formatDatePollSlot('1794906000', 'Not/AZone'));
 	}
 
 	public function testAreExtraSettingsValidNormalizesLegacyDateLimitsAsUtcDates(): void {
