@@ -102,7 +102,7 @@ test('Labels can be renamed, moved and deleted', async ({ page, appNavigation })
 	})
 	await expect(headings).toHaveText(['Finance', 'Events', 'Empty', 'Your forms'])
 	await appNavigation.filterLocator.fill('budget')
-	await expect(headings).toHaveText(['Finance', 'Your forms'])
+	await expect(headings).toHaveText(['Finance'])
 	await appNavigation.filterLocator.fill('')
 
 	await appNavigation.clickLabelAction('Events', 'Move up')
@@ -138,8 +138,55 @@ test('Labels can be renamed, moved and deleted', async ({ page, appNavigation })
 		}),
 	).toBeFocused()
 	expect(await api(page.request, 'GET', '/labels')).toMatchObject([
+		{ type: 'favorites' },
 		{ id: events.id, name: 'Events' },
 		{ name: 'Empty' },
+		{ type: 'owned' },
+		{ type: 'shared' },
+	])
+})
+
+test('Built-in sections move between labels and stay collapsed for the account', async ({
+	page,
+	appNavigation,
+}) => {
+	const [offsite] = await createForms(page.request, [
+		'Team offsite',
+		'Budget review',
+	])
+	const events = await api(page.request, 'POST', '/labels', { name: 'Events' })
+	await api(page.request, 'PUT', `/forms/${offsite}/labels`, {
+		labelIds: [events.id],
+	})
+	await page.goto('apps/forms', { waitUntil: 'networkidle' })
+	const headings = appNavigation.navigationLocator.getByRole('heading', {
+		level: 2,
+	})
+	await expect(headings).toHaveText(['Events', 'Your forms'])
+
+	await appNavigation.clickSectionAction('Your forms', 'Move up')
+	await expect(headings).toHaveText(['Your forms', 'Events'])
+	await expect(
+		appNavigation.navigationLocator.getByRole('button', {
+			name: 'Actions for section Your forms',
+		}),
+	).toBeFocused()
+	await appNavigation.toggleSection('Events')
+	await expect(appNavigation.getLabelForm('Events', 'Team offsite')).toBeHidden()
+
+	await page.evaluate(() => localStorage.clear())
+	await page.reload({ waitUntil: 'networkidle' })
+	await expect(headings).toHaveText(['Your forms', 'Events'])
+	await expect(appNavigation.getOwnForm('Budget review')).toBeVisible()
+	await expect(appNavigation.getLabelForm('Events', 'Team offsite')).toBeHidden()
+
+	const newLabel = await api(page.request, 'POST', '/labels', { name: 'Finance' })
+	expect(await api(page.request, 'GET', '/labels')).toMatchObject([
+		{ type: 'favorites', collapsed: false },
+		{ type: 'owned', collapsed: false },
+		{ id: events.id, type: 'custom', collapsed: true },
+		{ id: newLabel.id, name: 'Finance', type: 'custom' },
+		{ type: 'shared', collapsed: false },
 	])
 })
 
@@ -180,4 +227,25 @@ test('A shared form loses its labels when the share is deleted', async ({
 	const shared = await api(recipientPage.request, 'GET', '/forms?type=shared')
 	expect(shared).toMatchObject([{ id: formId, labels: [] }])
 	await recipientPage.close()
+})
+
+test('Creating a label after the labels failed to load keeps the built-in sections', async ({
+	page,
+	appNavigation,
+}) => {
+	await createForms(page.request, ['Team offsite', 'Budget review'])
+	await page.route('**/apps/forms/api/v3/labels', (route) => route.abort(), {
+		times: 1,
+	})
+	await page.goto('apps/forms', { waitUntil: 'networkidle' })
+
+	await appNavigation.openFormLabels('Budget review')
+	const newLabel = page.getByRole('textbox', { name: 'New label' })
+	await newLabel.fill('Finance')
+	await newLabel.press('Enter')
+
+	await expect(
+		appNavigation.getLabelForm('Finance', 'Budget review'),
+	).toBeVisible()
+	await expect(appNavigation.getOwnForm('Team offsite')).toBeVisible()
 })

@@ -10,7 +10,7 @@ import { showError } from '@nextcloud/dialogs'
 import { loadState } from '@nextcloud/initial-state'
 import { t } from '@nextcloud/l10n'
 import { generateOcsUrl } from '@nextcloud/router'
-import { ref, toRaw } from 'vue'
+import { computed, ref, toRaw } from 'vue'
 import logger from '../utils/Logger.ts'
 import OcsResponse2Data from '../utils/OcsResponse2Data.ts'
 
@@ -20,6 +20,10 @@ const nameMaxLength = loadState<Record<string, number>>(
 ).labelName
 
 const labels = ref<FormsLabel[]>([])
+
+const customLabels = computed(() =>
+	labels.value.filter((label) => label.type === 'custom'),
+)
 
 const formLabelRequests = new Map<number, Promise<void>>()
 
@@ -32,7 +36,7 @@ const formLabelRequests = new Map<number, Promise<void>>()
  */
 function isNameTaken(name: string, except?: FormsLabel): boolean {
 	const folded = name.toLocaleLowerCase()
-	return labels.value.some(
+	return customLabels.value.some(
 		(label) => label !== except && label.name.toLocaleLowerCase() === folded,
 	)
 }
@@ -71,7 +75,7 @@ function checkName(name: string, except?: FormsLabel): boolean {
 }
 
 /**
- * Store the order of the labels on the server, reload them if that fails.
+ * Store the order of the labels and built-in sections on the server, reload them if that fails.
  */
 async function saveOrder(): Promise<void> {
 	try {
@@ -86,7 +90,7 @@ async function saveOrder(): Promise<void> {
 }
 
 /**
- * Load the labels of the current user in their order.
+ * Load the labels and built-in sections of the current user in their order.
  */
 async function loadLabels(): Promise<void> {
 	try {
@@ -100,7 +104,7 @@ async function loadLabels(): Promise<void> {
 }
 
 /**
- * Create a label after the existing ones.
+ * Create a label, placed after the user's last label, or after Favorites for the first one.
  *
  * @param name The name of the label.
  * @return The new label, or null if it was not created.
@@ -116,7 +120,14 @@ async function createLabel(name: string): Promise<FormsLabel | null> {
 				name: trimmed,
 			}),
 		)
-		labels.value.push(label)
+		if (labels.value.every((other) => other.type === 'custom')) {
+			await loadLabels()
+			return label
+		}
+		const anchor = labels.value
+			.map((other) => other.type)
+			.lastIndexOf(customLabels.value.length > 0 ? 'custom' : 'favorites')
+		labels.value.splice(anchor + 1, 0, label)
 		return label
 	} catch (error) {
 		logger.error('Error while creating a label', { error })
@@ -190,6 +201,31 @@ async function deleteLabel(label: FormsLabel): Promise<boolean> {
 }
 
 /**
+ * Collapse or expand the section of a label or built-in section.
+ *
+ * @param label The label.
+ * @param collapsed Whether the section is collapsed.
+ */
+async function setLabelCollapsed(
+	label: FormsLabel,
+	collapsed: boolean,
+): Promise<void> {
+	label.collapsed = collapsed
+	try {
+		await axios.put(
+			generateOcsUrl('apps/forms/api/v3/labels/{id}/collapsed', {
+				id: label.id,
+			}),
+			{ collapsed },
+		)
+	} catch (error) {
+		logger.error('Error while collapsing a section', { error })
+		showError(t('forms', 'Could not save whether the section is collapsed'))
+		label.collapsed = !collapsed
+	}
+}
+
+/**
  * Move a label to the place of another one; labels in between move by one place.
  *
  * @param label The label to move.
@@ -250,11 +286,13 @@ async function setFormLabels(form: FormsForm, labelIds: number[]): Promise<void>
 export function useLabels() {
 	return {
 		labels,
+		customLabels,
 		loadLabels,
 		createLabel,
 		renameLabel,
 		deleteLabel,
 		moveLabel,
+		setLabelCollapsed,
 		setFormLabels,
 	}
 }

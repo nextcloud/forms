@@ -109,6 +109,8 @@ export interface FormsAccess {
 export interface FormsLabel {
 	id: number
 	name: string
+	type: 'custom' | 'favorites' | 'owned' | 'shared'
+	collapsed: boolean
 }
 
 export interface FormsForm {

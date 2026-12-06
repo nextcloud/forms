@@ -155,11 +155,13 @@ A share-object describes a single share of the form.
 
 ### Label
 
-A label a user created to group forms in the navigation. Labels are personal: only their user sees them.
+A label a user created to group forms in the navigation, or the position of a built-in navigation section. Labels are personal: only their user sees them.
 | Property | Type | Restrictions | Description |
 |----------|---------|---------------------|-------------|
 | id | Integer | unique | An instance-wide unique id of the label |
-| name | String | 1 to 64 characters, unique per user ignoring case | Name of the label |
+| name | String | 1 to 64 characters, unique per user ignoring case; empty for built-in sections | Name of the label |
+| type | String | `custom`, `favorites`, `owned` or `shared` | `custom` for a label of the user, otherwise the built-in section "Favorites", "Your forms" or "Shared with you" |
+| collapsed | Boolean | | Whether the user collapsed the section in the navigation |
 
 ### Submission
 

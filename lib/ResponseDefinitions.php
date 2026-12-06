@@ -136,6 +136,8 @@ namespace OCA\Forms;
  * @psalm-type FormsLabel = array{
  *   id: int,
  *   name: string,
+ *   type: 'custom'|'favorites'|'owned'|'shared',
+ *   collapsed: bool,
  * }
  *
  * @psalm-type FormsForm = array{

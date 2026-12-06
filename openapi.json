@@ -268,7 +268,9 @@
                 "type": "object",
                 "required": [
                     "id",
-                    "name"
+                    "name",
+                    "type",
+                    "collapsed"
                 ],
                 "properties": {
                     "id": {
@@ -277,6 +279,18 @@
                     },
                     "name": {
                         "type": "string"
+                    },
+                    "type": {
+                        "type": "string",
+                        "enum": [
+                            "custom",
+                            "favorites",
+                            "owned",
+                            "shared"
+                        ]
+                    },
+                    "collapsed": {
+                        "type": "boolean"
                     }
                 }
             },
@@ -5474,7 +5488,7 @@
         "/ocs/v2.php/apps/forms/api/v3/labels": {
             "get": {
                 "operationId": "label_api-get-labels",
-                "summary": "List the labels of the current user in their order",
+                "summary": "List the labels and built-in navigation sections of the current user in their order",
                 "description": "This endpoint allows CORS requests",
                 "tags": [
                     "label_api"
@@ -5562,7 +5576,7 @@
             },
             "post": {
                 "operationId": "label_api-create-label",
-                "summary": "Create a label of the current user, placed after the existing ones",
+                "summary": "Create a label of the current user, placed after their last label, or after Favorites for the first one",
                 "description": "This endpoint allows CORS requests",
                 "tags": [
                     "label_api"
@@ -5779,7 +5793,7 @@
                         }
                     },
                     "400": {
-                        "description": "The name is empty, too long or used by another label",
+                        "description": "The name is empty, too long or used by another label, or the label is a built-in section",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -5930,6 +5944,178 @@
                             }
                         }
                     },
+                    "400": {
+                        "description": "The label is a built-in section",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {}
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Label not found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {}
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Current user is not logged in",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {}
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/ocs/v2.php/apps/forms/api/v3/labels/{labelId}/collapsed": {
+            "put": {
+                "operationId": "label_api-set-label-collapsed",
+                "summary": "Collapse or expand the section of a label or a built-in section of the current user",
+                "description": "This endpoint allows CORS requests",
+                "tags": [
+                    "label_api"
+                ],
+                "security": [
+                    {
+                        "basic_auth": []
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "collapsed"
+                                ],
+                                "properties": {
+                                    "collapsed": {
+                                        "type": "boolean",
+                                        "description": "whether the section is collapsed"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "parameters": [
+                    {
+                        "name": "labelId",
+                        "in": "path",
+                        "description": "the label id",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    },
+                    {
+                        "name": "OCS-APIRequest",
+                        "in": "header",
+                        "description": "Required to be true for the API request to pass",
+                        "required": true,
+                        "schema": {
+                            "type": "boolean",
+                            "default": true
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "the changed label",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "$ref": "#/components/schemas/Label"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
                     "404": {
                         "description": "Label not found",
                         "content": {
@@ -5992,7 +6178,7 @@
         "/ocs/v2.php/apps/forms/api/v3/labels/order": {
             "put": {
                 "operationId": "label_api-reorder-labels",
-                "summary": "Change the order of the labels of the current user",
+                "summary": "Change the order of the labels and built-in navigation sections of the current user",
                 "description": "This endpoint allows CORS requests",
                 "tags": [
                     "label_api"
