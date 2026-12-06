@@ -28,7 +28,7 @@
 			v-if="!hasPublicLink && appConfig.allowPublicLink"
 			class="share-div share-div--link">
 			<div class="share-div__avatar">
-				<NcIconSvgWrapper :svg="IconLinkVariant" />
+				<NcIconSvgWrapper :svg="IconLink" />
 			</div>
 			<span class="share-div__desc">{{ t('forms', 'Share link') }}</span>
 			<NcActions>
@@ -52,7 +52,7 @@
 					<NcIconSvgWrapper
 						v-if="isEmbeddingAllowed(share)"
 						:svg="IconLinkBoxVariantOutline" />
-					<NcIconSvgWrapper v-else :svg="IconLinkVariant" />
+					<NcIconSvgWrapper v-else :svg="IconLink" />
 				</div>
 				<div class="share-div__desc share-div__desc--tokenized">
 					<span v-if="!appConfig.allowCustomPublicShareTokens">{{
@@ -160,7 +160,7 @@
 		<!-- Internal link -->
 		<div class="share-div">
 			<div class="share-div__avatar">
-				<NcIconSvgWrapper :svg="IconLinkVariant" />
+				<NcIconSvgWrapper :svg="IconLink" />
 			</div>
 			<div class="share-div__desc share-div__desc--twoline">
 				<span>{{ t('forms', 'Internal link') }}</span>
@@ -244,7 +244,7 @@ import IconCopyAll from '@material-symbols/svg-400/outlined/copy_all.svg?raw'
 import IconDelete from '@material-symbols/svg-400/outlined/delete.svg?raw'
 import IconAccountMultiple from '@material-symbols/svg-400/outlined/group.svg?raw'
 import IconLinkBoxVariantOutline from '@material-symbols/svg-400/outlined/iframe.svg?raw'
-import IconLinkVariant from '@material-symbols/svg-400/outlined/link_2.svg?raw'
+import IconLink from '@material-symbols/svg-400/outlined/link.svg?raw'
 import IconQr from '@material-symbols/svg-400/outlined/qr_code.svg?raw'
 import IconRefresh from '@material-symbols/svg-400/outlined/refresh.svg?raw'
 import { getCurrentUser } from '@nextcloud/auth'
@@ -675,7 +675,7 @@ export default defineComponent({
 			IconPlus,
 			IconCodeBrackets,
 			IconDelete,
-			IconLinkVariant,
+			IconLink,
 			IconLinkBoxVariantOutline,
 			IconAccountMultiple,
 			IconQr,
