@@ -5,18 +5,21 @@
 
 <template>
 	<NcListItem
+		ref="listItem"
 		:active="isActive"
 		:actions-aria-label="t('forms', 'Form actions')"
 		:counterNumber="form.submissionCount"
 		compact
 		forceMenu
-		:forceDisplayActions="forceDisplayActions"
+		:forceDisplayActions="forceDisplayActions || keepActions"
 		:name="formTitle"
 		:to="{
 			name: routerTarget,
 			params: { hash: form.hash },
 		}"
-		@click="mobileCloseNavigation">
+		@click="mobileCloseNavigation"
+		@focusout="onFocusOut"
+		@update:menuOpen="onMenuOpen">
 		<template #icon>
 			<NcLoadingIcon v-if="loading" :size="16" />
 			<NcIconSvgWrapper v-else-if="isExpired" :svg="IconCheck" :size="16" />
@@ -115,7 +118,7 @@ import { showConfirmation, showError } from '@nextcloud/dialogs'
 import { t } from '@nextcloud/l10n'
 import moment from '@nextcloud/moment'
 import { generateOcsUrl } from '@nextcloud/router'
-import { computed, defineComponent, ref } from 'vue'
+import { computed, defineComponent, nextTick, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 import NcActionRouter from '@nextcloud/vue/components/NcActionRouter'
@@ -165,6 +168,9 @@ export default defineComponent({
 	setup(props, { emit }) {
 		const route = useRoute()
 		const loading = ref(false)
+		const listItem = ref<{ $el: HTMLElement } | null>(null)
+		const menuOpen = ref(false)
+		const keepActions = ref(false)
 
 		const canEdit = computed(() => {
 			return props.form.permissions.includes(PERMISSION_TYPES.PERMISSION_EDIT)
@@ -360,6 +366,37 @@ export default defineComponent({
 			}
 		}
 
+		/**
+		 * Keep the actions shown while the menu is open and while the focus stays in the
+		 * item after the menu closed, so the focus can return to the actions button.
+		 *
+		 * @param open Whether the menu is open.
+		 */
+		const onMenuOpen = async (open: boolean): Promise<void> => {
+			menuOpen.value = open
+			if (open) {
+				keepActions.value = true
+				return
+			}
+			await nextTick()
+			keepActions.value =
+				listItem.value?.$el.contains(document.activeElement) ?? false
+		}
+
+		/**
+		 * Stop keeping the actions shown once the focus leaves the item.
+		 *
+		 * @param event The focus event.
+		 */
+		const onFocusOut = (event: FocusEvent): void => {
+			if (
+				!menuOpen.value
+				&& !listItem.value?.$el.contains(event.relatedTarget as Node | null)
+			) {
+				keepActions.value = false
+			}
+		}
+
 		return {
 			t,
 			FormsIcon,
@@ -372,6 +409,10 @@ export default defineComponent({
 			IconPoll,
 			IconShareVariant,
 			loading,
+			listItem,
+			keepActions,
+			onMenuOpen,
+			onFocusOut,
 			canEdit,
 			canSeeResults,
 			isActive,
