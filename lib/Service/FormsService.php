@@ -189,12 +189,13 @@ class FormsService {
 	 * Load shares corresponding to form
 	 *
 	 * @param integer $formId
+	 * @param ?list<Share> $shareEntities all shares of this form and of no other form if already loaded, null to load them
 	 * @return list<FormsShare>
 	 */
-	public function getShares(int $formId): array {
+	public function getShares(int $formId, ?array $shareEntities = null): array {
 		$shareList = [];
 
-		$shareEntities = $this->shareMapper->findByForm($formId);
+		$shareEntities ??= $this->shareMapper->findByForm($formId);
 		foreach ($shareEntities as $shareEntity) {
 			$share = $shareEntity->read();
 			$share['displayName'] = $this->getShareDisplayName($share);
@@ -208,26 +209,32 @@ class FormsService {
 	 * Get a form data
 	 *
 	 * @param Form $form
+	 * @param bool $withShares whether to list the shares of the form, an empty list otherwise
 	 * @return FormsForm
 	 * @throws IMapperException
 	 */
-	public function getForm(Form $form): array {
+	public function getForm(Form $form, bool $withShares = true): array {
 		$result = $form->read();
-		$result['questions'] = $this->canSeeQuestions($form) ? $this->getQuestions($form->getId()) : [];
-		$result['shares'] = $this->getShares($form->getId());
+		$shares = $this->shareMapper->findByForm($form->getId());
+		$permissions = $this->getPermissions($form, $shares);
+		$result['questions'] = $this->canSeeQuestions($form, $permissions) ? $this->getQuestions($form->getId()) : [];
+		$result['shares'] = $withShares ? $this->getShares($form->getId(), $shares) : [];
 
 		// Append permissions for current user.
-		$result['permissions'] = $this->getPermissions($form);
+		$result['permissions'] = $permissions;
 		// Append canSubmit, to be able to show proper EmptyContent on internal view.
-		$result['canSubmit'] = $this->canSubmit($form);
+		$result['canSubmit'] = $this->canSubmit($form, $shares);
 		// Append isMaxSubmissionsReached to show proper message on submit view.
 		$maxSubmissions = $form->getMaxSubmissions();
-		$result['isMaxSubmissionsReached'] = $maxSubmissions !== null
-			&& $this->submissionMapper->countSubmissions($form->getId()) >= $maxSubmissions;
+		$hasResultsPermission = in_array(Constants::PERMISSION_RESULTS, $permissions, true);
+		$submissionCount = $maxSubmissions !== null || $hasResultsPermission
+			? $this->submissionMapper->countSubmissions($form->getId())
+			: 0;
+		$result['isMaxSubmissionsReached'] = $maxSubmissions !== null && $submissionCount >= $maxSubmissions;
 
 		// Append submissionCount if currentUser has permissions to see results
-		if (in_array(Constants::PERMISSION_RESULTS, $result['permissions'])) {
-			$result['submissionCount'] = $this->submissionMapper->countSubmissions($form->getId());
+		if ($hasResultsPermission) {
+			$result['submissionCount'] = $submissionCount;
 		} elseif ($this->currentUser) {
 			$userSubmissionCount = $this->submissionMapper->countSubmissions($form->getId(), $this->currentUser->getUID());
 			if ($userSubmissionCount > 0) {
@@ -323,7 +330,7 @@ class FormsService {
 	 * @throws IMapperException
 	 */
 	public function getPublicForm(Form $form): array {
-		$formData = $this->getForm($form);
+		$formData = $this->getForm($form, false);
 
 		// Remove sensitive data
 		unset($formData['access']);
@@ -450,7 +457,7 @@ class FormsService {
 	 * Get current users permissions on a form
 	 *
 	 * @param Form $form
-	 * @param ?list<Share> $shares all shares of the form if already loaded, null to load them
+	 * @param ?list<Share> $shares all shares of this form and of no other form if already loaded, null to load them
 	 * @return list<FormsPermission>
 	 */
 	public function getPermissions(Form $form, ?array $shares = null): array {
@@ -483,13 +490,15 @@ class FormsService {
 	/**
 	 * Can the current user see the questions of a form.
 	 * Before the opening date only users who can edit the form or see its results can see them.
+	 *
+	 * @param ?list<FormsPermission> $permissions the permissions of the current user if already known, null to load them
 	 */
-	public function canSeeQuestions(Form $form): bool {
+	public function canSeeQuestions(Form $form, ?array $permissions = null): bool {
 		if ($this->hasFormOpened($form)) {
 			return true;
 		}
 
-		$permissions = $this->getPermissions($form);
+		$permissions ??= $this->getPermissions($form);
 		return in_array(Constants::PERMISSION_EDIT, $permissions, true)
 			|| in_array(Constants::PERMISSION_RESULTS, $permissions, true);
 	}
@@ -552,11 +561,12 @@ class FormsService {
 	 * Can the user submit a form
 	 *
 	 * @param Form $form
+	 * @param ?list<Share> $shares all shares of this form and of no other form if already loaded, null to load them
 	 * @return boolean
 	 */
-	public function canSubmit(Form $form): bool {
+	public function canSubmit(Form $form, ?array $shares = null): bool {
 		// We cannot control how many time users can submit if public link available
-		if ($this->hasPublicLink($form)) {
+		if ($this->hasPublicLink($form, $shares)) {
 			return true;
 		}
 
@@ -580,10 +590,11 @@ class FormsService {
 	 * Searching Shares for public link
 	 *
 	 * @param Form $form
+	 * @param ?list<Share> $shareEntities all shares of this form and of no other form if already loaded, null to load them
 	 * @return boolean
 	 */
-	private function hasPublicLink(Form $form): bool {
-		$shareEntities = $this->shareMapper->findByForm($form->getId());
+	private function hasPublicLink(Form $form, ?array $shareEntities = null): bool {
+		$shareEntities ??= $this->shareMapper->findByForm($form->getId());
 		foreach ($shareEntities as $shareEntity) {
 			if ($shareEntity->getShareType() === IShare::TYPE_LINK) {
 				return true;
