@@ -4,21 +4,21 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "a161b87444bbfb4eb08901e001a473bb",
+    "content-hash": "5ca2492a774f28de3bc5831854f5e2a0",
     "packages": [],
     "packages-dev": [
         {
             "name": "nextcloud/ocp",
-            "version": "v34.0.2",
+            "version": "v34.0.6",
             "source": {
                 "type": "git",
                 "url": "https://github.com/nextcloud-deps/ocp.git",
-                "reference": "81cbb2c594afe0fa978885bf7accd0440199520a"
+                "reference": "a924e5ed00a92a8c852dd6ac5bcaf3a6cefe2772"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/nextcloud-deps/ocp/zipball/81cbb2c594afe0fa978885bf7accd0440199520a",
-                "reference": "81cbb2c594afe0fa978885bf7accd0440199520a",
+                "url": "https://api.github.com/repos/nextcloud-deps/ocp/zipball/a924e5ed00a92a8c852dd6ac5bcaf3a6cefe2772",
+                "reference": "a924e5ed00a92a8c852dd6ac5bcaf3a6cefe2772",
                 "shasum": ""
             },
             "require": {
@@ -52,33 +52,33 @@
             "description": "Composer package containing Nextcloud's public OCP API and the unstable NCU API",
             "support": {
                 "issues": "https://github.com/nextcloud-deps/ocp/issues",
-                "source": "https://github.com/nextcloud-deps/ocp/tree/v34.0.2"
+                "source": "https://github.com/nextcloud-deps/ocp/tree/v34.0.6"
             },
-            "time": "2026-07-16T01:28:13+00:00"
+            "time": "2026-10-31T03:08:26+00:00"
         },
         {
             "name": "nextcloud/rector",
-            "version": "v0.5.2",
+            "version": "v0.6.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/nextcloud-libraries/rector.git",
-                "reference": "9967d62256cd7507f1104491fb2c427456481b56"
+                "reference": "4a8165c10db30c0ca63711a44a4635f577cdcbe4"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/nextcloud-libraries/rector/zipball/9967d62256cd7507f1104491fb2c427456481b56",
-                "reference": "9967d62256cd7507f1104491fb2c427456481b56",
+                "url": "https://api.github.com/repos/nextcloud-libraries/rector/zipball/4a8165c10db30c0ca63711a44a4635f577cdcbe4",
+                "reference": "4a8165c10db30c0ca63711a44a4635f577cdcbe4",
                 "shasum": ""
             },
             "require": {
                 "nextcloud/ocp": ">=27",
-                "php": "^8.1",
-                "rector/rector": "^2.0.4",
+                "php": "^8.2",
+                "rector/rector": "^2.8.4",
                 "webmozart/assert": "^1.11"
             },
             "require-dev": {
                 "phpunit/phpunit": "^10.5",
-                "ramsey/devtools": "^2.0"
+                "ramsey/devtools": "^2.1"
             },
             "type": "library",
             "extra": {
@@ -117,9 +117,9 @@
             ],
             "support": {
                 "issues": "https://github.com/nextcloud-libraries/rector/issues",
-                "source": "https://github.com/nextcloud-libraries/rector/tree/v0.5.2"
+                "source": "https://github.com/nextcloud-libraries/rector/tree/v0.6.0"
             },
-            "time": "2026-06-15T06:39:12+00:00"
+            "time": "2026-11-29T18:43:44+00:00"
         },
         {
             "name": "phpstan/phpstan",
@@ -493,25 +493,26 @@
         },
         {
             "name": "rector/rector",
-            "version": "2.9.2",
+            "version": "2.9.3",
             "source": {
                 "type": "git",
                 "url": "https://github.com/rectorphp/rector.git",
-                "reference": "8a06053cae42915224f9357566162ccb1076001a"
+                "reference": "46b7a6fc58f6ee2a297fd30ef539f8c0c45aaa22"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/rectorphp/rector/zipball/8a06053cae42915224f9357566162ccb1076001a",
-                "reference": "8a06053cae42915224f9357566162ccb1076001a",
+                "url": "https://api.github.com/repos/rectorphp/rector/zipball/46b7a6fc58f6ee2a297fd30ef539f8c0c45aaa22",
+                "reference": "46b7a6fc58f6ee2a297fd30ef539f8c0c45aaa22",
                 "shasum": ""
             },
             "require": {
                 "php": "^7.4|^8.0",
-                "phpstan/phpstan": "^2.3.5"
+                "phpstan/phpstan": "^2.4"
             },
             "conflict": {
                 "rector/rector-doctrine": "*",
                 "rector/rector-downgrade-php": "*",
+                "rector/rector-pest": "*",
                 "rector/rector-phpunit": "*",
                 "rector/rector-symfony": "*"
             },
@@ -538,7 +539,7 @@
             ],
             "support": {
                 "issues": "https://github.com/rectorphp/rector/issues",
-                "source": "https://github.com/rectorphp/rector/tree/2.9.2"
+                "source": "https://github.com/rectorphp/rector/tree/2.9.3"
             },
             "funding": [
                 {
@@ -546,7 +547,7 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-11-24T23:34:02+00:00"
+            "time": "2026-12-04T16:49:31+00:00"
         },
         {
             "name": "webmozart/assert",
@@ -614,5 +615,8 @@
     "prefer-lowest": false,
     "platform": {},
     "platform-dev": {},
+    "platform-overrides": {
+        "php": "8.2"
+    },
     "plugin-api-version": "2.9.0"
 }
