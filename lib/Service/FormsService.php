@@ -249,7 +249,6 @@ class FormsService {
 
 	/**
 	 * Create partial forms, as returned by Forms-Lists.
-	 * Submission counts are counted with at most two queries for all given forms.
 	 *
 	 * @param Form[] $forms
 	 * @return list<array>
@@ -259,9 +258,21 @@ class FormsService {
 		$results = [];
 		$formIdsWithResultsPermission = [];
 		$formIdsWithoutResultsPermission = [];
+		$shares = [];
+		if ($this->currentUser !== null) {
+			$sharedFormIds = [];
+			foreach ($forms as $form) {
+				if ($form->getOwnerId() !== $this->currentUser->getUID()) {
+					$sharedFormIds[] = $form->getId();
+				}
+			}
+			if ($sharedFormIds !== []) {
+				$shares = $this->shareMapper->findByForms($sharedFormIds);
+			}
+		}
 
 		foreach ($forms as $key => $form) {
-			$permissions = $this->getPermissions($form);
+			$permissions = $this->getPermissions($form, $shares[$form->getId()] ?? []);
 			$results[$key] = [
 				'id' => $form->getId(),
 				'hash' => $form->getHash(),
@@ -439,9 +450,10 @@ class FormsService {
 	 * Get current users permissions on a form
 	 *
 	 * @param Form $form
+	 * @param ?list<Share> $shares all shares of the form if already loaded, null to load them
 	 * @return list<FormsPermission>
 	 */
-	public function getPermissions(Form $form): array {
+	public function getPermissions(Form $form, ?array $shares = null): array {
 		if (!$this->currentUser) {
 			return [];
 		}
@@ -452,7 +464,7 @@ class FormsService {
 		}
 
 		$permissions = [];
-		$shares = $this->getSharesWithUser($form->getId(), $this->currentUser->getUID());
+		$shares = $this->getSharesWithUser($form->getId(), $this->currentUser->getUID(), $shares);
 		foreach ($shares as $share) {
 			$permissions = array_merge($permissions, $share->getPermissions());
 		}
@@ -862,12 +874,16 @@ class FormsService {
 	 *
 	 * @param int $formId The form to query shares for
 	 * @param string $userId The user to check if shared with
+	 * @param ?list<Share> $shareEntities all shares of the form if already loaded, null to load them; shares of other forms are ignored
 	 * @return Share[]
 	 */
-	private function getSharesWithUser(int $formId, string $userId): array {
-		$shareEntities = $this->shareMapper->findByForm($formId);
+	private function getSharesWithUser(int $formId, string $userId, ?array $shareEntities = null): array {
+		$shareEntities ??= $this->shareMapper->findByForm($formId);
 
-		return array_filter($shareEntities, function ($shareEntity) use ($userId) {
+		return array_filter($shareEntities, function ($shareEntity) use ($formId, $userId) {
+			if ($shareEntity->getFormId() !== $formId) {
+				return false;
+			}
 			$share = $shareEntity->read();
 
 			// Needs different handling for shareTypes
