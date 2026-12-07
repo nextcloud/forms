@@ -207,4 +207,10 @@ test('The results name each ranking bar by its option', async ({
 	const summary = resultsView.getSummaryForQuestion('Rank snacks')
 	await expect(summary.getByRole('meter', { name: /Pretzels/ })).toHaveCount(1)
 	await expect(summary.getByRole('meter', { name: /Popcorn/ })).toHaveCount(1)
+	await expect(
+		summary.getByRole('meter', { name: /Pretzels.*\(top result\)/ }),
+	).toHaveCount(1)
+	await expect(
+		summary.getByRole('meter', { name: /Popcorn.*\(top result\)/ }),
+	).toHaveCount(0)
 })

@@ -134,6 +134,9 @@
 									option.best,
 							}">
 							{{ option.text }}
+							<span v-if="option.best" class="hidden-visually">
+								{{ t('forms', '(top result)') }}
+							</span>
 						</span>
 					</label>
 					<meter
@@ -160,6 +163,9 @@
 							'question-summary__statistic-text--best': option.best,
 						}">
 						{{ option.text }}
+						<span v-if="option.best" class="hidden-visually">
+							{{ t('forms', '(top result)') }}
+						</span>
 					</span>
 				</label>
 				<meter
