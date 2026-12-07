@@ -81,6 +81,13 @@ export class AppNavigationSection {
 		await this.clickActionOf(`Actions for label ${label}`, action)
 	}
 
+	public async clickSectionAction(
+		section: string,
+		action: string | RegExp,
+	): Promise<void> {
+		await this.clickActionOf(`Actions for section ${section}`, action)
+	}
+
 	private async clickActionOf(
 		menu: string,
 		action: string | RegExp,

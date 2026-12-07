@@ -71,7 +71,7 @@ When more than 100 questions lost jumps, which only a reorder can cause, `remove
 - Link shares may have the permission `results_summary`: anyone with the link can see the summary of the responses at `/apps/forms/s/{shareHash}/summary` and through `GET /api/v3/forms/{formId}/summary/{shareHash}` (see [Get the public summary of Form Submissions](#get-the-public-summary-of-form-submissions)). Together with `results_summary`, the permission `results_responses` also shows the answers to the other questions and every response, through `GET /api/v3/forms/{formId}/responses/{shareHash}` (see [Get the public Form Submissions](#get-the-public-form-submissions)).
 - `GET /api/v3/forms/{formId}/summary` returns the answer totals per question for the results summary, so clients no longer need to load every submission for it (see [Get the summary of Form Submissions](#get-the-summary-of-form-submissions)).
 - Condensed forms in `GET /api/v3/forms` carry `favorite`, and `POST` and `DELETE /api/v3/forms/{formId}/favorite` mark a form as favorite of the current user or remove it (see [Favorite a form](#favorite-a-form)).
-- Condensed forms in `GET /api/v3/forms` carry `labels`, the ids of the current user's labels on the form; `/api/v3/labels` lists, creates, renames, orders and deletes the user's labels, and `PUT /api/v3/forms/{formId}/labels` sets the labels of a form (see [Label Endpoints](#label-endpoints)).
+- Condensed forms in `GET /api/v3/forms` carry `labels`, the ids of the current user's labels on the form; `/api/v3/labels` lists, creates, renames, orders, collapses and deletes the user's labels and orders and collapses the built-in navigation sections, and `PUT /api/v3/forms/{formId}/labels` sets the labels of a form (see [Label Endpoints](#label-endpoints)).
 - In API version 3.0 the following endpoints were introduced/changed:
     - `GET /api/v3/forms/{formId}/questions` to get all questions of a form
     - `GET /api/v3/forms/{formId}/questions/{questionId}` to get a single question
@@ -363,23 +363,41 @@ Marks a form as favorite of the authenticated user, or removes it from the user'
 
 Labels are personal: each user creates their own labels to group forms in the navigation, and gives them to forms listed for them. Other users never see them. The ids of the user's labels on a form are listed as `labels` in [List owned Forms](#list-owned-forms) and [List shared Forms](#list-shared-forms). A user has at most 100 labels and a form at most 20 labels of one user.
 
+The label list also holds one entry for each built-in navigation section ("Favorites", "Your forms", "Shared with you"), with the `type` `favorites`, `owned` or `shared` and an empty name, so the user can order and collapse them together with their labels. The server creates them when the labels are first listed or a label is first created; they cannot be renamed, deleted or given to forms, and do not count towards the 100 labels.
+
 Labels can only be given to a form listed for the user, in the same way as [favorites](#favorite-a-form): a form permitted to all users but not shown to them can only be labelled by its owner. Labels on a form are kept while it is not listed but the user keeps access, and removed by the server once the user loses access to the form.
 
 ### List labels
 
 - Endpoint: `/api/v3/labels`
 - Method: `GET`
-- Response: Array of [Label](DataStructure.md#label) objects of the authenticated user in their order.
+- Response: Array of [Label](DataStructure.md#label) objects of the authenticated user in their order, including the built-in sections.
 
 ```
 "data": [
   {
-    "id": 2,
-    "name": "Events"
+    "id": 4,
+    "name": "",
+    "type": "favorites",
+    "collapsed": false
   },
   {
-    "id": 1,
-    "name": "Team"
+    "id": 2,
+    "name": "Events",
+    "type": "custom",
+    "collapsed": false
+  },
+  {
+    "id": 5,
+    "name": "",
+    "type": "owned",
+    "collapsed": true
+  },
+  {
+    "id": 6,
+    "name": "",
+    "type": "shared",
+    "collapsed": false
   }
 ]
 ```
@@ -393,12 +411,14 @@ Labels can only be given to a form listed for the user, in the same way as [favo
   |-----------|--------|-------------|
   | _name_ | String | Name of the label, trimmed; 1 to 64 characters |
 - Restrictions: The name must differ from the names of the user's other labels, ignoring case, and the user must have fewer than 100 labels; otherwise **400**.
-- Response: **Status-Code Created**, as well as the new label, placed after the existing ones.
+- Response: **Status-Code Created**, as well as the new label, placed after the user's last label, or after the "Favorites" section for the first one.
 
 ```
 "data": {
   "id": 3,
-  "name": "Surveys"
+  "name": "Surveys",
+  "type": "custom",
+  "collapsed": false
 }
 ```
 
@@ -414,7 +434,7 @@ Labels can only be given to a form listed for the user, in the same way as [favo
   | Parameter | Type | Description |
   |-----------|--------|-------------|
   | _name_ | String | New name of the label, with the same rules as [Create a label](#create-a-label) |
-- Restrictions: **404** if the user has no label with this id.
+- Restrictions: **404** if the user has no label with this id, **400** for a built-in section.
 - Response: **Status-Code OK**, as well as the renamed label.
 
 ### Delete a label
@@ -427,12 +447,29 @@ Deletes the label and takes it off all forms of the user.
   | Parameter | Type | Description |
   |-----------|---------|-------------|
   | _labelId_ | Integer | ID of the label |
-- Restrictions: **404** if the user has no label with this id.
+- Restrictions: **404** if the user has no label with this id, **400** for a built-in section.
 - Response: **Status-Code OK**, as well as the id of the deleted label.
 
 ```
 "data": 3
 ```
+
+### Collapse a label
+
+Stores whether the section of a label or built-in section is collapsed in the navigation of the user.
+
+- Endpoint: `/api/v3/labels/{labelId}/collapsed`
+- Method: `PUT`
+- Url-Parameter:
+  | Parameter | Type | Description |
+  |-----------|---------|-------------|
+  | _labelId_ | Integer | ID of the label or built-in section |
+- Parameters:
+  | Parameter | Type | Description |
+  |-----------|---------|-------------|
+  | _collapsed_ | Boolean | Whether the section is collapsed |
+- Restrictions: **404** if the user has no label with this id.
+- Response: **Status-Code OK**, as well as the changed label.
 
 ### Reorder labels
 
@@ -441,7 +478,7 @@ Deletes the label and takes it off all forms of the user.
 - Parameters:
   | Parameter | Type | Description |
   |-----------|------------------|-------------|
-  | _labelIds_ | Array of Integer | IDs of the user's labels in their new order. Unknown ids are ignored; labels left out keep their order after the listed ones. |
+  | _labelIds_ | Array of Integer | IDs of the user's labels and built-in sections in their new order. Unknown ids are ignored; labels left out keep their order after the listed ones. |
 - Response: **Status-Code OK**, as well as all labels of the user in their new order, as in [List labels](#list-labels).
 
 ### Set the labels of a form
