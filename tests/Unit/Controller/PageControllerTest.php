@@ -122,7 +122,7 @@ class PageControllerTest extends TestCase {
 	private function createPublicSubmitView(Form $form): array {
 		$initialStates = [];
 		$this->initialState->method('provideInitialState')
-			->willReturnCallback(function (string $key, $value) use (&$initialStates) {
+			->willReturnCallback(function (string $key, $value) use (&$initialStates): void {
 				$initialStates[$key] = $value;
 			});
 

@@ -59,7 +59,7 @@ class ConfigController extends ApiController {
 		]);
 
 		// Check for allowed keys
-		if (!in_array($configKey, Constants::CONFIG_KEYS)) {
+		if (!in_array($configKey, Constants::CONFIG_KEYS, true)) {
 			return new DataResponse('Unknown appConfig key: ' . $configKey, Http::STATUS_BAD_REQUEST);
 		}
 
