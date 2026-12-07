@@ -218,7 +218,7 @@ class FormsService {
 		$shares = $this->shareMapper->findByForm($form->getId());
 		$permissions = $this->getPermissions($form, $shares);
 		$result['questions'] = $this->canSeeQuestions($form, $permissions) ? $this->getQuestions($form->getId()) : [];
-		$result['shares'] = $withShares ? $this->getShares($form->getId(), $shares) : [];
+		$result['shares'] = $withShares && in_array(Constants::PERMISSION_EDIT, $permissions, true) ? $this->getShares($form->getId(), $shares) : [];
 
 		// Append permissions for current user.
 		$result['permissions'] = $permissions;
