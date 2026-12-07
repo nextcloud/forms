@@ -518,15 +518,7 @@ class FormsServiceTest extends TestCase {
 		$form->setSubmitMultiple(true);
 		$form->setShowExpiration(false);
 
-		// User & Group Formatting
-		$user = $this->createMock(IUser::class);
-		$user->expects($this->once())
-			->method('getDisplayName')
-			->willReturn('Current User');
-		$this->userManager->expects($this->once())
-			->method('get')
-			->with('currentUser')
-			->willReturn($user);
+		$this->userManager->expects($this->never())->method('get');
 
 		// No Questions here
 		$this->questionMapper->expects($this->once())
@@ -541,7 +533,7 @@ class FormsServiceTest extends TestCase {
 		$share->setShareType(0);
 		$share->setShareWith('currentUser');
 
-		$this->shareMapper->expects($this->exactly(3))
+		$this->shareMapper->expects($this->exactly(2))
 			->method('findByForm')
 			->with(42)
 			->willReturn([$share]);
@@ -1155,6 +1147,36 @@ class FormsServiceTest extends TestCase {
 		$form->setExpires($expires);
 
 		$this->assertEquals($expected, $this->formsService->hasFormExpired($form));
+	}
+
+	public function testGetFormListsSharesOnlyForEditors() {
+		$form = new Form();
+		$form->setId(42);
+		$form->setOwnerId('someOtherUser');
+		$form->setAccess(['permitAllUsers' => false, 'showToAllUsers' => false]);
+		$form->setExpires(0);
+		$form->setSubmitMultiple(true);
+
+		$share = new Share();
+		$share->setFormId(42);
+		$share->setShareType(IShare::TYPE_USER);
+		$share->setShareWith('currentUser');
+		$share->setPermissions([Constants::PERMISSION_SUBMIT]);
+		$linkShare = new Share();
+		$linkShare->setFormId(42);
+		$linkShare->setShareType(IShare::TYPE_LINK);
+		$linkShare->setShareWith('linkHash');
+		$linkShare->setPermissions([Constants::PERMISSION_SUBMIT]);
+		$this->shareMapper->method('findByForm')
+			->with(42)
+			->willReturn([$share, $linkShare]);
+		$this->questionMapper->method('findByForm')->willReturn([]);
+		$this->userManager->expects($this->never())->method('get');
+
+		$result = $this->formsService->getForm($form);
+
+		$this->assertSame([Constants::PERMISSION_SUBMIT], $result['permissions']);
+		$this->assertSame([], $result['shares']);
 	}
 
 	public static function dataGetShareDisplayName() {
