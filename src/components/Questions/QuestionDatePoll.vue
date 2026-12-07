@@ -54,6 +54,34 @@
 				" />
 		</template>
 
+		<div class="datepoll-timezone">
+			<NcIconSvgWrapper :svg="IconTimeZone" :size="20" inline />
+			<template v-if="!readOnly">
+				<span class="hidden-visually">{{ t('forms', 'Timezone:') }}</span>
+				{{ timeZoneLabel }}
+			</template>
+			<NcButton
+				v-else-if="!timeZonePickerOpen"
+				variant="tertiary"
+				alignment="center-reverse"
+				:aria-label="
+					t('forms', 'Timezone: {timeZone}. Change the timezone', {
+						timeZone: timeZoneLabel,
+					})
+				"
+				@click="openTimeZonePicker">
+				<template #icon>
+					<NcIconSvgWrapper :svg="IconArrowDown" :size="20" />
+				</template>
+				{{ timeZoneLabel }}
+			</NcButton>
+			<NcTimezonePicker
+				v-else
+				:uid="timeZonePickerId"
+				:modelValue="shownTimeZone"
+				@update:modelValue="onTimeZone" />
+		</div>
+
 		<div
 			v-if="readOnly"
 			class="question__content"
@@ -64,12 +92,14 @@
 				:key="slot.id"
 				class="datepoll-slot"
 				role="radiogroup"
-				:aria-label="formatDatePollSlot(slot.text)">
-				<span class="datepoll-slot__text">
-					{{ formatDatePollSlot(slot.text, false) }}
-					<span class="datepoll-slot__timezone">{{
-						datePollSlotTimeZone(slot.text)
-					}}</span>
+				:aria-labelledby="`datepoll-${id}-${slot.id}-text`">
+				<span
+					:id="`datepoll-${id}-${slot.id}-text`"
+					class="datepoll-slot__text">
+					{{ formatDatePollSlot(slot.text, false, shownTimeZone) }}
+					<span v-if="showSlotOffset" class="datepoll-slot__timezone"
+						>({{ datePollSlotOffset(slot.text, shownTimeZone) }})</span
+					>
 				</span>
 				<div class="datepoll-slot__votes">
 					<NcCheckboxRadioSwitch
@@ -98,6 +128,7 @@
 				:index="index"
 				:maxIndex="options.length - 1"
 				optionType="choice"
+				:showOffset="showSlotOffset"
 				@createAnswer="onCreateAnswer"
 				@update:answer="updateAnswer"
 				@delete="deleteOption"
@@ -114,11 +145,16 @@
 <script lang="ts">
 import type { DatePollVote, FormsOption } from '../../types/Entities.d.ts'
 
+import IconArrowDown from '@material-symbols/svg-400/outlined/keyboard_arrow_down.svg?raw'
+import IconTimeZone from '@material-symbols/svg-400/outlined/public.svg?raw'
 import { n, t } from '@nextcloud/l10n'
 import { computed, defineComponent, nextTick, ref, watch } from 'vue'
 import NcActionCheckbox from '@nextcloud/vue/components/NcActionCheckbox'
 import NcActionInput from '@nextcloud/vue/components/NcActionInput'
+import NcButton from '@nextcloud/vue/components/NcButton'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
+import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
+import NcTimezonePicker from '@nextcloud/vue/components/NcTimezonePicker'
 import AnswerInputDatePoll from './AnswerInputDatePoll.vue'
 import Question from './Question.vue'
 import {
@@ -132,11 +168,17 @@ import {
 } from '../../composables/useQuestionMultiple.ts'
 import { DATEPOLL_VOTES, OptionType } from '../../models/Constants.ts'
 import {
-	datePollSlotTimeZone,
+	datePollBrowserTimeZone,
+	datePollChosenTimeZone,
+	datePollCrossesOffsetChange,
+	datePollOffset,
+	datePollSlotOffset,
+	datePollTimeZoneLabel,
 	datePollVoteLabel,
 	formatDatePollError,
 	formatDatePollSlot,
 } from '../../utils/DatePoll.ts'
+import logger from '../../utils/Logger.ts'
 
 type DatePollExtraSettings = {
 	allowMaybe?: boolean
@@ -151,7 +193,10 @@ export default defineComponent({
 		AnswerInputDatePoll,
 		NcActionCheckbox,
 		NcActionInput,
+		NcButton,
 		NcCheckboxRadioSwitch,
+		NcIconSvgWrapper,
+		NcTimezonePicker,
 		Question,
 	},
 
@@ -191,6 +236,51 @@ export default defineComponent({
 		const savedSlots = computed(() => {
 			return choices.value.filter((slot) => !slot.local)
 		})
+
+		const browserTimeZone = datePollBrowserTimeZone()
+		const chosenTimeZone = datePollChosenTimeZone
+		const timeZonePickerOpen = ref(false)
+		const timeZonePickerId = `datepoll-timezone-${props.id}`
+
+		/**
+		 * The editor shows the slots in this computer's timezone, as they are typed in it.
+		 * The form shows them in the timezone the person picked.
+		 */
+		const shownTimeZone = computed(() =>
+			props.readOnly ? chosenTimeZone.value : browserTimeZone,
+		)
+		const slotTexts = computed(() => savedSlots.value.map((slot) => slot.text))
+		const showSlotOffset = computed(() =>
+			datePollCrossesOffsetChange(slotTexts.value, shownTimeZone.value),
+		)
+		const timeZoneLabel = computed(() =>
+			datePollTimeZoneLabel(slotTexts.value, shownTimeZone.value),
+		)
+
+		const openTimeZonePicker = async (): Promise<void> => {
+			timeZonePickerOpen.value = true
+			await nextTick()
+			document
+				.querySelector<HTMLInputElement>(
+					`#v-select-${timeZonePickerId} input`,
+				)
+				?.focus()
+		}
+
+		/**
+		 * Show the slots in another timezone. Only the display changes. A timezone this browser does not know is ignored.
+		 *
+		 * @param timeZone The picked timezone
+		 */
+		const onTimeZone = (timeZone: string): void => {
+			try {
+				datePollOffset(new Date(), timeZone)
+				chosenTimeZone.value = timeZone
+			} catch {
+				logger.debug('Unknown timezone', { timeZone })
+			}
+			timeZonePickerOpen.value = false
+		}
 
 		const allowedVotes = computed<DatePollVote[]>(() => {
 			return DATEPOLL_VOTES.filter(
@@ -369,9 +459,18 @@ export default defineComponent({
 			OptionType,
 			applySubmissionError,
 			allowedVotes,
-			datePollSlotTimeZone,
+			datePollSlotOffset,
 			datePollVoteLabel,
 			formatDatePollSlot,
+			IconArrowDown,
+			IconTimeZone,
+			onTimeZone,
+			openTimeZonePicker,
+			showSlotOffset,
+			shownTimeZone,
+			timeZoneLabel,
+			timeZonePickerId,
+			timeZonePickerOpen,
 			onVote,
 			savedSlots,
 			t,
@@ -383,6 +482,41 @@ export default defineComponent({
 </script>
 
 <style lang="scss" scoped>
+.datepoll-timezone {
+	display: flex;
+	align-items: center;
+	gap: var(--default-grid-baseline);
+	min-height: var(--default-clickable-area);
+	margin-block-end: var(--default-grid-baseline);
+	color: var(--color-text-maxcontrast);
+
+	:deep(.button-vue) {
+		color: inherit;
+		font-size: inherit;
+	}
+
+	:deep(.button-vue__text) {
+		font-weight: normal;
+		line-height: var(--default-line-height);
+	}
+
+	:deep(.vs__search) {
+		color: inherit;
+		font-size: inherit;
+	}
+
+	:deep(.v-select.select.vs--single .vs__selected) {
+		inset-block: 0;
+		color: inherit;
+		font-size: inherit;
+	}
+
+	:deep(.v-select) {
+		min-width: min(300px, 100%);
+		margin: 0;
+	}
+}
+
 .question__content {
 	display: flex;
 	flex-direction: column;
