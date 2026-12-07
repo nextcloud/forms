@@ -359,6 +359,12 @@ export default defineComponent({
 	.question__input {
 		width: 100%;
 		margin: 0;
+		padding-inline-start: 10px !important;
+
+		@supports (-moz-appearance: none) {
+			padding-inline-start: 8px !important;
+		}
+
 		[data-theme-light] &,
 		[data-themes*='light'] & {
 			color-scheme: light;
