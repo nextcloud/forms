@@ -977,6 +977,50 @@ class FormsServiceTest extends TestCase {
 		$this->assertEquals(true, $formsService->canSubmit($form));
 	}
 
+	/**
+	 * Without a user and without a public link share, nobody may submit.
+	 */
+	public function testCanSubmitWithoutUserOrPublicLink() {
+		$form = new Form();
+		$form->setId(42);
+		$form->setOwnerId('formOwner');
+
+		$this->shareMapper->expects($this->once())
+			->method('findByForm')
+			->with(42)
+			->willReturn([]);
+		$this->submissionMapper->expects($this->never())
+			->method('hasFormSubmissionsByUser');
+
+		$userSession = $this->createMock(IUserSession::class);
+		$userSession->expects($this->once())
+			->method('getUser')
+			->willReturn(null);
+
+		$formsService = new FormsService(
+			$userSession,
+			$this->activityManager,
+			$this->formMapper,
+			$this->optionMapper,
+			$this->questionMapper,
+			$this->shareMapper,
+			$this->submissionMapper,
+			$this->configService,
+			$this->groupManager,
+			$this->userManager,
+			$this->secureRandom,
+			$this->circlesService,
+			$this->filePathHelper,
+			$this->rootFolder,
+			$this->l10n,
+			$this->logger,
+			\OCP\Server::get(IEventDispatcher::class),
+			$this->confirmationEmailService,
+		);
+
+		$this->assertFalse($formsService->canSubmit($form));
+	}
+
 	public static function dataHasUserAccess() {
 		return [
 			'ownerhasAccess' => [
