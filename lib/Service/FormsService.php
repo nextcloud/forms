@@ -548,6 +548,10 @@ class FormsService {
 			return true;
 		}
 
+		if ($this->currentUser === null) {
+			return false;
+		}
+
 		// Owner is always allowed to submit
 		if ($this->currentUser->getUID() === $form->getOwnerId()) {
 			return true;
