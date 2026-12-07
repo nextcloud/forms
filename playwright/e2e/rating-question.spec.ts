@@ -254,7 +254,7 @@ test('The results show the average rating', async ({ page, resultsView }) => {
 	const bars = summary.getByRole('meter')
 	await expect(bars).toHaveCount(7)
 	await expect(bars.nth(0)).toHaveAccessibleName('0 (0%): 1')
-	await expect(bars.nth(3)).toHaveAccessibleName('2 (40%): 4')
+	await expect(bars.nth(3)).toHaveAccessibleName('2 (40%): 4 (top result)')
 	await expect(bars.nth(4)).toHaveAccessibleName('1 (20%): 5')
 	await expect(bars.nth(5)).toHaveAccessibleName('1 (20%): 7')
 	await expect(bars.nth(6)).toHaveAccessibleName('1 (20%): No response')
