@@ -256,6 +256,7 @@ class Constants {
 		'allowMaybe' => ['boolean'],
 		'yesLimitPerPerson' => ['integer', 'NULL'],
 		'yesLimitPerSlot' => ['integer', 'NULL'],
+		'timeZone' => ['string'],
 	];
 
 	public const DATEPOLL_VOTE_YES = 'yes';

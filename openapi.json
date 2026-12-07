@@ -598,6 +598,9 @@
                     "timeRange": {
                         "type": "boolean"
                     },
+                    "timeZone": {
+                        "type": "string"
+                    },
                     "validationRegex": {
                         "type": "string"
                     },

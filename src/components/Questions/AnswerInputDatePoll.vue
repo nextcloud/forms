@@ -62,7 +62,6 @@ import NcButton from '@nextcloud/vue/components/NcButton'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import { INPUT_DEBOUNCE_MS } from '../../models/Constants.ts'
 import {
-	datePollBrowserTimeZone,
 	datePollInputToTimestamp,
 	datePollSlotOffset,
 	datePollTimestampToInput,
@@ -72,7 +71,7 @@ import OcsResponse2Data from '../../utils/OcsResponse2Data.ts'
 
 /**
  * Edits one date poll slot. The slot is stored as a Unix timestamp in seconds and edited
- * as a datetime-local value, so the typed hour is the hour on this computer.
+ * as a datetime-local value, so the typed hour is the hour in the timezone of the poll.
  */
 export default defineComponent({
 	name: 'AnswerInputDatePoll',
@@ -112,6 +111,11 @@ export default defineComponent({
 			type: Boolean,
 			default: false,
 		},
+
+		timeZone: {
+			type: String,
+			required: true,
+		},
 	},
 
 	emits: ['tabbedOut', 'createAnswer', 'update:answer', 'focusNext', 'delete'],
@@ -122,19 +126,21 @@ export default defineComponent({
 		const input = ref<HTMLInputElement | null>(null)
 		const offsetId = `datepoll-offset-${useId()}`
 		const answer = computed(() => props.answer)
-		const localText = ref(datePollTimestampToInput(answer.value.text ?? ''))
+		const localText = ref(
+			datePollTimestampToInput(answer.value.text ?? '', props.timeZone),
+		)
 
 		const shownOffset = computed(() =>
 			props.showOffset
 				? datePollSlotOffset(
-						datePollInputToTimestamp(localText.value),
-						datePollBrowserTimeZone(),
+						datePollInputToTimestamp(localText.value, props.timeZone),
+						props.timeZone,
 					)
 				: '',
 		)
 
 		const canCreateLocalAnswer = computed(() => {
-			return !!datePollInputToTimestamp(localText.value)
+			return !!datePollInputToTimestamp(localText.value, props.timeZone)
 		})
 
 		const label = computed(() => {
@@ -147,9 +153,24 @@ export default defineComponent({
 		watch(
 			() => props.answer,
 			(newVal: FormsOption) => {
-				localText.value = datePollTimestampToInput(newVal?.text ?? '')
+				localText.value = datePollTimestampToInput(
+					newVal?.text ?? '',
+					props.timeZone,
+				)
 			},
 			{ deep: true },
+		)
+
+		watch(
+			() => props.timeZone,
+			(timeZone) => {
+				if (!answer.value.local) {
+					localText.value = datePollTimestampToInput(
+						answer.value.text ?? '',
+						timeZone,
+					)
+				}
+			},
 		)
 
 		// As data instead of method, to have a separate debounce per input
@@ -173,7 +194,10 @@ export default defineComponent({
 				return
 			}
 
-			const stored = datePollInputToTimestamp(input.value.value)
+			const stored = datePollInputToTimestamp(
+				input.value.value,
+				props.timeZone,
+			)
 			if (stored === '') {
 				return
 			}
@@ -181,7 +205,10 @@ export default defineComponent({
 			const answerCopy = { ...answer.value, text: stored }
 			await updateAnswer(answerCopy)
 
-			answerCopy.text = datePollInputToTimestamp(input.value.value)
+			answerCopy.text = datePollInputToTimestamp(
+				input.value.value,
+				props.timeZone,
+			)
 			if (answerCopy.text !== '') {
 				emit('update:answer', props.index, answerCopy)
 			}
@@ -201,7 +228,7 @@ export default defineComponent({
 		 * Save the typed slot and add it after the other slots of this editing session.
 		 */
 		async function createLocalAnswer(): Promise<void> {
-			const value = datePollInputToTimestamp(localText.value)
+			const value = datePollInputToTimestamp(localText.value, props.timeZone)
 			if (!value) {
 				return
 			}
