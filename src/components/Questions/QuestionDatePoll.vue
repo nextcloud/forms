@@ -54,7 +54,10 @@
 				" />
 		</template>
 
-		<div class="datepoll-timezone">
+		<div
+			ref="timeZoneElement"
+			class="datepoll-timezone"
+			@keydown.esc.capture="closeTimeZonePicker">
 			<NcIconSvgWrapper :svg="IconTimeZone" :size="20" inline />
 			<template v-if="!readOnly">
 				<span class="hidden-visually">{{ t('forms', 'Timezone:') }}</span>
@@ -75,11 +78,20 @@
 				</template>
 				{{ timeZoneLabel }}
 			</NcButton>
-			<NcTimezonePicker
+			<NcSelect
 				v-else
-				:uid="timeZonePickerId"
-				:modelValue="shownTimeZone"
-				@update:modelValue="onTimeZone" />
+				class="datepoll-timezone__select"
+				:modelValue="shownTimeZoneOption"
+				:options="timeZoneOptions"
+				:ariaLabelCombobox="
+					t('forms', 'Timezone, currently {timeZone}', {
+						timeZone: timeZoneLabel,
+					})
+				"
+				:clearable="false"
+				label="label"
+				@update:modelValue="onTimeZone"
+				@focusout="onTimeZoneFocusOut" />
 		</div>
 
 		<div
@@ -154,7 +166,7 @@ import NcActionInput from '@nextcloud/vue/components/NcActionInput'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
-import NcTimezonePicker from '@nextcloud/vue/components/NcTimezonePicker'
+import NcSelect from '@nextcloud/vue/components/NcSelect'
 import AnswerInputDatePoll from './AnswerInputDatePoll.vue'
 import Question from './Question.vue'
 import {
@@ -171,14 +183,12 @@ import {
 	datePollBrowserTimeZone,
 	datePollChosenTimeZone,
 	datePollCrossesOffsetChange,
-	datePollOffset,
 	datePollSlotOffset,
 	datePollTimeZoneLabel,
 	datePollVoteLabel,
 	formatDatePollError,
 	formatDatePollSlot,
 } from '../../utils/DatePoll.ts'
-import logger from '../../utils/Logger.ts'
 
 type DatePollExtraSettings = {
 	allowMaybe?: boolean
@@ -196,7 +206,7 @@ export default defineComponent({
 		NcButton,
 		NcCheckboxRadioSwitch,
 		NcIconSvgWrapper,
-		NcTimezonePicker,
+		NcSelect,
 		Question,
 	},
 
@@ -240,7 +250,7 @@ export default defineComponent({
 		const browserTimeZone = datePollBrowserTimeZone()
 		const chosenTimeZone = datePollChosenTimeZone
 		const timeZonePickerOpen = ref(false)
-		const timeZonePickerId = `datepoll-timezone-${props.id}`
+		const timeZoneElement = ref<HTMLElement | null>(null)
 
 		/**
 		 * The editor shows the slots in this computer's timezone, as they are typed in it.
@@ -257,29 +267,79 @@ export default defineComponent({
 			datePollTimeZoneLabel(slotTexts.value, shownTimeZone.value),
 		)
 
+		/**
+		 * Every timezone of this browser, labelled the way the timezone above the slots is shown.
+		 */
+		const timeZoneOptions = computed(() => {
+			if (!timeZonePickerOpen.value) {
+				return []
+			}
+			const zones = Intl.supportedValuesOf('timeZone')
+			return (
+				zones.includes(shownTimeZone.value)
+					? zones
+					: [shownTimeZone.value, ...zones]
+			).map((id) => ({
+				id,
+				label: datePollTimeZoneLabel(slotTexts.value, id),
+			}))
+		})
+		const shownTimeZoneOption = computed(
+			() =>
+				timeZoneOptions.value.find(
+					(option) => option.id === shownTimeZone.value,
+				) ?? null,
+		)
+
 		const openTimeZonePicker = async (): Promise<void> => {
 			timeZonePickerOpen.value = true
 			await nextTick()
-			document
-				.querySelector<HTMLInputElement>(
-					`#v-select-${timeZonePickerId} input`,
-				)
-				?.focus()
+			timeZoneElement.value?.querySelector('input')?.focus()
 		}
 
 		/**
-		 * Show the slots in another timezone. Only the display changes. A timezone this browser does not know is ignored.
+		 * Close the picker and give the focus back to the timezone button.
+		 * Escape in an open list of timezones only closes the list.
 		 *
-		 * @param timeZone The picked timezone
+		 * @param event The Escape key press, if the picker is closed with it
 		 */
-		const onTimeZone = (timeZone: string): void => {
-			try {
-				datePollOffset(new Date(), timeZone)
-				chosenTimeZone.value = timeZone
-			} catch {
-				logger.debug('Unknown timezone', { timeZone })
+		const closeTimeZonePicker = async (event?: KeyboardEvent): Promise<void> => {
+			if (
+				!timeZonePickerOpen.value
+				|| (event?.target as HTMLElement | null)?.getAttribute(
+					'aria-expanded',
+				) === 'true'
+			) {
+				return
 			}
 			timeZonePickerOpen.value = false
+			await nextTick()
+			timeZoneElement.value?.querySelector('button')?.focus()
+		}
+
+		/**
+		 * Close the picker when the focus leaves it without a choice.
+		 *
+		 * @param event The focus change
+		 */
+		const onTimeZoneFocusOut = (event: FocusEvent): void => {
+			if (
+				!timeZoneElement.value?.contains(event.relatedTarget as Node | null)
+			) {
+				timeZonePickerOpen.value = false
+			}
+		}
+
+		/**
+		 * Show the slots in another timezone. Only the display changes.
+		 *
+		 * @param option The picked timezone
+		 */
+		const onTimeZone = (option: { id: string } | null): void => {
+			if (option) {
+				chosenTimeZone.value = option.id
+			}
+			void closeTimeZonePicker()
 		}
 
 		const allowedVotes = computed<DatePollVote[]>(() => {
@@ -464,12 +524,16 @@ export default defineComponent({
 			formatDatePollSlot,
 			IconArrowDown,
 			IconTimeZone,
+			closeTimeZonePicker,
 			onTimeZone,
+			onTimeZoneFocusOut,
 			openTimeZonePicker,
 			showSlotOffset,
 			shownTimeZone,
 			timeZoneLabel,
-			timeZonePickerId,
+			shownTimeZoneOption,
+			timeZoneElement,
+			timeZoneOptions,
 			timeZonePickerOpen,
 			onVote,
 			savedSlots,
@@ -511,7 +575,7 @@ export default defineComponent({
 		font-size: inherit;
 	}
 
-	:deep(.v-select) {
+	.datepoll-timezone__select {
 		min-width: min(300px, 100%);
 		margin: 0;
 	}
