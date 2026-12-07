@@ -12,6 +12,7 @@ use OCA\Forms\BackgroundJob\CleanUpFormAccessJob;
 use OCA\Forms\Constants;
 use OCA\Forms\Db\FavoriteMapper;
 use OCA\Forms\Db\Form;
+use OCA\Forms\Db\FormLabelMapper;
 use OCA\Forms\Db\FormMapper;
 use OCA\Forms\Db\Option;
 use OCA\Forms\Db\OptionMapper;
@@ -77,6 +78,7 @@ class FormsService {
 		private readonly ConfirmationEmailService $confirmationEmailService,
 		private readonly IJobList $jobList,
 		private readonly FavoriteMapper $favoriteMapper,
+		private readonly FormLabelMapper $formLabelMapper,
 	) {
 		$this->currentUser = $userSession->getUser();
 	}
@@ -271,7 +273,11 @@ class FormsService {
 		$formIdsWithResultsPermission = [];
 		$formIdsWithoutResultsPermission = [];
 		$shares = [];
+		$favoriteFormIds = [];
+		$labelIds = [];
 		if ($this->currentUser !== null) {
+			$favoriteFormIds = array_flip($this->favoriteMapper->findFormIdsByUser($this->currentUser->getUID()));
+			$labelIds = $this->formLabelMapper->findLabelIdsByUser($this->currentUser->getUID());
 			$sharedFormIds = [];
 			foreach ($forms as $form) {
 				if ($form->getOwnerId() !== $this->currentUser->getUID()) {
@@ -282,9 +288,6 @@ class FormsService {
 				$shares = $this->shareMapper->findByForms($sharedFormIds);
 			}
 		}
-		$favoriteFormIds = $this->currentUser !== null
-			? array_flip($this->favoriteMapper->findFormIdsByUser($this->currentUser->getUID()))
-			: [];
 
 		foreach ($forms as $key => $form) {
 			$permissions = $this->getPermissions($form, $shares[$form->getId()] ?? []);
@@ -301,6 +304,7 @@ class FormsService {
 				'lockedBy' => $form->getLockedBy(),
 				'lockedUntil' => $form->getLockedUntil(),
 				'favorite' => isset($favoriteFormIds[$form->getId()]),
+				'labels' => $labelIds[$form->getId()] ?? [],
 			];
 
 			if (in_array(Constants::PERMISSION_RESULTS, $permissions)) {
@@ -684,7 +688,7 @@ class FormsService {
 	}
 
 	/**
-	 * Remove the favorites on a form of every user who has no access to it any more
+	 * Remove the favorites and labels on a form of every user who has no access to it any more
 	 *
 	 * Errors are logged, not thrown. Unless $inline is set, the check is handed to a queued CleanUpFormAccessJob.
 	 *
@@ -693,9 +697,12 @@ class FormsService {
 	 * @param ?string $userId the only user whose access changed, null to check every user
 	 * @param bool $inline check the users in this call instead of queueing a CleanUpFormAccessJob
 	 */
-	public function removeFormFavoritesWithoutAccess(Form $form, ?Share $removedShare = null, ?string $userId = null, bool $inline = false): void {
+	public function removeFormFavoritesAndLabelsWithoutAccess(Form $form, ?Share $removedShare = null, ?string $userId = null, bool $inline = false): void {
 		try {
-			$userIds = $this->favoriteMapper->findUserIdsByForm($form->getId());
+			$userIds = array_values(array_unique([
+				...$this->favoriteMapper->findUserIdsByForm($form->getId()),
+				...$this->formLabelMapper->findUserIdsByForm($form->getId()),
+			]));
 			if ($removedShare !== null) {
 				$userIds = match ($removedShare->getShareType()) {
 					IShare::TYPE_USER => array_values(array_intersect($userIds, [$removedShare->getShareWith()])),
@@ -726,9 +733,10 @@ class FormsService {
 			));
 			if ($userIds !== []) {
 				$this->favoriteMapper->deleteByFormAndUsers($form->getId(), $userIds);
+				$this->formLabelMapper->deleteByFormAndUsers($form->getId(), $userIds);
 			}
 		} catch (\Throwable $e) {
-			$this->logger->error('Could not remove the favorites of users without access to form {formId}', [
+			$this->logger->error('Could not remove the favorites and labels of users without access to form {formId}', [
 				'formId' => $form->getId(),
 				'exception' => $e,
 			]);

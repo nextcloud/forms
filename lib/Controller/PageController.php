@@ -73,6 +73,10 @@ class PageController extends Controller {
 		Util::addStyle($this->appName, 'forms-style');
 		$this->insertHeaderOnIos();
 		$this->initialState->provideInitialState('maxStringLengths', Constants::MAX_STRING_LENGTHS);
+		$this->initialState->provideInitialState('maxLabels', [
+			'perUser' => Constants::MAX_LABELS_PER_USER,
+			'perForm' => Constants::MAX_LABELS_PER_FORM,
+		]);
 		$this->initialState->provideInitialState('appConfig', $this->configService->getAppConfig());
 
 		if (isset($hash)) {

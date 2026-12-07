@@ -288,6 +288,14 @@ class ApiV3Test extends IntegrationBase {
 	}
 
 	public function tearDown(): void {
+		$db = \OCP\Server::get(IDBConnection::class);
+		foreach (['forms_v2_form_labels', 'forms_v2_labels'] as $table) {
+			$qb = $db->getQueryBuilder();
+			$qb->delete($table)
+				->where($qb->expr()->eq('user_id', $qb->createNamedParameter('test')))
+				->executeStatement();
+		}
+
 		parent::tearDown();
 	}
 
@@ -322,6 +330,7 @@ class ApiV3Test extends IntegrationBase {
 						'lockedBy' => null,
 						'lockedUntil' => null,
 						'favorite' => false,
+						'labels' => [],
 					],
 					[
 						'hash' => 'zyxwvutsrq654321',
@@ -336,6 +345,7 @@ class ApiV3Test extends IntegrationBase {
 						'lockedBy' => null,
 						'lockedUntil' => null,
 						'favorite' => false,
+						'labels' => [],
 					]
 				]
 			]
@@ -375,6 +385,7 @@ class ApiV3Test extends IntegrationBase {
 						'lockedBy' => null,
 						'lockedUntil' => null,
 						'favorite' => false,
+						'labels' => [],
 						'submissionCount' => 1,
 					],
 				]
@@ -851,6 +862,64 @@ class ApiV3Test extends IntegrationBase {
 	public function testFavoriteMissingForm(): void {
 		try {
 			$this->http->request('POST', 'api/v3/forms/999999/favorite');
+		} catch (ClientException $e) {
+			$resp = $e->getResponse();
+		}
+		$this->assertEquals(404, $resp->getStatusCode());
+	}
+
+	public function testLabelForm(): void {
+		$formId = $this->testForms[1]['id'];
+
+		$resp = $this->http->request('POST', 'api/v3/labels', ['json' => ['name' => 'Team']]);
+		$this->assertEquals(201, $resp->getStatusCode());
+		$team = $this->OcsResponse2Data($resp);
+		$this->assertSame('Team', $team['name']);
+		$events = $this->OcsResponse2Data($this->http->request('POST', 'api/v3/labels', ['json' => ['name' => 'Events']]));
+
+		$resp = $this->http->request('PUT', "api/v3/forms/{$formId}/labels", ['json' => ['labelIds' => [$events['id'], $team['id']]]]);
+		$this->assertEquals(200, $resp->getStatusCode());
+		$this->assertSame([$team['id'], $events['id']], $this->OcsResponse2Data($resp));
+
+		$resp = $this->http->request('GET', 'api/v3/forms?type=shared');
+		$this->assertSame([$team['id'], $events['id']], $this->OcsResponse2Data($resp)[0]['labels']);
+
+		$resp = $this->http->request('PATCH', "api/v3/labels/{$team['id']}", ['json' => ['name' => 'Department']]);
+		$this->assertSame('Department', $this->OcsResponse2Data($resp)['name']);
+
+		$resp = $this->http->request('PUT', 'api/v3/labels/order', ['json' => ['labelIds' => [$events['id'], $team['id']]]]);
+		$this->assertSame(['Events', 'Department'], array_column($this->OcsResponse2Data($resp), 'name'));
+		$resp = $this->http->request('GET', 'api/v3/labels');
+		$this->assertSame(['Events', 'Department'], array_column($this->OcsResponse2Data($resp), 'name'));
+
+		$resp = $this->http->request('DELETE', "api/v3/labels/{$events['id']}");
+		$this->assertEquals(200, $resp->getStatusCode());
+		$resp = $this->http->request('GET', 'api/v3/forms?type=shared');
+		$this->assertSame([$team['id']], $this->OcsResponse2Data($resp)[0]['labels']);
+	}
+
+	public function testLabelNameUsed(): void {
+		$this->http->request('POST', 'api/v3/labels', ['json' => ['name' => 'Team']]);
+		try {
+			$this->http->request('POST', 'api/v3/labels', ['json' => ['name' => 'team']]);
+		} catch (ClientException $e) {
+			$resp = $e->getResponse();
+		}
+		$this->assertEquals(400, $resp->getStatusCode());
+	}
+
+	public function testLabelMissingForm(): void {
+		try {
+			$this->http->request('PUT', 'api/v3/forms/999999/labels', ['json' => ['labelIds' => []]]);
+		} catch (ClientException $e) {
+			$resp = $e->getResponse();
+		}
+		$this->assertEquals(404, $resp->getStatusCode());
+	}
+
+	public function testRenameMissingLabel(): void {
+		try {
+			$this->http->request('PATCH', 'api/v3/labels/999999', ['json' => ['name' => 'Team']]);
 		} catch (ClientException $e) {
 			$resp = $e->getResponse();
 		}

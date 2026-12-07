@@ -77,6 +77,21 @@ class PageControllerTest extends TestCase {
 		);
 	}
 
+	public function testIndexProvidesLabelLimits() {
+		$initialStates = [];
+		$this->initialState->method('provideInitialState')
+			->willReturnCallback(function (string $key, $value) use (&$initialStates) {
+				$initialStates[$key] = $value;
+			});
+
+		$this->pageController->index();
+
+		$this->assertSame([
+			'perUser' => Constants::MAX_LABELS_PER_USER,
+			'perForm' => Constants::MAX_LABELS_PER_FORM,
+		], $initialStates['maxLabels']);
+	}
+
 	public function testSetEmbeddedCSP() {
 		/** @var MockObject */
 		$response = $this->createMock(TemplateResponse::class);

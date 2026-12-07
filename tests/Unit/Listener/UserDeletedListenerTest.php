@@ -10,6 +10,8 @@ namespace OCA\Forms\Tests\Unit\Listener;
 
 use OCA\Forms\BackgroundJob\UserDeletedJob;
 use OCA\Forms\Db\FavoriteMapper;
+use OCA\Forms\Db\FormLabelMapper;
+use OCA\Forms\Db\LabelMapper;
 use OCA\Forms\Db\ShareMapper;
 use OCA\Forms\Db\SubmissionMapper;
 use OCA\Forms\Listener\UserDeletedListener;
@@ -27,6 +29,8 @@ class UserDeletedListenerTest extends TestCase {
 	private ShareMapper|MockObject $shareMapper;
 	private SubmissionMapper|MockObject $submissionMapper;
 	private FavoriteMapper|MockObject $favoriteMapper;
+	private FormLabelMapper|MockObject $formLabelMapper;
+	private LabelMapper|MockObject $labelMapper;
 
 	public function setUp(): void {
 		parent::setUp();
@@ -34,7 +38,9 @@ class UserDeletedListenerTest extends TestCase {
 		$this->shareMapper = $this->createMock(ShareMapper::class);
 		$this->submissionMapper = $this->createMock(SubmissionMapper::class);
 		$this->favoriteMapper = $this->createMock(FavoriteMapper::class);
-		$this->userDeletedListener = new UserDeletedListener($this->jobList, $this->shareMapper, $this->submissionMapper, $this->favoriteMapper);
+		$this->formLabelMapper = $this->createMock(FormLabelMapper::class);
+		$this->labelMapper = $this->createMock(LabelMapper::class);
+		$this->userDeletedListener = new UserDeletedListener($this->jobList, $this->shareMapper, $this->submissionMapper, $this->favoriteMapper, $this->formLabelMapper, $this->labelMapper);
 	}
 
 	public function testHandle() {
@@ -56,6 +62,12 @@ class UserDeletedListenerTest extends TestCase {
 		$this->favoriteMapper->expects($this->once())
 			->method('deleteByUser')
 			->with('someUser');
+		$this->formLabelMapper->expects($this->once())
+			->method('deleteByUser')
+			->with('someUser');
+		$this->labelMapper->expects($this->once())
+			->method('deleteByUser')
+			->with('someUser');
 		$this->jobList->expects($this->once())
 			->method('add')
 			->with(UserDeletedJob::class, ['owner_id' => 'someUser']);
@@ -66,6 +78,8 @@ class UserDeletedListenerTest extends TestCase {
 	public function testWrongEvent() {
 		$event = $this->createMock(UserCreatedEvent::class);
 		$this->favoriteMapper->expects($this->never())
+			->method('deleteByUser');
+		$this->labelMapper->expects($this->never())
 			->method('deleteByUser');
 		$this->jobList->expects($this->never())
 			->method('add');

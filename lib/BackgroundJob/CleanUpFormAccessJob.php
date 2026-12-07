@@ -15,7 +15,7 @@ use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\QueuedJob;
 
 /**
- * Removes the favorites on a form of every user who has no access to it any more
+ * Removes the favorites and labels on a form of every user who has no access to it any more
  */
 class CleanUpFormAccessJob extends QueuedJob {
 	public function __construct(
@@ -43,6 +43,6 @@ class CleanUpFormAccessJob extends QueuedJob {
 			$removedShare->setShareType($argument['shareType']);
 			$removedShare->setShareWith($argument['shareWith'] ?? '');
 		}
-		$this->formsService->removeFormFavoritesWithoutAccess($form, $removedShare, $argument['userId'] ?? null, true);
+		$this->formsService->removeFormFavoritesAndLabelsWithoutAccess($form, $removedShare, $argument['userId'] ?? null, true);
 	}
 }
