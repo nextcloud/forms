@@ -36,7 +36,7 @@ class CleanUpFormAccessJobTest extends TestCase {
 		$form = new Form();
 		$this->formMapper->method('findById')->with(42)->willReturn($form);
 		$this->formsService->expects($this->once())
-			->method('removeFormFavoritesWithoutAccess')
+			->method('removeFormFavoritesAndLabelsWithoutAccess')
 			->with($form, $this->callback(fn (Share $share) => $share->getShareType() === IShare::TYPE_GROUP && $share->getShareWith() === 'group'), null, true);
 
 		$this->job->run(['formId' => 42, 'shareType' => IShare::TYPE_GROUP, 'shareWith' => 'group', 'userId' => null]);
@@ -46,7 +46,7 @@ class CleanUpFormAccessJobTest extends TestCase {
 		$form = new Form();
 		$this->formMapper->method('findById')->willReturn($form);
 		$this->formsService->expects($this->once())
-			->method('removeFormFavoritesWithoutAccess')
+			->method('removeFormFavoritesAndLabelsWithoutAccess')
 			->with($form, null, 'former', true);
 
 		$this->job->run(['formId' => 42, 'shareType' => null, 'shareWith' => null, 'userId' => 'former']);
@@ -54,7 +54,7 @@ class CleanUpFormAccessJobTest extends TestCase {
 
 	public function testRunSkipsDeletedForm(): void {
 		$this->formMapper->method('findById')->willThrowException(new DoesNotExistException('gone'));
-		$this->formsService->expects($this->never())->method('removeFormFavoritesWithoutAccess');
+		$this->formsService->expects($this->never())->method('removeFormFavoritesAndLabelsWithoutAccess');
 
 		$this->job->run(['formId' => 42, 'shareType' => null, 'shareWith' => null, 'userId' => null]);
 	}

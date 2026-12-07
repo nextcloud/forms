@@ -71,6 +71,7 @@ When more than 100 questions lost jumps, which only a reorder can cause, `remove
 - Link shares may have the permission `results_summary`: anyone with the link can see the summary of the responses at `/apps/forms/s/{shareHash}/summary` and through `GET /api/v3/forms/{formId}/summary/{shareHash}` (see [Get the public summary of Form Submissions](#get-the-public-summary-of-form-submissions)). Together with `results_summary`, the permission `results_responses` also shows the answers to the other questions and every response, through `GET /api/v3/forms/{formId}/responses/{shareHash}` (see [Get the public Form Submissions](#get-the-public-form-submissions)).
 - `GET /api/v3/forms/{formId}/summary` returns the answer totals per question for the results summary, so clients no longer need to load every submission for it (see [Get the summary of Form Submissions](#get-the-summary-of-form-submissions)).
 - Condensed forms in `GET /api/v3/forms` carry `favorite`, and `POST` and `DELETE /api/v3/forms/{formId}/favorite` mark a form as favorite of the current user or remove it (see [Favorite a form](#favorite-a-form)).
+- Condensed forms in `GET /api/v3/forms` carry `labels`, the ids of the current user's labels on the form; `/api/v3/labels` lists, creates, renames, orders and deletes the user's labels, and `PUT /api/v3/forms/{formId}/labels` sets the labels of a form (see [Label Endpoints](#label-endpoints)).
 - In API version 3.0 the following endpoints were introduced/changed:
     - `GET /api/v3/forms/{formId}/questions` to get all questions of a form
     - `GET /api/v3/forms/{formId}/questions/{questionId}` to get a single question
@@ -120,7 +121,8 @@ Returns condensed objects of all Forms beeing owned by the authenticated user.
     "state": 0,
     "lockedBy": null,
     "lockedUntil": null,
-    "favorite": true
+    "favorite": true,
+    "labels": [2]
   },
   {
     "id": 3,
@@ -137,7 +139,8 @@ Returns condensed objects of all Forms beeing owned by the authenticated user.
     "state": 0,
     "lockedBy": "someUser",
     "lockedUntil": 123456789,
-    "favorite": false
+    "favorite": false,
+    "labels": []
   }
 ]
 ```
@@ -354,6 +357,114 @@ Marks a form as favorite of the authenticated user, or removes it from the user'
 
 ```
 "data": 3
+```
+
+## Label Endpoints
+
+Labels are personal: each user creates their own labels to group forms in the navigation, and gives them to forms listed for them. Other users never see them. The ids of the user's labels on a form are listed as `labels` in [List owned Forms](#list-owned-forms) and [List shared Forms](#list-shared-forms). A user has at most 100 labels and a form at most 20 labels of one user.
+
+Labels can only be given to a form listed for the user, in the same way as [favorites](#favorite-a-form): a form permitted to all users but not shown to them can only be labelled by its owner. Labels on a form are kept while it is not listed but the user keeps access, and removed by the server once the user loses access to the form.
+
+### List labels
+
+- Endpoint: `/api/v3/labels`
+- Method: `GET`
+- Response: Array of [Label](DataStructure.md#label) objects of the authenticated user in their order.
+
+```
+"data": [
+  {
+    "id": 2,
+    "name": "Events"
+  },
+  {
+    "id": 1,
+    "name": "Team"
+  }
+]
+```
+
+### Create a label
+
+- Endpoint: `/api/v3/labels`
+- Method: `POST`
+- Parameters:
+  | Parameter | Type | Description |
+  |-----------|--------|-------------|
+  | _name_ | String | Name of the label, trimmed; 1 to 64 characters |
+- Restrictions: The name must differ from the names of the user's other labels, ignoring case, and the user must have fewer than 100 labels; otherwise **400**.
+- Response: **Status-Code Created**, as well as the new label, placed after the existing ones.
+
+```
+"data": {
+  "id": 3,
+  "name": "Surveys"
+}
+```
+
+### Rename a label
+
+- Endpoint: `/api/v3/labels/{labelId}`
+- Method: `PATCH`
+- Url-Parameters:
+  | Parameter | Type | Description |
+  |-----------|---------|-------------|
+  | _labelId_ | Integer | ID of the label |
+- Parameters:
+  | Parameter | Type | Description |
+  |-----------|--------|-------------|
+  | _name_ | String | New name of the label, with the same rules as [Create a label](#create-a-label) |
+- Restrictions: **404** if the user has no label with this id.
+- Response: **Status-Code OK**, as well as the renamed label.
+
+### Delete a label
+
+Deletes the label and takes it off all forms of the user.
+
+- Endpoint: `/api/v3/labels/{labelId}`
+- Method: `DELETE`
+- Url-Parameters:
+  | Parameter | Type | Description |
+  |-----------|---------|-------------|
+  | _labelId_ | Integer | ID of the label |
+- Restrictions: **404** if the user has no label with this id.
+- Response: **Status-Code OK**, as well as the id of the deleted label.
+
+```
+"data": 3
+```
+
+### Reorder labels
+
+- Endpoint: `/api/v3/labels/order`
+- Method: `PUT`
+- Parameters:
+  | Parameter | Type | Description |
+  |-----------|------------------|-------------|
+  | _labelIds_ | Array of Integer | IDs of the user's labels in their new order. Unknown ids are ignored; labels left out keep their order after the listed ones. |
+- Response: **Status-Code OK**, as well as all labels of the user in their new order, as in [List labels](#list-labels).
+
+### Set the labels of a form
+
+Replaces the labels the authenticated user gave to a form.
+
+- Endpoint: `/api/v3/forms/{formId}/labels`
+- Method: `PUT`
+- Url-Parameters:
+  | Parameter | Type | Description |
+  |-----------|---------|-------------|
+  | _formId_ | Integer | ID of the form |
+- Parameters:
+  | Parameter | Type | Description |
+  |-----------|------------------|-------------|
+  | _labelIds_ | Array of Integer | IDs of the user's labels the form gets; an empty array removes all. Ids that are not the user's labels are ignored. |
+- Restrictions:
+    - Requires a form listed for the user: owned by the user, or returned by [List shared Forms](#list-shared-forms); otherwise **403** or **404**.
+    - At most 20 labels; otherwise **400**.
+- Response: **Status-Code OK**, as well as the ids of the labels the form has now, in ascending order.
+
+```
+"data": [1, 3]
 ```
 
 ## Question Endpoints

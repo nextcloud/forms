@@ -156,6 +156,10 @@ class IntegrationBase extends TestCase {
 				->where($qb->expr()->eq('form_id', $qb->createNamedParameter($form['id'], IQueryBuilder::PARAM_INT)));
 			$qb->executeStatement();
 
+			$qb->delete('forms_v2_form_labels')
+				->where($qb->expr()->eq('form_id', $qb->createNamedParameter($form['id'], IQueryBuilder::PARAM_INT)));
+			$qb->executeStatement();
+
 			foreach ($form['questions'] as $question) {
 				$qb->delete('forms_v2_questions')
 					->where($qb->expr()->eq('id', $qb->createNamedParameter($question['id'], IQueryBuilder::PARAM_INT)));

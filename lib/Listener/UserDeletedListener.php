@@ -9,6 +9,8 @@ namespace OCA\Forms\Listener;
 
 use OCA\Forms\BackgroundJob\UserDeletedJob;
 use OCA\Forms\Db\FavoriteMapper;
+use OCA\Forms\Db\FormLabelMapper;
+use OCA\Forms\Db\LabelMapper;
 use OCA\Forms\Db\ShareMapper;
 use OCA\Forms\Db\SubmissionMapper;
 use OCP\BackgroundJob\IJobList;
@@ -26,6 +28,8 @@ class UserDeletedListener implements IEventListener {
 		private readonly ShareMapper $shareMapper,
 		private readonly SubmissionMapper $submissionMapper,
 		private readonly FavoriteMapper $favoriteMapper,
+		private readonly FormLabelMapper $formLabelMapper,
+		private readonly LabelMapper $labelMapper,
 	) {
 	}
 
@@ -42,5 +46,7 @@ class UserDeletedListener implements IEventListener {
 		// Set a Cron-Job to delete the Users Forms.
 		$this->jobList->add(UserDeletedJob::class, ['owner_id' => $userId]);
 		$this->favoriteMapper->deleteByUser($userId);
+		$this->formLabelMapper->deleteByUser($userId);
+		$this->labelMapper->deleteByUser($userId);
 	}
 }
