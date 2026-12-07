@@ -59,18 +59,20 @@
 			class="datepoll-timezone"
 			@keydown.esc.capture="closeTimeZonePicker">
 			<NcIconSvgWrapper :svg="IconTimeZone" :size="20" inline />
-			<template v-if="!readOnly">
-				<span class="hidden-visually">{{ t('forms', 'Timezone:') }}</span>
-				{{ timeZoneLabel }}
-			</template>
 			<NcButton
-				v-else-if="!timeZonePickerOpen"
+				v-if="!timeZonePickerOpen"
 				variant="tertiary"
 				alignment="center-reverse"
 				:aria-label="
-					t('forms', 'Timezone: {timeZone}. Change the timezone', {
-						timeZone: timeZoneLabel,
-					})
+					readOnly
+						? t('forms', 'Timezone: {timeZone}. Change the timezone', {
+								timeZone: timeZoneLabel,
+							})
+						: t(
+								'forms',
+								'Timezone of the poll: {timeZone}. Change the timezone of the poll',
+								{ timeZone: timeZoneLabel },
+							)
 				"
 				@click="openTimeZonePicker">
 				<template #icon>
@@ -141,8 +143,9 @@
 				:maxIndex="options.length - 1"
 				optionType="choice"
 				:showOffset="showSlotOffset"
-				@createAnswer="onCreateAnswer"
-				@update:answer="updateAnswer"
+				:timeZone="shownTimeZone"
+				@createAnswer="onCreateSlot"
+				@update:answer="onUpdateSlot"
 				@delete="deleteOption"
 				@focusNext="focusNextInput"
 				@tabbedOut="checkValidOption" />
@@ -188,12 +191,14 @@ import {
 	datePollVoteLabel,
 	formatDatePollError,
 	formatDatePollSlot,
+	isDatePollTimeZone,
 } from '../../utils/DatePoll.ts'
 
 type DatePollExtraSettings = {
 	allowMaybe?: boolean
 	yesLimitPerPerson?: number | null
 	yesLimitPerSlot?: number | null
+	timeZone?: string
 }
 
 export default defineComponent({
@@ -253,12 +258,40 @@ export default defineComponent({
 		const timeZoneElement = ref<HTMLElement | null>(null)
 
 		/**
-		 * The editor shows the slots in this computer's timezone, as they are typed in it.
+		 * The timezone the slots are planned in. This computer's timezone until the poll has one.
+		 */
+		const pollTimeZone = computed(() => {
+			const timeZone = extraSettings.value.timeZone
+			return isDatePollTimeZone(timeZone) ? timeZone : browserTimeZone
+		})
+
+		/**
+		 * The editor shows the slots in the timezone of the poll, as they are typed in it.
 		 * The form shows them in the timezone the person picked.
 		 */
 		const shownTimeZone = computed(() =>
-			props.readOnly ? chosenTimeZone.value : browserTimeZone,
+			props.readOnly ? chosenTimeZone.value : pollTimeZone.value,
 		)
+
+		/**
+		 * Store the timezone of the poll with its first saved slot, so the slots keep the hours they were typed with.
+		 */
+		const keepPollTimeZone = (): void => {
+			if (!isDatePollTimeZone(extraSettings.value.timeZone)) {
+				question.onExtraSettingsChange({ timeZone: pollTimeZone.value })
+			}
+		}
+
+		const onCreateSlot = (index: number, answer: FormsOption): void => {
+			keepPollTimeZone()
+			questionMultiple.onCreateAnswer(index, answer)
+		}
+
+		const onUpdateSlot = (index: number, answer: FormsOption): void => {
+			keepPollTimeZone()
+			questionMultiple.updateAnswer(index, answer)
+		}
+
 		const slotTexts = computed(() => savedSlots.value.map((slot) => slot.text))
 		const showSlotOffset = computed(() =>
 			datePollCrossesOffsetChange(slotTexts.value, shownTimeZone.value),
@@ -331,13 +364,16 @@ export default defineComponent({
 		}
 
 		/**
-		 * Show the slots in another timezone. Only the display changes.
+		 * In the form, show the slots in another timezone. Only the display changes.
+		 * In the editor, change the timezone of the poll. The slots keep their moments and are shown in the new timezone.
 		 *
 		 * @param option The picked timezone
 		 */
 		const onTimeZone = (option: { id: string } | null): void => {
-			if (option) {
+			if (option && props.readOnly) {
 				chosenTimeZone.value = option.id
+			} else if (option) {
+				question.onExtraSettingsChange({ timeZone: option.id })
 			}
 			void closeTimeZonePicker()
 		}
@@ -525,8 +561,10 @@ export default defineComponent({
 			IconArrowDown,
 			IconTimeZone,
 			closeTimeZonePicker,
+			onCreateSlot,
 			onTimeZone,
 			onTimeZoneFocusOut,
+			onUpdateSlot,
 			openTimeZonePicker,
 			showSlotOffset,
 			shownTimeZone,

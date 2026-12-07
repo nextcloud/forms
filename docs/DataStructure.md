@@ -140,7 +140,7 @@ Options are predefined answer-possibilities corresponding to questions with appr
 }
 ```
 
-For `datepoll`, `text` is a Unix timestamp in seconds. Slots are unique and ordered by time. A slot has no timezone of its own: the web interface shows each slot in the timezone of the person looking at it, and a respondent can pick another timezone to show the slots in. The choice only changes the display and is not stored.
+For `datepoll`, `text` is a Unix timestamp in seconds. Slots are unique and ordered by time. A slot is a moment and has no timezone of its own. The question stores the timezone the slots are planned in, `extraSettings.timeZone`: the editor shows the slots in it and reads typed times in it, so the slots keep their hours when the form is edited from another timezone. Changing it keeps the moments of the slots and shows them in the new timezone. The form shows each slot in the timezone of the person filling it in, and a respondent can pick another timezone to show the slots in. That choice only changes the display and is not stored.
 
 ### Share
 
@@ -287,6 +287,7 @@ Optional extra settings for some [Question Types](#question-types). How the rest
 | `allowMaybe`            | `datepoll`                                     | Boolean          | `true/false`                                | Allow a `maybe` vote. When omitted or false, maybe is not offered              |
 | `yesLimitPerPerson`     | `datepoll`                                     | Integer / null   | -                                           | Maximum number of `yes` votes one person can give. Empty means unlimited       |
 | `yesLimitPerSlot`       | `datepoll`                                     | Integer / null   | -                                           | Maximum number of `yes` votes one slot can receive. Empty means unlimited      |
+| `timeZone`              | `datepoll`                                     | string           | IANA timezone, e.g. `Europe/Berlin`         | Timezone the slots are planned in. The editor shows and takes the slot times in it. Stored with the first saved slot, in the timezone of the browser of the person editing; an unknown timezone is rejected |
 | `timeMax`               | `time`                                         | string           | -                                           | Maximum allowed time to be chosen (as `HH:mm` string)                       |
 | `timeMin`               | `time`                                         | string           | -                                           | Minimum allowed time to be chosen (as `HH:mm` string)                       |
 | `timeRange`             | `time`                                         | Boolean          | `true/false`                                | The time picker should query a time range                                   |

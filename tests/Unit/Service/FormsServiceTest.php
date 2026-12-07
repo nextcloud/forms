@@ -2733,6 +2733,41 @@ class FormsServiceTest extends TestCase {
 				'questionType' => Constants::ANSWER_TYPE_DATEPOLL,
 				'expected' => true
 			],
+			'valid-datepoll-timezone' => [
+				'extraSettings' => [
+					'timeZone' => 'Europe/Berlin',
+				],
+				'questionType' => Constants::ANSWER_TYPE_DATEPOLL,
+				'expected' => true
+			],
+			'valid-datepoll-timezone-alias' => [
+				'extraSettings' => [
+					'timeZone' => 'Asia/Calcutta',
+				],
+				'questionType' => Constants::ANSWER_TYPE_DATEPOLL,
+				'expected' => true
+			],
+			'invalid-datepoll-timezone' => [
+				'extraSettings' => [
+					'timeZone' => 'Europe/Nowhere',
+				],
+				'questionType' => Constants::ANSWER_TYPE_DATEPOLL,
+				'expected' => false
+			],
+			'invalid-datepoll-timezone-offset' => [
+				'extraSettings' => [
+					'timeZone' => '+02:00',
+				],
+				'questionType' => Constants::ANSWER_TYPE_DATEPOLL,
+				'expected' => false
+			],
+			'invalid-datepoll-timezone-type' => [
+				'extraSettings' => [
+					'timeZone' => 1,
+				],
+				'questionType' => Constants::ANSWER_TYPE_DATEPOLL,
+				'expected' => false
+			],
 			'invalid-datepoll-limit' => [
 				'extraSettings' => [
 					'yesLimitPerPerson' => 0,

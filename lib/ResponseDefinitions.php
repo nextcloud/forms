@@ -51,6 +51,7 @@ namespace OCA\Forms;
  *   timeMax?: string,
  *   timeMin?: string,
  *   timeRange?: bool,
+ *   timeZone?: string,
  *   validationRegex?: string,
  *   validationType?: string,
  *   yesLimitPerPerson?: int|null,

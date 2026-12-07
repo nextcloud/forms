@@ -134,36 +134,103 @@ export function parseDatePollTimestamp(text: string): number | null {
 }
 
 /**
- * Turn a datetime-local value into the Unix timestamp stored for a slot.
- * The typed hour is the hour on this computer.
+ * Whether this browser knows a timezone.
  *
- * @param value The datetime-local value
+ * @param timeZone The timezone, e.g. "Europe/Berlin"
  */
-export function datePollInputToTimestamp(value: string): string {
-	const match = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/.exec(value)
-	if (!match) {
-		return ''
+export function isDatePollTimeZone(timeZone: unknown): timeZone is string {
+	if (typeof timeZone !== 'string' || timeZone === '') {
+		return false
 	}
-	const date = new Date(`${match[1]}T${match[2]}`)
-	if (Number.isNaN(date.getTime())) {
-		return ''
+	try {
+		new Intl.DateTimeFormat('en-US', { timeZone })
+		return true
+	} catch {
+		return false
 	}
-	return String(Math.floor(date.getTime() / 1000))
 }
 
 /**
- * Turn a stored timestamp into the datetime-local value for this computer.
+ * The date and time on the clock of a timezone at a moment, as milliseconds of the same date and time in UTC.
  *
- * @param text The stored slot
+ * @param milliseconds The moment
+ * @param timeZone The timezone
  */
-export function datePollTimestampToInput(text: string): string {
-	const timestamp = parseDatePollTimestamp(text)
-	if (timestamp === null) {
+function datePollWallClock(milliseconds: number, timeZone: string): number {
+	const parts = Object.fromEntries(
+		new Intl.DateTimeFormat('en-US', {
+			timeZone,
+			hourCycle: 'h23',
+			year: 'numeric',
+			month: 'numeric',
+			day: 'numeric',
+			hour: 'numeric',
+			minute: 'numeric',
+		})
+			.formatToParts(new Date(milliseconds))
+			.map((part) => [part.type, Number(part.value)]),
+	)
+	return Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute)
+}
+
+/**
+ * Turn a datetime-local value into the Unix timestamp stored for a slot.
+ * The typed date and time are read on the clock of the timezone.
+ * A time skipped by a daylight saving change is read with the offset before the change,
+ * a time that happens twice is the first of the two, like the browser reads it in its own timezone.
+ *
+ * @param value The datetime-local value
+ * @param timeZone The timezone the value is typed in, this computer's by default
+ */
+export function datePollInputToTimestamp(
+	value: string,
+	timeZone = datePollBrowserTimeZone(),
+): string {
+	const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(value)
+	if (!match) {
 		return ''
 	}
-	const date = new Date(timestamp * 1000)
-	const pad = (part: number): string => String(part).padStart(2, '0')
-	return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
+	const [year, month, day, hour, minute] = match.slice(1).map(Number) as [
+		number,
+		number,
+		number,
+		number,
+		number,
+	]
+	const wallClock = Date.UTC(year, month - 1, day, hour, minute)
+	if (Number.isNaN(wallClock) || !isDatePollTimeZone(timeZone)) {
+		return ''
+	}
+	const oneDay = 24 * 60 * 60 * 1000
+	const offsetBefore =
+		datePollWallClock(wallClock - oneDay, timeZone) - (wallClock - oneDay)
+	const offsetAfter =
+		datePollWallClock(wallClock + oneDay, timeZone) - (wallClock + oneDay)
+	const matching = [wallClock - offsetBefore, wallClock - offsetAfter].filter(
+		(moment) => datePollWallClock(moment, timeZone) === wallClock,
+	)
+	const moment =
+		matching.length > 0 ? Math.min(...matching) : wallClock - offsetBefore
+	return String(Math.floor(moment / 1000))
+}
+
+/**
+ * Turn a stored timestamp into the datetime-local value on the clock of a timezone.
+ *
+ * @param text The stored slot
+ * @param timeZone The timezone to show the slot in, this computer's by default
+ */
+export function datePollTimestampToInput(
+	text: string,
+	timeZone = datePollBrowserTimeZone(),
+): string {
+	const timestamp = parseDatePollTimestamp(text)
+	if (timestamp === null || !isDatePollTimeZone(timeZone)) {
+		return ''
+	}
+	return new Date(datePollWallClock(timestamp * 1000, timeZone))
+		.toISOString()
+		.slice(0, 16)
 }
 
 /**

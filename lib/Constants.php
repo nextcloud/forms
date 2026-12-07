@@ -262,6 +262,7 @@ class Constants {
 		'allowMaybe' => ['boolean'],
 		'yesLimitPerPerson' => ['integer', 'NULL'],
 		'yesLimitPerSlot' => ['integer', 'NULL'],
+		'timeZone' => ['string'],
 		'next' => ['integer', 'string'],
 	];
 

@@ -1200,6 +1200,10 @@ class FormsService {
 					return false;
 				}
 			}
+			if (isset($extraSettings['timeZone'])
+				&& !in_array($extraSettings['timeZone'], \DateTimeZone::listIdentifiers(\DateTimeZone::ALL_WITH_BC), true)) {
+				return false;
+			}
 		}
 		return true;
 	}
