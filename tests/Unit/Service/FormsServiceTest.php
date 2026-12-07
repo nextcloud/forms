@@ -1546,7 +1546,39 @@ class FormsServiceTest extends TestCase {
 		$this->assertTrue($result['canSubmit']);
 		$this->assertSame(3, $result['submissionCount']);
 		$this->assertTrue($result['isMaxSubmissionsReached']);
-		$this->assertCount(2, $result['shares']);
+		$this->assertSame([], $result['shares']);
+	}
+
+	public function testGetFormListsSharesOnlyForEditors() {
+		$form = new Form();
+		$form->setId(42);
+		$form->setOwnerId('someOtherUser');
+		$form->setAccess(['permitAllUsers' => false, 'showToAllUsers' => false]);
+		$form->setExpires(0);
+		$form->setOpens(0);
+		$form->setSubmitMultiple(true);
+
+		$share = new Share();
+		$share->setFormId(42);
+		$share->setShareType(IShare::TYPE_USER);
+		$share->setShareWith('currentUser');
+		$share->setPermissions([Constants::PERMISSION_SUBMIT]);
+		$linkShare = new Share();
+		$linkShare->setFormId(42);
+		$linkShare->setShareType(IShare::TYPE_LINK);
+		$linkShare->setShareWith('linkHash');
+		$linkShare->setPermissions([Constants::PERMISSION_SUBMIT]);
+		$this->shareMapper->expects($this->once())
+			->method('findByForm')
+			->with(42)
+			->willReturn([$share, $linkShare]);
+		$this->questionMapper->method('findByForm')->willReturn([]);
+		$this->userManager->expects($this->never())->method('get');
+
+		$result = $this->formsService->getForm($form);
+
+		$this->assertSame([Constants::PERMISSION_SUBMIT], $result['permissions']);
+		$this->assertSame([], $result['shares']);
 	}
 
 	public static function dataGetShareDisplayName() {
