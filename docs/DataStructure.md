@@ -140,7 +140,7 @@ Options are predefined answer-possibilities corresponding to questions with appr
 }
 ```
 
-For `datepoll`, `text` is a Unix timestamp in seconds. Slots are unique and ordered by time.
+For `datepoll`, `text` is a Unix timestamp in seconds. Slots are unique and ordered by time. A slot has no timezone of its own: the web interface shows each slot in the timezone of the person looking at it, and a respondent can pick another timezone to show the slots in. The choice only changes the display and is not stored.
 
 ### Share
 
