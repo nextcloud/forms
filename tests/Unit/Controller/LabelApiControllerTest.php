@@ -57,57 +57,87 @@ class LabelApiControllerTest extends TestCase {
 		);
 	}
 
-	private static function label(int $id, string $name, int $sortOrder = 0): Label {
+	private static function label(int $id, string $name, int $sortOrder = 0, string $type = Constants::LABEL_TYPE_CUSTOM): Label {
 		$label = new Label();
 		$label->setId($id);
 		$label->setUserId('currentUser');
 		$label->setName($name);
 		$label->setSortOrder($sortOrder);
+		$label->setType($type);
 		$label->resetUpdatedFields();
 		return $label;
 	}
 
+	private static function read(int $id, string $name, string $type = Constants::LABEL_TYPE_CUSTOM, bool $collapsed = false): array {
+		return ['id' => $id, 'name' => $name, 'type' => $type, 'collapsed' => $collapsed];
+	}
+
 	public function testGetLabels(): void {
 		$this->labelMapper->expects($this->once())
-			->method('findByUser')
+			->method('findOrCreateByUser')
 			->with('currentUser')
-			->willReturn([self::label(2, 'Team'), self::label(1, 'Events', 1)]);
+			->willReturn([
+				self::label(3, 'favorites', 0, Constants::LABEL_TYPE_FAVORITES),
+				self::label(2, 'Team', 1),
+				self::label(4, 'owned', 2, Constants::LABEL_TYPE_OWNED),
+			]);
 
 		$this->assertEquals(
-			new DataResponse([['id' => 2, 'name' => 'Team'], ['id' => 1, 'name' => 'Events']]),
+			new DataResponse([
+				self::read(3, '', Constants::LABEL_TYPE_FAVORITES),
+				self::read(2, 'Team'),
+				self::read(4, '', Constants::LABEL_TYPE_OWNED),
+			]),
 			$this->controller->getLabels(),
 		);
 	}
 
-	public function testCreateLabel(): void {
-		$this->labelMapper->method('findByUser')->willReturn([self::label(1, 'Team', 4), self::label(2, 'Events', 2)]);
+	public function testCreateLabelAfterLastLabel(): void {
+		$this->labelMapper->method('findOrCreateByUser')->willReturn([
+			self::label(5, 'favorites', 0, Constants::LABEL_TYPE_FAVORITES),
+			self::label(1, 'Team', 1),
+			self::label(2, 'Events', 2),
+			self::label(4, 'owned', 3, Constants::LABEL_TYPE_OWNED),
+		]);
 		$this->labelMapper->expects($this->once())
-			->method('insert')
+			->method('insertAt')
 			->willReturnCallback(function (Label $label): Label {
 				$this->assertSame('currentUser', $label->getUserId());
 				$this->assertSame('Surveys', $label->getName());
-				$this->assertSame(5, $label->getSortOrder());
+				$this->assertSame(Constants::LABEL_TYPE_CUSTOM, $label->getType());
+				$this->assertSame(3, $label->getSortOrder());
 				$label->setId(3);
 				return $label;
 			});
 
 		$this->assertEquals(
-			new DataResponse(['id' => 3, 'name' => 'Surveys'], Http::STATUS_CREATED),
+			new DataResponse(self::read(3, 'Surveys'), Http::STATUS_CREATED),
 			$this->controller->createLabel('  Surveys '),
 		);
 	}
 
-	public function testCreateFirstLabel(): void {
-		$this->labelMapper->method('findByUser')->willReturn([]);
+	public function testCreateFirstLabelAfterFavorites(): void {
+		$this->labelMapper->method('findOrCreateByUser')->willReturn([
+			self::label(4, 'owned', 0, Constants::LABEL_TYPE_OWNED),
+			self::label(5, 'favorites', 1, Constants::LABEL_TYPE_FAVORITES),
+			self::label(6, 'shared', 2, Constants::LABEL_TYPE_SHARED),
+		]);
 		$this->labelMapper->expects($this->once())
-			->method('insert')
+			->method('insertAt')
 			->willReturnCallback(function (Label $label): Label {
-				$this->assertSame(0, $label->getSortOrder());
-				$label->setId(1);
+				$this->assertSame(2, $label->getSortOrder());
+				$label->setId(3);
 				return $label;
 			});
 
-		$this->controller->createLabel('Team');
+		$this->controller->createLabel('Surveys');
+	}
+
+	public function testCreateLabelNameOfBuiltInSection(): void {
+		$this->labelMapper->method('findOrCreateByUser')->willReturn([self::label(4, 'owned', 0, Constants::LABEL_TYPE_OWNED)]);
+		$this->labelMapper->expects($this->once())->method('insertAt')->willReturnArgument(0);
+
+		$this->controller->createLabel('owned');
 	}
 
 	public static function dataInvalidName(): array {
@@ -121,8 +151,8 @@ class LabelApiControllerTest extends TestCase {
 
 	#[DataProvider('dataInvalidName')]
 	public function testCreateLabelInvalidName(string $name): void {
-		$this->labelMapper->method('findByUser')->willReturn([self::label(1, 'Team')]);
-		$this->labelMapper->expects($this->never())->method('insert');
+		$this->labelMapper->method('findOrCreateByUser')->willReturn([self::label(1, 'Team')]);
+		$this->labelMapper->expects($this->never())->method('insertAt');
 
 		$this->expectException(OCSBadRequestException::class);
 		$this->controller->createLabel($name);
@@ -130,38 +160,55 @@ class LabelApiControllerTest extends TestCase {
 
 	public function testCreateLabelLongestName(): void {
 		$name = str_repeat('ä', Constants::MAX_STRING_LENGTHS['labelName']);
-		$this->labelMapper->method('findByUser')->willReturn([]);
-		$this->labelMapper->expects($this->once())->method('insert')->willReturnArgument(0);
+		$this->labelMapper->method('findOrCreateByUser')->willReturn([self::label(4, 'owned', 0, Constants::LABEL_TYPE_OWNED)]);
+		$this->labelMapper->expects($this->once())->method('insertAt')->willReturnArgument(0);
 
 		$this->controller->createLabel($name);
 	}
 
 	public function testCreateLabelTooMany(): void {
-		$this->labelMapper->method('findByUser')->willReturn(array_map(
-			fn (int $id) => self::label($id, 'Label ' . $id),
-			range(1, Constants::MAX_LABELS_PER_USER),
-		));
-		$this->labelMapper->expects($this->never())->method('insert');
+		$this->labelMapper->method('findOrCreateByUser')->willReturn([
+			self::label(1000, 'owned', 0, Constants::LABEL_TYPE_OWNED),
+			...array_map(
+				fn (int $id) => self::label($id, 'Label ' . $id),
+				range(1, Constants::MAX_LABELS_PER_USER),
+			),
+		]);
+		$this->labelMapper->expects($this->never())->method('insertAt');
 
 		$this->expectException(OCSBadRequestException::class);
 		$this->controller->createLabel('One more');
 	}
 
+	public function testCreateLabelNotTooManyWithBuiltInSections(): void {
+		$this->labelMapper->method('findOrCreateByUser')->willReturn([
+			self::label(1000, 'favorites', 0, Constants::LABEL_TYPE_FAVORITES),
+			self::label(1001, 'owned', 0, Constants::LABEL_TYPE_OWNED),
+			...array_map(
+				fn (int $id) => self::label($id, 'Label ' . $id),
+				range(1, Constants::MAX_LABELS_PER_USER - 1),
+			),
+		]);
+		$this->labelMapper->expects($this->once())->method('insertAt')->willReturnArgument(0);
+
+		$this->controller->createLabel('One more');
+	}
+
 	public function testCreateLabelNameTakenMeanwhile(): void {
-		$this->labelMapper->method('findByUser')->willReturn([]);
+		$this->labelMapper->method('findOrCreateByUser')->willReturn([self::label(4, 'owned', 0, Constants::LABEL_TYPE_OWNED)]);
 		$exception = $this->createMock(Exception::class);
 		$exception->method('getReason')->willReturn(Exception::REASON_UNIQUE_CONSTRAINT_VIOLATION);
-		$this->labelMapper->method('insert')->willThrowException($exception);
+		$this->labelMapper->method('insertAt')->willThrowException($exception);
 
 		$this->expectException(OCSBadRequestException::class);
 		$this->controller->createLabel('Team');
 	}
 
 	public function testCreateLabelDatabaseError(): void {
-		$this->labelMapper->method('findByUser')->willReturn([]);
+		$this->labelMapper->method('findOrCreateByUser')->willReturn([self::label(4, 'owned', 0, Constants::LABEL_TYPE_OWNED)]);
 		$exception = $this->createMock(Exception::class);
 		$exception->method('getReason')->willReturn(Exception::REASON_CONNECTION_LOST);
-		$this->labelMapper->method('insert')->willThrowException($exception);
+		$this->labelMapper->method('insertAt')->willThrowException($exception);
 
 		$this->expectException(Exception::class);
 		$this->controller->createLabel('Team');
@@ -177,9 +224,17 @@ class LabelApiControllerTest extends TestCase {
 		$this->labelMapper->expects($this->once())->method('update')->with($label)->willReturnArgument(0);
 
 		$this->assertEquals(
-			new DataResponse(['id' => 1, 'name' => 'team']),
+			new DataResponse(self::read(1, 'team')),
 			$this->controller->updateLabel(1, 'team'),
 		);
+	}
+
+	public function testUpdateBuiltInSection(): void {
+		$this->labelMapper->method('findByIdAndUser')->willReturn(self::label(4, 'owned', 0, Constants::LABEL_TYPE_OWNED));
+		$this->labelMapper->expects($this->never())->method('update');
+
+		$this->expectException(OCSBadRequestException::class);
+		$this->controller->updateLabel(4, 'Mine');
 	}
 
 	public function testUpdateLabelNameOfOtherLabel(): void {
@@ -212,6 +267,45 @@ class LabelApiControllerTest extends TestCase {
 		$this->assertEquals(new DataResponse(1), $this->controller->deleteLabel(1));
 	}
 
+	public function testDeleteBuiltInSection(): void {
+		$this->labelMapper->method('findByIdAndUser')->willReturn(self::label(4, 'shared', 0, Constants::LABEL_TYPE_SHARED));
+		$this->formLabelMapper->expects($this->never())->method('deleteByLabel');
+		$this->labelMapper->expects($this->never())->method('delete');
+
+		$this->expectException(OCSBadRequestException::class);
+		$this->controller->deleteLabel(4);
+	}
+
+	public static function dataSetLabelCollapsed(): array {
+		return [
+			'collapse a label' => [Constants::LABEL_TYPE_CUSTOM, false, true, true],
+			'expand a built-in section' => [Constants::LABEL_TYPE_OWNED, true, false, true],
+			'unchanged' => [Constants::LABEL_TYPE_CUSTOM, true, true, false],
+		];
+	}
+
+	#[DataProvider('dataSetLabelCollapsed')]
+	public function testSetLabelCollapsed(string $type, bool $before, bool $collapsed, bool $saved): void {
+		$label = self::label(4, 'Team', 0, $type);
+		$label->setCollapsed($before);
+		$label->resetUpdatedFields();
+		$this->labelMapper->expects($this->once())
+			->method('findByIdAndUser')
+			->with(4, 'currentUser')
+			->willReturn($label);
+		$this->labelMapper->expects($saved ? $this->once() : $this->never())->method('update')->with($label);
+
+		$this->assertSame($collapsed, $this->controller->setLabelCollapsed(4, $collapsed)->getData()['collapsed']);
+	}
+
+	public function testSetLabelCollapsedNotFound(): void {
+		$this->labelMapper->method('findByIdAndUser')->willThrowException(new DoesNotExistException('not found'));
+		$this->labelMapper->expects($this->never())->method('update');
+
+		$this->expectException(OCSNotFoundException::class);
+		$this->controller->setLabelCollapsed(9, true);
+	}
+
 	public function testDeleteLabelNotFound(): void {
 		$this->labelMapper->method('findByIdAndUser')->willThrowException(new DoesNotExistException('not found'));
 		$this->formLabelMapper->expects($this->never())->method('deleteByLabel');
@@ -232,9 +326,9 @@ class LabelApiControllerTest extends TestCase {
 
 		$this->assertEquals(
 			new DataResponse([
-				['id' => 3, 'name' => 'Surveys'],
-				['id' => 2, 'name' => 'Events'],
-				['id' => 1, 'name' => 'Team'],
+				self::read(3, 'Surveys'),
+				self::read(2, 'Events'),
+				self::read(1, 'Team'),
 			]),
 			$this->controller->reorderLabels([3, '99', 'x', 3, '2']),
 		);
@@ -248,12 +342,16 @@ class LabelApiControllerTest extends TestCase {
 			->with(5, Constants::PERMISSION_SUBMIT)
 			->willReturn($form);
 		$this->formsService->method('isFormListed')->with($form)->willReturn(true);
-		$this->labelMapper->method('findByUser')->willReturn([self::label(1, 'Team'), self::label(2, 'Events')]);
+		$this->labelMapper->method('findByUser')->willReturn([
+			self::label(1, 'Team'),
+			self::label(2, 'Events'),
+			self::label(3, 'favorites', 0, Constants::LABEL_TYPE_FAVORITES),
+		]);
 		$this->formLabelMapper->expects($this->once())
 			->method('setLabels')
 			->with('currentUser', 5, [1, 2]);
 
-		$this->assertEquals(new DataResponse([1, 2]), $this->controller->setFormLabels(5, [2, '1', 2, 7]));
+		$this->assertEquals(new DataResponse([1, 2]), $this->controller->setFormLabels(5, [2, '1', 2, 7, 3]));
 	}
 
 	public function testSetFormLabelsWithoutAccess(): void {

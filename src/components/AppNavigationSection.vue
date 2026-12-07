@@ -29,7 +29,8 @@
 			ref="actions"
 			class="forms-navigation-section__actions"
 			:ariaLabel="actionsName"
-			:inline="actionsName ? 0 : 1"
+			:inline="inlineActions"
+			:forceMenu="inlineActions === 0"
 			@update:open="emit('update:actionsOpen', $event)">
 			<slot name="actions" />
 		</NcActions>
@@ -49,18 +50,23 @@ import { useId, useTemplateRef } from 'vue'
 import NcActions from '@nextcloud/vue/components/NcActions'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 
-defineProps<{
-	/** Name of the section, also the accessible name of its list */
-	name: string
-	/** Whether the forms of the section are shown */
-	open: boolean
-	/** Whether the section is shown open without offering to collapse it */
-	alwaysOpen?: boolean
-	/** Whether the list stays shown while the section is collapsed, for the forms that stay visible */
-	keepList?: boolean
-	/** Accessible name of the menu holding the actions; without it the first action is shown as a button */
-	actionsName?: string
-}>()
+withDefaults(
+	defineProps<{
+		/** Name of the section, also the accessible name of its list */
+		name: string
+		/** Whether the forms of the section are shown */
+		open: boolean
+		/** Whether the section is shown open without offering to collapse it */
+		alwaysOpen?: boolean
+		/** Whether the list stays shown while the section is collapsed, for the forms that stay visible */
+		keepList?: boolean
+		/** Accessible name of the menu holding the actions */
+		actionsName?: string
+		/** Number of actions shown as buttons next to the menu */
+		inlineActions?: number
+	}>(),
+	{ actionsName: undefined, inlineActions: 0 },
+)
 
 const emit = defineEmits<{
 	'update:open': [open: boolean]
@@ -71,10 +77,10 @@ const toggle = useTemplateRef<HTMLButtonElement>('toggle')
 const actions = useTemplateRef<{ $el: HTMLElement }>('actions')
 
 /**
- * Focus the button of the section's actions.
+ * Focus the button that opens the menu of the section's actions.
  */
 function focusActions(): void {
-	actions.value?.$el.querySelector('button')?.focus()
+	actions.value?.$el.querySelector<HTMLElement>('button[aria-expanded]')?.focus()
 }
 
 defineExpose({

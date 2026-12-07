@@ -10,7 +10,7 @@ import { showError } from '@nextcloud/dialogs'
 import { loadState } from '@nextcloud/initial-state'
 import { t } from '@nextcloud/l10n'
 import { generateOcsUrl } from '@nextcloud/router'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import logger from '../utils/Logger.ts'
 import OcsResponse2Data from '../utils/OcsResponse2Data.ts'
 
@@ -33,9 +33,17 @@ export const maxLabelsPerForm = maxLabels.perForm
 
 const labels = ref<FormsLabel[]>([])
 
+const customLabels = computed(() =>
+	labels.value.filter((label) => label.type === 'custom'),
+)
+
 const formLabelRequests = new Map<number, Promise<void>>()
 
 const savedFormLabels = new Map<number, number[]>()
+
+const collapsedRequests = new Map<number, Promise<void>>()
+
+const savedCollapsed = new Map<number, boolean>()
 
 let orderRequest = Promise.resolve()
 let orderVersion = 0
@@ -49,7 +57,7 @@ let orderVersion = 0
  */
 function isNameTaken(name: string, except?: FormsLabel): boolean {
 	const folded = name.toLowerCase()
-	return labels.value.some(
+	return customLabels.value.some(
 		(label) => label !== except && label.name.toLowerCase() === folded,
 	)
 }
@@ -89,8 +97,8 @@ function checkName(name: string, except?: FormsLabel): boolean {
 }
 
 /**
- * Store the order of the labels on the server. Requests are sent one after another and
- * only the latest order is sent; the labels are reloaded if storing it fails.
+ * Store the order of the labels and built-in sections on the server. Requests are sent one
+ * after another and only the latest order is sent; the labels are reloaded if storing it fails.
  */
 function saveOrder(): Promise<void> {
 	const version = ++orderVersion
@@ -114,7 +122,7 @@ function saveOrder(): Promise<void> {
 }
 
 /**
- * Load the labels of the current user in their order.
+ * Load the labels and built-in sections of the current user in their order.
  */
 async function loadLabels(): Promise<void> {
 	try {
@@ -128,7 +136,7 @@ async function loadLabels(): Promise<void> {
 }
 
 /**
- * Create a label after the existing ones.
+ * Create a label, placed after the user's last label, or after Favorites for the first one.
  *
  * @param name The name of the label.
  * @return The new label, or null if it was not created.
@@ -138,7 +146,7 @@ async function createLabel(name: string): Promise<FormsLabel | null> {
 	if (!checkName(trimmed)) {
 		return null
 	}
-	if (labels.value.length >= maxLabelsPerUser) {
+	if (customLabels.value.length >= maxLabelsPerUser) {
 		showError(
 			t('forms', 'You can have at most {count} labels', {
 				count: maxLabelsPerUser,
@@ -152,7 +160,14 @@ async function createLabel(name: string): Promise<FormsLabel | null> {
 				name: trimmed,
 			}),
 		)
-		labels.value.push(label)
+		if (labels.value.every((other) => other.type === 'custom')) {
+			await loadLabels()
+			return label
+		}
+		const anchor = labels.value
+			.map((other) => other.type)
+			.lastIndexOf(customLabels.value.length > 0 ? 'custom' : 'favorites')
+		labels.value.splice(anchor + 1, 0, label)
 		return label
 	} catch (error) {
 		logger.error('Error while creating a label', { error })
@@ -232,6 +247,52 @@ async function deleteLabel(label: FormsLabel): Promise<boolean> {
 }
 
 /**
+ * Collapse or expand the section of a label or built-in section. The requests of one
+ * section are sent one after another, and if the last one fails the section gets back
+ * the state last stored.
+ *
+ * @param label The label.
+ * @param collapsed Whether the section is collapsed.
+ */
+async function setLabelCollapsed(
+	label: FormsLabel,
+	collapsed: boolean,
+): Promise<void> {
+	if (!collapsedRequests.has(label.id)) {
+		savedCollapsed.set(label.id, label.collapsed)
+	}
+	label.collapsed = collapsed
+	const request = (collapsedRequests.get(label.id) ?? Promise.resolve()).then(
+		async () => {
+			try {
+				await axios.put(
+					generateOcsUrl('apps/forms/api/v3/labels/{id}/collapsed', {
+						id: label.id,
+					}),
+					{ collapsed },
+				)
+				savedCollapsed.set(label.id, collapsed)
+			} catch (error) {
+				logger.error('Error while collapsing a section', { error })
+				showError(
+					t('forms', 'Could not save whether the section is collapsed'),
+				)
+				const current = labels.value.find((other) => other.id === label.id)
+				if (current && collapsedRequests.get(label.id) === request) {
+					current.collapsed = savedCollapsed.get(label.id) ?? !collapsed
+				}
+			}
+		},
+	)
+	collapsedRequests.set(label.id, request)
+	await request
+	if (collapsedRequests.get(label.id) === request) {
+		collapsedRequests.delete(label.id)
+		savedCollapsed.delete(label.id)
+	}
+}
+
+/**
  * Move a label to the place of another one; labels in between move by one place. The
  * labels are reordered at once, the returned promise settles once the order is stored.
  *
@@ -297,11 +358,13 @@ async function setFormLabels(form: FormsForm, labelIds: number[]): Promise<void>
 export function useLabels() {
 	return {
 		labels,
+		customLabels,
 		loadLabels,
 		createLabel,
 		renameLabel,
 		deleteLabel,
 		moveLabel,
+		setLabelCollapsed,
 		setFormLabels,
 	}
 }

@@ -15,6 +15,7 @@ use OCA\Forms\Db\LabelMapper;
 use OCA\Forms\Tests\Integration\IntegrationBase;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\DB\Exception;
+use OCP\IDBConnection;
 
 /**
  * @group DB
@@ -107,6 +108,61 @@ class LabelMapperTest extends IntegrationBase {
 		$stored = $this->labelMapper->findByUser('label_alice');
 		$this->assertSame(array_map(fn ($label) => $label->getId(), $labels), array_map(fn ($label) => $label->getId(), $stored));
 		$this->assertSame(range(0, count($stored) - 1), array_map(fn ($label) => $label->getSortOrder(), $stored));
+	}
+
+	public function testFindOrCreateByUserAddsBuiltInSectionsAroundLabels(): void {
+		$this->createLabel('label_alice', 'Team', 0);
+		$this->createLabel('label_alice', 'Events', 1);
+		$this->createLabel('label_alice', 'owned', 2);
+
+		$labels = $this->labelMapper->findOrCreateByUser('label_alice');
+		$this->assertSame(
+			[['favorites', 'favorites'], ['custom', 'Team'], ['custom', 'Events'], ['custom', 'owned'], ['owned', 'owned'], ['shared', 'shared']],
+			array_map(fn (Label $label) => [$label->getType(), $label->getName()], $labels),
+		);
+		$this->assertSame(
+			array_map(fn (Label $label) => $label->getId(), $labels),
+			array_map(fn (Label $label) => $label->getId(), $this->labelMapper->findOrCreateByUser('label_alice')),
+		);
+		$this->assertSame([], $this->labelMapper->findByUser('label_bob'));
+	}
+
+	public function testFindOrCreateByUserKeepsBuiltInSectionsCreatedMeanwhile(): void {
+		$this->labelMapper->findOrCreateByUser('label_alice');
+		$mapper = new class(\OCP\Server::get(IDBConnection::class)) extends LabelMapper {
+			private bool $created = false;
+
+			#[\Override]
+			public function findByUser(string $userId): array {
+				if (!$this->created) {
+					$this->created = true;
+					return [];
+				}
+				return parent::findByUser($userId);
+			}
+		};
+
+		$this->assertSame(
+			['favorites', 'owned', 'shared'],
+			array_map(fn (Label $label) => $label->getType(), $mapper->findOrCreateByUser('label_alice')),
+		);
+	}
+
+	public function testInsertAt(): void {
+		$team = $this->createLabel('label_alice', 'Team', 0);
+		$events = $this->createLabel('label_alice', 'Events', 1);
+		$bobsLabel = $this->createLabel('label_bob', 'Team', 1);
+		$label = new Label();
+		$label->setUserId('label_alice');
+		$label->setName('Surveys');
+		$label->setSortOrder(1);
+
+		$surveys = $this->labelMapper->insertAt($label)->getId();
+
+		$this->assertSame(0, $this->labelMapper->findByIdAndUser($team, 'label_alice')->getSortOrder());
+		$this->assertSame(1, $this->labelMapper->findByIdAndUser($surveys, 'label_alice')->getSortOrder());
+		$this->assertSame(2, $this->labelMapper->findByIdAndUser($events, 'label_alice')->getSortOrder());
+		$this->assertSame(1, $this->labelMapper->findByIdAndUser($bobsLabel, 'label_bob')->getSortOrder());
 	}
 
 	public function testFindByIdAndUserRefusesOtherUsersLabel(): void {

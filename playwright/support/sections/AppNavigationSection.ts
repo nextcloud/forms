@@ -78,12 +78,27 @@ export class AppNavigationSection {
 		label: string,
 		action: string | RegExp,
 	): Promise<void> {
-		await this.navigationLocator
-			.getByRole('button', { name: `Actions for label ${label}` })
-			.click()
-		await this.page
-			.getByRole('dialog', { name: `Actions for label ${label}` })
+		await this.clickActionOf(`Actions for label ${label}`, action)
+	}
+
+	public async clickSectionAction(
+		section: string,
+		action: string | RegExp,
+	): Promise<void> {
+		await this.clickActionOf(`Actions for section ${section}`, action)
+	}
+
+	private async clickActionOf(
+		menu: string,
+		action: string | RegExp,
+	): Promise<void> {
+		await this.navigationLocator.getByRole('button', { name: menu }).click()
+		const opened = this.page
+			.getByRole('dialog', { name: menu })
+			.or(this.page.getByRole('menu', { name: menu }))
+		await opened
 			.getByRole('button', { name: action })
+			.or(opened.getByRole('menuitem', { name: action }))
 			.click()
 	}
 
