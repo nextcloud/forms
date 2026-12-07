@@ -49,6 +49,7 @@ This file contains the API-Documentation. For more information on the returned D
 
 ### Other API changes
 
+- `GET /api/v3/forms/{formId}` lists the shares of the form only for users who may edit it. Other users get an empty `shares` list.
 - In API version 3.0 the following endpoints were introduced/changed:
     - `GET /api/v3/forms/{formId}/questions` to get all questions of a form
     - `GET /api/v3/forms/{formId}/questions/{questionId}` to get a single question

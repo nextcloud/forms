@@ -212,11 +212,12 @@ class FormsService {
 	 */
 	public function getForm(Form $form): array {
 		$result = $form->read();
+		$permissions = $this->getPermissions($form);
 		$result['questions'] = $this->getQuestions($form->getId());
-		$result['shares'] = $this->getShares($form->getId());
+		$result['shares'] = in_array(Constants::PERMISSION_EDIT, $permissions, true) ? $this->getShares($form->getId()) : [];
 
 		// Append permissions for current user.
-		$result['permissions'] = $this->getPermissions($form);
+		$result['permissions'] = $permissions;
 		// Append canSubmit, to be able to show proper EmptyContent on internal view.
 		$result['canSubmit'] = $this->canSubmit($form);
 		// Append isMaxSubmissionsReached to show proper message on submit view.
