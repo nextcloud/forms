@@ -28,6 +28,26 @@ export function datePollBrowserTimeZone(): string {
 export const datePollChosenTimeZone = ref(datePollBrowserTimeZone())
 
 /**
+ * The UTC offsets of a timezone at several moments, e.g. "UTC+1".
+ * Throws a RangeError for a timezone the browser does not know.
+ *
+ * @param dates The moments the offsets are for
+ * @param timeZone The timezone
+ */
+function datePollOffsets(dates: Date[], timeZone: string): string[] {
+	const format = new Intl.DateTimeFormat('en-US', {
+		timeZone,
+		timeZoneName: 'shortOffset',
+	})
+	return dates.map((date) =>
+		(
+			format.formatToParts(date).find((part) => part.type === 'timeZoneName')
+				?.value ?? ''
+		).replace(/^GMT/, 'UTC'),
+	)
+}
+
+/**
  * The UTC offset of a timezone at a moment, e.g. "UTC+1".
  * Throws a RangeError for a timezone the browser does not know.
  *
@@ -35,13 +55,7 @@ export const datePollChosenTimeZone = ref(datePollBrowserTimeZone())
  * @param timeZone The timezone
  */
 export function datePollOffset(date: Date, timeZone: string): string {
-	const offset = new Intl.DateTimeFormat('en-US', {
-		timeZone,
-		timeZoneName: 'shortOffset',
-	})
-		.formatToParts(date)
-		.find((part) => part.type === 'timeZoneName')?.value
-	return (offset ?? '').replace(/^GMT/, 'UTC')
+	return datePollOffsets([date], timeZone)[0] ?? ''
 }
 
 /**
@@ -66,10 +80,7 @@ export function datePollCrossesOffsetChange(
 	texts: string[],
 	timeZone: string,
 ): boolean {
-	const offsets = new Set(
-		datePollDates(texts).map((date) => datePollOffset(date, timeZone)),
-	)
-	return offsets.size > 1
+	return new Set(datePollOffsets(datePollDates(texts), timeZone)).size > 1
 }
 
 /**
@@ -80,10 +91,14 @@ export function datePollCrossesOffsetChange(
  * @param timeZone The timezone the slots are shown in
  */
 export function datePollTimeZoneLabel(texts: string[], timeZone: string): string {
-	if (datePollCrossesOffsetChange(texts, timeZone)) {
+	const dates = datePollDates(texts)
+	const offsets = new Set(
+		datePollOffsets(dates.length > 0 ? dates : [new Date()], timeZone),
+	)
+	if (offsets.size > 1) {
 		return timeZone
 	}
-	const offset = datePollOffset(datePollDates(texts)[0] ?? new Date(), timeZone)
+	const [offset] = offsets
 	return !offset || offset === timeZone ? timeZone : `${timeZone} (${offset})`
 }
 
