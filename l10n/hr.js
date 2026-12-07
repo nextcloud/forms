@@ -299,6 +299,7 @@ OC.L10N.register(
     "This form has reached the maximum number of responses" : "Ovaj obrazac dosegao je maksimalan broj odgovora",
     "This form was closed and is no longer taking responses" : "Ovaj obrazac je zatvoren i nije moguće unositi odgovore",
     "Clear form" : "Očisti obrazac",
+    "Back" : "Natrag",
     "Next" : "Dalje",
     "Confirm submit" : "Potvrdi slanje",
     "Are you sure you want to submit an empty form?" : "Jeste li sigurni da želite poslati prazan obrazac?",
