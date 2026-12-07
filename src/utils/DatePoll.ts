@@ -11,41 +11,91 @@ import type {
 } from '../types/Entities.d.ts'
 
 import { getCanonicalLocale, t } from '@nextcloud/l10n'
+import { ref } from 'vue'
 import { DATEPOLL_VOTES } from '../models/Constants.ts'
 
 /**
- * The timezone of the computer that is showing the slot, with its UTC offset at that moment.
+ * The timezone of this computer, e.g. "Europe/Berlin".
+ */
+export function datePollBrowserTimeZone(): string {
+	return Intl.DateTimeFormat().resolvedOptions().timeZone ?? ''
+}
+
+/**
+ * The timezone the date polls of a form are shown in, the same for all of them.
+ * This computer's timezone until the person picks another one.
+ */
+export const datePollChosenTimeZone = ref(datePollBrowserTimeZone())
+
+/**
+ * The UTC offset of a timezone at a moment, e.g. "UTC+1".
+ * Throws a RangeError for a timezone the browser does not know.
  *
  * @param date The moment the offset is for
+ * @param timeZone The timezone
  */
-export function datePollBrowserTimeZone(date: Date = new Date()): string {
-	const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone ?? ''
-	if (!timeZone) {
-		return ''
-	}
+export function datePollOffset(date: Date, timeZone: string): string {
 	const offset = new Intl.DateTimeFormat('en-US', {
 		timeZone,
 		timeZoneName: 'shortOffset',
 	})
 		.formatToParts(date)
-		.find((part) => part.type === 'timeZoneName')
-		?.value?.replace(/^GMT/, 'UTC')
-	if (!offset || offset === timeZone) {
-		return timeZone
-	}
-	return `${timeZone}, ${offset}`
+		.find((part) => part.type === 'timeZoneName')?.value
+	return (offset ?? '').replace(/^GMT/, 'UTC')
 }
 
 /**
- * The timezone of this computer at the moment of a stored slot, or empty for an unreadable slot.
+ * The moments of the readable slots.
+ *
+ * @param texts The stored slots
+ */
+function datePollDates(texts: string[]): Date[] {
+	return texts
+		.map(parseDatePollTimestamp)
+		.filter((timestamp): timestamp is number => timestamp !== null)
+		.map((timestamp) => new Date(timestamp * 1000))
+}
+
+/**
+ * Whether the slots cross a daylight saving change in a timezone, so they do not share one UTC offset.
+ *
+ * @param texts The stored slots
+ * @param timeZone The timezone the slots are shown in
+ */
+export function datePollCrossesOffsetChange(
+	texts: string[],
+	timeZone: string,
+): boolean {
+	const offsets = new Set(
+		datePollDates(texts).map((date) => datePollOffset(date, timeZone)),
+	)
+	return offsets.size > 1
+}
+
+/**
+ * The timezone shown once for all slots, e.g. "Europe/Berlin (UTC+1)".
+ * Without the offset when the slots cross a daylight saving change, as each slot then shows its own.
+ *
+ * @param texts The stored slots
+ * @param timeZone The timezone the slots are shown in
+ */
+export function datePollTimeZoneLabel(texts: string[], timeZone: string): string {
+	if (datePollCrossesOffsetChange(texts, timeZone)) {
+		return timeZone
+	}
+	const offset = datePollOffset(datePollDates(texts)[0] ?? new Date(), timeZone)
+	return !offset || offset === timeZone ? timeZone : `${timeZone} (${offset})`
+}
+
+/**
+ * The UTC offset of a stored slot in a timezone, or empty for an unreadable slot.
  *
  * @param text The stored slot, a Unix timestamp in seconds
+ * @param timeZone The timezone the slot is shown in
  */
-export function datePollSlotTimeZone(text: string): string {
-	const timestamp = parseDatePollTimestamp(text)
-	return timestamp === null
-		? ''
-		: datePollBrowserTimeZone(new Date(timestamp * 1000))
+export function datePollSlotOffset(text: string, timeZone: string): string {
+	const [date] = datePollDates([text])
+	return date ? datePollOffset(date, timeZone) : ''
 }
 
 /**
@@ -102,26 +152,35 @@ export function datePollTimestampToInput(text: string): string {
 }
 
 /**
- * Show a stored slot in the date and time of this computer, in the Nextcloud language.
+ * Show a stored slot as a date and time in the Nextcloud language.
  * The timezone and its UTC offset are included unless the caller is showing many slots side by side.
  *
  * @param text The stored slot, a Unix timestamp in seconds
- * @param withTimeZone Whether to append the timezone name
+ * @param withTimeZone Whether to append the timezone name and offset
+ * @param timeZone The timezone to show the slot in, this computer's by default
  */
-export function formatDatePollSlot(text: string, withTimeZone = true): string {
+export function formatDatePollSlot(
+	text: string,
+	withTimeZone = true,
+	timeZone = datePollBrowserTimeZone(),
+): string {
 	const timestamp = parseDatePollTimestamp(text)
 	if (timestamp === null) {
 		return text
 	}
+	const date = new Date(timestamp * 1000)
 	const formatted = new Intl.DateTimeFormat(getCanonicalLocale(), {
 		dateStyle: 'medium',
 		timeStyle: 'short',
-	}).format(new Date(timestamp * 1000))
-	if (!withTimeZone) {
+		timeZone: timeZone || undefined,
+	}).format(date)
+	if (!withTimeZone || !timeZone) {
 		return formatted
 	}
-	const timeZone = datePollSlotTimeZone(text)
-	return timeZone ? `${formatted} (${timeZone})` : formatted
+	const offset = datePollOffset(date, timeZone)
+	return !offset || offset === timeZone
+		? `${formatted} (${timeZone})`
+		: `${formatted} (${timeZone}, ${offset})`
 }
 
 /**

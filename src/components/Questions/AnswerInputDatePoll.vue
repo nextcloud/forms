@@ -12,12 +12,13 @@
 				:aria-label="label"
 				:placeholder="label"
 				class="question__input"
+				:aria-describedby="shownOffset ? offsetId : undefined"
 				type="datetime-local"
 				@input="debounceOnInput"
 				@keydown.enter.prevent="onEnter" />
-			<span v-if="shownTimeZone" class="question__timezone">{{
-				shownTimeZone
-			}}</span>
+			<span v-if="shownOffset" :id="offsetId" class="question__timezone"
+				>({{ shownOffset }})</span
+			>
 		</div>
 
 		<div class="option__actions">
@@ -56,13 +57,14 @@ import { t } from '@nextcloud/l10n'
 import { generateOcsUrl } from '@nextcloud/router'
 import debounce from 'debounce'
 import PQueue from 'p-queue'
-import { computed, defineComponent, markRaw, ref, watch } from 'vue'
+import { computed, defineComponent, markRaw, ref, useId, watch } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import { INPUT_DEBOUNCE_MS } from '../../models/Constants.ts'
 import {
+	datePollBrowserTimeZone,
 	datePollInputToTimestamp,
-	datePollSlotTimeZone,
+	datePollSlotOffset,
 	datePollTimestampToInput,
 } from '../../utils/DatePoll.ts'
 import logger from '../../utils/Logger.ts'
@@ -105,6 +107,11 @@ export default defineComponent({
 			type: String,
 			required: true,
 		},
+
+		showOffset: {
+			type: Boolean,
+			default: false,
+		},
 	},
 
 	emits: ['tabbedOut', 'createAnswer', 'update:answer', 'focusNext', 'delete'],
@@ -113,11 +120,17 @@ export default defineComponent({
 		// markRaw: PQueue relies on private class fields, which break when Vue wraps it in a reactive proxy
 		const queue = ref(markRaw(new PQueue({ concurrency: 1 })))
 		const input = ref<HTMLInputElement | null>(null)
+		const offsetId = `datepoll-offset-${useId()}`
 		const answer = computed(() => props.answer)
 		const localText = ref(datePollTimestampToInput(answer.value.text ?? ''))
 
-		const shownTimeZone = computed(() =>
-			datePollSlotTimeZone(datePollInputToTimestamp(localText.value)),
+		const shownOffset = computed(() =>
+			props.showOffset
+				? datePollSlotOffset(
+						datePollInputToTimestamp(localText.value),
+						datePollBrowserTimeZone(),
+					)
+				: '',
 		)
 
 		const canCreateLocalAnswer = computed(() => {
@@ -308,8 +321,9 @@ export default defineComponent({
 			input,
 			label,
 			localText,
+			offsetId,
 			onEnter,
-			shownTimeZone,
+			shownOffset,
 			t,
 		}
 	},
