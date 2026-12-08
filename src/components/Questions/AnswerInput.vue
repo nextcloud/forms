@@ -338,11 +338,11 @@ export default defineComponent({
 				if (!input.value) {
 					return
 				}
-				answerCopy.text = input.value.value
+				answerCopy.text = target.value
 
 				await updateAnswer(answerCopy)
 
-				// Forward changes, but use current answer.text to avoid erasing
+				// Forward changes, but use the current input text to avoid erasing
 				// any in-between changes while updating the answer
 				answerCopy.text = input.value.value
 				emit('update:answer', props.index, answerCopy)
@@ -393,7 +393,7 @@ export default defineComponent({
 				if (!input.value) {
 					return
 				}
-				newAnswer.text = input.value.value
+				newAnswer.text = value
 				localText.value = ''
 				emit('createAnswer', props.index, newAnswer)
 			} finally {
@@ -474,7 +474,7 @@ export default defineComponent({
 				return (OcsResponse2Data(response) as FormsOption[])[0]
 			} catch (error) {
 				logger.error('Error while saving answer', { answer, error })
-				showError(t('forms', 'Error while saving the answer'))
+				showError(answerSaveError(error))
 			}
 
 			return answer
@@ -505,8 +505,22 @@ export default defineComponent({
 				logger.debug('Updated answer', { answer })
 			} catch (error) {
 				logger.error('Error while saving answer', { answer, error })
-				showError(t('forms', 'Error while saving the answer'))
+				showError(answerSaveError(error))
 			}
+		}
+
+		/**
+		 * The server message for a rejected slot, or the generic save error.
+		 *
+		 * @param error The failed request
+		 */
+		function answerSaveError(error: unknown): string {
+			const message = (
+				error as {
+					response?: { data?: { ocs?: { meta?: { message?: string } } } }
+				}
+			)?.response?.data?.ocs?.meta?.message
+			return message || t('forms', 'Error while saving the answer')
 		}
 
 		/**

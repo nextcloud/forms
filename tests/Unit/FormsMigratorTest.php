@@ -421,6 +421,51 @@ JSON
 		$this->assertSame($expectedAnswers, $insertedAnswers);
 	}
 
+	public function testImportMapsDatePollSlotIds(): void {
+		$question = ['isRequired' => false, 'description' => '', 'extraSettings' => []];
+		$formData = [[
+			'title' => 'Poll', 'description' => '', 'access' => ['permitAllUsers' => false, 'showToAllUsers' => false], 'expires' => 0,
+			'isAnonymous' => false, 'submitMultiple' => false, 'allowEditSubmissions' => false, 'showExpiration' => false,
+			'questions' => [
+				$question + ['id' => 3, 'order' => 1, 'type' => 'datepoll', 'text' => 'When', 'options' => [
+					['id' => 31, 'order' => 1, 'text' => '2026-11-17 10:00', 'optionType' => 'choice'],
+					['id' => 32, 'order' => 2, 'text' => '2026-11-17 14:00', 'optionType' => 'choice'],
+				]],
+			],
+			'submissions' => [[
+				'userId' => 'anyUser@localhost', 'timestamp' => 1651354059,
+				'answers' => [
+					['questionId' => 3, 'text' => '{"31":"yes","32":"maybe"}'],
+				],
+			]],
+		]];
+
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('someUser');
+		$importSource = $this->createMock(IImportSource::class);
+		$importSource->method('getMigratorVersion')->willReturn(1);
+		$importSource->method('getFileContents')->willReturn(json_encode($formData));
+		$questionId = 100;
+		$this->questionMapper->method('insert')->willReturnCallback(function ($question) use (&$questionId) {
+			$question->setId($questionId++);
+			return $question;
+		});
+		$optionId = 500;
+		$this->optionMapper->method('insert')->willReturnCallback(function (Option $option) use (&$optionId) {
+			$option->setId($optionId++);
+			return $option;
+		});
+		$insertedAnswers = [];
+		$this->answerMapper->method('insert')->willReturnCallback(function ($answer) use (&$insertedAnswers) {
+			$insertedAnswers[] = $answer->getText();
+			return $answer;
+		});
+
+		$this->formsMigrator->import($user, $importSource, $this->createMock(OutputInterface::class));
+
+		$this->assertSame(['{"500":"yes","501":"maybe"}'], $insertedAnswers);
+	}
+
 	public function testImportMapsJumps(): void {
 		$inputJson = '[{"title":"Link","description":"","created":1646251830,"access":{"permitAllUsers":false,"showToAllUsers":false},"expires":0,"state":0,"isAnonymous":false,"submitMultiple":false,"allowEditSubmissions":false,"showExpiration":false,"lastUpdated":123456789,'
 			. '"questions":[{"id":14,"order":1,"type":"multiple_unique","isRequired":false,"text":"Pet?","description":"","extraSettings":{"goTo":[{"optionId":35,"target":15},{"optionId":36,"target":15}],"next":"submit"},"options":[{"id":35,"text":"Yes"},{"text":"No"}]},'

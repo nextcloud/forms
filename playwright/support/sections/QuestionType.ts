@@ -8,6 +8,7 @@ export enum QuestionType {
 	Color = 'Color',
 	Content = 'Content',
 	Date = 'Date',
+	DatePoll = 'Date poll',
 	Dropdown = 'Dropdown',
 	File = 'File',
 	Grid = 'Grid',

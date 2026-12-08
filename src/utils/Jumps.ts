@@ -29,6 +29,7 @@ export const QUESTION_TYPES_WITH_NEXT = [
 	'color',
 	'content',
 	'date',
+	'datepoll',
 	'file',
 	'grid',
 	'long',
