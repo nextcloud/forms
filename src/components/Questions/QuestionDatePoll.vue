@@ -613,7 +613,7 @@ export default defineComponent({
 		font-size: inherit;
 	}
 
-	.datepoll-timezone__select {
+	.datepoll-timezone__select.v-select {
 		min-width: min(300px, 100%);
 		margin: 0;
 	}
