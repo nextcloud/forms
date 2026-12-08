@@ -68,6 +68,9 @@ test('Date poll slots keep their hours when edited from another timezone', async
 	const form = new FormSection(berlin)
 	await form.fillTitle('Timezone test form')
 	await form.addQuestion(QuestionType.DatePoll)
+	const [created] = await form.getQuestions()
+	// The form view hides a question until it has a title.
+	await created!.fillTitle('When can you meet?')
 	const timeZoneSaved = berlin.waitForRequest(
 		(request) =>
 			request.method() === 'PATCH'
@@ -80,6 +83,9 @@ test('Date poll slots keep their hours when edited from another timezone', async
 
 	const newYork = await openIn(browser, baseURL, user, 'America/New_York')
 	await newYork.goto(editUrl)
+	await expect(
+		newYork.getByRole('listitem', { name: /Question number \d+/i }),
+	).toBeVisible()
 	const [question] = await new FormSection(newYork).getQuestions()
 	await expect(
 		question!.section.getByRole('button', {
@@ -94,8 +100,9 @@ test('Date poll slots keep their hours when edited from another timezone', async
 
 	await new TopBarSection(newYork).toggleView(FormsView.View)
 	const main = newYork.getByRole('main')
-	await expect(main.getByText('Jan 18, 2027, 4:00 AM')).toBeVisible()
-	await expect(main.getByText('Mar 20, 2027, 5:00 AM')).toBeVisible()
+	// Chromium puts a narrow space before AM, so a normal space would not match.
+	await expect(main.getByText(/Jan 18, 2027, 4:00\sAM/)).toBeVisible()
+	await expect(main.getByText(/Mar 20, 2027, 5:00\sAM/)).toBeVisible()
 	await expect(
 		main.getByRole('button', {
 			name: /^Timezone: America\/New_York\. /,

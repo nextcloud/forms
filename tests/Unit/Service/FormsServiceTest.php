@@ -1898,6 +1898,19 @@ class FormsServiceTest extends TestCase {
 		}
 	}
 
+	/**
+	 * An old timezone name is accepted only when this PHP can load it, and a raw offset is not.
+	 */
+	private static function datePollTimeZoneAccepted(string $timeZone): bool {
+		try {
+			$name = (new \DateTimeZone($timeZone))->getName();
+		} catch (\Exception) {
+			return false;
+		}
+
+		return preg_match('/^[+-]\d{2}:\d{2}$/', $name) !== 1;
+	}
+
 	public static function dataAreExtraSettingsValid() {
 		return [
 			'jump: next to a question on a text question' => [
@@ -2745,7 +2758,8 @@ class FormsServiceTest extends TestCase {
 					'timeZone' => 'Asia/Calcutta',
 				],
 				'questionType' => Constants::ANSWER_TYPE_DATEPOLL,
-				'expected' => true
+				// Ubuntu keeps this old name in tzdata-legacy, which CI does not install.
+				'expected' => self::datePollTimeZoneAccepted('Asia/Calcutta'),
 			],
 			'invalid-datepoll-timezone' => [
 				'extraSettings' => [

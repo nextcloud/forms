@@ -1200,12 +1200,30 @@ class FormsService {
 					return false;
 				}
 			}
-			if (isset($extraSettings['timeZone'])
-				&& !in_array($extraSettings['timeZone'], \DateTimeZone::listIdentifiers(\DateTimeZone::ALL_WITH_BC), true)) {
+			if (isset($extraSettings['timeZone']) && !self::isDatePollTimeZone($extraSettings['timeZone'])) {
 				return false;
 			}
 		}
 		return true;
+	}
+
+	/**
+	 * A date poll timezone is a name this PHP can use.
+	 * An old name such as Asia/Calcutta counts only when this system's timezone data still includes it.
+	 * A raw offset such as +02:00 is not a timezone name.
+	 */
+	private static function isDatePollTimeZone(mixed $timeZone): bool {
+		if (!is_string($timeZone) || $timeZone === '') {
+			return false;
+		}
+
+		try {
+			$name = (new \DateTimeZone($timeZone))->getName();
+		} catch (\Exception) {
+			return false;
+		}
+
+		return preg_match('/^[+-]\d{2}:\d{2}$/', $name) !== 1;
 	}
 
 	/**
