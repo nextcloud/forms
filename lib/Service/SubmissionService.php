@@ -699,7 +699,8 @@ class SubmissionService {
 	 * Validate all answers against the questions
 	 * Required questions the submit view does not show to respondents need no answer
 	 * Only the questions on the path of the respondent are checked, answers to skipped questions are ignored
-	 * An answer "Other" needs a text where the question has a jump for the answer "Other"
+	 * An answer "Other" needs a text where the question has a jump for the answer "Other",
+	 * and its text must fit the length limits of the question
 	 *
 	 * @param array $questions Array of the questions of the form
 	 * @param array $answers Array of the submitted answers
@@ -805,12 +806,17 @@ class SubmissionService {
 					// Check if all grid rows, columns and values match the configured grid subtype
 					elseif ($question['type'] === Constants::ANSWER_TYPE_GRID) {
 						$this->validateGridQuestion($question, $answers[$questionId]);
-					} elseif ($answer === Constants::QUESTION_EXTRASETTINGS_OTHER_PREFIX && self::isOtherAnswer($question, $answer)
-						&& in_array(true, array_column(is_array($question['extraSettings']['goTo'] ?? null) ? $question['extraSettings']['goTo'] : [], 'other'), true)) {
-						throw new \InvalidArgumentException(sprintf('The answer "Other" for question "%s" needs a text.', $question['text']));
+					} elseif (self::isOtherAnswer($question, $answer)) {
+						$otherAnswerText = substr($answer, strlen(Constants::QUESTION_EXTRASETTINGS_OTHER_PREFIX));
+						if ($otherAnswerText === '') {
+							if (in_array(true, array_column(is_array($question['extraSettings']['goTo'] ?? null) ? $question['extraSettings']['goTo'] : [], 'other'), true)) {
+								throw new \InvalidArgumentException(sprintf('The answer "Other" for question "%s" needs a text.', $question['text']));
+							}
+						}
+						$this->validateLengthRestriction($question, $otherAnswerText);
 					}
 					// Search corresponding option, return false if non-existent
-					elseif (!self::isOtherAnswer($question, $answer)) {
+					else {
 						$answerId = $this->normalizeNumericOptionId($answer);
 						if ($answerId === null || !in_array($answerId, $optionIds, true)) {
 							throw new \InvalidArgumentException(sprintf('Answer "%s" for question "%s" is not a valid option.', is_scalar($answer) ? (string)$answer : gettype($answer), $question['text']));
@@ -1285,6 +1291,22 @@ class SubmissionService {
 	}
 
 	/**
+	 * Check a text answer against the length limits of its question
+	 *
+	 * @param array $question the question
+	 * @param string $answer the answer text
+	 * @throws \InvalidArgumentException if the answer breaks the length limits
+	 */
+	private function validateLengthRestriction(array $question, string $answer): void {
+		$lengthMin = $question['extraSettings']['lengthMin'] ?? null;
+		$lengthMax = $question['extraSettings']['lengthMax'] ?? null;
+		$length = mb_strlen($answer);
+		if (($lengthMin !== null && $length < $lengthMin) || ($lengthMax !== null && $length > $lengthMax)) {
+			throw new \InvalidArgumentException(sprintf('The answer for question "%s" must be from %d to %d characters long.', $question['text'], $lengthMin ?? 1, $lengthMax ?? Constants::MAX_STRING_LENGTHS['answerText']));
+		}
+	}
+
+	/**
 	 * Check a text answer against the length limits, the number restriction and the
 	 * required or forbidden text of its question
 	 *
@@ -1293,12 +1315,7 @@ class SubmissionService {
 	 * @throws \InvalidArgumentException if the answer breaks one of the restrictions
 	 */
 	private function validateRestrictions(array $question, string $answer): void {
-		$lengthMin = $question['extraSettings']['lengthMin'] ?? null;
-		$lengthMax = $question['extraSettings']['lengthMax'] ?? null;
-		$length = mb_strlen($answer);
-		if (($lengthMin !== null && $length < $lengthMin) || ($lengthMax !== null && $length > $lengthMax)) {
-			throw new \InvalidArgumentException(sprintf('The answer for question "%s" must be from %d to %d characters long.', $question['text'], $lengthMin ?? 1, $lengthMax ?? Constants::MAX_STRING_LENGTHS['answerText']));
-		}
+		$this->validateLengthRestriction($question, $answer);
 
 		$numberMin = $question['extraSettings']['numberMin'] ?? null;
 		$numberMax = $question['extraSettings']['numberMax'] ?? null;

@@ -25,6 +25,14 @@
 				@update:modelValue="onAllowOtherAnswerChange">
 				{{ t('forms', 'Add "other"') }}
 			</NcActionCheckbox>
+			<NcActionCheckbox
+				v-if="allowOtherAnswer"
+				:modelValue="showRestrictions"
+				@update:modelValue="
+					(shown) => toggleRestrictions(shown, onExtraSettingsChange)
+				">
+				{{ t('forms', 'Restrict "Other" answer') }}
+			</NcActionCheckbox>
 
 			<!-- For multiple (checkbox) options allow to limit the answers -->
 			<template v-if="!isUnique">
@@ -79,10 +87,18 @@
 					v-for="answer in choices"
 					:key="answer.id"
 					:aria-describedby="
-						hasError ? errorId : hasInfo ? infoId : undefined
+						hasError && !otherAnswerInvalid
+							? errorId
+							: hasInfo
+								? infoId
+								: undefined
 					"
-					:aria-errormessage="hasError ? errorId : undefined"
-					:aria-invalid="hasError ? 'true' : undefined"
+					:aria-errormessage="
+						hasError && !otherAnswerInvalid ? errorId : undefined
+					"
+					:aria-invalid="
+						hasError && !otherAnswerInvalid ? 'true' : undefined
+					"
 					:modelValue="questionValues"
 					:value="answer.id.toString()"
 					:name="`${id}-answer`"
@@ -95,9 +111,15 @@
 				<div v-if="allowOtherAnswer" class="question__other-answer">
 					<NcCheckboxRadioSwitch
 						:modelValue="questionValues"
-						:aria-describedby="hasError ? errorId : undefined"
-						:aria-errormessage="hasError ? errorId : undefined"
-						:aria-invalid="hasError ? 'true' : undefined"
+						:aria-describedby="
+							hasError && !otherAnswerInvalid ? errorId : undefined
+						"
+						:aria-errormessage="
+							hasError && !otherAnswerInvalid ? errorId : undefined
+						"
+						:aria-invalid="
+							hasError && !otherAnswerInvalid ? 'true' : undefined
+						"
 						:value="otherAnswer ?? QUESTION_EXTRASETTINGS_OTHER_PREFIX"
 						:name="`${id}-answer`"
 						:type="isUnique ? 'radio' : 'checkbox'"
@@ -107,12 +129,41 @@
 						@update:modelValue="onChangeOther">
 						{{ t('forms', 'Other:') }}
 					</NcCheckboxRadioSwitch>
-					<NcInputField
-						class="question__input"
-						:label="placeholderOtherAnswer"
-						:required="otherAnswer !== undefined"
-						:modelValue="cachedOtherAnswerText"
-						@update:modelValue="onOtherAnswerTextChange" />
+					<div class="question__other-input">
+						<NcInputField
+							ref="otherInput"
+							class="question__input"
+							:label="placeholderOtherAnswer"
+							:required="otherAnswer !== undefined"
+							:aria-describedby="otherInputDescribedBy"
+							:aria-errormessage="
+								otherAnswerInvalid ? errorId : undefined
+							"
+							:aria-invalid="otherAnswerInvalid ? 'true' : undefined"
+							:modelValue="cachedOtherAnswerText"
+							@invalid.prevent="validate"
+							@update:modelValue="onOtherAnswerTextChange"
+							@compositionstart="onOtherCompositionStart"
+							@compositionend="onOtherCompositionEnd" />
+						<p
+							v-if="restrictionHint"
+							:id="`${id}-other-hint`"
+							class="question__other-hint">
+							{{ restrictionHint }}
+						</p>
+						<p
+							v-if="hasLengthLimit"
+							class="question__counter"
+							aria-hidden="true">
+							{{ lengthCounter }}
+						</p>
+						<p
+							v-if="hasLengthLimit"
+							class="hidden-visually"
+							aria-live="polite">
+							{{ lengthLimitStatus }}
+						</p>
+					</div>
 				</div>
 			</fieldset>
 		</template>
@@ -202,6 +253,13 @@
 		<OptionInputDialog
 			v-model:open="isOptionDialogShown"
 			@multipleAnswers="handleMultipleOptions" />
+		<AnswerRestrictions
+			v-if="!readOnly && allowOtherAnswer && showRestrictions"
+			:kinds="['length']"
+			:extraSettings="extraSettings"
+			:answerLengthMax="answerLengthMax"
+			:legend="otherRestrictionsLegend"
+			@change="onExtraSettingsChange" />
 		<template #insert>
 			<slot name="insert" />
 		</template>
@@ -209,6 +267,7 @@
 </template>
 
 <script lang="ts">
+import type { RestrictionSettings } from '../../composables/useRestrictions.ts'
 import type { FormsOption } from '../../types/Entities.d.ts'
 
 import IconCheckboxBlankOutline from '@material-symbols/svg-400/outlined/check_box_outline_blank.svg?raw'
@@ -216,7 +275,15 @@ import IconContentPaste from '@material-symbols/svg-400/outlined/content_paste.s
 import IconRadioboxBlank from '@material-symbols/svg-400/outlined/radio_button_unchecked.svg?raw'
 import { showError } from '@nextcloud/dialogs'
 import { n, t } from '@nextcloud/l10n'
-import { computed, defineComponent, nextTick, onMounted, ref, watch } from 'vue'
+import {
+	computed,
+	defineComponent,
+	nextTick,
+	onDeactivated,
+	onMounted,
+	ref,
+	watch,
+} from 'vue'
 import { VueDraggable as Draggable } from 'vue-draggable-plus'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 import NcActionCheckbox from '@nextcloud/vue/components/NcActionCheckbox'
@@ -227,6 +294,7 @@ import NcInputField from '@nextcloud/vue/components/NcInputField'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import OptionInputDialog from '../OptionInputDialog.vue'
 import AnswerInput from './AnswerInput.vue'
+import AnswerRestrictions from './AnswerRestrictions.vue'
 import JumpTargetSelect from './JumpTargetSelect.vue'
 import Question from './Question.vue'
 import {
@@ -238,12 +306,13 @@ import {
 	QUESTION_MULTIPLE_EMITS,
 	useQuestionMultiple,
 } from '../../composables/useQuestionMultiple.ts'
+import { useRestrictions } from '../../composables/useRestrictions.ts'
 import {
 	OptionType,
 	QUESTION_EXTRASETTINGS_OTHER_PREFIX,
 } from '../../models/Constants.ts'
 
-type QuestionMultipleExtraSettings = {
+type QuestionMultipleExtraSettings = RestrictionSettings & {
 	allowOtherAnswer?: boolean
 	optionsLimitMax?: number
 	optionsLimitMin?: number
@@ -255,6 +324,7 @@ export default defineComponent({
 
 	components: {
 		AnswerInput,
+		AnswerRestrictions,
 		Draggable,
 		JumpTargetSelect,
 		NcIconSvgWrapper,
@@ -295,6 +365,9 @@ export default defineComponent({
 		 * checks "other" types text, unchecks "other" and then re-check "other" the typed text is preserved
 		 */
 		const cachedOtherAnswerText = ref('')
+		const otherAnswerInvalid = ref(false)
+		let otherComposing = false
+		let otherComposedFrom: string | null = null
 		const isDragging = ref(false)
 		const isOptionDialogShown = ref(false)
 
@@ -306,6 +379,14 @@ export default defineComponent({
 				?? {}
 			)
 		})
+		const answerLengthMax = (props.maxStringLengths as Record<string, number>)
+			.answerText
+		const restrictions = useRestrictions(
+			extraSettings,
+			cachedOtherAnswerText,
+			answerLengthMax,
+		)
+		const otherInput = ref<{ $el: HTMLElement } | null>(null)
 
 		const shiftDragHandle = computed(() => {
 			return (
@@ -404,6 +485,17 @@ export default defineComponent({
 			)
 		})
 		const question = useQuestion(props, { emit, infoMessage, rootElement })
+		const otherInputDescribedBy = computed(
+			() =>
+				[
+					restrictions.restrictionHint.value && !otherAnswerInvalid.value
+						? `${props.id}-other-hint`
+						: '',
+					otherAnswerInvalid.value ? question.errorId.value : '',
+				]
+					.filter(Boolean)
+					.join(' ') || undefined,
+		)
 
 		/**
 		 * Is the provided answer required ?
@@ -442,7 +534,39 @@ export default defineComponent({
 			}
 		}
 
+		const otherRestrictionsLegend = t(
+			'forms',
+			'Restrictions of the "Other" answer',
+		)
+
+		/**
+		 * The input element of the "Other" text field once it is rendered
+		 */
+		const otherField = (): HTMLInputElement | null | undefined =>
+			otherInput.value?.$el?.querySelector('input')
+
+		/**
+		 * Keep the field's custom validity in line with the restriction state
+		 * of the current text, so native validation catches a text outside the
+		 * length limits on submit even when it was restored instead of typed
+		 */
+		const syncOtherValidity = (): void => {
+			const field = otherField()
+			if (!field) {
+				return
+			}
+			if (otherAnswer.value === undefined) {
+				field.setCustomValidity('')
+				return
+			}
+			field.setCustomValidity(
+				restrictions.restrictionError(cachedOtherAnswerText.value) ?? '',
+			)
+		}
+
 		const validate = async (): Promise<boolean> => {
+			const field = otherField()
+			otherAnswerInvalid.value = false
 			if (props.isRequired && questionMultiple.areNoneChecked.value) {
 				question.errorMessage.value = t(
 					'forms',
@@ -475,6 +599,28 @@ export default defineComponent({
 				}
 			}
 
+			if (otherAnswer.value !== undefined) {
+				if (cachedOtherAnswerText.value === '') {
+					// The browser bubble of the required empty field is suppressed
+					// by the invalid handler, so the empty text needs an error here
+					const emptyError = t('forms', 'Please enter a text for "Other"')
+					otherAnswerInvalid.value = true
+					field?.setCustomValidity(emptyError)
+					question.errorMessage.value = emptyError
+					return false
+				}
+				const restrictionError = restrictions.restrictionError(
+					cachedOtherAnswerText.value,
+				)
+				if (restrictionError) {
+					otherAnswerInvalid.value = true
+					field?.setCustomValidity(restrictionError)
+					question.errorMessage.value = restrictionError
+					return false
+				}
+			}
+
+			otherAnswerInvalid.value = false
 			question.errorMessage.value = null
 			return true
 		}
@@ -610,26 +756,36 @@ export default defineComponent({
 			question.onExtraSettingsChange({
 				allowOtherAnswer: allowOtherAnswerValue,
 			})
+			if (!allowOtherAnswerValue) {
+				restrictions.toggleRestrictions(
+					false,
+					question.onExtraSettingsChange,
+				)
+			}
 		}
 
 		/**
-		 * Handles the change event for the "Other" answer text input.
+		 * Handles the change event for the "Other" answer text input: cuts text
+		 * typed past the maximum length, re-checks a shown length error and
+		 * emits the prefixed answer in the question values
 		 *
 		 * @param value - The new value entered for the "Other" answer.
-		 *
-		 * This method performs the following actions:
-		 * 1. Updates the cached value of the "Other" answer text (`cachedOtherAnswerText`).
-		 * 2. Prefixes the input value with a predefined constant (`QUESTION_EXTRASETTINGS_OTHER_PREFIX`).
-		 * 3. Emits an `update:values` event with the updated list of values:
-		 *    - If `isUnique` is true, the emitted values will only include the prefixed "Other" answer.
-		 *    - If `isUnique` is false, the emitted values will include all existing values
-		 *      (excluding any that start with the "Other" prefix) and the new prefixed "Other" answer.
 		 */
 		const onOtherAnswerTextChange = (value: string | number): void => {
-			cachedOtherAnswerText.value = String(value)
-			// Prefix the value
-			const prefixedValue = `${QUESTION_EXTRASETTINGS_OTHER_PREFIX}${String(value)}`
-			// emit the values and add the "other" answer
+			let text = String(value)
+			const field = otherField()
+			if (field && !otherComposing) {
+				restrictions.fitLength(field, cachedOtherAnswerText.value)
+				text = field.value
+			}
+			cachedOtherAnswerText.value = text
+			const restrictionError = restrictions.restrictionError(text)
+			field?.setCustomValidity(restrictionError ?? '')
+			if (otherAnswerInvalid.value) {
+				otherAnswerInvalid.value = restrictionError !== null
+				question.errorMessage.value = restrictionError
+			}
+			const prefixedValue = `${QUESTION_EXTRASETTINGS_OTHER_PREFIX}${text}`
 			emit(
 				'update:values',
 				isUnique.value
@@ -646,7 +802,38 @@ export default defineComponent({
 			)
 		}
 
+		const onOtherCompositionStart = (): void => {
+			otherComposing = true
+			otherComposedFrom ??= cachedOtherAnswerText.value
+		}
+
+		/**
+		 * Cut text composed with an input method once the composition ends
+		 */
+		const onOtherCompositionEnd = (): void => {
+			otherComposing = false
+			const before = otherComposedFrom ?? cachedOtherAnswerText.value
+			otherComposedFrom = null
+			const field = otherField()
+			if (field) {
+				restrictions.fitLength(field, before)
+				if (field.value !== cachedOtherAnswerText.value) {
+					onOtherAnswerTextChange(field.value)
+				}
+			}
+		}
+
 		watch(otherAnswer, () => {
+			if (otherAnswer.value === undefined) {
+				otherField()?.setCustomValidity('')
+				if (otherAnswerInvalid.value) {
+					otherAnswerInvalid.value = false
+					question.errorMessage.value = null
+				}
+			} else {
+				// the input renders after the checkbox flips, so sync once it exists
+				void nextTick(() => syncOtherValidity())
+			}
 			// Ensure that the "other" answer is reset after toggling the checkbox
 			resetOtherAnswerText()
 		})
@@ -654,12 +841,19 @@ export default defineComponent({
 		onMounted(() => {
 			// Ensure the initial "other" answer is set
 			resetOtherAnswerText()
+			void nextTick(() => syncOtherValidity())
+		})
+
+		onDeactivated(() => {
+			otherAnswerInvalid.value = false
 		})
 
 		return {
 			...question,
 			...questionMultiple,
+			...restrictions,
 			allowOtherAnswer,
+			answerLengthMax,
 			availableOptions,
 			cachedOtherAnswerText,
 			checkRequired,
@@ -670,6 +864,7 @@ export default defineComponent({
 			isLoading,
 			isOptionDialogShown,
 			isUnique,
+			extraSettings,
 			IconCheckboxBlankOutline,
 			IconContentPaste,
 			IconRadioboxBlank,
@@ -681,8 +876,14 @@ export default defineComponent({
 			onLimitOptionsMax,
 			onLimitOptionsMin,
 			onOtherAnswerTextChange,
+			onOtherCompositionStart,
+			onOtherCompositionEnd,
+			otherInputDescribedBy,
 			OptionType,
+			otherAnswerInvalid,
 			otherAnswer,
+			otherInput,
+			otherRestrictionsLegend,
 			placeholderOtherAnswer,
 			pseudoIcon,
 			QUESTION_EXTRASETTINGS_OTHER_PREFIX,
@@ -772,16 +973,13 @@ export default defineComponent({
 
 .question__other-answer {
 	display: flex;
+	align-items: flex-start;
 	gap: 4px 16px;
 	flex-wrap: wrap;
 
 	.question__label {
 		flex-basis: content;
-	}
-
-	.question__input {
-		flex: 1;
-		min-width: 260px;
+		margin-block-start: 8px;
 	}
 
 	.input-field__input {
@@ -791,6 +989,33 @@ export default defineComponent({
 
 .question__other-answer:deep() .input-field__input {
 	min-height: var(--default-clickable-area);
+}
+
+.question__other-input {
+	display: flex;
+	flex: 1;
+	flex-wrap: wrap;
+	align-items: baseline;
+	min-width: 260px;
+	gap: 4px 8px;
+
+	.question__input {
+		flex: 1 0 100%;
+		width: 100%;
+		min-width: 0;
+	}
+}
+
+.question__other-hint {
+	flex: 1 1 auto;
+	color: var(--color-text-maxcontrast);
+}
+
+.question__counter {
+	flex: 0 0 auto;
+	margin-inline-start: auto;
+	color: var(--color-text-maxcontrast);
+	text-align: end;
 }
 
 .options-list-transition-move,

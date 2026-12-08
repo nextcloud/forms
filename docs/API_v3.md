@@ -986,7 +986,7 @@ Store Submission to Database
     - For `datepoll`, the value is an object of slot id to `yes`, `no`, or `maybe`, not an array. `maybe` is valid only when the question allows it. Each slot is stored as a Unix timestamp in seconds.
     - For File-Uploads, the array contains objects with `uploadedFileId` and `uploadToken` (both from the [Upload a file] endpoint for the same `questionId`).
     - Answers to questions that the [jumps](DataStructure.md#jumps) of the answers skip are ignored, and a skipped required question needs no answer. The path ends at a question that has no answer and a jump per answer past the following question, so the questions after an optional one left empty need no answer either.
-    - An answer "Other" is `system-other-answer:` followed by its text. The text must not be empty where the question has a jump for the answer "Other", as the answer decides the path there.
+    - An answer "Other" is `system-other-answer:` followed by its text. The text must not be empty where the question has a jump for the answer "Other", as the answer decides the path there. Where the question restricts the answer length (`lengthMin`/`lengthMax` in its extra settings), a non-empty text outside the limits is rejected with **400 Bad Request**.
     - A `section` takes no answer: a non-empty array of values for a section on the respondent's path, even `[""]`, is rejected with **400 Bad Request** "Question "…" does not take an answer." An answer that is not an array of values gets the usual "Invalid answer for question "…".", and answers to sections the jumps skip are ignored like those to skipped questions.
 
 ```
