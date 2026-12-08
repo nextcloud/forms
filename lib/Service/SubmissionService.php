@@ -630,7 +630,7 @@ class SubmissionService {
 	 */
 	private function escapeCSV(string $value): string {
 		$BAD_CHARACTERS = ['=', '+', '-', '@', "\t", "\r"];
-		if (strlen($value) > 0 && in_array(mb_str_split($value)[0], $BAD_CHARACTERS)) {
+		if (strlen($value) > 0 && in_array(mb_str_split($value)[0], $BAD_CHARACTERS, true)) {
 			// Escape the value by adding a leading single quote
 			return "'$value";
 		}
@@ -735,10 +735,10 @@ class SubmissionService {
 				} elseif ($maxOptions > 0 && $answersCount > $maxOptions) {
 					throw new \InvalidArgumentException(sprintf('Question "%s" requires at most %d answers.', $question['text'], $maxOptions));
 				}
-			} elseif ($answersCount != 2 && $question['type'] === Constants::ANSWER_TYPE_DATE && isset($question['extraSettings']['dateRange'])) {
+			} elseif ($answersCount !== 2 && $question['type'] === Constants::ANSWER_TYPE_DATE && isset($question['extraSettings']['dateRange'])) {
 				// Check if date range questions have exactly two answers
 				throw new \InvalidArgumentException(sprintf('Question "%s" can only have two answers.', $question['text']));
-			} elseif ($answersCount != 2 && $question['type'] === Constants::ANSWER_TYPE_TIME && isset($question['extraSettings']['timeRange'])) {
+			} elseif ($answersCount !== 2 && $question['type'] === Constants::ANSWER_TYPE_TIME && isset($question['extraSettings']['timeRange'])) {
 				// Check if date range questions have exactly two answers
 				throw new \InvalidArgumentException(sprintf('Question "%s" can only have two answers.', $question['text']));
 			} elseif ($answersCount > 1
