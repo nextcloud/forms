@@ -265,6 +265,7 @@
 				@delete="deleteSubmission(submission.id)" />
 
 			<PaginationToolbar
+				v-if="filteredSubmissionsCount > limit"
 				v-model:limit="limit"
 				v-model:offset="offset"
 				class="bottom-pagination"

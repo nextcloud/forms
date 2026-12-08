@@ -29,7 +29,7 @@
 					v-model="pageNumber"
 					:options="allPageNumbersArray"
 					:aria-label-combobox="t('forms', 'Page number')">
-					<template #selected-option-container="{ option }">
+					<template #selected-option="option">
 						<span class="selected-page">
 							{{
 								t('forms', '{page} of {totalPages}', {
