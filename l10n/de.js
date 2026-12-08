@@ -560,7 +560,7 @@ OC.L10N.register(
     "Time question title" : "Titel der Zeit-Frage",
     "People can pick a time" : "Teilnehmer können eine Zeit auswählen",
     "People can pick a time range" : "Teilnehmer können einen Zeitbereich auswählen",
-    "Pick a time" : "Wähle eine Zeit aus",
+    "Pick a time" : "Zeit auswählen",
     "Pick a time range" : "Zeitbereich auswählen",
     "Linear scale" : "Lineare Skala",
     "Numbers" : "Zahlen",
