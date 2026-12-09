@@ -125,12 +125,14 @@ OC.L10N.register(
     "Content" : "Efni",
     "Title" : "Titill",
     "Color" : "Litur",
+    "Date poll" : "Dagsetningakönnun",
     "Image" : "Mynd",
     "Document" : "Skjal",
     "Presentation" : "Kynning",
     "Spreadsheet" : "Töflureiknisskjal",
     "Phone number" : "Símanúmer",
     "Email address" : "Tölvupóstfang",
-    "URL" : "Slóð (URL)"
+    "URL" : "Slóð (URL)",
+    "Maybe" : "Kannski"
 },
 "nplurals=2; plural=(n % 10 != 1 || n % 100 == 11);");

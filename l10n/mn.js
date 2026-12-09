@@ -411,6 +411,7 @@ OC.L10N.register(
     "Color question title" : "Өнгөний асуултын гарчиг",
     "People can pick a color" : "Хүмүүс өнгө сонгож болно",
     "Pick a color" : "Өнгө сонгох",
+    "Date poll" : "Огноо санал асуулга",
     "Ranking" : "Эрэмбэлэх",
     "Ranking question title" : "Эрэмбэлэх асуултын гарчиг",
     "People can rank options" : "Хүмүүс сонголтуудыг эрэмбэлж болно",
@@ -435,6 +436,7 @@ OC.L10N.register(
     "Enter a number" : "Тоо оруулна уу",
     "Custom regular expression" : "Тусгай regular expression",
     "The input does not match the required pattern" : "Оруулсан утга шаардлагатай загварт таарахгүй байна",
+    "Maybe" : "Магадгүй",
     "The form has changed since your last visit. Do you want to clear all answers?" : "Маягт таны сүүлийн зочилсноос хойш өөрчлөгдсөн байна. Бүх хариултыг арилгахыг хүсэж байна уу?"
 },
 "nplurals=2; plural=(n != 1);");

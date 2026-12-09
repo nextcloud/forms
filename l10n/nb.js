@@ -284,6 +284,7 @@ OC.L10N.register(
     "Content" : "Innhold",
     "Title" : "Navn",
     "Color" : "Farge",
+    "Date poll" : "Datoavstemning",
     "Image" : "Bilde",
     "Document" : "Dokument",
     "Presentation" : "Presentasjon",
@@ -301,6 +302,7 @@ OC.L10N.register(
     "People can enter a number" : "Folk kan skrive inn et nummer",
     "Enter a number" : "Angi et nummer",
     "Custom regular expression" : "Tilpasset regulært uttrykk",
-    "The input does not match the required pattern" : "Inndataene samsvarer ikke med det påkrevde mønsteret"
+    "The input does not match the required pattern" : "Inndataene samsvarer ikke med det påkrevde mønsteret",
+    "Maybe" : "Kanskje"
 },
 "nplurals=2; plural=(n != 1);");

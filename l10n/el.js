@@ -431,6 +431,7 @@ OC.L10N.register(
     "Enter a number" : "Πληκτρολογήστε έναν αριθμό",
     "Custom regular expression" : "Προσαρμοσμένη κανονική έκφραση",
     "The input does not match the required pattern" : "Η καταχώρηση δεν ταιριάζει με το απαιτούμενο μοτίβο",
+    "Maybe" : "Ίσως",
     "The form has changed since your last visit. Do you want to clear all answers?" : "Η φόρμα έχει αλλάξει από την τελευταία σας επίσκεψη. Θέλετε να εκκαθαρίσετε όλες τις απαντήσεις;"
 },
 "nplurals=2; plural=(n != 1);");

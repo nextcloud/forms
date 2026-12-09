@@ -120,12 +120,14 @@ OC.L10N.register(
     "Content" : "내용",
     "Title" : "제목",
     "Color" : "색",
+    "Date poll" : "날짜 투표",
     "Image" : "이미지",
     "Document" : "문서",
     "Presentation" : "프레젠테이션",
     "Spreadsheet" : "스프레드시트",
     "Phone number" : "휴대폰 번호",
     "Email address" : "이메일 주소",
-    "URL" : "URL"
+    "URL" : "URL",
+    "Maybe" : "아마도"
 },
 "nplurals=1; plural=0;");

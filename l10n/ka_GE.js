@@ -43,6 +43,7 @@ OC.L10N.register(
     "Title" : "სათაური",
     "Color" : "ფერი",
     "Phone number" : "ტელეფონის ნომერი",
-    "URL" : "URL"
+    "URL" : "URL",
+    "Maybe" : "შესაძლოა"
 },
 "nplurals=2; plural=(n!=1);");

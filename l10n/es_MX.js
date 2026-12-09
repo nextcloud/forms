@@ -181,6 +181,7 @@ OC.L10N.register(
     "Spreadsheet" : "Hoja de cálculo",
     "Phone number" : "Número telefónico",
     "Email address" : "Dirección de correo electrónico",
-    "URL" : "URL"
+    "URL" : "URL",
+    "Maybe" : "Tal vez"
 },
 "nplurals=3; plural=n == 1 ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;");

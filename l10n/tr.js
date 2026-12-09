@@ -444,6 +444,7 @@ OC.L10N.register(
     "Color question title" : "Renk sorusu başlığı",
     "People can pick a color" : "İnsanlar bir renk seçebilir",
     "Pick a color" : "Bir renk seçin",
+    "Date poll" : "Tarih anketi",
     "Ranking" : "Sıralama",
     "Ranking question title" : "Sıralama sorusu başlığı",
     "People can rank options" : "İnsanlar seçenekleri sıralayabilir",
@@ -475,6 +476,7 @@ OC.L10N.register(
     "Enter a number" : "Bir sayı yazın",
     "Custom regular expression" : "Özel kurallı ifade",
     "The input does not match the required pattern" : "Yazdığınız bilgi istenilen biçimde değil",
+    "Maybe" : "Belki",
     "The form has changed since your last visit. Do you want to clear all answers?" : "Form son ziyaretinizden sonra değişmiş. Tüm yanıtları silmek ister misiniz?"
 },
 "nplurals=2; plural=(n > 1);");

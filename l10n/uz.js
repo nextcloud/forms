@@ -55,6 +55,7 @@ OC.L10N.register(
     "Title" : "Sarlavha",
     "Color" : "Rang",
     "Email address" : "E-pochta manzili",
-    "URL" : "URL"
+    "URL" : "URL",
+    "Maybe" : "Balki"
 },
 "nplurals=1; plural=0;");

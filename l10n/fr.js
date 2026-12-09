@@ -470,6 +470,7 @@ OC.L10N.register(
     "Color question title" : "Titre de la question de type couleur",
     "People can pick a color" : "Les répondants peuvent choisir une couleur",
     "Pick a color" : "Sélectionnez une couleur",
+    "Date poll" : "Sondage pour des dates",
     "Ranking" : "Classement",
     "Ranking question title" : "Titre de la question de classement",
     "People can rank options" : "Les répondants peuvent classer des options",
@@ -502,6 +503,7 @@ OC.L10N.register(
     "Enter a number" : "Saisissez un nombre",
     "Custom regular expression" : "Expression régulière personnalisée",
     "The input does not match the required pattern" : "La saisie ne correspond pas au format requis",
+    "Maybe" : "Peut-être",
     "The form has changed since your last visit. Do you want to clear all answers?" : "Le formulaire a changé depuis votre dernière visite. Voulez-vous effacer toutes vos réponses ?"
 },
 "nplurals=3; plural=(n == 0 || n == 1) ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;");

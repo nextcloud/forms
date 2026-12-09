@@ -50,6 +50,7 @@ OC.L10N.register(
     "Time" : "Dato",
     "Content" : "Enhavo",
     "Color" : "Koloro",
+    "Date poll" : "Data enketo",
     "Phone number" : "Telefonnumero",
     "Email address" : "Retpoŝtadreso",
     "URL" : "Retadreso"

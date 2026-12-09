@@ -104,6 +104,7 @@ OC.L10N.register(
     "Title" : "Judul",
     "Color" : "Warna",
     "Pick a color" : "Pilih warna",
+    "Date poll" : "Jajak pendapat tanggal",
     "Section title" : "Judul bagian",
     "Image" : "Gambar",
     "Document" : "Dokumen",
@@ -113,6 +114,7 @@ OC.L10N.register(
     "Email address" : "Alamat email",
     "Enter an email address" : "Masukkan alamat email",
     "URL" : "URL",
-    "Enter a number" : "Masukkan angka"
+    "Enter a number" : "Masukkan angka",
+    "Maybe" : "Mungkin"
 },
 "nplurals=1; plural=0;");

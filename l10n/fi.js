@@ -266,6 +266,7 @@ OC.L10N.register(
     "Title" : "Nimeke",
     "Color" : "Väri",
     "Pick a color" : "Valitse väri",
+    "Date poll" : "Päiväyskysely",
     "Strongly disagree" : "Vahvasti eri mieltä",
     "Strongly agree" : "Vahvasti samaa mieltä",
     "Image" : "Kuva",
@@ -281,6 +282,7 @@ OC.L10N.register(
     "URL" : "URL-osoite",
     "The input is not a valid number" : "Syöte ei ole kelvollinen numero",
     "Enter a number" : "Kirjoita numero",
-    "Custom regular expression" : "Mukautettu säännöllinen lauseke"
+    "Custom regular expression" : "Mukautettu säännöllinen lauseke",
+    "Maybe" : "Ehkä"
 },
 "nplurals=2; plural=(n != 1);");

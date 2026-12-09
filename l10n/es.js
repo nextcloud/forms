@@ -330,6 +330,7 @@ OC.L10N.register(
     "Color question title" : "Título de la pregunta de color",
     "People can pick a color" : "Las personas pueden escoger un color",
     "Pick a color" : "Escoja un color",
+    "Date poll" : "Encuesta de fechas",
     "Section title" : "Título de la sección",
     "Strongly disagree" : "Completamente en desacuerdo",
     "Strongly agree" : "Completamente de acuerdo",
@@ -351,6 +352,7 @@ OC.L10N.register(
     "Enter a number" : "Ingrese un número",
     "Custom regular expression" : "Expresión regular personalizada",
     "The input does not match the required pattern" : "El valor ingresado no coincide con el patrón requerido",
+    "Maybe" : "Quizás",
     "The form has changed since your last visit. Do you want to clear all answers?" : "El formulario ha cambiado desde su última visita. ¿Desea limpiar todas las respuestas?"
 },
 "nplurals=3; plural=n == 1 ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;");

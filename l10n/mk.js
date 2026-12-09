@@ -146,6 +146,7 @@ OC.L10N.register(
     "Presentation" : "Презентација",
     "Phone number" : "Телефонски број",
     "Email address" : "Е-пошта адреса",
-    "URL" : "Адреса"
+    "URL" : "Адреса",
+    "Maybe" : "Можеби"
 },
 "nplurals=2; plural=(n % 10 == 1 && n % 100 != 11) ? 0 : 1;");

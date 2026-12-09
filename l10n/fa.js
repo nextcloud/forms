@@ -399,6 +399,7 @@ OC.L10N.register(
     "Color question title" : "عنوان سوال رنگ",
     "People can pick a color" : "افراد می‌توانند یک رنگ انتخاب کنند",
     "Pick a color" : "یک رنگ را انتخاب کنید",
+    "Date poll" : "نظرسنجی تاریخ",
     "Ranking" : "رتبه‌بندی",
     "Ranking question title" : "عنوان سوال رتبه‌بندی",
     "People can rank options" : "افراد می‌توانند گزینه‌ها را رتبه‌بندی کنند",
@@ -423,6 +424,7 @@ OC.L10N.register(
     "Enter a number" : "یک عدد وارد کنید",
     "Custom regular expression" : "عبارت منظم سفارشی",
     "The input does not match the required pattern" : "ورودی با الگوی مورد نیاز مطابقت ندارد",
+    "Maybe" : "شاید",
     "The form has changed since your last visit. Do you want to clear all answers?" : "فرم از آخرین بازدید شما تغییر کرده است. آیا می‌خواهید همه پاسخ‌ها را پاک کنید؟"
 },
 "nplurals=2; plural=(n > 1);");
