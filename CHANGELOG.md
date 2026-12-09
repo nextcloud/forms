@@ -5,6 +5,15 @@
 
 # Changelog
 
+## v5.3.9 - 2026-12-09
+
+[Full Changelog](https://github.com/nextcloud/forms/compare/v5.3.8...v5.3.9)
+
+### Fixed
+
+- [stable5.3] fix(api): align update endpoints with the documented keys by @AndyScherzinger in [\#4160](https://github.com/nextcloud/forms/pull/4160)
+- [stable5.3] fix(submissions): delete the uploaded files when deleting all responses by @backportbot[bot] in [\#4156](https://github.com/nextcloud/forms/pull/4156)
+
 ## v5.3.8 - 2026-11-25
 
 [Full Changelog](https://github.com/nextcloud/forms/compare/v5.3.7...v5.3.8)
