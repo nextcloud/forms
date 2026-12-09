@@ -92,4 +92,22 @@ class AnswerMapper extends QBMapper {
 
 		$qb->executeStatement();
 	}
+
+	/**
+	 * Delete the answers of several submissions, in chunks of CHUNK_SIZE submissions
+	 *
+	 * @param list<int> $submissionIds
+	 */
+	public function deleteBySubmissions(array $submissionIds): void {
+		foreach (array_chunk(array_unique($submissionIds), self::CHUNK_SIZE) as $submissionIdsChunk) {
+			$qb = $this->db->getQueryBuilder();
+
+			$qb->delete($this->getTableName())
+				->where(
+					$qb->expr()->in('submission_id', $qb->createNamedParameter($submissionIdsChunk, IQueryBuilder::PARAM_INT_ARRAY))
+				);
+
+			$qb->executeStatement();
+		}
+	}
 }

@@ -258,12 +258,8 @@ class SubmissionMapper extends QBMapper {
 	public function deleteByForm(Form $form): void {
 		$qb = $this->db->getQueryBuilder();
 
-		// First delete corresponding answers.
-		$submissionIds = [];
-		foreach ($this->findByForm($form->getId()) as $submissionEntity) {
-			$this->answerMapper->deleteBySubmission($submissionEntity->getId());
-			$submissionIds[] = $submissionEntity->getId();
-		}
+		$submissionIds = array_map(static fn (Submission $submission): int => $submission->getId(), $this->findByForm($form->getId()));
+		$this->answerMapper->deleteBySubmissions($submissionIds);
 
 		$this->deleteSubmissionFolders($form, $submissionIds);
 
