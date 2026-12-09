@@ -231,7 +231,7 @@ class FormMapper extends QBMapper {
 		// Delete Submissions(incl. Answers), Questions(incl. Options), Shares and Form.
 		$formId = $form->getId();
 		$this->uploadedFilesShareService->removeAllForForm($form);
-		$this->submissionMapper->deleteByForm($formId);
+		$this->submissionMapper->deleteByForm($form);
 		$this->shareMapper->deleteByForm($formId);
 		$this->questionMapper->deleteByForm($formId);
 		$this->commentsManager->deleteCommentsAtObject('forms', (string)$formId);
