@@ -1381,7 +1381,7 @@ class ApiControllerTest extends TestCase {
 		$this->submissionMapper
 			->expects($this->once())
 			->method('deleteByForm')
-			->with(1);
+			->with($form);
 
 		$this->jobList->expects($this->once())
 			->method('add')
@@ -1426,7 +1426,7 @@ class ApiControllerTest extends TestCase {
 		$this->submissionMapper
 			->expects($this->once())
 			->method('deleteByForm')
-			->with(1);
+			->with($form);
 
 		// Form is not linked to a file, so no sync job should be queued
 		$this->jobList->expects($this->never())
