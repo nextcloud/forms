@@ -96,9 +96,9 @@ class SubmissionService {
 			}
 		} catch (DoesNotExistException) {
 			//Just ignore, if no Data. Returns empty Answers-Array
-		} finally {
-			return $answerList;
 		}
+
+		return $answerList;
 	}
 
 	/**
@@ -153,9 +153,9 @@ class SubmissionService {
 			}
 		} catch (DoesNotExistException) {
 			// Just ignore, if no Data. Returns empty Submissions-Array
-		} finally {
-			return $submissionList;
 		}
+
+		return $submissionList;
 	}
 
 	/**
