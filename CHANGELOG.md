@@ -5,6 +5,27 @@
 
 # Changelog
 
+## v5.4.6 - 2026-12-09
+
+[Full Changelog](https://github.com/nextcloud/forms/compare/v5.4.5...v5.4.6)
+
+### Fixed
+
+- fix(api): align update endpoints with the documented keys by @AndyScherzinger in [\#4158](https://github.com/nextcloud/forms/pull/4158)
+- fix(submissions): delete the uploaded files when deleting all responses by @AndyScherzinger in [\#4155](https://github.com/nextcloud/forms/pull/4155)
+- fix(results): show the pagination only when there is more than one page by @AndyScherzinger in [\#4150](https://github.com/nextcloud/forms/pull/4150)
+- fix(forms): load the shares of a form only for the sharing sidebar by @AndyScherzinger in [\#4147](https://github.com/nextcloud/forms/pull/4147)
+- fix(forms): refuse submitting without a user or a public link by @AndyScherzinger in [\#4145](https://github.com/nextcloud/forms/pull/4145)
+- fix(editor): match the form warning width to the input fields by @AndyScherzinger in [\#4137](https://github.com/nextcloud/forms/pull/4137)
+- fix(a11y): describe every answer field by its question's error by @AndyScherzinger in [\#4100](https://github.com/nextcloud/forms/pull/4100)
+- fix(submit): show the errors of all questions on a blocked submit by @AndyScherzinger in [\#4101](https://github.com/nextcloud/forms/pull/4101)
+- fix(l10n): Fix spelling in user-facing strings by @rakekniven in [\#4097](https://github.com/nextcloud/forms/pull/4097)
+- fix(teams): close the Teams session after a membership check by @AndyScherzinger in [\#4092](https://github.com/nextcloud/forms/pull/4092)
+- fix(Question): use main text color for question descriptions by @jancborchardt in [\#4084](https://github.com/nextcloud/forms/pull/4084)
+- fix(submit): allow selecting question text by @jancborchardt in [\#4082](https://github.com/nextcloud/forms/pull/4082)
+- fix(settings): focus the submission message field from its preview by @AndyScherzinger in [\#4080](https://github.com/nextcloud/forms/pull/4080)
+- fix: infinite request loop on inaccessible form by @Chartman123 in [\#4060](https://github.com/nextcloud/forms/pull/4060)
+
 ## v5.4.5 - 2026-11-27
 
 [Full Changelog](https://github.com/nextcloud/forms/compare/v5.4.4...v5.4.5)
