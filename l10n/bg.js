@@ -187,11 +187,13 @@ OC.L10N.register(
     "Content" : "Съдържание",
     "Title" : "Заглавие",
     "Color" : "Цвят",
+    "Date poll" : "Анкета за дата",
     "Image" : "Изображение",
     "Document" : "Документ",
     "Presentation" : "Презентация",
     "Phone number" : "Телефонен номер",
     "Email address" : "Имейл адрес",
-    "URL" : "URL адрес"
+    "URL" : "URL адрес",
+    "Maybe" : "Може би"
 },
 "nplurals=2; plural=(n != 1);");
