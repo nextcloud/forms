@@ -310,4 +310,14 @@ class SubmissionMapperTest extends IntegrationBase {
 		$this->assertCount(0, $this->submissionMapper->findByForm($this->testForms[1]['id']));
 		$this->assertCount(3, $this->submissionMapper->findByForm($this->testForms[0]['id']));
 	}
+
+	public function testDeleteBySubmissionsKeepsAnswersOfOtherSubmissions(): void {
+		$answerMapper = \OCP\Server::get(\OCA\Forms\Db\AnswerMapper::class);
+		$submissionIds = array_map(fn ($submission) => $submission->getId(), $this->submissionMapper->findByForm($this->testForms[0]['id']));
+
+		$answerMapper->deleteBySubmissions([$submissionIds[1], $submissionIds[2], $submissionIds[1]]);
+
+		$this->assertSame([], $answerMapper->findBySubmissions([$submissionIds[1], $submissionIds[2]]));
+		$this->assertCount(1, $answerMapper->findBySubmissions([$submissionIds[0]]));
+	}
 }
