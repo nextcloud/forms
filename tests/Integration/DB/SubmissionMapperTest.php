@@ -203,6 +203,10 @@ class SubmissionMapperTest extends IntegrationBase {
 		$this->assertEquals(1, $count);
 	}
 
+	public function testCountSubmissionsWithSearchCountsEachSubmissionOnce(): void {
+		$this->assertSame(2, $this->submissionMapper->countSubmissions($this->testForms[0]['id'], null, 'user1'));
+	}
+
 	public function testCountSubmissionsSearchSkipsAnswersToDeletedQuestions(): void {
 		$this->assertEquals(0, $this->submissionMapper->countSubmissions($this->testForms[0]['id'], null, 'Deleted term'));
 	}
@@ -229,6 +233,20 @@ class SubmissionMapperTest extends IntegrationBase {
 		], 'user1');
 
 		$this->assertEquals([$this->testForms[0]['id'] => 2], $counts);
+	}
+
+	public function testHasFormSubmissionsByUser(): void {
+		$form = Form::fromParams(['id' => $this->testForms[0]['id']]);
+
+		$this->assertTrue($this->submissionMapper->hasFormSubmissionsByUser($form, 'user2'));
+		$this->assertFalse($this->submissionMapper->hasFormSubmissionsByUser($form, 'user3'));
+	}
+
+	public function testHasMultipleFormSubmissionsByUser(): void {
+		$form = Form::fromParams(['id' => $this->testForms[0]['id']]);
+
+		$this->assertTrue($this->submissionMapper->hasMultipleFormSubmissionsByUser($form, 'user1'));
+		$this->assertFalse($this->submissionMapper->hasMultipleFormSubmissionsByUser($form, 'user2'));
 	}
 
 	public function testCountSubmissionsByFormsEmptyList(): void {
