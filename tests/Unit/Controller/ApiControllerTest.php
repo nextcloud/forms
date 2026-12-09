@@ -1296,6 +1296,87 @@ class ApiControllerTest extends TestCase {
 		$this->apiController->updateForm(1, ['title' => 'a', 'Title' => 'b']);
 	}
 
+	private function createFormForStateChange(string $ownerId, int $state): Form {
+		$form = new Form();
+		$form->setId(1);
+		$form->setHash('hash');
+		$form->setOwnerId($ownerId);
+		$form->setState($state);
+
+		$this->formsService
+			->method('getFormIfAllowed')
+			->with(1, Constants::PERMISSION_EDIT)
+			->willReturn($form);
+		$this->formsService
+			->method('isFormArchived')
+			->willReturn($state === Constants::FORM_STATE_ARCHIVED);
+
+		return $form;
+	}
+
+	public static function dataUpdateFormRejectsInvalidState(): array {
+		return [
+			'numeric string' => ['2'],
+			'bool' => [true],
+			'float' => [2.0],
+			'unknown state' => [3],
+			'null' => [null],
+		];
+	}
+
+	/**
+	 * @dataProvider dataUpdateFormRejectsInvalidState
+	 */
+	public function testUpdateFormRejectsInvalidState(mixed $state): void {
+		$this->createFormForStateChange('currentUser', Constants::FORM_STATE_ACTIVE);
+		$this->formMapper->expects($this->never())->method('update');
+
+		$this->expectException(OCSBadRequestException::class);
+		$this->apiController->updateForm(1, ['state' => $state]);
+	}
+
+	public static function dataUpdateFormStateOfArchivedFormNeedsOwner(): array {
+		return [
+			'active' => [Constants::FORM_STATE_ACTIVE],
+			'closed' => [Constants::FORM_STATE_CLOSED],
+			'archived' => [Constants::FORM_STATE_ARCHIVED],
+		];
+	}
+
+	/**
+	 * @dataProvider dataUpdateFormStateOfArchivedFormNeedsOwner
+	 */
+	public function testUpdateFormStateOfArchivedFormNeedsOwner(int $state): void {
+		$form = $this->createFormForStateChange('otherUser', Constants::FORM_STATE_ARCHIVED);
+		$this->formMapper->expects($this->never())->method('update');
+
+		try {
+			$this->apiController->updateForm(1, ['state' => $state]);
+			$this->fail('State of an archived form was changed by a user who is not the owner');
+		} catch (OCSForbiddenException) {
+		}
+		$this->assertSame(Constants::FORM_STATE_ARCHIVED, $form->getState());
+	}
+
+	public function testUpdateFormRejectsChangesToArchivedForm(): void {
+		$this->createFormForStateChange('currentUser', Constants::FORM_STATE_ARCHIVED);
+		$this->formMapper->expects($this->never())->method('update');
+
+		$this->expectException(OCSForbiddenException::class);
+		$this->expectExceptionMessage('This form is archived and can not be modified');
+		$this->apiController->updateForm(1, ['title' => 'New title']);
+	}
+
+	public function testUpdateFormUnlinksFileOfArchivedForm(): void {
+		$form = $this->createFormForStateChange('currentUser', Constants::FORM_STATE_ARCHIVED);
+		$form->setFileId(5);
+		$form->setFileFormat('csv');
+		$this->formMapper->expects($this->once())->method('update')->with($form);
+
+		$this->assertEquals(new DataResponse(1), $this->apiController->updateForm(1, ['fileId' => null, 'fileFormat' => null]));
+		$this->assertNull($form->getFileId());
+	}
+
 	public function testGetDeletedQuestion(): void {
 		$form = new Form();
 		$form->setId(1);
