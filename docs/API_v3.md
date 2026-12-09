@@ -278,10 +278,12 @@ Update a single or multiple properties of a form-object. Concerns **only** the F
   |-----------|---------|-------------|
   | _keyValuePairs_ | Array | Array of key-value pairs to update |
 - Restrictions:
-    - It is **not allowed** to update one of the following key-value pairs: _id, hash, ownerId, created_
+    - Allowed keys are _title, description, access, expires, isAnonymous, submitMultiple, allowEditSubmissions, showExpiration, submissionMessage, maxSubmissions, confirmationEmailEnabled, confirmationEmailSubject, confirmationEmailBody, confirmationEmailQuestionId, allowComments, state, lockedUntil, ownerId, path, fileId, fileFormat_; any other key is rejected with **Status-Code FORBIDDEN**.
     - To transfer the ownership of a form to another user, you must only send a single _keyValuePair_ containing the key `ownerId` and the user id of the new owner.
     - To link a file for submissions, the _keyValuePairs_ need to contain the keys `path` and `fileFormat`
     - To unlink a file for submissions, the _keyValuePairs_ need to contain the keys `fileId` and `fileFormat` need to contain the value `null`
+    - `state` must be `0` (active), `1` (closed) or `2` (archived) and the only key. Only the owner can archive a form or change the state of an archived form.
+    - An archived form only accepts a new `state` from its owner, `ownerId`, `lockedUntil`, and linking or unlinking its file for submissions.
 - Response: **Status-Code OK**, as well as the id of the updated form.
 
 ```
@@ -448,7 +450,8 @@ Update a single or multiple properties of a question-object.
   |-----------|---------|-------------|
   | _keyValuePairs_ | Array | Array of key-value pairs to update |
 - Restrictions:
-    - It is **not allowed** to update one of the following key-value pairs: _id, formId, order, type_.
+    - Allowed keys are _isRequired, text, name, description, extraSettings_; any other key is rejected with **Status-Code FORBIDDEN**.
+    - It is **not allowed** to update one of the following key-value pairs: _id, formId, order, type_. Use [Reorder questions](#reorder-questions) to change the order.
     - The sub type `extraSettings.questionType` is fixed when the question is created. An `extraSettings` value that adds, removes or changes `questionType` is rejected with **403 Forbidden**, so send the stored `questionType` with every `extraSettings` update.
 - Response: **Status-Code OK**, as well as the id of the updated question.
 
@@ -573,7 +576,7 @@ Update a single or all properties of an option-object
   | Parameter | Type | Description |
   |-----------|---------|-------------|
   | _keyValuePairs_ | Array | Array of key-value pairs to update |
-- Restrictions: It is **not allowed** to update one of the following key-value pairs: _id, questionId_.
+- Restrictions: Allowed keys are _text, order, optionType_; any other key is rejected with **Status-Code FORBIDDEN**.
 - Response: **Status-Code OK**, as well as the id of the updated option.
 
 ```

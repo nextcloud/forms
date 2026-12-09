@@ -738,6 +738,25 @@ class ApiV3Test extends IntegrationBase {
 		$this->assertEquals($before, $after);
 	}
 
+	public function testUpdateFormRejectsUnlistedKeys(): void {
+		$formId = $this->testForms[0]['id'];
+
+		$resp = $this->http->request('PATCH', "api/v3/forms/{$formId}", [
+			'json' => [
+				'keyValuePairs' => [
+					'foo' => 'bar',
+					'title' => 'Updated title',
+				],
+			],
+			'http_errors' => false,
+		]);
+
+		$this->assertEquals(403, $resp->getStatusCode());
+
+		$form = $this->OcsResponse2Data($this->http->request('GET', "api/v3/forms/{$formId}"));
+		$this->assertEquals('Title of a Form', $form['title']);
+	}
+
 	public function testDeleteForm() {
 		$resp = $this->http->request('DELETE', "api/v3/forms/{$this->testForms[0]['id']}");
 		$data = $this->OcsResponse2Data($resp);
