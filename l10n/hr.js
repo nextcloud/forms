@@ -362,6 +362,7 @@ OC.L10N.register(
     "Color question title" : "Naslov pitanja za boju",
     "People can pick a color" : "Osobe mogu odabrati boju",
     "Pick a color" : "Odaberite boju",
+    "Date poll" : "Datum ankete",
     "Strongly disagree" : "U potpunosti se ne slažem",
     "Strongly agree" : "U potpunosti se slažem",
     "Image" : "Slika",
@@ -382,6 +383,7 @@ OC.L10N.register(
     "Enter a number" : "Unesite broj",
     "Custom regular expression" : "Prilagođeni regularni izraz",
     "The input does not match the required pattern" : "Unos ne odgovara traženom uzorku",
+    "Maybe" : "Možda",
     "The form has changed since your last visit. Do you want to clear all answers?" : "Obrazac se promijenio od vašeg zadnjeg posjeta. Želite li očistiti sve odgovore?"
 },
 "nplurals=3; plural=n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2;");

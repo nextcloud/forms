@@ -441,6 +441,7 @@ OC.L10N.register(
     "Color question title" : "颜色问题标题",
     "People can pick a color" : "用户可以选择一个颜色",
     "Pick a color" : "选择一个颜色",
+    "Date poll" : "日期投票",
     "Ranking" : "排名",
     "Ranking question title" : "排名问题标题",
     "People can rank options" : "用户可以为选项排序",
@@ -470,6 +471,7 @@ OC.L10N.register(
     "Enter a number" : "输入一个数字",
     "Custom regular expression" : "自定义正则表达式",
     "The input does not match the required pattern" : "输入的内容与所需的模式不匹配",
+    "Maybe" : "可能",
     "The form has changed since your last visit. Do you want to clear all answers?" : "在你最后一次访问后，表单已发生变更。你想要清除所有回答吗？"
 },
 "nplurals=1; plural=0;");

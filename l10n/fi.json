@@ -264,6 +264,7 @@
     "Title" : "Nimeke",
     "Color" : "Väri",
     "Pick a color" : "Valitse väri",
+    "Date poll" : "Päiväyskysely",
     "Strongly disagree" : "Vahvasti eri mieltä",
     "Strongly agree" : "Vahvasti samaa mieltä",
     "Image" : "Kuva",
@@ -279,6 +280,7 @@
     "URL" : "URL-osoite",
     "The input is not a valid number" : "Syöte ei ole kelvollinen numero",
     "Enter a number" : "Kirjoita numero",
-    "Custom regular expression" : "Mukautettu säännöllinen lauseke"
+    "Custom regular expression" : "Mukautettu säännöllinen lauseke",
+    "Maybe" : "Ehkä"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

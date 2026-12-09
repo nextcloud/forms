@@ -411,6 +411,7 @@ OC.L10N.register(
     "Color question title" : "Színválasztó kérdés címe",
     "People can pick a color" : "Szín választható",
     "Pick a color" : "Szín kiválasztása",
+    "Date poll" : "Dátumszavazás",
     "Ranking" : "Rangsor",
     "Ranking question title" : "Kérdések címeinek rangsorolása",
     "People can rank options" : "Rangsorolható lehetőségek",
@@ -435,6 +436,7 @@ OC.L10N.register(
     "Enter a number" : "Adjon meg egy számot",
     "Custom regular expression" : "Egyéni reguláris kifejezés",
     "The input does not match the required pattern" : "A bemenet nem felel meg a kért mintának",
+    "Maybe" : "Talán",
     "The form has changed since your last visit. Do you want to clear all answers?" : "Az űrlap megváltozott a legutóbbi látogatása óta. Törli az összes választ?"
 },
 "nplurals=2; plural=(n != 1);");

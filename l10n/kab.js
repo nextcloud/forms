@@ -72,6 +72,7 @@ OC.L10N.register(
     "Presentation" : "Tasmuli",
     "Phone number" : "Uṭṭun n tiliɣri",
     "Email address" : "Tansa imayl",
-    "URL" : "URL"
+    "URL" : "URL",
+    "Maybe" : "Ahat"
 },
 "nplurals=2; plural=(n != 1);");

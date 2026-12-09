@@ -141,6 +141,7 @@ OC.L10N.register(
     "Pick a time" : "Sèbera una ora",
     "Title" : "Tìtulu",
     "Color" : "Colore",
+    "Date poll" : "Sondàgiu subra datas",
     "Image" : "Immàgine",
     "Document" : "Documentu",
     "Presentation" : "Presentatzione",

@@ -284,6 +284,7 @@ OC.L10N.register(
     "Content" : "Edukia",
     "Title" : "Izenburua",
     "Color" : "Kolorea",
+    "Date poll" : "Data-galdeketa",
     "Image" : "Irudia",
     "Document" : "Dokumentua",
     "Presentation" : "Aurkezpena",
@@ -302,6 +303,7 @@ OC.L10N.register(
     "Enter a number" : "Sartu zenbaki bat",
     "Custom regular expression" : "Pertsonalizatu adierazpen erregularra",
     "The input does not match the required pattern" : "Sarrera ez dator bat behar den ereduarekin",
+    "Maybe" : "Agian",
     "The form has changed since your last visit. Do you want to clear all answers?" : "Galdetegia aldatu egin da zure azken bisitatik. Erantzun guztiak garbitu nahi dituzu?"
 },
 "nplurals=2; plural=(n != 1);");

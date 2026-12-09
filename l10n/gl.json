@@ -342,6 +342,7 @@
     "Color question title" : "Título da pregunta de cor",
     "People can pick a color" : "A xente pode escoller unha cor",
     "Pick a color" : "Escolla unha cor",
+    "Date poll" : "Data da enquisa",
     "Strongly disagree" : "Totalmente en desacordo",
     "Strongly agree" : "Totalmente de acordo",
     "Image" : "Imaxe",
@@ -362,6 +363,7 @@
     "Enter a number" : "Introduza un número",
     "Custom regular expression" : "Expresión regular personalizada",
     "The input does not match the required pattern" : "A entrada non coincide co patrón requirido",
+    "Maybe" : "Quizais",
     "The form has changed since your last visit. Do you want to clear all answers?" : "O formulario cambiou desde a súa última visita. Quere limpar todas as respostas?"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

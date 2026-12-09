@@ -412,6 +412,7 @@ OC.L10N.register(
     "Color question title" : "Titlul întrebării cu culoare",
     "People can pick a color" : "Se poate alege o culoare",
     "Pick a color" : "Alege o culoare",
+    "Date poll" : "Sondaj cu date",
     "Ranking" : "Ordonare",
     "Ranking question title" : "Titlul întrebării cu ordonare",
     "People can rank options" : "Se pot ordona opțiunile",
@@ -436,6 +437,7 @@ OC.L10N.register(
     "Enter a number" : "Introdu un număr",
     "Custom regular expression" : "Expresie regulată personalizată",
     "The input does not match the required pattern" : "Textul introdus nu corespunde modelului necesar",
+    "Maybe" : "Poate",
     "The form has changed since your last visit. Do you want to clear all answers?" : "Formularul s-a modificat de la ultima ta vizită. Vrei să ștergi toate răspunsurile?"
 },
 "nplurals=3; plural=(n==1?0:(((n%100>19)||((n%100==0)&&(n!=0)))?2:1));");

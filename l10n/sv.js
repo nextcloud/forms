@@ -425,6 +425,7 @@ OC.L10N.register(
     "Color question title" : "Rubrik för färgfråga",
     "People can pick a color" : "Deltagarna kan välja en färg",
     "Pick a color" : "Välj en färg",
+    "Date poll" : "Datumomröstning",
     "Ranking" : "Rangordning",
     "Ranking question title" : "Rubrik för rangordningsfråga",
     "People can rank options" : "Deltagarna kan rangordna alternativ",
@@ -451,6 +452,7 @@ OC.L10N.register(
     "Enter a number" : "Fyll i ett tal",
     "Custom regular expression" : "Anpassat reguljärt uttryck",
     "The input does not match the required pattern" : "Inmatningen matchar inte det obligatoriska mönstret",
+    "Maybe" : "Kanske",
     "The form has changed since your last visit. Do you want to clear all answers?" : "Formuläret har ändrats sedan ditt senaste besök. Vill du rensa alla svar?"
 },
 "nplurals=2; plural=(n != 1);");

@@ -102,6 +102,7 @@
     "Title" : "Judul",
     "Color" : "Warna",
     "Pick a color" : "Pilih warna",
+    "Date poll" : "Jajak pendapat tanggal",
     "Section title" : "Judul bagian",
     "Image" : "Gambar",
     "Document" : "Dokumen",
@@ -111,6 +112,7 @@
     "Email address" : "Alamat email",
     "Enter an email address" : "Masukkan alamat email",
     "URL" : "URL",
-    "Enter a number" : "Masukkan angka"
+    "Enter a number" : "Masukkan angka",
+    "Maybe" : "Mungkin"
 },"pluralForm" :"nplurals=1; plural=0;"
 }

@@ -335,6 +335,7 @@ OC.L10N.register(
     "Color question title" : "Обоји наслов питања",
     "People can pick a color" : "Људи могу да изаберу боју",
     "Pick a color" : "Изаберите боју",
+    "Date poll" : "Гласање о датуму",
     "Strongly disagree" : "Оштро неслагање",
     "Strongly agree" : "Оштро слагање",
     "Image" : "Слика",
@@ -355,6 +356,7 @@ OC.L10N.register(
     "Enter a number" : "Унесите број",
     "Custom regular expression" : "Произвољни регуларни израз",
     "The input does not match the required pattern" : "Унос не задовољава тражени шаблон",
+    "Maybe" : "Можда",
     "The form has changed since your last visit. Do you want to clear all answers?" : "Формулар се изменио након што сте му приступили последњи пут. Желите ли да обришете све одговоре?"
 },
 "nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);");

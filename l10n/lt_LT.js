@@ -412,6 +412,7 @@ OC.L10N.register(
     "Color question title" : "Spalvos įvesties klausimo antraštė",
     "People can pick a color" : "Žmonės gali pasirinkti spalvą",
     "Pick a color" : "Pasirinkti spalvą",
+    "Date poll" : "Datos apklausa",
     "Ranking" : "Reitingavimas",
     "Ranking question title" : "Reitingo klausimo pavadinimas",
     "People can rank options" : "Žmonės gali reitinguoti parinktis",
@@ -436,6 +437,7 @@ OC.L10N.register(
     "Enter a number" : "Įvesti skaičių",
     "Custom regular expression" : "Pasirinktinė reguliarioji išraiška",
     "The input does not match the required pattern" : "Įvestis neatitinka reikiamo šablono",
+    "Maybe" : "Galbūt",
     "The form has changed since your last visit. Do you want to clear all answers?" : "Anketa pasikeitė nuo paskutinio jūsų apsilankymo. Ar norite išvalyti visus atsakymus?"
 },
 "nplurals=4; plural=(n % 10 == 1 && (n % 100 > 19 || n % 100 < 11) ? 0 : (n % 10 >= 2 && n % 10 <=9) && (n % 100 > 19 || n % 100 < 11) ? 1 : n % 1 != 0 ? 2: 3);");

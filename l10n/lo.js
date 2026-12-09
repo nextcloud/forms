@@ -333,6 +333,7 @@ OC.L10N.register(
     "Color question title" : "ຫົວຂໍ້ຄຳຖາມແບບສີ",
     "People can pick a color" : "ຜູ້ຄົນສາມາດເລືອກສີໄດ້",
     "Pick a color" : "ເລືອກສີ",
+    "Date poll" : "ການສຳຫຼວດວັນທີ",
     "Strongly disagree" : "ບໍ່ເຫັນດີຢ່າງຍິ່ງ",
     "Strongly agree" : "ເຫັນດີຢ່າງຍິ່ງ",
     "Image" : "ຮູບພາບ",
@@ -353,6 +354,7 @@ OC.L10N.register(
     "Enter a number" : "ປ້ອນຕົວເລກ",
     "Custom regular expression" : "Regular expression ທີ່ກຳນົດເອງ",
     "The input does not match the required pattern" : "ຂໍ້ມູນທີ່ປ້ອນບໍ່ກົງກັບຮູບແບບທີ່ກຳນົດ",
+    "Maybe" : "ອາດຈະ",
     "The form has changed since your last visit. Do you want to clear all answers?" : "ແບບຟອມມີການປ່ຽນແປງຕັ້ງແຕ່ການເຂົ້າເບິ່ງຄັ້ງຫຼ້າສຸດຂອງທ່ານ. ທ່ານຕ້ອງການລຶບລ້າງຄຳຕອບທັງໝົດບໍ່?"
 },
 "nplurals=1; plural=0;");

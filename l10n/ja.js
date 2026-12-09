@@ -243,6 +243,7 @@ OC.L10N.register(
     "Color question title" : "色の設問のタイトル",
     "People can pick a color" : "色を選択できます",
     "Pick a color" : "色を選択",
+    "Date poll" : "日付投票",
     "Strongly disagree" : "全くそうは思わない",
     "Strongly agree" : "非常にそう思う",
     "Image" : "画像",
@@ -256,6 +257,7 @@ OC.L10N.register(
     "Enter an email address" : "メールアドレスを入力",
     "URL" : "URL",
     "Enter a number" : "数値を入力",
+    "Maybe" : "たぶん",
     "The form has changed since your last visit. Do you want to clear all answers?" : "前回のアクセス以降、フォームは変更されています。すべての回答をクリアしますか？"
 },
 "nplurals=1; plural=0;");

@@ -123,6 +123,7 @@ OC.L10N.register(
     "Title" : "כותרת",
     "Color" : "צבע",
     "Pick a color" : "בחירת צבע",
+    "Date poll" : "סקר תאריכים",
     "Image" : "תמונה",
     "Document" : "מסמך",
     "Presentation" : "מצגת",

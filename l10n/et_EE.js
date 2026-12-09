@@ -444,6 +444,7 @@ OC.L10N.register(
     "Color question title" : "Värviküsimuse pealkiri",
     "People can pick a color" : "Kasutajad võivad värvi valida",
     "Pick a color" : "Vali värv",
+    "Date poll" : "Kuupäevadega küsitlus",
     "Ranking" : "Järjestus",
     "Ranking question title" : "Järjestusega küsimuse pealkiri",
     "People can rank options" : "Osalejad võivad valikuid järjestada",
@@ -469,6 +470,7 @@ OC.L10N.register(
     "Enter a number" : "Sisesta number",
     "Custom regular expression" : "Sinu loodud regulaaravaldis",
     "The input does not match the required pattern" : "Sisend ei vasta etteantud nõutavale mustrlile",
+    "Maybe" : "Võib-olla",
     "The form has changed since your last visit. Do you want to clear all answers?" : "Vorm on peale sinu viimast külastust muutunud. Kas sa sooviksid kõik vastused eemaldada?"
 },
 "nplurals=2; plural=(n != 1);");

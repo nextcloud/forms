@@ -572,6 +572,7 @@ OC.L10N.register(
     "Color question title" : "顏色問題標題",
     "People can pick a color" : "人們可以挑選顏色",
     "Pick a color" : "挑選顏色",
+    "Date poll" : "日期投票",
     "Ranking" : "排名",
     "Ranking question title" : "排名問題標題",
     "People can rank options" : "使用者可以對選項進行排名",
@@ -607,6 +608,7 @@ OC.L10N.register(
     "Enter a number" : "輸入數字",
     "Custom regular expression" : "自訂正規表示式",
     "The input does not match the required pattern" : "輸入與所需的模式不相符",
+    "Maybe" : "也許",
     "The form has changed since your last visit. Do you want to clear all answers?" : "自您上次造訪以後，表單已變更。您想要清除所有答案嗎？"
 },
 "nplurals=1; plural=0;");

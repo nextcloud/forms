@@ -335,6 +335,7 @@ OC.L10N.register(
     "Color question title" : "سۇئال ماۋزۇسىغا رەڭ بەر",
     "People can pick a color" : "كىشىلەر رەڭ تاللىيالايدۇ",
     "Pick a color" : "رەڭ تاللا",
+    "Date poll" : "بېلەت تاشلاش ۋاقتى",
     "Strongly disagree" : "كۈچلۈك قوشۇلمايدۇ",
     "Strongly agree" : "كۈچلۈك قوشۇلىدۇ",
     "Image" : "رەسىم",
@@ -355,6 +356,7 @@ OC.L10N.register(
     "Enter a number" : "سان كىرگۈزۈڭ",
     "Custom regular expression" : "دائىملىق ئىپادىلەش",
     "The input does not match the required pattern" : "كىرگۈزۈش تەلەپ قىلىنغان ئەندىزىگە ماس كەلمەيدۇ",
+    "Maybe" : "مۇمكىن",
     "The form has changed since your last visit. Do you want to clear all answers?" : "ئالدىنقى قېتىملىق زىيارىتىڭىزدىن باشلاپ بۇ جەدۋەل ئۆزگەردى. بارلىق جاۋابلارنى تازىلىماقچىمۇ؟"
 },
 "nplurals=2; plural=(n != 1);");

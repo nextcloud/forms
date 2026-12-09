@@ -182,6 +182,7 @@ OC.L10N.register(
     "Title" : "Titel",
     "Color" : "Kleur",
     "People can pick a color" : "Mensen kunnen een kleur kiezen",
+    "Date poll" : "Datum peiling",
     "Section" : "Sectie",
     "Section title" : "Sectietitel",
     "Image" : "Afbeelding",
@@ -190,6 +191,7 @@ OC.L10N.register(
     "Spreadsheet" : "Werkblad",
     "Phone number" : "Telefoonnummer",
     "Email address" : "E-mailadres",
-    "URL" : "URL"
+    "URL" : "URL",
+    "Maybe" : "Misschien"
 },
 "nplurals=2; plural=(n != 1);");

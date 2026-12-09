@@ -351,6 +351,7 @@
     "Enter a number" : "Ingiza namba",
     "Custom regular expression" : "Maelezo ya wateja ya mara kwa mara",
     "The input does not match the required pattern" : "Ingizo halilingani na mchoro unaohitajika",
+    "Maybe" : "Labda",
     "The form has changed since your last visit. Do you want to clear all answers?" : "Fomu imebadilika tangu ulipotembelea mara ya mwisho. Je unataka kufuta majibu yote?"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

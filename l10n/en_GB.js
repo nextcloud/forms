@@ -279,6 +279,7 @@ OC.L10N.register(
     "(promoters − detractors)" : "(promoters − detractors)",
     "Ranked by Borda count: each 1st place receives {n} points, 2nd place {n1} points, and so on. Higher score means more preferred." : "Ranked by Borda count: each 1st place receives {n} points, 2nd place {n1} points, and so on. Higher score means more preferred.",
     "avg. rank {average}" : "avg. rank {average}",
+    "(top result)" : "(top result)",
     "Edit this response" : "Edit this response",
     "Delete this response" : "Delete this response",
     "This can not be controlled, if the form has a public link or stores responses anonymously." : "This can not be controlled, if the form has a public link or stores responses anonymously.",
@@ -572,6 +573,7 @@ OC.L10N.register(
     "Color question title" : "Colour question title",
     "People can pick a color" : "People can pick a colour",
     "Pick a color" : "Pick a colour",
+    "Date poll" : "Date poll",
     "Ranking" : "Ranking",
     "Ranking question title" : "Ranking question title",
     "People can rank options" : "People can rank options",
@@ -607,6 +609,7 @@ OC.L10N.register(
     "Enter a number" : "Enter a number",
     "Custom regular expression" : "Custom regular expression",
     "The input does not match the required pattern" : "The input does not match the required pattern",
+    "Maybe" : "Maybe",
     "The form has changed since your last visit. Do you want to clear all answers?" : "The form has changed since your last visit. Do you want to clear all answers?"
 },
 "nplurals=2; plural=(n != 1);");

@@ -40,6 +40,7 @@ OC.L10N.register(
     "Content" : "Contenido",
     "Title" : "Título",
     "Color" : "Color",
+    "Date poll" : "Encuesta de fechas",
     "Phone number" : "Número de teléfono"
 },
 "nplurals=3; plural=n == 1 ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;");
