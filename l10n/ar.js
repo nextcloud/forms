@@ -299,6 +299,7 @@ OC.L10N.register(
     "Content" : "المحتوى",
     "Title" : "العنوان",
     "Color" : "اللون",
+    "Date poll" : "تاريخ الاستبيان",
     "Image" : "صورة",
     "Document" : "وثيقة",
     "Presentation" : "عرض تقديمي",
@@ -317,6 +318,7 @@ OC.L10N.register(
     "Enter a number" : "أدخِل عدداً",
     "Custom regular expression" : "تعبير نمطي مخصص",
     "The input does not match the required pattern" : "البيان المُدخل لا يتطابق مع النمط المطلوب",
+    "Maybe" : "ربما",
     "The form has changed since your last visit. Do you want to clear all answers?" : "النموذج أجريت عليه تغييرات منذ آخر زيارة لك. هل ترغب في محو كل الإجابات؟"
 },
 "nplurals=6; plural=n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 && n%100<=99 ? 4 : 5;");

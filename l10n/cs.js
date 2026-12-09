@@ -371,6 +371,7 @@ OC.L10N.register(
     "Color question title" : "Obarvit nadpis otázky",
     "People can pick a color" : "Lidé mohou zvolit barvu",
     "Pick a color" : "Zvolte barvu",
+    "Date poll" : "Datumová anketa",
     "Ranking" : "Hodnocení",
     "Strongly disagree" : "Zcela nesouhlasím",
     "Strongly agree" : "Plně souhlasím",
@@ -392,6 +393,7 @@ OC.L10N.register(
     "Enter a number" : "Zadat číslo",
     "Custom regular expression" : "Uživatelsky určený regulární výraz",
     "The input does not match the required pattern" : "Zadání neodpovídá požadovanému vzoru",
+    "Maybe" : "Možná",
     "The form has changed since your last visit. Do you want to clear all answers?" : "Formulář byl od vaší poslední návštěvy změněn. Chcete vyčistit veškeré odpovědi?"
 },
 "nplurals=4; plural=(n == 1 && n % 1 == 0) ? 0 : (n >= 2 && n <= 4 && n % 1 == 0) ? 1: (n % 1 != 0 ) ? 2 : 3;");

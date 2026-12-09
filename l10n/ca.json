@@ -400,6 +400,7 @@
     "Color question title" : "Títol de la pregunta de color",
     "People can pick a color" : "Els usuaris poden triar un color",
     "Pick a color" : "Trieu un color",
+    "Date poll" : "Enquesta de dates",
     "Ranking" : "Classificació",
     "Ranking question title" : "Títol de la pregunta de classificació",
     "People can rank options" : "Els usuaris poden classificar les opcions",
@@ -424,6 +425,7 @@
     "Enter a number" : "Introduïu un número",
     "Custom regular expression" : "Expresión regular personalizada",
     "The input does not match the required pattern" : "L'entrada no coincideix amb el patró requerit",
+    "Maybe" : "Potser",
     "The form has changed since your last visit. Do you want to clear all answers?" : "El formulari ha canviat des de la teva última visita. Vols esborrar totes les respostes?"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }
