@@ -213,6 +213,39 @@ class SubmissionServiceTest extends TestCase {
 		$this->assertEquals([$expected[1]], $this->submissionService->getSubmissions(5, 'someOtherUser'));
 	}
 
+	public function testGetSubmissionsReturnsEmptyListWithoutSubmissions(): void {
+		$this->submissionMapper->expects($this->once())
+			->method('findByForm')
+			->willThrowException(new DoesNotExistException('none'));
+
+		$this->assertSame([], $this->submissionService->getSubmissions(5));
+	}
+
+	public function testGetSubmissionsPassesOnDatabaseErrors(): void {
+		$this->submissionMapper->expects($this->once())
+			->method('findByForm')
+			->willThrowException(new \RuntimeException('database down'));
+
+		$this->expectException(\RuntimeException::class);
+		$this->submissionService->getSubmissions(5);
+	}
+
+	public function testGetSubmissionPassesOnDatabaseErrorsOfAnswers(): void {
+		$submission = new Submission();
+		$submission->setId(42);
+		$submission->setFormId(5);
+		$submission->setUserId('someUser');
+		$submission->setTimestamp(123456);
+		$this->submissionMapper->method('findById')->willReturn($submission);
+		$this->questionMapper->method('findByForm')->willReturn([]);
+		$this->answerMapper->expects($this->once())
+			->method('findBySubmission')
+			->willThrowException(new \RuntimeException('database down'));
+
+		$this->expectException(\RuntimeException::class);
+		$this->submissionService->getSubmission(42);
+	}
+
 	public function testGetSubmission() {
 		$submission_1 = new Submission();
 		$submission_1->setId(42);
