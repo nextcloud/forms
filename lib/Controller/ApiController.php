@@ -77,6 +77,9 @@ use Psr\Log\LoggerInterface;
  * @psalm-import-type FormsUploadedFile from ResponseDefinitions
  */
 class ApiController extends OCSController {
+	/** Largest Unix timestamp the submissions' `timestamp` column holds */
+	private const TIMESTAMP_MAX = 2147483647;
+
 	private readonly ?IUser $currentUser;
 
 	public function __construct(
@@ -1462,7 +1465,10 @@ class ApiController extends OCSController {
 	 *                            - `csv`: Comma-separated value
 	 *                            - `ods`: OpenDocument Spreadsheet
 	 *                            - `xlsx`: Excel Open XML Spreadsheet
+	 * @param ?int $before (optional) Only submissions with a timestamp before this Unix timestamp, not with `fileFormat`. Defaults to `null`
+	 * @param ?int $after (optional) Only submissions with a timestamp at or after this Unix timestamp, not with `fileFormat`. Defaults to `null`
 	 * @return DataResponse<Http::STATUS_OK, FormsSubmissions, array{}>|DataDownloadResponse<Http::STATUS_OK, 'text/csv'|'application/vnd.oasis.opendocument.spreadsheet'|'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', array{}>
+	 * @throws OCSBadRequestException `fileFormat` combined with `before` or `after`, or `before` or `after` is negative or beyond 2147483647
 	 * @throws OCSNotFoundException Could not find form
 	 * @throws OCSForbiddenException The current user has no permission to get the results for this form
 	 *
@@ -1472,7 +1478,7 @@ class ApiController extends OCSController {
 	#[NoAdminRequired()]
 	#[BruteForceProtection(action: 'form')]
 	#[ApiRoute(verb: 'GET', url: '/api/v3/forms/{formId}/submissions')]
-	public function getSubmissions(int $formId, ?string $query = null, ?int $limit = null, int $offset = 0, ?string $fileFormat = null): DataResponse|DataDownloadResponse {
+	public function getSubmissions(int $formId, ?string $query = null, ?int $limit = null, int $offset = 0, ?string $fileFormat = null, ?int $before = null, ?int $after = null): DataResponse|DataDownloadResponse {
 		$form = $this->formsService->getFormIfAllowed($formId, Constants::PERMISSION_RESULTS);
 		$permissions = $this->formsService->getPermissions($form);
 		$canSeeAllSubmissions = in_array(Constants::PERMISSION_RESULTS, $permissions, true);
@@ -1480,6 +1486,9 @@ class ApiController extends OCSController {
 		if ($fileFormat !== null) {
 			if (!$canSeeAllSubmissions) {
 				throw new NoSuchFormException('The current user has no permission to get the results for this form', Http::STATUS_FORBIDDEN);
+			}
+			if ($before !== null || $after !== null) {
+				throw new OCSBadRequestException('The file download contains all submissions and cannot be filtered by date');
 			}
 
 			$submissionsData = $this->submissionService->getSubmissionsData($form, $fileFormat);
@@ -1492,6 +1501,12 @@ class ApiController extends OCSController {
 			return new DataDownloadResponse($submissionsData, $fileName, Constants::SUPPORTED_EXPORT_FORMATS[$fileFormat]);
 		}
 
+		foreach (['before' => $before, 'after' => $after] as $name => $timestamp) {
+			if ($timestamp !== null && ($timestamp < 0 || $timestamp > self::TIMESTAMP_MAX)) {
+				throw new OCSBadRequestException($name . ' must be a Unix timestamp in seconds between 0 and ' . self::TIMESTAMP_MAX);
+			}
+		}
+
 		// Cap user-supplied page size to avoid unbounded resource use
 		if ($limit !== null) {
 			$limit = max(1, min($limit, Constants::SUBMISSIONS_LIMIT_MAX));
@@ -1499,12 +1514,12 @@ class ApiController extends OCSController {
 
 		// Load submissions and currently active questions
 		if ($canSeeAllSubmissions) {
-			$submissions = $this->submissionService->getSubmissions($formId, null, $query, $limit, $offset);
-			$filteredSubmissionsCount = $this->submissionMapper->countSubmissions($formId, null, $query);
+			$submissions = $this->submissionService->getSubmissions($formId, null, $query, $limit, $offset, $before, $after);
+			$filteredSubmissionsCount = $this->submissionMapper->countSubmissions($formId, null, $query, $before, $after);
 		} else {
 			$userId = $this->currentUser->getUID();
-			$submissions = $this->submissionService->getSubmissions($formId, $userId, $query, $limit, $offset);
-			$filteredSubmissionsCount = $this->submissionMapper->countSubmissions($formId, $userId, $query);
+			$submissions = $this->submissionService->getSubmissions($formId, $userId, $query, $limit, $offset, $before, $after);
+			$filteredSubmissionsCount = $this->submissionMapper->countSubmissions($formId, $userId, $query, $before, $after);
 		}
 		$questions = $this->getResultsQuestions($formId);
 		$questionNames = array_column($questions, 'name', 'id');
@@ -1618,10 +1633,13 @@ class ApiController extends OCSController {
 	}
 
 	/**
-	 * Delete all submissions of a specified form
+	 * Delete all submissions of a specified form, or only those older than a given time
 	 *
 	 * @param int $formId the form id
+	 * @param ?int $before (optional) Only delete submissions with a timestamp before this Unix timestamp. Defaults to `null`, deleting all submissions
+	 * @param ?int $after Not supported, a request with it is rejected with 400. Defaults to `null`
 	 * @return DataResponse<Http::STATUS_OK, int, array{}>
+	 * @throws OCSBadRequestException `before` is negative or lies in the future, or `after` is given
 	 * @throws OCSNotFoundException Could not find form
 	 * @throws OCSForbiddenException This form is not owned by the current user and user has no `results_delete` permission
 	 *
@@ -1631,7 +1649,7 @@ class ApiController extends OCSController {
 	#[NoAdminRequired()]
 	#[BruteForceProtection(action: 'form')]
 	#[ApiRoute(verb: 'DELETE', url: '/api/v3/forms/{formId}/submissions')]
-	public function deleteAllSubmissions(int $formId): DataResponse {
+	public function deleteAllSubmissions(int $formId, ?int $before = null, ?int $after = null): DataResponse {
 		$form = $this->formsService->getFormIfAllowed($formId, Constants::PERMISSION_RESULTS_DELETE);
 
 		// Require explicit results_delete permission for bulk deletion.
@@ -1642,14 +1660,30 @@ class ApiController extends OCSController {
 			throw new OCSForbiddenException('No permission to delete all submissions');
 		}
 
-		// Delete all submissions (incl. Answers)
-		$this->submissionMapper->deleteByForm($form);
-		$this->formMapper->update($form);
-		$this->auditLogger->log(Operation::SubmissionsDeletedAll, 'All submissions of form %s were deleted', [
-			'formId' => $form->getId(),
-		]);
+		if ($after !== null) {
+			throw new OCSBadRequestException('after is not supported when deleting submissions, use before');
+		}
+		if ($before !== null && ($before < 0 || $before > time())) {
+			throw new OCSBadRequestException('before must be a Unix timestamp in seconds that is not in the future');
+		}
 
-		$this->queueLinkedFileSync($form);
+		$deleted = $this->submissionMapper->deleteByForm($form, $before);
+		if ($before === null) {
+			$this->auditLogger->log(Operation::SubmissionsDeletedAll, 'All submissions of form %s were deleted', [
+				'formId' => $form->getId(),
+			]);
+		} else {
+			$this->auditLogger->log(Operation::SubmissionsDeletedBefore, 'Submissions of form %s older than %s were deleted: %s', [
+				'formId' => $form->getId(),
+				'before' => $before,
+				'count' => $deleted,
+			]);
+		}
+
+		if ($before === null || $deleted > 0) {
+			$this->formMapper->update($form);
+			$this->queueLinkedFileSync($form);
+		}
 
 		return new DataResponse($formId);
 	}

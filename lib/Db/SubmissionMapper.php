@@ -50,12 +50,14 @@ class SubmissionMapper extends QBMapper {
 	 * @param string|null $searchString An optional search query to filter the submissions.
 	 * @param int|null $limit The maximum number of submissions to retrieve, default: all submissions
 	 * @param int $offset The number of submissions to skip before starting to retrieve, default: 0
+	 * @param int|null $before Only submissions with a timestamp before this Unix timestamp
+	 * @param int|null $after Only submissions with a timestamp at or after this Unix timestamp
 	 *
 	 * @return Submission[] An array of Submission objects.
 	 * @throws DoesNotExistException If no submissions are found for the given form ID.
 	 *
 	 */
-	public function findByForm(int $formId, ?string $userId = null, ?string $searchString = null, ?int $limit = null, int $offset = 0): array {
+	public function findByForm(int $formId, ?string $userId = null, ?string $searchString = null, ?int $limit = null, int $offset = 0, ?int $before = null, ?int $after = null): array {
 		$qb = $this->db->getQueryBuilder();
 
 		$filters = [
@@ -77,8 +79,25 @@ class SubmissionMapper extends QBMapper {
 		if (!is_null($searchString) && $searchString !== '') {
 			$this->filterBySearch($qb, $searchString);
 		}
+		$this->filterByTimestamp($qb, $before, $after);
 
 		return $this->findEntities($qb);
+	}
+
+	/**
+	 * Restricts the submissions to those with a timestamp in `[after, before)`
+	 *
+	 * @param IQueryBuilder $qb query on the submissions table with the alias `submissions`
+	 * @param int|null $before Unix timestamp the submissions must be older than
+	 * @param int|null $after Unix timestamp the submissions must not be older than
+	 */
+	private function filterByTimestamp(IQueryBuilder $qb, ?int $before, ?int $after): void {
+		if ($before !== null) {
+			$qb->andWhere($qb->expr()->lt('submissions.timestamp', $qb->createNamedParameter($before, IQueryBuilder::PARAM_INT)));
+		}
+		if ($after !== null) {
+			$qb->andWhere($qb->expr()->gte('submissions.timestamp', $qb->createNamedParameter($after, IQueryBuilder::PARAM_INT)));
+		}
 	}
 
 	/**
@@ -173,11 +192,13 @@ class SubmissionMapper extends QBMapper {
 	 *
 	 * @param int $formId The ID of the form for which submissions are to be counted.
 	 * @param ?string $searchString An optional search string to filter submissions by their answers.
+	 * @param ?int $before Only count submissions with a timestamp before this Unix timestamp
+	 * @param ?int $after Only count submissions with a timestamp at or after this Unix timestamp
 	 * @return int The total number of submissions for the specified form.
 	 * @throws \Exception If an error occurs during the count operation.
 	 */
-	public function countSubmissions(int $formId, ?string $userId = null, ?string $searchString = null): int {
-		return $this->countSubmissionsWithFilters($formId, $userId, -1, $searchString);
+	public function countSubmissions(int $formId, ?string $userId = null, ?string $searchString = null, ?int $before = null, ?int $after = null): int {
+		return $this->countSubmissionsWithFilters($formId, $userId, -1, $searchString, $before, $after);
 	}
 
 	/**
@@ -220,12 +241,14 @@ class SubmissionMapper extends QBMapper {
 	 * @param string|null $userId Optionally limit submissions to those made by the specified user.
 	 * @param int $limit The maximum number of submissions to count. If -1, no limit is applied.
 	 * @param string|null $searchString An optional search string to filter submissions by their answers.
+	 * @param int|null $before Only count submissions with a timestamp before this Unix timestamp
+	 * @param int|null $after Only count submissions with a timestamp at or after this Unix timestamp
 	 *
 	 * @return int The total number of submissions matching the specified filters.
 	 *
 	 * @throws \Exception If an error occurs during the count operation.
 	 */
-	protected function countSubmissionsWithFilters(int $formId, ?string $userId = null, int $limit = -1, ?string $searchString = null): int {
+	protected function countSubmissionsWithFilters(int $formId, ?string $userId = null, int $limit = -1, ?string $searchString = null, ?int $before = null, ?int $after = null): int {
 		$qb = $this->db->getQueryBuilder();
 
 		$qb->from($this->getTableName(), 'submissions')
@@ -238,6 +261,7 @@ class SubmissionMapper extends QBMapper {
 		if (!is_null($searchString) && $searchString !== '') {
 			$this->filterBySearch($qb, $searchString);
 		}
+		$this->filterByTimestamp($qb, $before, $after);
 
 		if ($limit === -1) {
 			$qb->select($qb->createFunction('COUNT(DISTINCT ' . $qb->getColumnName('submissions.id') . ')'));
@@ -299,40 +323,59 @@ class SubmissionMapper extends QBMapper {
 	}
 
 	/**
-	 * Delete all Submissions corresponding to form, including answers and uploaded files.
+	 * Delete the submissions of a form, or only those older than `$before`, including answers and uploaded files.
 	 * Submissions and answers are deleted in one transaction, the upload folders afterwards.
-	 * Submissions created after their ids were read have higher ids and are kept.
+	 * Submissions created after their ids were read are kept.
 	 * @param Form $form Form the submissions belong to.
+	 * @param int|null $before Only delete the submissions found with a timestamp before this Unix timestamp
+	 * @return int The number of deleted submissions
 	 */
-	public function deleteByForm(Form $form): void {
-		$submissionIds = $this->findIdsByForm($form->getId());
+	public function deleteByForm(Form $form, ?int $before = null): int {
+		$submissionIds = $this->findIdsByForm($form->getId(), $before);
 
 		if ($submissionIds === []) {
-			return;
+			return 0;
 		}
 
-		$this->atomic(function () use ($form, $submissionIds): void {
+		$deleted = $this->atomic(function () use ($form, $submissionIds, $before): int {
 			$this->answerMapper->deleteBySubmissions($submissionIds);
 
-			$qb = $this->db->getQueryBuilder();
-			$qb->delete($this->getTableName())
-				->where($qb->expr()->eq('form_id', $qb->createNamedParameter($form->getId(), IQueryBuilder::PARAM_INT)))
-				->andWhere($qb->expr()->lte('id', $qb->createNamedParameter(max($submissionIds), IQueryBuilder::PARAM_INT)));
-			$qb->executeStatement();
+			if ($before === null) {
+				$qb = $this->db->getQueryBuilder();
+				$qb->delete($this->getTableName())
+					->where($qb->expr()->eq('form_id', $qb->createNamedParameter($form->getId(), IQueryBuilder::PARAM_INT)))
+					->andWhere($qb->expr()->lte('id', $qb->createNamedParameter(max($submissionIds), IQueryBuilder::PARAM_INT)));
+				return $qb->executeStatement();
+			}
+
+			$deleted = 0;
+			foreach (array_chunk($submissionIds, self::CHUNK_SIZE) as $submissionIdsChunk) {
+				$qb = $this->db->getQueryBuilder();
+				$qb->delete($this->getTableName())
+					->where(
+						$qb->expr()->eq('form_id', $qb->createNamedParameter($form->getId(), IQueryBuilder::PARAM_INT)),
+						$qb->expr()->in('id', $qb->createNamedParameter($submissionIdsChunk, IQueryBuilder::PARAM_INT_ARRAY)),
+					);
+				$deleted += $qb->executeStatement();
+			}
+			return $deleted;
 		}, $this->db);
 
 		$this->deleteSubmissionFolders($form, $submissionIds);
+		return $deleted;
 	}
 
 	/**
 	 * @param int $formId The form id
-	 * @return list<int> The ids of all submissions of the form
+	 * @param int|null $before Only the submissions with a timestamp before this Unix timestamp
+	 * @return list<int> The ids of the submissions of the form
 	 */
-	private function findIdsByForm(int $formId): array {
+	private function findIdsByForm(int $formId, ?int $before = null): array {
 		$qb = $this->db->getQueryBuilder();
-		$qb->select('id')
-			->from($this->getTableName())
-			->where($qb->expr()->eq('form_id', $qb->createNamedParameter($formId, IQueryBuilder::PARAM_INT)));
+		$qb->select('submissions.id')
+			->from($this->getTableName(), 'submissions')
+			->where($qb->expr()->eq('submissions.form_id', $qb->createNamedParameter($formId, IQueryBuilder::PARAM_INT)));
+		$this->filterByTimestamp($qb, $before, null);
 
 		$result = $qb->executeQuery();
 		$submissionIds = array_map('intval', $result->fetchFirstColumn());
