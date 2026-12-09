@@ -5,6 +5,14 @@
 
 # Changelog
 
+## v5.2.12 - 2026-12-09
+
+[Full Changelog](https://github.com/nextcloud/forms/compare/v5.2.11...v5.2.12)
+
+### Fixed
+
+- [stable5.2] fix(api): align update endpoints with the documented keys by @AndyScherzinger in [\#4161](https://github.com/nextcloud/forms/pull/4161)
+
 ## v5.2.11 - 2026-11-25
 
 [Full Changelog](https://github.com/nextcloud/forms/compare/v5.2.10...v5.2.11)
