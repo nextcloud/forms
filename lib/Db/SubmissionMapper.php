@@ -205,24 +205,31 @@ class SubmissionMapper extends QBMapper {
 	protected function countSubmissionsWithFilters(int $formId, ?string $userId = null, int $limit = -1, ?string $searchString = null): int {
 		$qb = $this->db->getQueryBuilder();
 
-		$query = $qb->select('submissions.id')
-			->from($this->getTableName(), 'submissions')
-			->where($qb->expr()->eq('submissions.form_id', $qb->createNamedParameter($formId, IQueryBuilder::PARAM_INT)))
-			->groupBy('submissions.id');
+		$qb->from($this->getTableName(), 'submissions')
+			->where($qb->expr()->eq('submissions.form_id', $qb->createNamedParameter($formId, IQueryBuilder::PARAM_INT)));
 
 		if (!is_null($userId)) {
-			$query->andWhere($qb->expr()->eq('submissions.user_id', $qb->createNamedParameter($userId, IQueryBuilder::PARAM_STR)));
+			$qb->andWhere($qb->expr()->eq('submissions.user_id', $qb->createNamedParameter($userId, IQueryBuilder::PARAM_STR)));
 		}
 
 		if (!is_null($searchString) && $searchString !== '') {
-			$this->filterBySearch($query, $searchString);
+			$this->filterBySearch($qb, $searchString);
 		}
 
-		if ($limit !== -1) {
-			$query->setMaxResults($limit);
+		if ($limit === -1) {
+			$qb->select($qb->createFunction('COUNT(DISTINCT ' . $qb->getColumnName('submissions.id') . ')'));
+			$result = $qb->executeQuery();
+			$count = (int)$result->fetchOne();
+			$result->closeCursor();
+
+			return $count;
 		}
 
-		$result = $query->executeQuery();
+		$qb->select('submissions.id')
+			->groupBy('submissions.id')
+			->setMaxResults($limit);
+
+		$result = $qb->executeQuery();
 		$rows = $result->fetchAll();
 		$result->closeCursor();
 
