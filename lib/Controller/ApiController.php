@@ -1616,7 +1616,7 @@ class ApiController extends OCSController {
 		}
 
 		// Delete all submissions (incl. Answers)
-		$this->submissionMapper->deleteByForm($formId);
+		$this->submissionMapper->deleteByForm($form);
 		$this->formMapper->update($form);
 		$this->auditLogger->log(Operation::SubmissionsDeletedAll, 'All submissions of form %s were deleted', [
 			'formId' => $form->getId(),
