@@ -28,7 +28,7 @@
 			<NcActionInput
 				v-if="extraSettings.yesLimitPerPerson"
 				type="number"
-				:label="t('forms', '&quot;Yes&quot; votes per person')"
+				:label="yesLimitPerPersonLabel"
 				:labelOutside="false"
 				:showTrailingButton="false"
 				:modelValue="extraSettings.yesLimitPerPerson"
@@ -45,7 +45,7 @@
 			<NcActionInput
 				v-if="extraSettings.yesLimitPerSlot"
 				type="number"
-				:label="t('forms', '&quot;Yes&quot; votes per slot')"
+				:label="yesLimitPerSlotLabel"
 				:labelOutside="false"
 				:showTrailingButton="false"
 				:modelValue="extraSettings.yesLimitPerSlot"
@@ -228,6 +228,9 @@ export default defineComponent({
 			} | null>
 		>([])
 		const questionMultiple = useQuestionMultiple(props, { emit, input })
+		// Defined here because quotes cannot be used inside a template attribute
+		const yesLimitPerPersonLabel = t('forms', '"Yes" votes per person')
+		const yesLimitPerSlotLabel = t('forms', '"Yes" votes per slot')
 		const extraSettings = computed<DatePollExtraSettings>(() => {
 			return (props.extraSettings as DatePollExtraSettings | undefined) ?? {}
 		})
@@ -552,6 +555,8 @@ export default defineComponent({
 			input,
 			onAllowMaybeChange,
 			onYesLimit,
+			yesLimitPerPersonLabel,
+			yesLimitPerSlotLabel,
 			OptionType,
 			applySubmissionError,
 			allowedVotes,
