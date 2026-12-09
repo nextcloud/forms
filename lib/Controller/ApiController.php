@@ -301,10 +301,13 @@ class ApiController extends OCSController {
 	 * @param int $formId FormId of form to update
 	 * @param array<string, mixed> $keyValuePairs Array of key=>value pairs to update.
 	 * @return DataResponse<Http::STATUS_OK, int|string, array{}>
+	 * @throws OCSBadRequestException Invalid state
 	 * @throws OCSBadRequestException Invalid opening or expiration date, or opening date not before expiration date
+	 * @throws OCSBadRequestException Duplicate key provided
 	 * @throws OCSBadRequestException Could not find new form owner
+	 * @throws OCSForbiddenException This form is archived and can not be modified
 	 * @throws OCSForbiddenException Empty keyValuePairs provided
-	 * @throws OCSForbiddenException Not allowed to update id, hash, created, fileId or lastUpdated. OwnerId only allowed if no other key provided.
+	 * @throws OCSForbiddenException Not allowed to update the given keys. OwnerId only allowed if no other key provided.
 	 * @throws OCSForbiddenException User is not allowed to modify the form
 	 * @throws OCSNotFoundException Form not found
 	 *
@@ -327,6 +330,8 @@ class ApiController extends OCSController {
 			$this->logger->info('Empty keyValuePairs, will not update.');
 			throw new OCSForbiddenException('Empty keyValuePairs, will not update.');
 		}
+
+		$keyValuePairs = $this->normalizeKeys($keyValuePairs, Constants::UPDATABLE_FORM_KEYS, Form::class);
 
 		// Only allow the form owner to set/unset the "archived" state
 		$this->checkArchivePermission($form, $currentUserId, $keyValuePairs);
@@ -727,7 +732,6 @@ class ApiController extends OCSController {
 
 	/**
 	 * Writes the given key-value pairs into Database
-	 * Key `order` should only be changed by reorderQuestions() and is not allowed here
 	 *
 	 * Jumps to the question itself, to an earlier question or into the middle of another section, and jumps of a linear scale for values outside its bounds, are removed before saving, and the header `X-Forms-Adjusted` then holds `removed-jumps` with the id of the question.
 	 * Jumps for options that are not options of the question are removed as well, with the same header. Jumps to questions of other forms are rejected as invalid `extraSettings`.
@@ -737,9 +741,11 @@ class ApiController extends OCSController {
 	 * @param int $questionId id of question to update
 	 * @param array<string, mixed> $keyValuePairs Array of key=>value pairs to update.
 	 * @return DataResponse<Http::STATUS_OK, int, array{X-Forms-Adjusted?: string, Access-Control-Expose-Headers?: string}>
+	 * @throws OCSBadRequestException Duplicate key provided
 	 * @throws OCSBadRequestException Question doesn\'t belong to given Form
 	 * @throws OCSBadRequestException Invalid extraSettings, will not update.
 	 * @throws OCSForbiddenException Empty keyValuePairs, will not update
+	 * @throws OCSForbiddenException Not allowed to update the given keys. Use reorderQuestions() to change order
 	 * @throws OCSForbiddenException Not allowed to update `id`, `formId` or `type`
 	 * @throws OCSForbiddenException Not allowed to update `extraSettings.questionType`
 	 * @throws OCSForbiddenException Please use reorderQuestions() to change order
@@ -787,6 +793,8 @@ class ApiController extends OCSController {
 			$this->logger->info('Empty keyValuePairs, will not update.');
 			throw new OCSBadRequestException('Empty keyValuePairs, will not update.');
 		}
+
+		$keyValuePairs = $this->normalizeKeys($keyValuePairs, Constants::UPDATABLE_QUESTION_KEYS, Question::class);
 
 		// Don't allow to change id, formId, or type
 		if (array_key_exists('id', $keyValuePairs) || array_key_exists('formId', $keyValuePairs) || array_key_exists('type', $keyValuePairs)) {
@@ -1177,13 +1185,14 @@ class ApiController extends OCSController {
 	 * @param int $optionId id of option to update
 	 * @param array<string, mixed> $keyValuePairs Array of key=>value pairs to update.
 	 * @return DataResponse<Http::STATUS_OK, int, array{}> Returns the id of the updated option
+	 * @throws OCSBadRequestException Duplicate key provided
 	 * @throws OCSBadRequestException The given option id doesn't match the question or form
 	 * @throws OCSBadRequestException A datepoll slot must be a Unix timestamp in seconds
 	 * @throws OCSBadRequestException This date and time is already a slot
 	 * @throws OCSForbiddenException This form is archived and can not be modified
 	 * @throws OCSForbiddenException Current user has no permission to edit
 	 * @throws OCSForbiddenException Empty keyValuePairs, will not update
-	 * @throws OCSForbiddenException Not allowed to update id or questionId
+	 * @throws OCSForbiddenException Not allowed to update the given keys
 	 * @throws OCSNotFoundException Could not find form
 	 * @throws OCSNotFoundException Could not find option or question
 	 *
@@ -1228,7 +1237,9 @@ class ApiController extends OCSController {
 			throw new OCSForbiddenException('Empty keyValuePairs, will not update');
 		}
 
-		//Don't allow to change id or questionId
+		$keyValuePairs = $this->normalizeKeys($keyValuePairs, Constants::UPDATABLE_OPTION_KEYS, Option::class);
+
+		// Don't allow to change id or questionId
 		if (array_key_exists('id', $keyValuePairs) || array_key_exists('questionId', $keyValuePairs)) {
 			$this->logger->debug('Not allowed to update id or questionId');
 			throw new OCSForbiddenException('Not allowed to update id or questionId');
@@ -2206,6 +2217,39 @@ class ApiController extends OCSController {
 	}
 
 	/**
+	 * Maps the given keys onto the allowed key names and rejects all other keys
+	 *
+	 * @param list<string> $allowedKeys
+	 * @param class-string $entityClass
+	 * @throws OCSForbiddenException on the first key that is not allowed
+	 * @throws OCSBadRequestException if several keys map onto the same name
+	 */
+	private function normalizeKeys(array $keyValuePairs, array $allowedKeys, string $entityClass): array {
+		$normalized = [];
+		foreach ($keyValuePairs as $key => $value) {
+			$key = (string)$key;
+			$name = null;
+			foreach ($allowedKeys as $allowedKey) {
+				if ($key === $allowedKey
+					|| (property_exists($entityClass, $allowedKey) && lcfirst($key) === $allowedKey)
+					|| (method_exists($entityClass, 'set' . ucfirst($allowedKey)) && strcasecmp($key, $allowedKey) === 0)) {
+					$name = $allowedKey;
+					break;
+				}
+			}
+			if ($name === null) {
+				$key = mb_substr($key, 0, 100);
+				$this->logger->info('Not allowed to update {key}', ['key' => $key]);
+				throw new OCSForbiddenException('Not allowed to update ' . $key);
+			}
+			if (array_key_exists($name, $normalized)) {
+				throw new OCSBadRequestException('Duplicate key ' . $name);
+			}
+			$normalized[$name] = $value;
+		}
+		return $normalized;
+	}
+	/**
 	 * Throws if forbidden keys are present in update
 	 */
 	private function checkForbiddenKeys(array $keyValuePairs): void {
@@ -2281,15 +2325,26 @@ class ApiController extends OCSController {
 	}
 
 	/**
-	 * Checks if the current user is allowed to archive/unarchive the form
+	 * Checks a change of the form state and rejects changes to archived forms
+	 *
+	 * Only the owner can archive a form or change the state of an archived form.
+	 * Other than that, an archived form only accepts an owner transfer, a lock change
+	 * and linking or unlinking its results file.
+	 *
+	 * @throws OCSBadRequestException if the state is not a valid form state
+	 * @throws OCSForbiddenException if the change is not allowed
 	 */
 	private function checkArchivePermission(Form $form, string $currentUserId, array $keyValuePairs): void {
-		// Only check if the request is trying to change the archived state
+		$isArchived = $this->formsService->isFormArchived($form);
+
 		if (!array_key_exists('state', $keyValuePairs)) {
+			if ($isArchived && array_diff(array_keys($keyValuePairs), ['ownerId', 'lockedUntil', 'path', 'fileId', 'fileFormat']) !== []) {
+				$this->logger->debug('This form is archived and can not be modified');
+				throw new OCSForbiddenException('This form is archived and can not be modified');
+			}
 			return;
 		}
 
-		$isArchived = $this->formsService->isFormArchived($form);
 		$isOwner = $currentUserId === $form->getOwnerId();
 
 		// If the request contains 'state' it must be the only key
@@ -2299,18 +2354,21 @@ class ApiController extends OCSController {
 		}
 
 		$state = $keyValuePairs['state'];
+		if (!in_array($state, [Constants::FORM_STATE_ACTIVE, Constants::FORM_STATE_CLOSED, Constants::FORM_STATE_ARCHIVED], true)) {
+			$this->logger->debug('Invalid state');
+			throw new OCSBadRequestException('Invalid state');
+		}
 
 		if ($state === Constants::FORM_STATE_ARCHIVED && !$isArchived && !$isOwner) {
 			// Trying to archive
 			$this->logger->debug('Only the form owner can archive the form, and only if it is not already archived');
 			throw new OCSForbiddenException('Only the form owner can archive the form, and only if it is not already archived');
-		} elseif ($state === Constants::FORM_STATE_CLOSED && $isArchived && !$isOwner) {
+		} elseif ($isArchived && !$isOwner) {
 			// Trying to unarchive
 			$this->logger->debug('Only the form owner can unarchive the form, and only if it is currently archived');
 			throw new OCSForbiddenException('Only the form owner can unarchive the form, and only if it is currently archived');
 		}
 	}
-
 	private function isLockingRequest(array $keyValuePairs): bool {
 		return count($keyValuePairs) === 1
 			&& array_key_exists('lockedUntil', $keyValuePairs)
