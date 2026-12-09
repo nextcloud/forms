@@ -62,7 +62,7 @@ SPDX-License-Identifier = "Apache-2.0"
 [[annotations]]
 path = ["screenshots/*"]
 precedence = "aggregate"
-SPDX-FileCopyrightText = "2023 Christian Hartmann <chris-hartmann@gmx.de>"
+SPDX-FileCopyrightText = "2026 Nextcloud GmbH and Nextcloud contributors"
 SPDX-License-Identifier = "AGPL-3.0-or-later"
 
 [[annotations]]
