@@ -11,6 +11,7 @@ import { test as appNavigationTest } from '../support/fixtures/navigation.ts'
 import { test as randomUserTest } from '../support/fixtures/random-user.ts'
 import { api, waitForApiResponse } from '../support/helpers.ts'
 import { QuestionType } from '../support/sections/QuestionType.ts'
+import { SubmitSection } from '../support/sections/SubmitSection.ts'
 
 const test = mergeTests(randomUserTest, appNavigationTest, formTest)
 
@@ -228,6 +229,7 @@ function answerField(page: Page, text: string) {
  * @param page the page showing the form
  */
 async function checkRespondent(page: Page) {
+	const { successMessage } = new SubmitSection(page)
 	for (const { text, hint } of QUESTIONS) {
 		if (hint) {
 			await expect(answerField(page, text)).toHaveAccessibleDescription(hint)
@@ -255,9 +257,7 @@ async function checkRespondent(page: Page) {
 				})
 				.locator('.notecard--error'),
 		).toHaveText(error)
-		await expect(
-			page.getByText('Thank you for completing the form!'),
-		).toBeHidden()
+		await expect(successMessage).toBeHidden()
 		await answerField(page, text).fill(valid)
 	}
 	const submitted = page.waitForResponse(
@@ -267,7 +267,7 @@ async function checkRespondent(page: Page) {
 	)
 	await page.getByRole('button', { name: 'Submit' }).click()
 	expect((await submitted).ok()).toBeTruthy()
-	await expect(page.getByText('Thank you for completing the form!')).toBeVisible()
+	await expect(successMessage).toBeVisible()
 }
 
 test.describe('Restrictions', () => {
