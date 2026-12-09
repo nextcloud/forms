@@ -99,9 +99,9 @@ class FormsService {
 			}
 		} catch (DoesNotExistException) {
 			//handle silently
-		} finally {
-			return $optionList;
 		}
+
+		return $optionList;
 	}
 
 	/**
@@ -139,9 +139,9 @@ class FormsService {
 			}
 		} catch (DoesNotExistException) {
 			//handle silently
-		} finally {
-			return $questionList;
 		}
+
+		return $questionList;
 	}
 
 	/**

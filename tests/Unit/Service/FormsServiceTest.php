@@ -343,8 +343,7 @@ class FormsServiceTest extends TestCase {
 		$option2->setText('Option 2');
 		$this->optionMapper->expects($this->any())
 			->method('findByQuestion')
-			->with(1)
-			->willReturn([$option1, $option2]);
+			->willReturnCallback(fn (int $questionId): array => $questionId === 1 ? [$option1, $option2] : []);
 
 		$share = new Share();
 		$share->setId(1);
