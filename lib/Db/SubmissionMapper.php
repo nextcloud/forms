@@ -210,25 +210,56 @@ class SubmissionMapper extends QBMapper {
 	}
 
 	/**
-	 * Delete all Submissions corresponding to form, including answers.
-	 * @param int $formId
+	 * Delete all Submissions corresponding to form, including answers and uploaded files.
+	 * @param Form $form Form the submissions belong to.
 	 */
-	public function deleteByForm(int $formId): void {
+	public function deleteByForm(Form $form): void {
 		$qb = $this->db->getQueryBuilder();
 
 		// First delete corresponding answers.
-		$submissionEntities = $this->findByForm($formId);
-		foreach ($submissionEntities as $submissionEntity) {
-			$this->answerMapper->deleteBySubmission($submissionEntity->id);
+		$submissionIds = [];
+		foreach ($this->findByForm($form->getId()) as $submissionEntity) {
+			$this->answerMapper->deleteBySubmission($submissionEntity->getId());
+			$submissionIds[] = $submissionEntity->getId();
 		}
+
+		$this->deleteSubmissionFolders($form, $submissionIds);
 
 		//Delete Submissions
 		$qb->delete($this->getTableName())
 			->where(
-				$qb->expr()->eq('form_id', $qb->createNamedParameter($formId, IQueryBuilder::PARAM_INT))
+				$qb->expr()->eq('form_id', $qb->createNamedParameter($form->getId(), IQueryBuilder::PARAM_INT))
 			);
 
 		$qb->executeStatement();
+	}
+
+	/**
+	 * Delete the upload folders of several submissions from the file system,
+	 * listing each folder of the form once
+	 * @param Form $form The form the submissions belong to
+	 * @param list<int> $submissionIds The submission IDs
+	 */
+	private function deleteSubmissionFolders(Form $form, array $submissionIds): void {
+		if ($submissionIds === []) {
+			return;
+		}
+
+		$folderNames = array_flip(array_map('strval', $submissionIds));
+		try {
+			foreach ($this->filePathHelper->getAllFormFoldersById($form->getId(), $form->getOwnerId()) as $formFolder) {
+				foreach ($formFolder->getDirectoryListing() as $node) {
+					if ($node instanceof Folder && isset($folderNames[$node->getName()])) {
+						$node->delete();
+					}
+				}
+			}
+		} catch (\Throwable $e) {
+			$this->logger->warning('Failed to delete submission folders: {error}', [
+				'error' => $e->getMessage(),
+				'formId' => $form->getId(),
+			]);
+		}
 	}
 
 	/**
