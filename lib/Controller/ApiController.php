@@ -275,8 +275,10 @@ class ApiController extends OCSController {
 	 * @param int $formId FormId of form to update
 	 * @param array<string, mixed> $keyValuePairs Array of key=>value pairs to update.
 	 * @return DataResponse<Http::STATUS_OK, int|string, array{}>
+	 * @throws OCSBadRequestException Invalid state
 	 * @throws OCSBadRequestException Duplicate key provided
 	 * @throws OCSBadRequestException Could not find new form owner
+	 * @throws OCSForbiddenException This form is archived and can not be modified
 	 * @throws OCSForbiddenException Empty keyValuePairs provided
 	 * @throws OCSForbiddenException Not allowed to update the given keys. OwnerId only allowed if no other key provided.
 	 * @throws OCSForbiddenException User is not allowed to modify the form
@@ -2012,15 +2014,26 @@ class ApiController extends OCSController {
 	}
 
 	/**
-	 * Checks if the current user is allowed to archive/unarchive the form
+	 * Checks a change of the form state and rejects changes to archived forms
+	 *
+	 * Only the owner can archive a form or change the state of an archived form.
+	 * Other than that, an archived form only accepts an owner transfer, a lock change
+	 * and linking or unlinking its results file.
+	 *
+	 * @throws OCSBadRequestException if the state is not a valid form state
+	 * @throws OCSForbiddenException if the change is not allowed
 	 */
 	private function checkArchivePermission(Form $form, string $currentUserId, array $keyValuePairs): void {
-		// Only check if the request is trying to change the archived state
+		$isArchived = $this->formsService->isFormArchived($form);
+
 		if (!array_key_exists('state', $keyValuePairs)) {
+			if ($isArchived && array_diff(array_keys($keyValuePairs), ['ownerId', 'lockedUntil', 'path', 'fileId', 'fileFormat']) !== []) {
+				$this->logger->debug('This form is archived and can not be modified');
+				throw new OCSForbiddenException('This form is archived and can not be modified');
+			}
 			return;
 		}
 
-		$isArchived = $this->formsService->isFormArchived($form);
 		$isOwner = $currentUserId === $form->getOwnerId();
 
 		// If the request contains 'state' it must be the only key
@@ -2030,18 +2043,21 @@ class ApiController extends OCSController {
 		}
 
 		$state = $keyValuePairs['state'];
+		if (!in_array($state, [Constants::FORM_STATE_ACTIVE, Constants::FORM_STATE_CLOSED, Constants::FORM_STATE_ARCHIVED], true)) {
+			$this->logger->debug('Invalid state');
+			throw new OCSBadRequestException('Invalid state');
+		}
 
 		if ($state === Constants::FORM_STATE_ARCHIVED && !$isArchived && !$isOwner) {
 			// Trying to archive
 			$this->logger->debug('Only the form owner can archive the form, and only if it is not already archived');
 			throw new OCSForbiddenException('Only the form owner can archive the form, and only if it is not already archived');
-		} elseif ($state === Constants::FORM_STATE_CLOSED && $isArchived && !$isOwner) {
+		} elseif ($isArchived && !$isOwner) {
 			// Trying to unarchive
 			$this->logger->debug('Only the form owner can unarchive the form, and only if it is currently archived');
 			throw new OCSForbiddenException('Only the form owner can unarchive the form, and only if it is currently archived');
 		}
 	}
-
 	private function isLockingRequest(array $keyValuePairs): bool {
 		return count($keyValuePairs) === 1
 			&& array_key_exists('lockedUntil', $keyValuePairs)
