@@ -161,6 +161,14 @@ export default {
 		},
 	},
 
+	created() {
+		this.debounceValidate = debounce(() => this.validate(), INPUT_DEBOUNCE_MS)
+	},
+
+	beforeUnmount() {
+		this.debounceValidate.clear()
+	},
+
 	methods: {
 		async validate() {
 			/** @type {HTMLInputElement} */
@@ -191,10 +199,6 @@ export default {
 			this.errorMessage = null
 			return true
 		},
-
-		debounceValidate: debounce(async function () {
-			this.validate()
-		}, INPUT_DEBOUNCE_MS),
 
 		onInput() {
 			/** @type {HTMLInputElement} */
