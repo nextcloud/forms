@@ -1164,7 +1164,7 @@ class ApiControllerTest extends TestCase {
 		$this->submissionMapper
 			->expects($this->once())
 			->method('deleteByForm')
-			->with(1);
+			->with($form);
 
 		$this->assertEquals(new DataResponse(1), $this->apiController->deleteAllSubmissions(1));
 	}
@@ -1202,7 +1202,7 @@ class ApiControllerTest extends TestCase {
 		$this->submissionMapper
 			->expects($this->once())
 			->method('deleteByForm')
-			->with(1);
+			->with($form);
 
 		$this->assertEquals(new DataResponse(1), $this->apiController->deleteAllSubmissions(1));
 	}
