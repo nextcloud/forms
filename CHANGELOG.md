@@ -5,6 +5,27 @@
 
 # Changelog
 
+## v5.4.6 - 2026-12-09
+
+[Full Changelog](https://github.com/nextcloud/forms/compare/v5.4.5...v5.4.6)
+
+### Fixed
+
+- [stable5.4] fix(api): align update endpoints with the documented keys by @AndyScherzinger in [\#4159](https://github.com/nextcloud/forms/pull/4159)
+- [stable5.4] fix(submissions): delete the uploaded files when deleting all responses by @backportbot[bot] in [\#4157](https://github.com/nextcloud/forms/pull/4157)
+- [stable5.4] fix(results): show the pagination only when there is more than one page by @backportbot[bot] in [\#4151](https://github.com/nextcloud/forms/pull/4151)
+- [stable5.4] fix(forms): load the shares of a form only for the sharing sidebar by @backportbot[bot] in [\#4148](https://github.com/nextcloud/forms/pull/4148)
+- [stable5.4] fix(forms): refuse submitting without a user or a public link by @backportbot[bot] in [\#4146](https://github.com/nextcloud/forms/pull/4146)
+- [stable5.4] fix(editor): match the form warning width to the input fields by @backportbot[bot] in [\#4139](https://github.com/nextcloud/forms/pull/4139)
+- [stable5.4] fix(a11y): describe every answer field by its question's error by @backportbot[bot] in [\#4102](https://github.com/nextcloud/forms/pull/4102)
+- [stable5.4] fix(submit): show the errors of all questions on a blocked submit by @backportbot[bot] in [\#4103](https://github.com/nextcloud/forms/pull/4103)
+- [stable5.4] fix(l10n): Fix spelling in user-facing strings by @backportbot[bot] in [\#4098](https://github.com/nextcloud/forms/pull/4098)
+- [stable5.4] fix(teams): close the Teams session after a membership check by @backportbot[bot] in [\#4093](https://github.com/nextcloud/forms/pull/4093)
+- [stable5.4] fix(Question): use main text color for question descriptions by @backportbot[bot] in [\#4085](https://github.com/nextcloud/forms/pull/4085)
+- [stable5.4] fix(submit): allow selecting question text by @backportbot[bot] in [\#4083](https://github.com/nextcloud/forms/pull/4083)
+- [stable5.4] fix(settings): focus the submission message field from its preview by @backportbot[bot] in [\#4081](https://github.com/nextcloud/forms/pull/4081)
+- [stable5.4] fix: infinite request loop on inaccessible form by @backportbot[bot] in [\#4065](https://github.com/nextcloud/forms/pull/4065)
+
 ## v5.4.5 - 2026-11-27
 
 [Full Changelog](https://github.com/nextcloud/forms/compare/v5.4.4...v5.4.5)
