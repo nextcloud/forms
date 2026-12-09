@@ -1409,7 +1409,7 @@ class ApiController extends OCSController {
 		}
 
 		// Delete all submissions (incl. Answers)
-		$this->submissionMapper->deleteByForm($formId);
+		$this->submissionMapper->deleteByForm($form);
 		$this->formMapper->update($form);
 
 		$this->queueLinkedFileSync($form);

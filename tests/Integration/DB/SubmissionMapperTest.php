@@ -9,8 +9,11 @@ declare(strict_types=1);
 
 namespace OCA\Forms\Tests\Integration\DB;
 
+use OCA\Forms\Constants;
+use OCA\Forms\Db\Form;
 use OCA\Forms\Db\SubmissionMapper;
 use OCA\Forms\Tests\Integration\IntegrationBase;
+use OCP\Files\IRootFolder;
 use OCP\IDBConnection;
 
 /**
@@ -234,5 +237,55 @@ class SubmissionMapperTest extends IntegrationBase {
 		// Verify the deleted submission is not in the remaining list
 		$remainingIds = array_map(fn ($s) => $s->getId(), $remainingSubmissions);
 		$this->assertNotContains($submissionId, $remainingIds);
+	}
+
+	public function testDeleteByFormDeletesAnswersAndUploadFolders(): void {
+		$formId = $this->testForms[0]['id'];
+		$form = Form::fromParams([
+			'id' => $formId,
+			'ownerId' => 'test',
+		]);
+		$submissionIds = array_map(fn ($submission) => $submission->getId(), $this->submissionMapper->findByForm($formId));
+		$otherSubmissionId = max($submissionIds) + 1000;
+
+		self::loginAsUser('test');
+		$userFolder = \OCP\Server::get(IRootFolder::class)->getUserFolder('test');
+		$formsFolder = $userFolder->newFolder(Constants::FILES_FOLDER);
+		$formFolder = $formsFolder->newFolder($formId . ' - Test Form 1');
+		$renamedFormFolder = $formsFolder->newFolder($formId . ' - Old title');
+		$movedFolder = $userFolder->newFolder('Moved uploads ' . $formId);
+		try {
+			$formFolder->newFolder((string)$submissionIds[0])->newFolder('1 - Upload');
+			$formFolder->newFolder((string)$submissionIds[1]);
+			$renamedFormFolder->newFolder((string)$submissionIds[2]);
+			$formFolder->newFolder((string)$otherSubmissionId);
+			$movedFolder->newFolder((string)$submissionIds[0]);
+
+			$this->submissionMapper->deleteByForm($form);
+
+			$this->assertCount(0, $this->submissionMapper->findByForm($formId));
+			$this->assertSame([], \OCP\Server::get(\OCA\Forms\Db\AnswerMapper::class)->findBySubmissions($submissionIds));
+			foreach ($submissionIds as $submissionId) {
+				$this->assertFalse($formFolder->nodeExists((string)$submissionId));
+				$this->assertFalse($renamedFormFolder->nodeExists((string)$submissionId));
+			}
+			$this->assertTrue($formFolder->nodeExists((string)$otherSubmissionId));
+			$this->assertTrue($movedFolder->nodeExists((string)$submissionIds[0]));
+		} finally {
+			$formFolder->delete();
+			$renamedFormFolder->delete();
+			$movedFolder->delete();
+			self::logout();
+		}
+	}
+
+	public function testDeleteByFormWithoutSubmissionsKeepsOtherForms(): void {
+		$this->submissionMapper->deleteByForm(Form::fromParams([
+			'id' => $this->testForms[1]['id'],
+			'ownerId' => 'test',
+		]));
+
+		$this->assertCount(0, $this->submissionMapper->findByForm($this->testForms[1]['id']));
+		$this->assertCount(3, $this->submissionMapper->findByForm($this->testForms[0]['id']));
 	}
 }
