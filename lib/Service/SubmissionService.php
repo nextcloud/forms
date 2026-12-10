@@ -318,6 +318,8 @@ class SubmissionService {
 		$rankingOptionsPerQuestionId = [];
 		/** @var array<int, int> $exportColumnCountPerQuestionId */
 		$exportColumnCountPerQuestionId = [];
+		/** @var array<int, list<int>> $datePollOptionsPerQuestionId */
+		$datePollOptionsPerQuestionId = [];
 
 		$optionPerOptionId = [];
 		foreach ($questions as $question) {
@@ -359,6 +361,17 @@ class SubmissionService {
 				foreach ($rankingOptionsPerQuestionId[$question->getId()] as $optionId) {
 					$header[] = ['id' => 'question-id-' . $question->getId() . '-' . $optionId, 'title' => $question->getText() . ' (' . $optionPerOptionId[$optionId]->getText() . ')'];
 				}
+			} elseif ($question->getType() === Constants::ANSWER_TYPE_DATEPOLL) {
+				$options = $optionsByQuestion[$question->getId()] ?? [];
+				$datePollOptionsPerQuestionId[$question->getId()] = [];
+				foreach ($options as $option) {
+					$optionPerOptionId[$option->getId()] = $option;
+					$datePollOptionsPerQuestionId[$question->getId()][] = $option->getId();
+				}
+				foreach ($datePollOptionsPerQuestionId[$question->getId()] as $optionId) {
+					$header[] = ['id' => 'question-id-' . $question->getId() . '-' . $optionId, 'title' => $question->getText() . ' (' . $this->formsService->formatDatePollSlot($optionPerOptionId[$optionId]->getText(), $userTimezone) . ')'];
+				}
+				$exportColumnCountPerQuestionId[$question->getId()] = count($datePollOptionsPerQuestionId[$question->getId()]);
 			} else {
 				$header[] = ['id' => 'question-id-' . $question->getId(), 'title' => $question->getText()];
 			}
@@ -394,7 +407,7 @@ class SubmissionService {
 
 			// Answers, make sure we keep the question order
 			$answers = array_reduce($answersBySubmission[$submission->getId()] ?? [],
-				function (array $carry, Answer $answer) use ($questionPerQuestionId, $gridRowsPerQuestionId, $gridColumnsPerQuestionId, $rankingOptionsPerQuestionId, $optionPerOptionId) {
+				function (array $carry, Answer $answer) use ($questionPerQuestionId, $gridRowsPerQuestionId, $gridColumnsPerQuestionId, $rankingOptionsPerQuestionId, $datePollOptionsPerQuestionId, $optionPerOptionId) {
 					$questionId = $answer->getQuestionId();
 					$questionType = isset($questionPerQuestionId[$questionId]) ? $questionPerQuestionId[$questionId]->getType() : null;
 
@@ -441,6 +454,14 @@ class SubmissionService {
 						foreach ($rankingOptionsPerQuestionId[$questionId] as $optionId) {
 							$position = array_search($optionId, $rankedIds);
 							$columns[] = $position !== false ? $position + 1 : '';
+						}
+						$carry[$questionId] = ['columns' => $columns];
+					} elseif ($questionType === Constants::ANSWER_TYPE_DATEPOLL) {
+						$votes = json_decode($answer->getText(), true);
+						$columns = [];
+						foreach ($datePollOptionsPerQuestionId[$questionId] ?? [] as $optionId) {
+							$vote = is_array($votes) ? ($votes[$optionId] ?? '') : '';
+							$columns[] = in_array($vote, Constants::DATEPOLL_VOTES, true) ? $vote : '';
 						}
 						$carry[$questionId] = ['columns' => $columns];
 					} else {
@@ -630,7 +651,7 @@ class SubmissionService {
 	}
 
 	/**
-	 * Whether the submit view shows the question to respondents: it needs a title, choice, dropdown and ranking questions need options, and grid questions need rows and columns
+	 * Whether the submit view shows the question to respondents: it needs a title, choice, dropdown, ranking and date poll questions need options, and grid questions need rows and columns
 	 *
 	 * @param array $question the question with its options
 	 */
@@ -641,7 +662,7 @@ class SubmissionService {
 
 		$optionTypes = array_map(static fn (mixed $option): mixed => is_array($option) ? ($option['optionType'] ?? null) : null, $question['options'] ?? []);
 		return match ($question['type'] ?? null) {
-			Constants::ANSWER_TYPE_MULTIPLE, Constants::ANSWER_TYPE_MULTIPLEUNIQUE, Constants::ANSWER_TYPE_DROPDOWN, Constants::ANSWER_TYPE_RANKING => $optionTypes !== [],
+			Constants::ANSWER_TYPE_MULTIPLE, Constants::ANSWER_TYPE_MULTIPLEUNIQUE, Constants::ANSWER_TYPE_DROPDOWN, Constants::ANSWER_TYPE_RANKING, Constants::ANSWER_TYPE_DATEPOLL => $optionTypes !== [],
 			Constants::ANSWER_TYPE_GRID => in_array(Constants::OPTION_TYPE_ROW, $optionTypes, true) && in_array(Constants::OPTION_TYPE_COLUMN, $optionTypes, true),
 			default => true,
 		};
@@ -655,9 +676,10 @@ class SubmissionService {
 	 * @param array $answers Array of the submitted answers
 	 * @param string $formOwnerId Owner of the form
 	 * @param int $formId Id of the form being submitted
+	 * @param ?int $submissionId Submission being edited, so its saved votes are not counted again
 	 * @throw \InvalidArgumentException if validation failed
 	 */
-	public function validateSubmission(array $questions, array $answers, string $formOwnerId, int $formId): void {
+	public function validateSubmission(array $questions, array $answers, string $formOwnerId, int $formId, ?int $submissionId = null): void {
 		// Check by questions
 		foreach ($questions as $question) {
 			$questionId = $question['id'];
@@ -718,6 +740,7 @@ class SubmissionService {
 						&& $question['type'] !== Constants::ANSWER_TYPE_FILE
 						&& $question['type'] !== Constants::ANSWER_TYPE_GRID
 						&& $question['type'] !== Constants::ANSWER_TYPE_RANKING
+						&& $question['type'] !== Constants::ANSWER_TYPE_DATEPOLL
 						&& !($question['type'] === Constants::ANSWER_TYPE_DATE && isset($question['extraSettings']['dateRange'])
 						|| $question['type'] === Constants::ANSWER_TYPE_TIME && isset($question['extraSettings']['timeRange']))) {
 				// Check if non-multiple questions have not more than one answer
@@ -731,6 +754,10 @@ class SubmissionService {
 			 */
 			if (in_array($question['type'], Constants::ANSWER_TYPES_DATETIME)) {
 				$this->validateDateTime($answers[$questionId], Constants::ANSWER_PHPDATETIME_FORMAT[$question['type']], $question['text'] ?? null, $question['extraSettings'] ?? null);
+			}
+
+			if ($question['type'] === Constants::ANSWER_TYPE_DATEPOLL) {
+				$this->validateDatePoll($question, $answers[$questionId], $submissionId);
 			}
 
 			// Check if all answers are within the possible options
@@ -822,6 +849,171 @@ class SubmissionService {
 			// Search corresponding question, return false if not found
 			if (!in_array($id, array_column($questions, 'id'), true)) {
 				throw new \InvalidArgumentException(sprintf('Answer for non-existent question with ID %s.', $id));
+			}
+		}
+	}
+
+	/**
+	 * Each datepoll answer names a slot and votes yes, no, or maybe.
+	 * Maybe is only valid when the question allows it.
+	 *
+	 * @param array $question the question with its options and settings
+	 * @param array<int|string, mixed> $votes slot id => vote
+	 * @param ?int $submissionId Submission being edited, so its saved votes are not counted again
+	 */
+	private function validateDatePoll(array $question, array $votes, ?int $submissionId = null): void {
+		if ($votes === []) {
+			return;
+		}
+
+		if (array_is_list($votes)) {
+			throw new \InvalidArgumentException(sprintf('Question "%s" votes must name a slot.', $question['text']));
+		}
+
+		$optionIds = $this->normalizeOptionIds($question['options'] ?? []);
+		$allowMaybe = !empty($question['extraSettings']['allowMaybe']);
+		$yesLimit = $question['extraSettings']['yesLimitPerPerson'] ?? null;
+		$yesCount = 0;
+
+		foreach ($votes as $optionId => $vote) {
+			$normalizedId = $this->normalizeNumericOptionId($optionId);
+			if ($normalizedId === null || !in_array($normalizedId, $optionIds, true)) {
+				throw new \InvalidArgumentException(sprintf('One of the slots for question "%s" was removed. Refresh the page before submitting your answer.', $question['text']));
+			}
+
+			if (!is_string($vote) || !in_array($vote, Constants::DATEPOLL_VOTES, true)) {
+				throw new \InvalidArgumentException(sprintf('Answer for question "%s" must be yes, no, or maybe.', $question['text']));
+			}
+
+			if ($vote === Constants::DATEPOLL_VOTE_MAYBE && !$allowMaybe) {
+				throw new \InvalidArgumentException(sprintf('Question "%s" does not allow maybe.', $question['text']));
+			}
+
+			if ($vote === Constants::DATEPOLL_VOTE_YES) {
+				$yesCount++;
+			}
+		}
+
+		// An empty limit means unlimited. no and maybe do not count.
+		if (is_int($yesLimit) && $yesCount > $yesLimit) {
+			throw new \InvalidArgumentException(sprintf('Question "%s" allows at most %d yes.', $question['text'], $yesLimit));
+		}
+
+		$slotLimit = $question['extraSettings']['yesLimitPerSlot'] ?? null;
+		if (!is_int($slotLimit)) {
+			return;
+		}
+
+		$yesOptionIds = [];
+		foreach ($votes as $optionId => $vote) {
+			if ($vote !== Constants::DATEPOLL_VOTE_YES) {
+				continue;
+			}
+
+			$normalizedId = $this->normalizeNumericOptionId($optionId);
+			if ($normalizedId !== null) {
+				$yesOptionIds[] = $normalizedId;
+			}
+		}
+		if ($yesOptionIds === []) {
+			return;
+		}
+
+		$storedYesByOption = $this->countStoredDatePollYesByOption((int)$question['id'], $submissionId);
+		foreach ($yesOptionIds as $normalizedId) {
+			$storedYes = $storedYesByOption[$normalizedId] ?? 0;
+			if ($storedYes >= $slotLimit) {
+				throw new \InvalidArgumentException(sprintf('Slot "%s" already has %d yes.', $this->datePollSlotText($question, $normalizedId), $slotLimit));
+			}
+		}
+	}
+
+	/**
+	 * Count stored yes votes for every slot of one datepoll question.
+	 *
+	 * @return array<int, int> slot id => yes votes
+	 */
+	private function countStoredDatePollYesByOption(int $questionId, ?int $submissionId): array {
+		$counts = [];
+
+		foreach ($this->answerMapper->findByQuestion($questionId) as $answer) {
+			if ($submissionId !== null && $answer->getSubmissionId() === $submissionId) {
+				continue;
+			}
+
+			$storedVotes = json_decode((string)$answer->getText(), true);
+			if (!is_array($storedVotes)) {
+				continue;
+			}
+
+			foreach ($storedVotes as $storedOptionId => $storedVote) {
+				$normalizedId = $this->normalizeNumericOptionId($storedOptionId);
+				if ($normalizedId !== null && $storedVote === Constants::DATEPOLL_VOTE_YES) {
+					$counts[$normalizedId] = ($counts[$normalizedId] ?? 0) + 1;
+				}
+			}
+		}
+
+		return $counts;
+	}
+
+	private function datePollSlotText(array $question, int $optionId): string {
+		foreach ($question['options'] ?? [] as $option) {
+			if ($this->normalizeNumericOptionId($option['id'] ?? null) === $optionId) {
+				$text = trim((string)($option['text'] ?? ''));
+				if ($text !== '') {
+					return $text;
+				}
+			}
+		}
+
+		return (string)$optionId;
+	}
+
+	/**
+	 * Count stored yes votes again after a submission is saved.
+	 * The check before saving can let two people take the last yes. The submission that pushes a slot over its limit is rejected.
+	 *
+	 * @param array<int, array<string, mixed>> $questions Questions of the form, including options and extra settings
+	 * @param int $submissionId The submission that was just saved
+	 * @throws \InvalidArgumentException The submission voted yes on a slot that is now over its limit
+	 */
+	public function enforceDatePollSlotLimit(array $questions, int $submissionId): void {
+		foreach ($questions as $question) {
+			if (($question['type'] ?? null) !== Constants::ANSWER_TYPE_DATEPOLL) {
+				continue;
+			}
+
+			$slotLimit = $question['extraSettings']['yesLimitPerSlot'] ?? null;
+			if (!is_int($slotLimit)) {
+				continue;
+			}
+
+			$counts = [];
+			$ownYes = [];
+			foreach ($this->answerMapper->findByQuestion((int)$question['id']) as $answer) {
+				$storedVotes = json_decode((string)$answer->getText(), true);
+				if (!is_array($storedVotes)) {
+					continue;
+				}
+
+				foreach ($storedVotes as $storedOptionId => $storedVote) {
+					$normalizedId = $this->normalizeNumericOptionId($storedOptionId);
+					if ($normalizedId === null || $storedVote !== Constants::DATEPOLL_VOTE_YES) {
+						continue;
+					}
+
+					$counts[$normalizedId] = ($counts[$normalizedId] ?? 0) + 1;
+					if ($answer->getSubmissionId() === $submissionId) {
+						$ownYes[$normalizedId] = true;
+					}
+				}
+			}
+
+			foreach (array_keys($ownYes) as $optionId) {
+				if (($counts[$optionId] ?? 0) > $slotLimit) {
+					throw new \InvalidArgumentException(sprintf('Slot "%s" already has %d yes.', $this->datePollSlotText($question, $optionId), $slotLimit));
+				}
 			}
 		}
 	}
@@ -981,7 +1173,7 @@ class SubmissionService {
 	 * @param mixed $answer the answer
 	 */
 	private static function isListOfValues(string $questionType, mixed $answer): bool {
-		if ($questionType === Constants::ANSWER_TYPE_GRID) {
+		if ($questionType === Constants::ANSWER_TYPE_GRID || $questionType === Constants::ANSWER_TYPE_DATEPOLL) {
 			return is_array($answer);
 		}
 		if (!is_array($answer) || !array_is_list($answer)) {

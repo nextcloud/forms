@@ -554,7 +554,7 @@ Contains only manipulative question-endpoints. To retrieve options, request the 
   |-----------|---------|----------|-------------|
   | _optionTexts_ | Array | | Array of strings containing the new options |
   | _optionType_ | [Option Types](DataStructure.md#Option-Types) | yes | The option-type to assign to the new options (e.g. `row`). Defaults to `choice`. |
-- Restrictions: Options can only be added to `dropdown`, `multiple`, `multiple_unique` and `ranking` questions, with option type `choice`, and to `grid` questions, with option type `row` or `column`. Any other question type or option type is rejected with **400 Bad Request**.
+- Restrictions: Options can only be added to `dropdown`, `multiple`, `multiple_unique`, `ranking` and `datepoll` questions, with option type `choice`, and to `grid` questions, with option type `row` or `column`. For `datepoll`, each text must be a unique Unix timestamp in seconds. Any other question type or option type is rejected with **400 Bad Request**.
 - Response: The new array of option objects
 
 ```
@@ -586,6 +586,7 @@ Update a single or all properties of an option-object
   |-----------|---------|-------------|
   | _keyValuePairs_ | Array | Array of key-value pairs to update |
 - Restrictions: Allowed keys are _text, order, optionType_; any other key is rejected with **Status-Code FORBIDDEN**.
+  For a `datepoll` question, a new `text` must be a Unix timestamp in seconds that is not already a slot of the question, otherwise `400` is returned. The slots are ordered by time again after the update.
 - Response: **Status-Code OK**, as well as the id of the updated option.
 
 ```
@@ -624,6 +625,7 @@ Update a single or all properties of an option-object
   | _newOrder_ | Array | Array of **all** option IDs, ordered in the desired order |
   | _optionType_ | [QuestionType](DataStructure.md#question-types) | _optional_ option type to reorder (e.g. `row`). |
 - Restrictions: The Array **must** contain all option IDs corresponding to the specified question and **must not** contain any duplicates.
+  The slots of a `datepoll` question are always ordered by time and cannot be reordered, the request returns `400`.
 - Response: Array of optionIds and their corresponding order.
 
 ## Sharing Endpoints
@@ -965,6 +967,7 @@ Store Submission to Database
     - QuestionID as key
     - An **array** of values as value --> Even for short Text Answers, wrapped into Array.
     - For Question-Types with pre-defined answers (`multiple`, `multiple_unique`, `dropdown`), the array contains the corresponding option-IDs, each as a number or as a string of exactly its digits, e.g. `12` or `"12"`, but not `"012"` or `" 12"`.
+    - For `datepoll`, the value is an object of slot id to `yes`, `no`, or `maybe`, not an array. `maybe` is valid only when the question allows it. Each slot is stored as a Unix timestamp in seconds.
     - For File-Uploads, the array contains objects with `uploadedFileId` and `uploadToken` (both from the [Upload a file] endpoint for the same `questionId`).
 
 ```
@@ -974,7 +977,8 @@ Store Submission to Database
     "3":[                     // File-Upload
       {"uploadedFileId": 42, "uploadToken": "a1b2c3d4e5f6..."},
       {"uploadedFileId": 43, "uploadToken": "f6e5d4c3b2a1..."}
-  ],
+    ],
+    "4":{"10":"yes","11":"no"} // datepoll: slot id to yes, no, or maybe
 }
 ```
 

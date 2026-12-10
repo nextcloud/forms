@@ -93,6 +93,7 @@ class Constants {
 	// Available AnswerTypes
 	public const ANSWER_TYPE_COLOR = 'color';
 	public const ANSWER_TYPE_DATE = 'date';
+	public const ANSWER_TYPE_DATEPOLL = 'datepoll';
 	public const ANSWER_TYPE_DATETIME = 'datetime';
 	public const ANSWER_TYPE_DROPDOWN = 'dropdown';
 	public const ANSWER_TYPE_FILE = 'file';
@@ -125,6 +126,7 @@ class Constants {
 		self::ANSWER_TYPE_MULTIPLE => [self::OPTION_TYPE_CHOICE],
 		self::ANSWER_TYPE_MULTIPLEUNIQUE => [self::OPTION_TYPE_CHOICE],
 		self::ANSWER_TYPE_RANKING => [self::OPTION_TYPE_CHOICE],
+		self::ANSWER_TYPE_DATEPOLL => [self::OPTION_TYPE_CHOICE],
 		self::ANSWER_TYPE_GRID => [self::OPTION_TYPE_ROW, self::OPTION_TYPE_COLUMN],
 	];
 
@@ -132,6 +134,7 @@ class Constants {
 	public const ANSWER_TYPES = [
 		self::ANSWER_TYPE_COLOR,
 		self::ANSWER_TYPE_DATE,
+		self::ANSWER_TYPE_DATEPOLL,
 		self::ANSWER_TYPE_DATETIME,
 		self::ANSWER_TYPE_DROPDOWN,
 		self::ANSWER_TYPE_FILE,
@@ -247,6 +250,22 @@ class Constants {
 		'allowedFileExtensions' => ['array'],
 		'maxAllowedFilesCount' => ['integer'],
 		'maxFileSize' => ['integer'],
+	];
+
+	public const EXTRA_SETTINGS_DATEPOLL = [
+		'allowMaybe' => ['boolean'],
+		'yesLimitPerPerson' => ['integer', 'NULL'],
+		'yesLimitPerSlot' => ['integer', 'NULL'],
+		'timeZone' => ['string'],
+	];
+
+	public const DATEPOLL_VOTE_YES = 'yes';
+	public const DATEPOLL_VOTE_NO = 'no';
+	public const DATEPOLL_VOTE_MAYBE = 'maybe';
+	public const DATEPOLL_VOTES = [
+		self::DATEPOLL_VOTE_YES,
+		self::DATEPOLL_VOTE_NO,
+		self::DATEPOLL_VOTE_MAYBE,
 	];
 
 	public const EXTRA_SETTINGS_DATE = [

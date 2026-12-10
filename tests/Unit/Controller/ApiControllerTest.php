@@ -32,6 +32,7 @@ namespace OCA\Forms\Tests\Unit\Controller;
 use OCA\Forms\BackgroundJob\SyncSubmissionsWithLinkedFileJob;
 use OCA\Forms\Constants;
 use OCA\Forms\Controller\ApiController;
+use OCA\Forms\Db\Answer;
 use OCA\Forms\Db\AnswerMapper;
 use OCA\Forms\Db\Form;
 use OCA\Forms\Db\FormMapper;
@@ -1046,6 +1047,57 @@ class ApiControllerTest extends TestCase {
 		$this->apiController->newSubmission(1, [], '');
 	}
 
+	public function testNewSubmission_datePollSlotOverLimitDeletesSubmission() {
+		$form = new Form();
+		$form->setId(1);
+		$form->setHash('hash');
+		$form->setOwnerId('admin');
+
+		$questions = [[
+			'id' => 7,
+			'type' => Constants::ANSWER_TYPE_DATEPOLL,
+			'text' => 'When',
+			'extraSettings' => ['yesLimitPerSlot' => 1],
+			'options' => [['id' => 10, 'text' => '1800000000']],
+		]];
+		$answers = [7 => ['10' => 'yes']];
+
+		$this->formsService->expects($this->once())
+			->method('loadFormForSubmission')
+			->with(1)
+			->willReturn($form);
+		$this->formsService->expects($this->once())
+			->method('getQuestions')
+			->with(1)
+			->willReturn($questions);
+		$this->formAccess();
+
+		$this->submissionMapper->expects($this->once())
+			->method('insert')
+			->with($this->callback(function ($submission) {
+				$submission->setId(12);
+				return true;
+			}));
+		$this->answerMapper->expects($this->once())
+			->method('insert');
+
+		$this->submissionService->expects($this->once())
+			->method('enforceDatePollSlotLimit')
+			->with($questions, 12)
+			->willThrowException(new \InvalidArgumentException('Slot "1800000000" already has 1 yes.'));
+
+		$this->submissionMapper->expects($this->once())
+			->method('deleteById')
+			->with($form, 12);
+		$this->formsService->expects($this->never())
+			->method('notifyNewSubmission');
+
+		$this->expectException(OCSBadRequestException::class);
+		$this->expectExceptionMessage('Slot "1800000000" already has 1 yes.');
+
+		$this->apiController->newSubmission(1, $answers, '');
+	}
+
 	public function testDeleteSubmissionNotFound() {
 		$exception = $this->createMock(MapperException::class);
 
@@ -1736,6 +1788,188 @@ class ApiControllerTest extends TestCase {
 
 		$response = $this->apiController->newOption(1, 7, ['Coffee'], $optionType);
 		$this->assertSame(Http::STATUS_CREATED, $response->getStatus());
+	}
+
+	/**
+	 * @param list<Option> $stored
+	 */
+	private function datePollOptionSetup(array &$stored): void {
+		$form = new Form();
+		$form->setId(1);
+		$form->setOwnerId('currentUser');
+
+		$question = new Question();
+		$question->setId(7);
+		$question->setFormId(1);
+		$question->setType(Constants::ANSWER_TYPE_DATEPOLL);
+
+		$this->formsService->method('getFormIfAllowed')->with(1, Constants::PERMISSION_EDIT)->willReturn($form);
+		$this->formsService->method('isFormArchived')->with($form)->willReturn(false);
+		$this->formsService->method('isDatePollSlot')->willReturnCallback(fn (string $text): bool => ctype_digit($text));
+		$this->formsService->method('compareDatePollSlots')
+			->willReturnCallback(fn (string $leftText, int $leftId, string $rightText, int $rightId): int => [(int)$leftText, $leftId] <=> [(int)$rightText, $rightId]);
+		$this->questionMapper->method('findById')->with(7)->willReturn($question);
+		$this->optionMapper->method('findByQuestion')->willReturnCallback(function () use (&$stored): array {
+			return $stored;
+		});
+		$this->optionMapper->method('findById')->willReturnCallback(function (int $id) use (&$stored): Option {
+			foreach ($stored as $option) {
+				if ($option->getId() === $id) {
+					return $option;
+				}
+			}
+			throw new DoesNotExistException('');
+		});
+	}
+
+	private static function datePollSlot(int $id, string $text, int $order): Option {
+		$option = new Option();
+		$option->setId($id);
+		$option->setQuestionId(7);
+		$option->setText($text);
+		$option->setOrder($order);
+		$option->setOptionType(Constants::OPTION_TYPE_CHOICE);
+		return $option;
+	}
+
+	public static function dataNewOptionRejectsDatePollSlot(): array {
+		return [
+			'not a timestamp' => [['tomorrow'], 'A datepoll slot must be a Unix timestamp in seconds'],
+			'already a slot' => [['1800003600'], 'This date and time is already a slot'],
+			'twice in one request' => [['1800000000', '1800000000'], 'This date and time is already a slot'],
+		];
+	}
+
+	/**
+	 * @dataProvider dataNewOptionRejectsDatePollSlot
+	 */
+	public function testNewOptionRejectsDatePollSlot(array $texts, string $message): void {
+		$stored = [self::datePollSlot(1, '1800003600', 1)];
+		$this->datePollOptionSetup($stored);
+		$this->optionMapper->expects($this->never())->method('insert');
+
+		$this->expectException(OCSBadRequestException::class);
+		$this->expectExceptionMessage($message);
+
+		$this->apiController->newOption(1, 7, $texts);
+	}
+
+	public function testNewOptionStoresDatePollSlotsByTime(): void {
+		$stored = [self::datePollSlot(1, '1800003600', 1)];
+		$this->datePollOptionSetup($stored);
+		$this->optionMapper->method('insert')->willReturnCallback(function (Option $option) use (&$stored): Option {
+			$option->setId(2);
+			$stored[] = $option;
+			return $option;
+		});
+		$updated = [];
+		$this->optionMapper->method('update')->willReturnCallback(function (Option $option) use (&$updated): Option {
+			$updated[$option->getId()] = $option->getOrder();
+			return $option;
+		});
+
+		$response = $this->apiController->newOption(1, 7, ['1800000000']);
+
+		$this->assertSame([2 => 1, 1 => 2], $updated);
+		$this->assertSame(2, $response->getData()[0]['id']);
+		$this->assertSame(1, $response->getData()[0]['order']);
+	}
+
+	public static function dataUpdateOptionRejectsDatePollSlot(): array {
+		return [
+			'not a timestamp' => ['tomorrow', 'A datepoll slot must be a Unix timestamp in seconds'],
+			'another slot' => ['1800003600', 'This date and time is already a slot'],
+		];
+	}
+
+	/**
+	 * @dataProvider dataUpdateOptionRejectsDatePollSlot
+	 */
+	public function testUpdateOptionRejectsDatePollSlot(string $text, string $message): void {
+		$stored = [self::datePollSlot(1, '1800000000', 1), self::datePollSlot(2, '1800003600', 2)];
+		$this->datePollOptionSetup($stored);
+		$this->optionMapper->expects($this->never())->method('update');
+
+		$this->expectException(OCSBadRequestException::class);
+		$this->expectExceptionMessage($message);
+
+		$this->apiController->updateOption(1, 7, 1, ['text' => $text]);
+	}
+
+	public function testUpdateOptionKeepsDatePollSlotsByTime(): void {
+		$stored = [self::datePollSlot(1, '1800000000', 1), self::datePollSlot(2, '1800003600', 2)];
+		$this->datePollOptionSetup($stored);
+		$updated = [];
+		$this->optionMapper->method('update')->willReturnCallback(function (Option $option) use (&$stored, &$updated): Option {
+			if (!in_array($option, $stored, true)) {
+				$stored[0]->setText('1800007200');
+				return $option;
+			}
+			$updated[$option->getId()] = $option->getOrder();
+			return $option;
+		});
+
+		$this->apiController->updateOption(1, 7, 1, ['text' => '1800007200']);
+
+		$this->assertSame([2 => 1, 1 => 2], $updated);
+	}
+
+	public function testDeleteOptionKeepsDatePollSlotsByTime(): void {
+		$stored = [self::datePollSlot(1, '1800000000', 1), self::datePollSlot(2, '1800007200', 2), self::datePollSlot(3, '1800003600', 3)];
+		$this->datePollOptionSetup($stored);
+		$this->optionMapper->expects($this->once())->method('delete')->willReturnCallback(function (Option $option) use (&$stored): Option {
+			$stored = array_values(array_filter($stored, fn (Option $slot): bool => $slot->getId() !== $option->getId()));
+			return $option;
+		});
+		$updated = [];
+		$this->optionMapper->method('update')->willReturnCallback(function (Option $option) use (&$updated): Option {
+			$updated[$option->getId()] = $option->getOrder();
+			return $option;
+		});
+
+		$this->apiController->deleteOption(1, 7, 1);
+
+		$this->assertSame([3 => 1], $updated);
+	}
+
+	public function testDeleteOptionRenumbersTheRemainingOptions(): void {
+		$form = new Form();
+		$form->setId(1);
+		$form->setOwnerId('currentUser');
+
+		$question = new Question();
+		$question->setId(7);
+		$question->setFormId(1);
+		$question->setType(Constants::ANSWER_TYPE_DROPDOWN);
+
+		$deleted = self::datePollSlot(1, 'Tea', 1);
+		$remaining = [self::datePollSlot(2, 'Coffee', 2), self::datePollSlot(3, 'Water', 3)];
+
+		$this->formsService->method('getFormIfAllowed')->with(1, Constants::PERMISSION_EDIT)->willReturn($form);
+		$this->formsService->method('isFormArchived')->with($form)->willReturn(false);
+		$this->questionMapper->method('findById')->with(7)->willReturn($question);
+		$this->optionMapper->method('findById')->with(1)->willReturn($deleted);
+		$this->optionMapper->method('findByQuestion')->with(7)->willReturn($remaining);
+		$updated = [];
+		$this->optionMapper->method('update')->willReturnCallback(function (Option $option) use (&$updated): Option {
+			$updated[$option->getId()] = $option->getOrder();
+			return $option;
+		});
+
+		$this->apiController->deleteOption(1, 7, 1);
+
+		$this->assertSame([2 => 1, 3 => 2], $updated);
+	}
+
+	public function testReorderOptionsRejectsDatePollSlots(): void {
+		$stored = [self::datePollSlot(1, '1800000000', 1), self::datePollSlot(2, '1800003600', 2)];
+		$this->datePollOptionSetup($stored);
+		$this->optionMapper->expects($this->never())->method('update');
+
+		$this->expectException(OCSBadRequestException::class);
+		$this->expectExceptionMessage('Date poll slots are ordered by time');
+
+		$this->apiController->reorderOptions(1, 7, [2, 1]);
 	}
 
 	public function testUpdateQuestionRejectsTypeChange(): void {
@@ -2664,6 +2898,85 @@ class ApiControllerTest extends TestCase {
 
 		$response = $this->apiController->updateSubmission($formId, $submissionId, $answers);
 		$this->assertEquals(new DataResponse($submissionId), $response);
+	}
+
+	public function testUpdateSubmission_datePollSlotOverLimitRestoresPreviousAnswers() {
+		$formId = 1;
+		$submissionId = 42;
+		$answers = [7 => ['10' => 'yes']];
+
+		$form = new Form();
+		$form->setId($formId);
+		$form->setOwnerId('formOwner');
+		$form->setAllowEditSubmissions(true);
+
+		$submission = new Submission();
+		$submission->setId($submissionId);
+		$submission->setFormId($formId);
+		$submission->setUserId('currentUser');
+		$submission->setTimestamp(123);
+
+		$previousAnswer = new Answer();
+		$previousAnswer->setSubmissionId($submissionId);
+		$previousAnswer->setQuestionId(7);
+		$previousAnswer->setText('{"10":"no"}');
+
+		$questions = [[
+			'id' => 7,
+			'type' => Constants::ANSWER_TYPE_DATEPOLL,
+			'text' => 'When',
+			'extraSettings' => ['yesLimitPerSlot' => 1],
+			'options' => [['id' => 10, 'text' => '1800000000']],
+		]];
+
+		$this->formsService->method('loadFormForSubmission')->willReturn($form);
+		$this->formsService->method('canDeleteResults')->willReturn(true);
+		$this->formsService->method('getPermissions')->willReturn([]);
+		$this->formsService->method('getQuestions')->willReturn($questions);
+		$this->submissionMapper->method('findById')->with($submissionId)->willReturn($submission);
+
+		$this->answerMapper->expects($this->once())
+			->method('findBySubmission')
+			->with($submissionId)
+			->willReturn([$previousAnswer]);
+
+		$timestamps = [];
+		$this->submissionMapper->expects($this->exactly(2))
+			->method('update')
+			->with($this->callback(function (Submission $updated) use (&$timestamps) {
+				$timestamps[] = $updated->getTimestamp();
+				return true;
+			}));
+
+		$this->answerMapper->expects($this->exactly(2))
+			->method('deleteBySubmission')
+			->with($submissionId);
+
+		$inserted = [];
+		$this->answerMapper->expects($this->exactly(2))
+			->method('insert')
+			->with($this->callback(function (Answer $answer) use (&$inserted) {
+				$inserted[] = $answer->getText();
+				return true;
+			}));
+
+		$this->submissionService->expects($this->once())
+			->method('enforceDatePollSlotLimit')
+			->with($questions, $submissionId)
+			->willThrowException(new \InvalidArgumentException('Slot "1800000000" already has 1 yes.'));
+
+		$this->submissionMapper->expects($this->never())->method('deleteById');
+		$this->formsService->expects($this->never())->method('notifyNewSubmission');
+
+		try {
+			$this->apiController->updateSubmission($formId, $submissionId, $answers);
+			$this->fail('Expected OCSBadRequestException');
+		} catch (OCSBadRequestException $e) {
+			$this->assertSame('Slot "1800000000" already has 1 yes.', $e->getMessage());
+		}
+
+		$this->assertSame(['{"10":"yes"}', '{"10":"no"}'], $inserted);
+		$this->assertSame(123, end($timestamps));
 	}
 
 	public function testUpdateSubmission_noPermission() {

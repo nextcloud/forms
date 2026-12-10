@@ -140,6 +140,8 @@ Options are predefined answer-possibilities corresponding to questions with appr
 }
 ```
 
+For `datepoll`, `text` is a Unix timestamp in seconds. Slots are unique and ordered by time. A slot is a moment and has no timezone of its own. The question stores the timezone the slots are planned in, `extraSettings.timeZone`: the editor shows the slots in it and reads typed times in it, so the slots keep their hours when the form is edited from another timezone. Changing it keeps the moments of the slots and shows them in the new timezone. The form shows each slot in the timezone of the person filling it in, and a respondent can pick another timezone to show the slots in. That choice only changes the display and is not stored.
+
 ### Share
 
 A share-object describes a single share of the form.
@@ -196,6 +198,8 @@ The actual answers of users on submission.
 }
 ```
 
+For a `datepoll` question, `text` is one JSON object. Each key is a slot id and each value is `yes`, `no`, or `maybe`, for example `{"10":"yes","11":"no"}`.
+
 ## Permissions
 
 Array of permissions, the user has on the form. Permissions are named by resp. routes on frontend.
@@ -234,6 +238,7 @@ Currently supported Question-Types are:
 | `short`           | A short text answer. Single text line                                                                                                                                             |
 | `long`            | A long text answer. Multi-line supported                                                                                                                                          |
 | `date`            | Showing a dropdown calendar to select a date.                                                                                                                                     |
+| `datepoll`        | The creator proposes date and time slots. Respondents vote yes, no, or maybe on each slot. Needs at least one slot. |
 | _`datetime`_      | _deprecated: No longer available for new questions. Showing a dropdown calendar to select a date **and** a time._                                                                 |
 | `time`            | Showing a dropdown menu to select a time.                                                                                                                                         |
 | `file`            | One or multiple files. It is possible to specify which mime types are allowed                                                                                                     |
@@ -260,6 +265,10 @@ Optional extra settings for some [Question Types](#question-types)
 | `dateMax`               | `date`                                         | string / Integer | -                                           | Maximum allowed date to be chosen (as `YYYY-MM-DD` string, or Unix timestamp) |
 | `dateMin`               | `date`                                         | string / Integer | -                                           | Minimum allowed date to be chosen (as `YYYY-MM-DD` string, or Unix timestamp) |
 | `dateRange`             | `date`                                         | Boolean          | `true/false`                                | The date picker should query a date range                                   |
+| `allowMaybe`            | `datepoll`                                     | Boolean          | `true/false`                                | Allow a `maybe` vote. When omitted or false, maybe is not offered              |
+| `yesLimitPerPerson`     | `datepoll`                                     | Integer / null   | -                                           | Maximum number of `yes` votes one person can give. Empty means unlimited       |
+| `yesLimitPerSlot`       | `datepoll`                                     | Integer / null   | -                                           | Maximum number of `yes` votes one slot can receive. Empty means unlimited      |
+| `timeZone`              | `datepoll`                                     | string           | IANA timezone, e.g. `Europe/Berlin`         | Timezone the slots are planned in. The editor shows and takes the slot times in it. Stored with the first saved slot, in the timezone of the browser of the person editing; an unknown timezone is rejected |
 | `timeMax`               | `time`                                         | string           | -                                           | Maximum allowed time to be chosen (as `HH:mm` string)                       |
 | `timeMin`               | `time`                                         | string           | -                                           | Minimum allowed time to be chosen (as `HH:mm` string)                       |
 | `timeRange`             | `time`                                         | Boolean          | `true/false`                                | The time picker should query a time range                                   |
@@ -279,7 +288,7 @@ Supported option types and their intended usage.
 
 | Type-ID  | Description                                                                                |
 | -------- | ------------------------------------------------------------------------------------------ |
-| `choice` | Standard selectable option used by `dropdown`, `multiple`, `multiple_unique` and `ranking` questions. |
+| `choice` | Standard selectable option used by `dropdown`, `multiple`, `multiple_unique`, `ranking`, and `datepoll` questions. A date poll slot is a `choice` whose text is a Unix timestamp in seconds. |
 | `row`    | Represents a row header when rendering options in a grid-style question.                   |
 | `column` | Represents a column header when rendering options in a grid-style question.                |
 

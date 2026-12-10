@@ -71,3 +71,8 @@ export function getLinearScaleDefaultLabels(questionType?: string): {
 		highest: t('forms', 'Strongly agree'),
 	}
 }
+
+/**
+ * The votes a date poll slot can get. Keep in sync with Constants.php
+ */
+export const DATEPOLL_VOTES = ['yes', 'no', 'maybe'] as const
