@@ -66,7 +66,7 @@
     "eslint-config-prettier": "^10.1.9",
     "eslint-plugin-prettier": "^5.5.6",
     "prettier": "^3.10.1",
-    "vite": "^7.3.8",
+    "vite": "^8.4.1",
     "vue-tsc": "^3.3.14"
   },
   "engines": {
