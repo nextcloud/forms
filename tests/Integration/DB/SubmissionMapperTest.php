@@ -162,6 +162,19 @@ class SubmissionMapperTest extends IntegrationBase {
 		}
 	}
 
+	public function testAnonymizeByUser(): void {
+		$this->submissionMapper->anonymizeByUser('user1');
+
+		$this->assertSame([], $this->submissionMapper->findByForm($this->testForms[0]['id'], 'user1'));
+
+		$userIds = array_map(static fn ($submission) => $submission->getUserId(), $this->submissionMapper->findByForm($this->testForms[0]['id']));
+		$this->assertCount(3, $userIds);
+		$this->assertContains('user2', $userIds);
+		$anonIds = array_values(array_filter($userIds, static fn (string $userId): bool => str_starts_with($userId, 'anon-user-')));
+		$this->assertCount(2, $anonIds);
+		$this->assertNotSame($anonIds[0], $anonIds[1]);
+	}
+
 	public function testFindByFormWithSearchQuery(): void {
 		$submissions = $this->submissionMapper->findByForm($this->testForms[0]['id'], null, 'Search term');
 
