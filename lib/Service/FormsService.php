@@ -1039,6 +1039,13 @@ class FormsService {
 			return false;
 		}
 
+		// Length limits of choice questions only apply to their "Other" answer
+		if (in_array($questionType, [Constants::ANSWER_TYPE_MULTIPLE, Constants::ANSWER_TYPE_MULTIPLEUNIQUE], true)
+			&& ($extraSettings['allowOtherAnswer'] ?? false) !== true
+			&& (array_key_exists('lengthMin', $extraSettings) || array_key_exists('lengthMax', $extraSettings))) {
+			return false;
+		}
+
 		// Validate extraSettings for specific question types
 		if ($questionType === Constants::ANSWER_TYPE_DATE) {
 			$format = Constants::ANSWER_PHPDATETIME_FORMAT['date'];
@@ -1287,8 +1294,9 @@ class FormsService {
 	/**
 	 * Whether the length and number limits of a text answer are consistent
 	 *
-	 * A length limit is allowed on plain text answers only, a number range only
-	 * on answers validated as number, like whole numbers only. Excluding the
+	 * A length limit is allowed on plain text answers and on the "Other" answer
+	 * of choice questions, a number range only on answers validated as number,
+	 * like whole numbers only. Excluding the
 	 * range of one bound only accepts numbers below the minimum or above the
 	 * maximum. Lengths are counted in characters from 1
 	 * up to the stored answer length, and a minimum must not exceed its maximum.

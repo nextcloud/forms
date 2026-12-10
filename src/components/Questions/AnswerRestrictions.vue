@@ -6,7 +6,7 @@
 <template>
 	<fieldset ref="rootElement" class="answer-restrictions">
 		<legend class="answer-restrictions__legend">
-			{{ t('forms', 'Restrictions') }}
+			{{ legend ?? t('forms', 'Restrictions') }}
 		</legend>
 		<div
 			v-for="(row, index) in rows"
@@ -288,6 +288,15 @@ export default defineComponent({
 		answerLengthMax: {
 			type: Number,
 			required: true,
+		},
+
+		/**
+		 * The legend of the fieldset, where the restrictions apply to one part
+		 * of the question only, like the "Other" answer of choice questions
+		 */
+		legend: {
+			type: String,
+			default: null,
 		},
 	},
 

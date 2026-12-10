@@ -259,6 +259,8 @@ class Constants {
 
 	public const EXTRA_SETTINGS_MULTIPLE = [
 		'allowOtherAnswer' => ['boolean'],
+		'lengthMax' => ['integer'],
+		'lengthMin' => ['integer'],
 		'optionsLimitMax' => ['integer'],
 		'optionsLimitMin' => ['integer'],
 		'shuffleOptions' => ['boolean'],
@@ -267,6 +269,8 @@ class Constants {
 
 	public const EXTRA_SETTINGS_MULTIPLEUNIQUE = [
 		'allowOtherAnswer' => ['boolean'],
+		'lengthMax' => ['integer'],
+		'lengthMin' => ['integer'],
 		'optionsLimitMax' => ['integer'],
 		'optionsLimitMin' => ['integer'],
 		'shuffleOptions' => ['boolean'],

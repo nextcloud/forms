@@ -839,4 +839,224 @@ test.describe('Restrictions', () => {
 				.locator('.notecard--error'),
 		).toHaveText('The input is not a valid URL')
 	})
+
+	test('The owner turning off "other" removes its length restrictions', async ({
+		page,
+	}) => {
+		const form = await api(page.request, 'POST', '/forms')
+		const question = await api(
+			page.request,
+			'POST',
+			`/forms/${form.id}/questions`,
+			{ type: 'multiple', text: 'Toppings' },
+		)
+		await api(
+			page.request,
+			'PATCH',
+			`/forms/${form.id}/questions/${question.id}`,
+			{
+				keyValuePairs: {
+					extraSettings: {
+						allowOtherAnswer: true,
+						lengthMin: 3,
+						lengthMax: 8,
+					},
+				},
+			},
+		)
+
+		await page.goto(`apps/forms/${form.hash}/edit`)
+		const item = page.getByRole('listitem', { name: /Question number 1/ })
+		await expect(
+			item.getByRole('group', {
+				name: 'Restrictions of the "Other" answer',
+			}),
+		).toBeVisible()
+		await item.getByRole('button', { name: 'Actions' }).click()
+		const updated = waitForApiResponse(page, 'PATCH')
+		await page
+			.getByRole('checkbox', { name: 'Add "other"' })
+			.dispatchEvent('click')
+		await updated
+		const settings = (await api(page.request, 'GET', `/forms/${form.id}`))
+			.questions[0].extraSettings
+		expect(settings).not.toHaveProperty('lengthMin')
+		expect(settings).not.toHaveProperty('lengthMax')
+	})
+
+	test('A respondent sees the length limit of the "Other" answer and cannot break it', async ({
+		page,
+		browser,
+		baseURL,
+	}) => {
+		const form = await api(page.request, 'POST', '/forms')
+		const question = await api(
+			page.request,
+			'POST',
+			`/forms/${form.id}/questions`,
+			{ type: 'multiple', text: 'Toppings' },
+		)
+		await api(
+			page.request,
+			'PATCH',
+			`/forms/${form.id}/questions/${question.id}`,
+			{
+				keyValuePairs: {
+					extraSettings: {
+						allowOtherAnswer: true,
+						lengthMin: 3,
+						lengthMax: 8,
+					},
+				},
+			},
+		)
+		await api(
+			page.request,
+			'POST',
+			`/forms/${form.id}/questions/${question.id}/options`,
+			{ optionTexts: ['Cheese'] },
+		)
+		const share = await api(page.request, 'POST', `/forms/${form.id}/shares`, {
+			shareType: 3,
+			permissions: ['submit', 'embed'],
+		})
+
+		const checkOther = async (
+			submitPage: Page,
+			url: string,
+			embedded = false,
+		) => {
+			if (embedded) {
+				const embedUrl = new URL(url, baseURL as string).toString()
+				const hostUrl = new URL('/embed-host', baseURL as string).toString()
+				await submitPage.route(hostUrl, (route) =>
+					route.fulfill({
+						contentType: 'text/html',
+						body: `<iframe src="${embedUrl}" width="750" height="900"></iframe>`,
+					}),
+				)
+				await submitPage.goto(hostUrl)
+			} else {
+				await submitPage.goto(url)
+			}
+			const submitView = embedded
+				? submitPage.frameLocator('iframe')
+				: submitPage
+			const item = submitView.getByRole('listitem').filter({
+				has: submitView.getByRole('heading', {
+					name: 'Toppings',
+					exact: true,
+				}),
+			})
+			const other = item.getByRole('textbox', { name: 'Enter your answer' })
+			await expect(other).toHaveAccessibleDescription(
+				'Enter between 3 and 8 characters',
+			)
+			await expect(
+				item.getByText('Enter between 3 and 8 characters'),
+			).toBeVisible()
+			await other.fill('abcdefghi')
+			await expect(other).toHaveValue('abcdefgh')
+			await expect(item.getByText('8 / 8')).toBeVisible()
+			await other.fill('abcdef')
+			await other.evaluate((field: HTMLInputElement) => {
+				field.value = 'abcdef日本語です'
+				field.setSelectionRange(field.value.length, field.value.length)
+				field.dispatchEvent(
+					new CompositionEvent('compositionstart', { bubbles: true }),
+				)
+				field.dispatchEvent(
+					new InputEvent('input', { bubbles: true, isComposing: true }),
+				)
+			})
+			await expect(other).toHaveValue('abcdef日本語です')
+			await other.evaluate((field: HTMLInputElement) => {
+				field.dispatchEvent(
+					new CompositionEvent('compositionend', { bubbles: true }),
+				)
+			})
+			await expect(other).toHaveValue('abcdef日本')
+
+			const successMessage = submitView
+				.getByRole('main')
+				.locator('.forms-emptycontent')
+				.getByText('Thank you for completing the form!')
+			const error = item.locator('.notecard--error')
+			await other.fill('ab')
+			await other.evaluate((field: HTMLInputElement) => field.blur())
+			await submitView.getByRole('button', { name: 'Submit' }).click()
+			await expect(error).toHaveText('Enter between 3 and 8 characters')
+			await expect(successMessage).toBeHidden()
+			await expect(other).toBeFocused()
+			const errorId = await error.getAttribute('id')
+			expect(errorId).toBeTruthy()
+			await expect(other).toHaveAttribute('aria-invalid', 'true')
+			await expect(other).toHaveAttribute('aria-errormessage', errorId!)
+			expect(await other.getAttribute('aria-describedby')).toContain(errorId!)
+
+			// unchecking and re-checking "Other" restores the invalid text without
+			// typing, and the length error must still hold up the submission
+			const otherToggle = item.getByText('Other:', { exact: true })
+			await otherToggle.click()
+			await expect(other).toHaveJSProperty('required', false)
+			await otherToggle.click()
+			await expect(other).toHaveJSProperty('required', true)
+			await expect(other).toHaveValue('ab')
+			expect(
+				await other.evaluate((f: HTMLInputElement) => f.validationMessage),
+			).toBe('Enter between 3 and 8 characters')
+			await submitView.getByRole('button', { name: 'Submit' }).click()
+			await expect(error).toHaveText('Enter between 3 and 8 characters')
+			await expect(successMessage).toBeHidden()
+			await expect(other).toBeFocused()
+
+			await other.fill('abcd')
+			await expect(error).toBeHidden()
+			const submitted = submitPage.waitForResponse(
+				(response) =>
+					response.request().method() === 'POST'
+					&& response.url().includes('/submissions'),
+			)
+			await submitView.getByRole('button', { name: 'Submit' }).click()
+			expect((await submitted).ok()).toBeTruthy()
+			await expect(successMessage).toBeVisible()
+		}
+
+		await checkOther(page, `apps/forms/${form.hash}/submit`)
+		for (const path of ['s', 'embed']) {
+			const visitor = await browser.newPage({
+				storageState: undefined,
+				baseURL,
+			})
+			await checkOther(
+				visitor,
+				`apps/forms/${path}/${share.shareWith}`,
+				path === 'embed',
+			)
+			await visitor.close()
+		}
+
+		const anonymous = await browser.newPage({
+			storageState: undefined,
+			baseURL,
+		})
+		const submit = (answer: string) =>
+			anonymous.request.post(
+				`../ocs/v2.php/apps/forms/api/v3/forms/${form.id}/submissions`,
+				{
+					data: {
+						answers: {
+							[question.id]: [`system-other-answer:${answer}`],
+						},
+						shareHash: share.shareWith,
+					},
+					headers: OCS_HEADERS,
+				},
+			)
+		expect((await submit('ab')).status()).toBe(400)
+		expect((await submit('abcdefghi')).status()).toBe(400)
+		expect((await submit('')).status()).toBe(400)
+		expect((await submit('abcd')).ok()).toBeTruthy()
+		await anonymous.close()
+	})
 })

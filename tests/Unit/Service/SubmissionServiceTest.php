@@ -1737,6 +1737,55 @@ file2.txt"
 				['1' => ['']],
 				null,
 			],
+			'other-answer-length-within-limits' => [
+				[['id' => 1, 'type' => 'multiple', 'text' => 'q1', 'isRequired' => false, 'extraSettings' => ['allowOtherAnswer' => true, 'lengthMin' => 2, 'lengthMax' => 4], 'options' => [
+					['id' => 3]
+				]]],
+				['1' => [Constants::QUESTION_EXTRASETTINGS_OTHER_PREFIX . 'äöü€']],
+				null,
+			],
+			'other-answer-empty-with-length-min' => [
+				[['id' => 1, 'type' => 'multiple', 'text' => 'q1', 'isRequired' => false, 'extraSettings' => ['allowOtherAnswer' => true, 'lengthMin' => 2, 'lengthMax' => 4], 'options' => [
+					['id' => 3]
+				]]],
+				['1' => [Constants::QUESTION_EXTRASETTINGS_OTHER_PREFIX]],
+				'The answer for question "q1" must be from 2 to 4 characters long.',
+			],
+			'other-answer-empty-without-length-limits' => [
+				[['id' => 1, 'type' => 'multiple', 'text' => 'q1', 'isRequired' => false, 'extraSettings' => ['allowOtherAnswer' => true], 'options' => [
+					['id' => 3]
+				]]],
+				['1' => [Constants::QUESTION_EXTRASETTINGS_OTHER_PREFIX]],
+				null,
+			],
+			'other-answer-length-too-short' => [
+				[['id' => 1, 'type' => 'multiple', 'text' => 'q1', 'isRequired' => false, 'extraSettings' => ['allowOtherAnswer' => true, 'lengthMin' => 2, 'lengthMax' => 4], 'options' => [
+					['id' => 3]
+				]]],
+				['1' => [Constants::QUESTION_EXTRASETTINGS_OTHER_PREFIX . 'a']],
+				'The answer for question "q1" must be from 2 to 4 characters long.',
+			],
+			'other-answer-length-too-long' => [
+				[['id' => 1, 'type' => 'multiple_unique', 'text' => 'q1', 'isRequired' => false, 'extraSettings' => ['allowOtherAnswer' => true, 'lengthMax' => 3], 'options' => [
+					['id' => 3]
+				]]],
+				['1' => [Constants::QUESTION_EXTRASETTINGS_OTHER_PREFIX . 'abcd']],
+				'The answer for question "q1" must be from 1 to 3 characters long.',
+			],
+			'other-answer-without-length-limits' => [
+				[['id' => 1, 'type' => 'multiple', 'text' => 'q1', 'isRequired' => false, 'extraSettings' => ['allowOtherAnswer' => true], 'options' => [
+					['id' => 3]
+				]]],
+				['1' => [Constants::QUESTION_EXTRASETTINGS_OTHER_PREFIX . 'a long other answer without any limits']],
+				null,
+			],
+			'other-answer-with-regular-option' => [
+				[['id' => 1, 'type' => 'multiple', 'text' => 'q1', 'isRequired' => false, 'extraSettings' => ['allowOtherAnswer' => true, 'lengthMin' => 2, 'lengthMax' => 4], 'options' => [
+					['id' => 3]
+				]]],
+				['1' => [3, Constants::QUESTION_EXTRASETTINGS_OTHER_PREFIX . 'abc']],
+				null,
+			],
 			'short-number-within-range' => [
 				[['id' => 1, 'type' => 'short', 'text' => 'q1', 'isRequired' => false, 'extraSettings' => ['validationType' => 'number', 'numberMin' => -1.5, 'numberMax' => 10]]],
 				['1' => ['-1.5']],

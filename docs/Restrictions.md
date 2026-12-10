@@ -21,6 +21,7 @@ Each restriction has a kind, a condition where the kind has one, and its values.
 | Short answer, input type URL              | None; only `http` and `https` addresses are accepted                   |
 | Short answer, email address, phone number | None; a valid address or number is required                            |
 | Short answer, custom regular expression   | None; the answer must match the expression, set in the input type menu |
+| Checkboxes and radio buttons               | Length of the "Other" answer: at least, at most or between a number of characters, available when the question allows the answer "Other" |
 
 The input type itself is still chosen in the input type menu (the icon at the end of the answer field).
 
@@ -29,7 +30,7 @@ The number restrictions are: between, not between, greater than, at least, less 
 ## What respondents see
 
 - A hint above the answer field names every restriction, for example "Enter between 3 and 12 characters" or "Enter a number greater than 0 · Enter a whole number".
-- Text fields with a length limit show a character counter below the field, like "11 / 40". Typing stops at the maximum length.
+- Text fields with a length limit show a character counter below the field, like "11 / 40". Typing stops at the maximum length. The same hint and counter show below the "Other" field of checkboxes and radio buttons.
 - An answer breaking a restriction shows the first broken restriction as an error and cannot be submitted.
 - The server checks every restriction again when a response is submitted or edited, so the restrictions also hold for answers sent through the API.
 

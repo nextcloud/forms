@@ -2223,6 +2223,46 @@ class FormsServiceTest extends TestCase {
 				'questionType' => Constants::ANSWER_TYPE_LONG,
 				'expected' => true
 			],
+			'valid-length-multiple' => [
+				'extraSettings' => ['allowOtherAnswer' => true, 'lengthMin' => 3, 'lengthMax' => 70],
+				'questionType' => Constants::ANSWER_TYPE_MULTIPLE,
+				'expected' => true
+			],
+			'valid-length-multiple-unique' => [
+				'extraSettings' => ['allowOtherAnswer' => true, 'lengthMax' => 40],
+				'questionType' => Constants::ANSWER_TYPE_MULTIPLEUNIQUE,
+				'expected' => true
+			],
+			'invalid-length-multiple-without-other-answer' => [
+				'extraSettings' => ['lengthMin' => 3],
+				'questionType' => Constants::ANSWER_TYPE_MULTIPLE,
+				'expected' => false
+			],
+			'invalid-length-multiple-unique-other-answer-off' => [
+				'extraSettings' => ['allowOtherAnswer' => false, 'lengthMax' => 40],
+				'questionType' => Constants::ANSWER_TYPE_MULTIPLEUNIQUE,
+				'expected' => false
+			],
+			'invalid-length-multiple-min-above-max' => [
+				'extraSettings' => ['lengthMin' => 80, 'lengthMax' => 70],
+				'questionType' => Constants::ANSWER_TYPE_MULTIPLE,
+				'expected' => false
+			],
+			'invalid-length-multiple-zero' => [
+				'extraSettings' => ['lengthMin' => 0],
+				'questionType' => Constants::ANSWER_TYPE_MULTIPLEUNIQUE,
+				'expected' => false
+			],
+			'invalid-length-multiple-above-stored-length' => [
+				'extraSettings' => ['lengthMax' => 4097],
+				'questionType' => Constants::ANSWER_TYPE_MULTIPLE,
+				'expected' => false
+			],
+			'invalid-length-multiple-not-integer' => [
+				'extraSettings' => ['lengthMax' => 7.5],
+				'questionType' => Constants::ANSWER_TYPE_MULTIPLEUNIQUE,
+				'expected' => false
+			],
 			'invalid-length-min-above-max' => [
 				'extraSettings' => ['lengthMin' => 80, 'lengthMax' => 70],
 				'questionType' => Constants::ANSWER_TYPE_LONG,
