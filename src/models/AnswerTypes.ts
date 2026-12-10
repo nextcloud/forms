@@ -336,7 +336,7 @@ const answerTypes: Record<string, AnswerTypeConfig> = {
 		createPlaceholder: t('forms', 'Add a date and time'),
 		warningInvalid: t(
 			'forms',
-			'This question needs a title and at least one slot!',
+			'This question needs a title and at least one option!',
 		),
 	},
 

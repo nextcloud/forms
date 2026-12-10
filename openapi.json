@@ -2992,7 +2992,7 @@
                         }
                     },
                     "400": {
-                        "description": "This date and time is already a slot",
+                        "description": "This date and time is already an option",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -3437,7 +3437,7 @@
                         }
                     },
                     "400": {
-                        "description": "This date and time is already a slot",
+                        "description": "This date and time is already an option",
                         "content": {
                             "application/json": {
                                 "schema": {

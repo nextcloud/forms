@@ -1037,7 +1037,7 @@ class SubmissionService {
 		}
 
 		if (array_is_list($votes)) {
-			throw new \InvalidArgumentException(sprintf('Question "%s" votes must name a slot.', $question['text']));
+			throw new \InvalidArgumentException(sprintf('Question "%s" votes must name an option.', $question['text']));
 		}
 
 		$optionIds = $this->normalizeOptionIds($question['options'] ?? []);
@@ -1048,7 +1048,7 @@ class SubmissionService {
 		foreach ($votes as $optionId => $vote) {
 			$normalizedId = $this->normalizeNumericOptionId($optionId);
 			if ($normalizedId === null || !in_array($normalizedId, $optionIds, true)) {
-				throw new \InvalidArgumentException(sprintf('One of the slots for question "%s" was removed. Refresh the page before submitting your answer.', $question['text']));
+				throw new \InvalidArgumentException(sprintf('One of the options for question "%s" was removed. Refresh the page before submitting your answer.', $question['text']));
 			}
 
 			if (!is_string($vote) || !in_array($vote, Constants::DATEPOLL_VOTES, true)) {
@@ -1093,7 +1093,7 @@ class SubmissionService {
 		foreach ($yesOptionIds as $normalizedId) {
 			$storedYes = $storedYesByOption[$normalizedId] ?? 0;
 			if ($storedYes >= $slotLimit) {
-				throw new \InvalidArgumentException(sprintf('Slot "%s" already has %d yes.', $this->datePollSlotText($question, $normalizedId), $slotLimit));
+				throw new \InvalidArgumentException(sprintf('Option "%s" already has %d yes.', $this->datePollSlotText($question, $normalizedId), $slotLimit));
 			}
 		}
 	}
@@ -1182,7 +1182,7 @@ class SubmissionService {
 
 			foreach (array_keys($ownYes) as $optionId) {
 				if (($counts[$optionId] ?? 0) > $slotLimit) {
-					throw new \InvalidArgumentException(sprintf('Slot "%s" already has %d yes.', $this->datePollSlotText($question, $optionId), $slotLimit));
+					throw new \InvalidArgumentException(sprintf('Option "%s" already has %d yes.', $this->datePollSlotText($question, $optionId), $slotLimit));
 				}
 			}
 		}

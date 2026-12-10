@@ -1073,8 +1073,8 @@ class ApiController extends OCSController {
 	 * @throws OCSBadRequestException This question is not part ot the given form
 	 * @throws OCSBadRequestException This question type takes no options
 	 * @throws OCSBadRequestException Invalid option type for this question
-	 * @throws OCSBadRequestException A datepoll slot must be a Unix timestamp in seconds
-	 * @throws OCSBadRequestException This date and time is already a slot
+	 * @throws OCSBadRequestException A datepoll option must be a Unix timestamp in seconds
+	 * @throws OCSBadRequestException This date and time is already an option
 	 * @throws OCSForbiddenException This form is archived and can not be modified
 	 * @throws OCSForbiddenException Current user has no permission to edit
 	 * @throws OCSNotFoundException Could not find form
@@ -1131,7 +1131,7 @@ class ApiController extends OCSController {
 		if ($question->getType() === Constants::ANSWER_TYPE_DATEPOLL) {
 			foreach ($optionTexts as $text) {
 				if (!$this->formsService->isDatePollSlot($text)) {
-					throw new OCSBadRequestException('A datepoll slot must be a Unix timestamp in seconds');
+					throw new OCSBadRequestException('A datepoll option must be a Unix timestamp in seconds');
 				}
 			}
 			$this->assertDatePollSlotsAreUnique($questionId, $optionTexts);
@@ -1187,8 +1187,8 @@ class ApiController extends OCSController {
 	 * @return DataResponse<Http::STATUS_OK, int, array{}> Returns the id of the updated option
 	 * @throws OCSBadRequestException Duplicate key provided
 	 * @throws OCSBadRequestException The given option id doesn't match the question or form
-	 * @throws OCSBadRequestException A datepoll slot must be a Unix timestamp in seconds
-	 * @throws OCSBadRequestException This date and time is already a slot
+	 * @throws OCSBadRequestException A datepoll option must be a Unix timestamp in seconds
+	 * @throws OCSBadRequestException This date and time is already an option
 	 * @throws OCSForbiddenException This form is archived and can not be modified
 	 * @throws OCSForbiddenException Current user has no permission to edit
 	 * @throws OCSForbiddenException Empty keyValuePairs, will not update
@@ -1248,7 +1248,7 @@ class ApiController extends OCSController {
 		if ($question->getType() === Constants::ANSWER_TYPE_DATEPOLL
 			&& array_key_exists('text', $keyValuePairs)) {
 			if (!$this->formsService->isDatePollSlot((string)$keyValuePairs['text'])) {
-				throw new OCSBadRequestException('A datepoll slot must be a Unix timestamp in seconds');
+				throw new OCSBadRequestException('A datepoll option must be a Unix timestamp in seconds');
 			}
 			$this->assertDatePollSlotsAreUnique($questionId, [(string)$keyValuePairs['text']], $optionId);
 		}
@@ -2610,7 +2610,7 @@ class ApiController extends OCSController {
 
 	/**
 	 * @param list<string> $texts
-	 * @throws OCSBadRequestException This date and time is already a slot
+	 * @throws OCSBadRequestException This date and time is already an option
 	 */
 	private function assertDatePollSlotsAreUnique(int $questionId, array $texts, ?int $exceptOptionId = null): void {
 		$existing = [];
@@ -2623,7 +2623,7 @@ class ApiController extends OCSController {
 
 		foreach ($texts as $text) {
 			if (isset($existing[$text])) {
-				throw new OCSBadRequestException('This date and time is already a slot');
+				throw new OCSBadRequestException('This date and time is already an option');
 			}
 			$existing[$text] = true;
 		}
