@@ -258,7 +258,7 @@ class SubmissionMapper extends QBMapper {
 	public function deleteByForm(Form $form): void {
 		$qb = $this->db->getQueryBuilder();
 
-		$submissionIds = array_map(static fn (Submission $submission): int => $submission->getId(), $this->findByForm($form->getId()));
+		$submissionIds = $this->findIdsByForm($form->getId());
 		$this->answerMapper->deleteBySubmissions($submissionIds);
 
 		$this->deleteSubmissionFolders($form, $submissionIds);
@@ -270,6 +270,22 @@ class SubmissionMapper extends QBMapper {
 			);
 
 		$qb->executeStatement();
+	}
+
+	/**
+	 * @param int $formId The form id
+	 * @return list<int> The ids of all submissions of the form
+	 */
+	private function findIdsByForm(int $formId): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('id')
+			->from($this->getTableName())
+			->where($qb->expr()->eq('form_id', $qb->createNamedParameter($formId, IQueryBuilder::PARAM_INT)));
+
+		$result = $qb->executeQuery();
+		$submissionIds = array_map('intval', $result->fetchFirstColumn());
+		$result->closeCursor();
+		return $submissionIds;
 	}
 
 	/**
