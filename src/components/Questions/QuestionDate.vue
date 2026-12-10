@@ -232,6 +232,16 @@ export default {
 
 	methods: {
 		/**
+		 * Format a date in the storage format with Latin digits, independent of the user's locale
+		 *
+		 * @param {moment.MomentInput} value the date to format
+		 * @return {string}
+		 */
+		toStorage(value) {
+			return moment(value).locale('en').format(this.answerType.storageFormat)
+		},
+
+		/**
 		 * DateTimepicker show text in picker
 		 * Format depends on component-type date/datetime
 		 *
@@ -262,7 +272,7 @@ export default {
 		 */
 		onDateMaxChange(value) {
 			this.onExtraSettingsChange({
-				dateMax: parseInt(moment(value).format('X')),
+				dateMax: moment(value).unix(),
 			})
 		},
 
@@ -274,7 +284,7 @@ export default {
 		 */
 		onDateMinChange(value) {
 			this.onExtraSettingsChange({
-				dateMin: parseInt(moment(value).format('X')),
+				dateMin: moment(value).unix(),
 			})
 		},
 
@@ -301,7 +311,7 @@ export default {
 					value === null
 					|| value === new Date(new Date().setHours(24, 0, 0, 0))
 						? null
-						: moment(value).format(this.answerType.storageFormat),
+						: this.toStorage(value),
 			})
 		},
 
@@ -317,7 +327,7 @@ export default {
 					value === null
 					|| value === new Date(new Date().setHours(0, 0, 0, 0))
 						? null
-						: moment(value).format(this.answerType.storageFormat),
+						: this.toStorage(value),
 			})
 		},
 
@@ -340,13 +350,11 @@ export default {
 		onValueChange(date) {
 			if (this.extraSettings?.dateRange || this.extraSettings?.timeRange) {
 				this.$emit('update:values', [
-					moment(date[0]).format(this.answerType.storageFormat),
-					moment(date[1]).format(this.answerType.storageFormat),
+					this.toStorage(date[0]),
+					this.toStorage(date[1]),
 				])
 			} else {
-				this.$emit('update:values', [
-					moment(date).format(this.answerType.storageFormat),
-				])
+				this.$emit('update:values', [this.toStorage(date)])
 			}
 		},
 
