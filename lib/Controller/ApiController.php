@@ -1714,6 +1714,11 @@ class ApiController extends OCSController {
 			throw new OCSForbiddenException('Already submitted');
 		}
 
+		if ($maxSubmissions > 0 && $this->submissionMapper->countSubmissionsUpTo($formId, $submission->getId()) > $maxSubmissions) {
+			$this->submissionMapper->delete($submission);
+			throw new OCSForbiddenException('Maximum number of submissions reached');
+		}
+
 		// Process Answers
 		foreach ($answers as $questionId => $answerArray) {
 			// Search corresponding Question, skip processing if not found
