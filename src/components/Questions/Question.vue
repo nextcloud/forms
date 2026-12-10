@@ -125,8 +125,24 @@
 			<div
 				v-if="hasDescription || !readOnly"
 				class="question__header__description">
+				<NcRichText
+					v-if="!readOnly && !isEditingDescription && hasDescription"
+					class="question__header__description__output question__header__description__preview"
+					role="textbox"
+					aria-multiline="true"
+					:aria-label="
+						t('forms', 'Description of question number {index}', {
+							index,
+						})
+					"
+					dir="auto"
+					tabindex="0"
+					:text="description"
+					useExtendedMarkdown
+					@click="startEditingDescription"
+					@focus="startEditingDescription" />
 				<textarea
-					v-if="!readOnly"
+					v-else-if="!readOnly"
 					ref="descriptionField"
 					dir="auto"
 					:value="description"
@@ -143,14 +159,16 @@
 					"
 					:maxlength="maxStringLengths.questionDescription"
 					class="question__header__description__input"
-					@input="onDescriptionChange" />
-				<!-- eslint-disable vue/no-v-html -->
-				<div
+					@focus="startEditingDescription"
+					@input="onDescriptionChange"
+					@blur="stopEditingDescription" />
+				<NcRichText
 					v-else
 					:id="descriptionId"
 					class="question__header__description__output"
-					v-html="computedDescription" />
-				<!-- eslint-enable vue/no-v-html -->
+					dir="auto"
+					:text="description"
+					useExtendedMarkdown />
 			</div>
 			<NcNoteCard v-if="hasInfo" :id="infoId" type="info">
 				{{ infoMessage }}
@@ -181,7 +199,7 @@ import IconArrowDown from '@material-symbols/svg-400/outlined/keyboard_arrow_dow
 import IconArrowUp from '@material-symbols/svg-400/outlined/keyboard_arrow_up.svg?raw'
 import IconDotsHorizontal from '@material-symbols/svg-400/outlined/more_horiz.svg?raw'
 import { t } from '@nextcloud/l10n'
-import { computed, defineComponent, inject, nextTick, onMounted, ref } from 'vue'
+import { computed, defineComponent, nextTick, onMounted, ref } from 'vue'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 import NcActionCheckbox from '@nextcloud/vue/components/NcActionCheckbox'
 import NcActionInput from '@nextcloud/vue/components/NcActionInput'
@@ -189,7 +207,9 @@ import NcActions from '@nextcloud/vue/components/NcActions'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
+import NcRichText from '@nextcloud/vue/components/NcRichText'
 import IconOverlay from '../Icons/IconOverlay.vue'
+import { useMarkdownPreview } from '../../composables/useMarkdownPreview.ts'
 
 export default defineComponent({
 	// eslint-disable-next-line vue/multi-word-component-names
@@ -204,6 +224,7 @@ export default defineComponent({
 		NcActionInput,
 		NcButton,
 		NcNoteCard,
+		NcRichText,
 	},
 
 	props: {
@@ -296,10 +317,6 @@ export default defineComponent({
 	],
 
 	setup(props, { emit }) {
-		const markdownit = inject<{ render: (value: string) => string } | null>(
-			'$markdownit',
-			null,
-		)
 		const descriptionField = ref<HTMLTextAreaElement | null>(null)
 		const buttonUp = ref<{ $el?: HTMLElement } | undefined>(undefined)
 		const buttonDown = ref<{ $el?: HTMLElement } | undefined>(undefined)
@@ -314,13 +331,6 @@ export default defineComponent({
 			return props.text
 		})
 
-		const computedDescription = computed(() => {
-			if (!markdownit) {
-				return props.description
-			}
-			return markdownit.render(props.description)
-		})
-
 		/**
 		 * Question valid, if text not empty and content valid
 		 *
@@ -330,7 +340,7 @@ export default defineComponent({
 		const actionsId = computed(() => 'q' + props.index + '_actions')
 		const titleId = computed(() => 'q' + props.index + '_title')
 		const descriptionId = computed(() => 'q' + props.index + '_desc')
-		const hasDescription = computed(() => props.description !== '')
+		const hasDescription = computed(() => props.description.trim() !== '')
 		const hasError = computed(() => !!props.errorMessage)
 		const hasInfo = computed(() => !!props.infoMessage)
 		const errorId = computed(() => `q${props.index}_error`)
@@ -346,6 +356,12 @@ export default defineComponent({
 				}
 			})
 		}
+
+		const {
+			isEditing: isEditingDescription,
+			startEditing: startEditingDescription,
+			stopEditing: stopEditingDescription,
+		} = useMarkdownPreview(descriptionField, resizeDescription)
 
 		// Ensure description is sized correctly on initial render
 		onMounted(() => {
@@ -426,7 +442,6 @@ export default defineComponent({
 			IconIdentifier,
 			t,
 			computedText,
-			computedDescription,
 			questionValid,
 			actionsId,
 			titleId,
@@ -439,6 +454,9 @@ export default defineComponent({
 			resizeDescription,
 			onTitleChange,
 			onDescriptionChange,
+			isEditingDescription,
+			startEditingDescription,
+			stopEditingDescription,
 			onNameChange,
 			onRequiredChange,
 			onMoveDown,
@@ -590,6 +608,21 @@ export default defineComponent({
 				padding-inline: 0;
 				// Styling for rendered Output
 				@include markdown-output;
+			}
+
+			&__preview {
+				position: relative;
+				inset-inline-start: -12px;
+				padding-block: 4px;
+				padding-inline: 10px;
+				border: 2px solid var(--color-border-maxcontrast);
+				border-radius: var(--border-radius-large);
+				cursor: text;
+
+				&:hover {
+					border-color: currentColor;
+					box-shadow: 0 0 0 2px var(--color-main-background);
+				}
 			}
 		}
 	}

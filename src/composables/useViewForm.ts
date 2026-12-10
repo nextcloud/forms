@@ -15,13 +15,10 @@ import { emit as emitEvent } from '@nextcloud/event-bus'
 import { t } from '@nextcloud/l10n'
 import moment from '@nextcloud/moment'
 import { generateOcsUrl } from '@nextcloud/router'
-import MarkdownIt from 'markdown-it'
-import { computed, nextTick, provide, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import CancelableRequest from '../utils/CancelableRequest.ts'
 import logger from '../utils/Logger.ts'
 import OcsResponse2Data from '../utils/OcsResponse2Data.ts'
-
-export type MarkdownItInstance = InstanceType<typeof MarkdownIt>
 
 export interface ViewFormLike {
 	id: number
@@ -42,9 +39,7 @@ export interface UseViewFormOptions {
 
 export interface UseViewFormResult {
 	isLoadingForm: Ref<boolean>
-	markdownit: MarkdownItInstance
 	formTitle: ComputedRef<string>
-	formDescription: ComputedRef<string>
 	isFormLocked: ComputedRef<boolean>
 	onShareForm: () => void
 	fetchFullForm: (id: number) => Promise<void>
@@ -64,37 +59,12 @@ export function useViewForm(options: UseViewFormOptions): UseViewFormResult {
 
 	const getForm = (): ViewFormLike => options.form() as ViewFormLike
 
-	const markdownit = new MarkdownIt({ breaks: true })
-	const defaultRender =
-		markdownit.renderer.rules.link_open
-		|| function (tokens, idx, renderOptions, env, self) {
-			return self.renderToken(tokens, idx, renderOptions)
-		}
-
-	markdownit.renderer.rules.link_open = function (
-		tokens,
-		idx,
-		renderOptions,
-		env,
-		self,
-	) {
-		tokens[idx].attrSet('target', '_blank')
-		return defaultRender(tokens, idx, renderOptions, env, self)
-	}
-
-	provide('$markdownit', markdownit)
-
 	const formTitle = computed(() => {
 		const form = getForm()
 		if (form.title) {
 			return form.title
 		}
 		return t('forms', 'New form')
-	})
-
-	const formDescription = computed(() => {
-		const form = getForm()
-		return markdownit.render(form.description || '') || form.description
 	})
 
 	const isFormLocked = computed(() => {
@@ -181,9 +151,7 @@ export function useViewForm(options: UseViewFormOptions): UseViewFormResult {
 
 	return {
 		isLoadingForm,
-		markdownit,
 		formTitle,
-		formDescription,
 		isFormLocked,
 		onShareForm,
 		fetchFullForm,

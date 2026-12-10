@@ -13,14 +13,6 @@
 			margin-block-start: 1.5em;
 		}
 
-		h1 {
-			font-size: 28px;
-			font-weight: bold;
-			line-height: 34px;
-			margin-bottom: 12px;
-			color: var(--color-main-text);
-		}
-
 		a {
 			color: var(--color-primary-element);
 			text-decoration: underline;
@@ -40,7 +32,7 @@
 			padding-inline: 1.3em;
 		}
 
-		p code {
+		p:not(.rich-text__code-block) code {
 			background-color: var(--color-background-dark);
 			border-radius: var(--border-radius);
 			padding-block: 0.1em;
@@ -67,6 +59,31 @@
 			li li ul > li {
 				list-style-type: square;
 			}
+		}
+	}
+
+	&.rich-text--wrapper-markdown :deep() {
+		h4,
+		h5,
+		h6 {
+			color: var(--color-main-text);
+			font-weight: bold;
+		}
+
+		h4 {
+			font-size: 28px;
+			line-height: 34px;
+			margin-block-end: 12px;
+		}
+
+		h5 {
+			font-size: 1.5em;
+			line-height: 1.5;
+		}
+
+		h6 {
+			font-size: 1.17em;
+			line-height: 1.5;
 		}
 	}
 }

@@ -55,6 +55,28 @@ test.describe('Question editing lifecycle', () => {
 		)
 	})
 
+	test('Shows the rendered question description once the field is left', async ({
+		form,
+	}) => {
+		await form.addQuestion(QuestionType.ShortAnswer)
+
+		const question = (await form.getQuestions())[0]
+		await question.fillDescription('Please enter your **full** name')
+		await question.titleInput.focus()
+
+		const preview = question.section.locator(
+			'.question__header__description__preview',
+		)
+		await expect(question.descriptionInput).toBeHidden()
+		await expect(preview.locator('strong')).toHaveText('full')
+
+		await preview.click()
+		await expect(question.descriptionInput).toBeFocused()
+		await expect(question.descriptionInput).toHaveValue(
+			'Please enter your **full** name',
+		)
+	})
+
 	test('Add answer options to a checkbox question', async ({ form }) => {
 		await form.addQuestion(QuestionType.Checkboxes)
 
