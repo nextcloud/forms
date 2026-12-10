@@ -14,6 +14,9 @@ use OCA\Forms\Db\Form;
 use OCA\Forms\Db\Share;
 use OCA\Forms\Db\ShareMapper;
 use OCA\Forms\Helper\FilePathHelper;
+use OCP\Files\Folder;
+use OCP\Files\IRootFolder;
+use OCP\Files\NotFoundException;
 use OCP\Share\IManager;
 use OCP\Share\IShare;
 use Psr\Log\LoggerInterface;
@@ -24,6 +27,7 @@ class UploadedFilesShareService {
 		private readonly IManager $shareManager,
 		private readonly ShareMapper $shareMapper,
 		private readonly LoggerInterface $logger,
+		private readonly IRootFolder $rootFolder,
 	) {
 	}
 
@@ -36,6 +40,39 @@ class UploadedFilesShareService {
 			if (in_array(Constants::PERMISSION_RESULTS, $formShare->getPermissions(), true)) {
 				$this->removeForCollaborator($form, $formShare);
 			}
+		}
+	}
+
+	/**
+	 * create the linked files share (oc_share) of the form's upload folder for one collaborator (either user, group, or team) on the given form.
+	 * A share the Files sharing refuses is logged and skipped, the form share stays.
+	 */
+	public function addForCollaborator(Form $form, Share $formShare): void {
+		if (!in_array($formShare->getShareType(), [IShare::TYPE_USER, IShare::TYPE_GROUP, IShare::TYPE_USERGROUP, IShare::TYPE_CIRCLE], true)) {
+			return;
+		}
+
+		try {
+			$userFolder = $this->rootFolder->getUserFolder($form->getOwnerId());
+			$uploadedFilesFolderPath = $this->filePathHelper->getFormUploadedFilesFolderPath($form);
+			try {
+				/** @var Folder $folder */
+				$folder = $userFolder->get($uploadedFilesFolderPath);
+			} catch (NotFoundException) {
+				$folder = $userFolder->newFolder($uploadedFilesFolderPath);
+			}
+
+			$folderShare = $this->shareManager->newShare();
+			$folderShare->setShareType($formShare->getShareType());
+			$folderShare->setSharedWith($formShare->getShareWith());
+			$folderShare->setSharedBy($form->getOwnerId());
+			$folderShare->setPermissions(\OCP\Constants::PERMISSION_READ);
+			$folderShare->setNode($folder);
+			$folderShare->setShareOwner($form->getOwnerId());
+
+			$this->shareManager->createShare($folderShare);
+		} catch (\Throwable $e) {
+			$this->logger->warning('Failed to create uploaded files share for form', ['exception' => $e]);
 		}
 	}
 
