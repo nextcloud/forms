@@ -100,6 +100,7 @@ class ShareApiControllerTest extends TestCase {
 			$this->shareManager,
 			$this->shareMapper,
 			$this->logger,
+			$this->rootFolder,
 		);
 
 		$this->dispatchedEvents = [];
@@ -121,9 +122,6 @@ class ShareApiControllerTest extends TestCase {
 			$this->userManager,
 			$this->secureRandom,
 			$this->circlesService,
-			$this->rootFolder,
-			$this->filePathHelper,
-			$this->shareManager,
 			$this->uploadedFilesShareService,
 			new AuditLogger($this->eventDispatcher),
 		);
@@ -225,6 +223,23 @@ class ShareApiControllerTest extends TestCase {
 			->method('getCircle')
 			->with($shareWith)
 			->willReturn($this->createMock(Circle::class));
+
+		$grantsResults = in_array(Constants::PERMISSION_RESULTS, $permissions, true);
+		$uploadFolder = $this->createMock(Folder::class);
+		$userFolder = $this->createUserFolderMock();
+		$userFolder->method('get')->willReturn($uploadFolder);
+		$this->rootFolder->expects($grantsResults ? $this->once() : $this->never())
+			->method('getUserFolder')
+			->with('currentUser')
+			->willReturn($userFolder);
+		$folderShare = $this->createMock(IShare::class);
+		$folderShare->expects($grantsResults ? $this->once() : $this->never())
+			->method('setSharedWith')
+			->with($shareWith);
+		$this->shareManager->method('newShare')->willReturn($folderShare);
+		$this->shareManager->expects($grantsResults ? $this->once() : $this->never())
+			->method('createShare')
+			->with($folderShare);
 
 		$share = new Share();
 		$share->setFormId(5);
