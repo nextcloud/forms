@@ -242,9 +242,10 @@ Currently supported Question-Types are:
 | _`datetime`_      | _deprecated: No longer available for new questions. Showing a dropdown calendar to select a date **and** a time._                                                                 |
 | `time`            | Showing a dropdown menu to select a time.                                                                                                                                         |
 | `file`            | One or multiple files. It is possible to specify which mime types are allowed                                                                                                     |
-| `linearscale`     | A linear or Likert scale question where you choose an option that best fits your opinion                                                                                          |
+| `linearscale`     | A linear or Likert scale question where you choose an option that best fits your opinion. Sub types (set via `questionType`): `rating` (1 to N scale drawn as icons) and `promoter` (0 to 10 Net Promoter Score scale). |
 | `color`           | A color answer, hex string representation (e. g. `#123456`)                                                                                                                       |
 | `ranking`         | Using pre-defined options, the user ranks them from most to least preferred. Needs at least one option available. Answers are stored in ranked order (one answer row per option). |
+| `grid`            | A two-dimensional selection matrix built from `rows` and `columns`, where each cell is a `checkbox`, `number` or `radio` input (set via `questionType`).                          |
 
 ## Extra Settings
 
