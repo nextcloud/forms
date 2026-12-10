@@ -92,7 +92,7 @@ test('Date poll slots keep their hours when edited from another timezone', async
 			name: /^Timezone of the poll: Europe\/Berlin \(UTC\+1\)/,
 		}),
 	).toBeVisible()
-	await expect(question!.section.getByLabel('Slot 1')).toHaveValue(
+	await expect(question!.section.getByLabel('Option 1')).toHaveValue(
 		'2027-01-18T10:00',
 	)
 

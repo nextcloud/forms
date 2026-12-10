@@ -40,7 +40,7 @@
 				@update:modelValue="
 					(checked) => onYesLimit('yesLimitPerSlot', checked ? 1 : null)
 				">
-				{{ t('forms', 'Limit "yes" votes per slot') }}
+				{{ t('forms', 'Limit "yes" votes per option') }}
 			</NcActionCheckbox>
 			<NcActionInput
 				v-if="extraSettings.yesLimitPerSlot"
@@ -230,7 +230,7 @@ export default defineComponent({
 		const questionMultiple = useQuestionMultiple(props, { emit, input })
 		// Defined here because quotes cannot be used inside a template attribute
 		const yesLimitPerPersonLabel = t('forms', '"Yes" votes per person')
-		const yesLimitPerSlotLabel = t('forms', '"Yes" votes per slot')
+		const yesLimitPerSlotLabel = t('forms', '"Yes" votes per option')
 		const extraSettings = computed<DatePollExtraSettings>(() => {
 			return (props.extraSettings as DatePollExtraSettings | undefined) ?? {}
 		})

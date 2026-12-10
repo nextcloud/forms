@@ -147,7 +147,7 @@ export default defineComponent({
 			if (answer.value.local) {
 				return t('forms', 'Add a date and time')
 			}
-			return t('forms', 'Slot {index}', { index: props.index + 1 })
+			return t('forms', 'Option {index}', { index: props.index + 1 })
 		})
 
 		watch(
