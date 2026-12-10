@@ -269,6 +269,8 @@ test('A restored draft sends a linear scale answer as its plain number', async (
 		],
 	)
 	await page.reload()
+	await expect(submitView.getQuestion('Rating')).toBeVisible()
+	await expect(page.getByRole('dialog', { name: 'Clear form' })).toHaveCount(0)
 
 	const response = await submitView.submit()
 	expect(response.status()).toBe(201)
