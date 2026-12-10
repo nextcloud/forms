@@ -10,6 +10,7 @@ namespace OCA\Forms\Db;
 use OCA\Forms\Helper\FilePathHelper;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\QBMapper;
+use OCP\AppFramework\Db\TTransactional;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\Files\Folder;
 use OCP\IDBConnection;
@@ -19,6 +20,8 @@ use Psr\Log\LoggerInterface;
  * @extends QBMapper<Submission>
  */
 class SubmissionMapper extends QBMapper {
+	use TTransactional;
+
 	private const CHUNK_SIZE = 1000;
 
 	/**
@@ -253,23 +256,40 @@ class SubmissionMapper extends QBMapper {
 
 	/**
 	 * Delete all Submissions corresponding to form, including answers and uploaded files.
+	 * Submissions and answers are deleted in one transaction, the upload folders afterwards.
 	 * @param Form $form Form the submissions belong to.
 	 */
 	public function deleteByForm(Form $form): void {
-		$qb = $this->db->getQueryBuilder();
+		$submissionIds = $this->findIdsByForm($form->getId());
 
-		$submissionIds = array_map(static fn (Submission $submission): int => $submission->getId(), $this->findByForm($form->getId()));
-		$this->answerMapper->deleteBySubmissions($submissionIds);
+		$this->atomic(function () use ($form, $submissionIds): void {
+			$this->answerMapper->deleteBySubmissions($submissionIds);
+
+			$qb = $this->db->getQueryBuilder();
+			$qb->delete($this->getTableName())
+				->where(
+					$qb->expr()->eq('form_id', $qb->createNamedParameter($form->getId(), IQueryBuilder::PARAM_INT))
+				);
+			$qb->executeStatement();
+		}, $this->db);
 
 		$this->deleteSubmissionFolders($form, $submissionIds);
+	}
 
-		//Delete Submissions
-		$qb->delete($this->getTableName())
-			->where(
-				$qb->expr()->eq('form_id', $qb->createNamedParameter($form->getId(), IQueryBuilder::PARAM_INT))
-			);
+	/**
+	 * @param int $formId The form id
+	 * @return list<int> The ids of all submissions of the form
+	 */
+	private function findIdsByForm(int $formId): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('id')
+			->from($this->getTableName())
+			->where($qb->expr()->eq('form_id', $qb->createNamedParameter($formId, IQueryBuilder::PARAM_INT)));
 
-		$qb->executeStatement();
+		$result = $qb->executeQuery();
+		$submissionIds = array_map('intval', $result->fetchFirstColumn());
+		$result->closeCursor();
+		return $submissionIds;
 	}
 
 	/**
