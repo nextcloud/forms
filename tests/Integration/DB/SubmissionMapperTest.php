@@ -395,4 +395,38 @@ class SubmissionMapperTest extends IntegrationBase {
 		$this->assertCount(1, $remaining);
 		$this->assertSame($newSubmission->getId(), $remaining[0]->getId());
 	}
+
+	public function testDeleteByFormKeepsSubmissionsWithLowerIdsCommittedWhileDeleting(): void {
+		$formId = $this->testForms[0]['id'];
+		$answerMapper = \OCP\Server::get(AnswerMapper::class);
+		$db = \OCP\Server::get(IDBConnection::class);
+		$newSubmission = null;
+		$highestReadId = null;
+		$mapper = $this->createSubmissionMapperWithAnswerDelete(function (array $ids) use ($answerMapper, $db, $formId, &$newSubmission, &$highestReadId): void {
+			$highestReadId = max($ids);
+			$qb = $db->getQueryBuilder();
+			$result = $qb->select('id')->from('forms_v2_submissions')->executeQuery();
+			$usedIds = array_map('intval', $result->fetchFirstColumn());
+			$result->closeCursor();
+			$lowerId = max($ids) - 1;
+			while (in_array($lowerId, $usedIds, true)) {
+				$lowerId--;
+			}
+
+			$submission = new Submission();
+			$submission->setId($lowerId);
+			$submission->setFormId($formId);
+			$submission->setUserId('user2');
+			$submission->setTimestamp(100003);
+			$newSubmission = $this->submissionMapper->insert($submission);
+			$answerMapper->deleteBySubmissions($ids);
+		});
+
+		$mapper->deleteByForm(Form::fromParams(['id' => $formId, 'ownerId' => 'test']));
+
+		$remaining = $this->submissionMapper->findByForm($formId);
+		$this->assertCount(1, $remaining);
+		$this->assertSame($newSubmission->getId(), $remaining[0]->getId());
+		$this->assertLessThan($highestReadId, $newSubmission->getId());
+	}
 }

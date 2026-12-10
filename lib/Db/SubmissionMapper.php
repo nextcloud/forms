@@ -257,7 +257,7 @@ class SubmissionMapper extends QBMapper {
 	/**
 	 * Delete all Submissions corresponding to form, including answers and uploaded files.
 	 * Submissions and answers are deleted in one transaction, the upload folders afterwards.
-	 * Submissions created after their ids were read have higher ids and are kept.
+	 * Only the submissions whose ids were read are deleted, submissions created meanwhile are kept.
 	 * @param Form $form Form the submissions belong to.
 	 */
 	public function deleteByForm(Form $form): void {
@@ -270,11 +270,15 @@ class SubmissionMapper extends QBMapper {
 		$this->atomic(function () use ($form, $submissionIds): void {
 			$this->answerMapper->deleteBySubmissions($submissionIds);
 
-			$qb = $this->db->getQueryBuilder();
-			$qb->delete($this->getTableName())
-				->where($qb->expr()->eq('form_id', $qb->createNamedParameter($form->getId(), IQueryBuilder::PARAM_INT)))
-				->andWhere($qb->expr()->lte('id', $qb->createNamedParameter(max($submissionIds), IQueryBuilder::PARAM_INT)));
-			$qb->executeStatement();
+			foreach (array_chunk($submissionIds, self::CHUNK_SIZE) as $submissionIdsChunk) {
+				$qb = $this->db->getQueryBuilder();
+				$qb->delete($this->getTableName())
+					->where(
+						$qb->expr()->eq('form_id', $qb->createNamedParameter($form->getId(), IQueryBuilder::PARAM_INT)),
+						$qb->expr()->in('id', $qb->createNamedParameter($submissionIdsChunk, IQueryBuilder::PARAM_INT_ARRAY)),
+					);
+				$qb->executeStatement();
+			}
 		}, $this->db);
 
 		$this->deleteSubmissionFolders($form, $submissionIds);
