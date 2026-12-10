@@ -266,15 +266,15 @@ export function formatDatePollSlot(
 }
 
 /**
- * Replace the slot timestamp in a "Slot "…" already has" error with the date and time on this computer.
+ * Replace the slot timestamp in an "Option "…" already has" error with the date and time on this computer.
  * Other quoted numbers, such as a numeric question title, are left as they are.
  *
  * @param message The message returned by the server
  */
 export function formatDatePollError(message: string): string {
-	return message.replace(/\bSlot "([0-9]+)"/g, (quoted, timestamp: string) => {
+	return message.replace(/\bOption "([0-9]+)"/g, (quoted, timestamp: string) => {
 		const formatted = formatDatePollSlot(timestamp)
-		return formatted === timestamp ? quoted : `Slot "${formatted}"`
+		return formatted === timestamp ? quoted : `Option "${formatted}"`
 	})
 }
 
