@@ -4,7 +4,11 @@
  */
 
 import type { Locator, Page } from '@playwright/test'
-import type { GridSubtype, QuestionType } from './QuestionType.ts'
+import type {
+	GridSubtype,
+	LinearScaleSubtype,
+	QuestionType,
+} from './QuestionType.ts'
 
 import { expect } from '@playwright/test'
 import { waitForApiResponse } from '../helpers.ts'
@@ -48,7 +52,7 @@ export class FormSection {
 
 	public async addQuestion(
 		type: QuestionType,
-		subtype?: GridSubtype,
+		subtype?: GridSubtype | LinearScaleSubtype,
 	): Promise<void> {
 		const count = await this.questionItems.count()
 		const created = waitForApiResponse(this.page, 'POST')
