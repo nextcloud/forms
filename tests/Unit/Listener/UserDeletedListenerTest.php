@@ -9,25 +9,29 @@ declare(strict_types=1);
 namespace OCA\Forms\Tests\Unit\Listener;
 
 use OCA\Forms\BackgroundJob\UserDeletedJob;
+use OCA\Forms\Db\ShareMapper;
+use OCA\Forms\Db\SubmissionMapper;
 use OCA\Forms\Listener\UserDeletedListener;
 use OCP\BackgroundJob\IJobList;
 use OCP\IUser;
+use OCP\Share\IShare;
 use OCP\User\Events\UserCreatedEvent;
 use OCP\User\Events\UserDeletedEvent;
 use PHPUnit\Framework\MockObject\MockObject;
-use Psr\Log\LoggerInterface;
 use Test\TestCase;
 
 class UserDeletedListenerTest extends TestCase {
 	private UserDeletedListener $userDeletedListener;
 	private IJobList|MockObject $jobList;
-	private LoggerInterface|MockObject $logger;
+	private ShareMapper|MockObject $shareMapper;
+	private SubmissionMapper|MockObject $submissionMapper;
 
 	public function setUp(): void {
 		parent::setUp();
 		$this->jobList = $this->createMock(IJobList::class);
-		$this->logger = $this->createMock(LoggerInterface::class);
-		$this->userDeletedListener = new UserDeletedListener($this->jobList, $this->logger);
+		$this->shareMapper = $this->createMock(ShareMapper::class);
+		$this->submissionMapper = $this->createMock(SubmissionMapper::class);
+		$this->userDeletedListener = new UserDeletedListener($this->jobList, $this->shareMapper, $this->submissionMapper);
 	}
 
 	public function testHandle() {
@@ -40,6 +44,12 @@ class UserDeletedListenerTest extends TestCase {
 			->method('getUser')
 			->willReturn($user);
 
+		$this->shareMapper->expects($this->once())
+			->method('deleteByShareWith')
+			->with(IShare::TYPE_USER, 'someUser');
+		$this->submissionMapper->expects($this->once())
+			->method('anonymizeByUser')
+			->with('someUser');
 		$this->jobList->expects($this->once())
 			->method('add')
 			->with(UserDeletedJob::class, ['owner_id' => 'someUser']);
@@ -51,6 +61,10 @@ class UserDeletedListenerTest extends TestCase {
 		$event = $this->createMock(UserCreatedEvent::class);
 		$this->jobList->expects($this->never())
 			->method('add');
+		$this->shareMapper->expects($this->never())
+			->method('deleteByShareWith');
+		$this->submissionMapper->expects($this->never())
+			->method('anonymizeByUser');
 
 		$this->userDeletedListener->handle($event);
 	}
