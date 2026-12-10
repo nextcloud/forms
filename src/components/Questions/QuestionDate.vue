@@ -185,6 +185,16 @@ export default defineComponent({
 		}
 
 		/**
+		 * Format a date in the storage format with Latin digits, independent of the user's locale
+		 *
+		 * @param value the date to format
+		 * @return
+		 */
+		const toStorage = (value: moment.MomentInput): string => {
+			return moment(value).locale('en').format(props.answerType.storageFormat)
+		}
+
+		/**
 		 * Form expires timestamp to Date of the datepicker
 		 *
 		 * @param value the expires timestamp or formatted date string
@@ -327,10 +337,7 @@ export default defineComponent({
 		 */
 		const onDateMaxChange = (value: string | Date | null): void => {
 			question.onExtraSettingsChange({
-				dateMax:
-					value === null || value === ''
-						? null
-						: moment(value).format(props.answerType.storageFormat),
+				dateMax: value === null || value === '' ? null : toStorage(value),
 			})
 		}
 
@@ -342,10 +349,7 @@ export default defineComponent({
 		 */
 		const onDateMinChange = (value: string | Date | null): void => {
 			question.onExtraSettingsChange({
-				dateMin:
-					value === null || value === ''
-						? null
-						: moment(value).format(props.answerType.storageFormat),
+				dateMin: value === null || value === '' ? null : toStorage(value),
 			})
 		}
 
@@ -376,7 +380,7 @@ export default defineComponent({
 						&& value.getTime()
 							=== new Date(new Date().setHours(24, 0, 0, 0)).getTime())
 						? null
-						: moment(value).format(props.answerType.storageFormat),
+						: toStorage(value),
 			})
 		}
 
@@ -394,7 +398,7 @@ export default defineComponent({
 						&& value.getTime()
 							=== new Date(new Date().setHours(0, 0, 0, 0)).getTime())
 						? null
-						: moment(value).format(props.answerType.storageFormat),
+						: toStorage(value),
 			})
 		}
 
@@ -423,16 +427,11 @@ export default defineComponent({
 			}
 
 			if (isRangeQuestion.value && Array.isArray(date)) {
-				emit('update:values', [
-					moment(date[0]).format(props.answerType.storageFormat),
-					moment(date[1]).format(props.answerType.storageFormat),
-				])
+				emit('update:values', [toStorage(date[0]), toStorage(date[1])])
 				return
 			}
 
-			emit('update:values', [
-				moment(date).format(props.answerType.storageFormat),
-			])
+			emit('update:values', [toStorage(date)])
 		}
 
 		/**
