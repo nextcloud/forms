@@ -1,7 +1,8 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2019 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
+
 import IconChatSvg from '@material-symbols/svg-400/outlined/chat_bubble.svg?raw'
 import IconCircleSvg from '@material-symbols/svg-400/outlined/circle.svg?raw'
 import IconGroupSvg from '@material-symbols/svg-400/outlined/group.svg?raw'
