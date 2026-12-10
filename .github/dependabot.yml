@@ -69,6 +69,10 @@ updates:
       exclude:
         - 'nextcloud/*'
     open-pull-requests-limit: 10
+    ignore:
+      - dependency-name: '*'
+        update-types:
+          - version-update:semver-major
     labels:
       - 3. to review
       - dependencies
@@ -87,6 +91,10 @@ updates:
       exclude:
         - '@nextcloud/*'
     open-pull-requests-limit: 10
+    ignore:
+      - dependency-name: '*'
+        update-types:
+          - version-update:semver-major
     labels:
       - 3. to review
       - dependencies
