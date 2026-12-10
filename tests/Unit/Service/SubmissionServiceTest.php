@@ -2214,7 +2214,7 @@ file2.txt"
 						99 => 'yes',
 					],
 				],
-				'One of the slots for question "When can you meet?" was removed. Refresh the page before submitting your answer.',
+				'One of the options for question "When can you meet?" was removed. Refresh the page before submitting your answer.',
 			],
 			'valid-datepoll-yes-within-person-limit' => [
 				[
@@ -2334,7 +2334,7 @@ file2.txt"
 		$this->answerMapper->method('findByQuestion')->with(1)->willReturn($this->datePollYesAnswers(10, 3));
 
 		$this->expectException(\InvalidArgumentException::class);
-		$this->expectExceptionMessage('Slot "2026-11-17 10:00" already has 3 yes.');
+		$this->expectExceptionMessage('Option "2026-11-17 10:00" already has 3 yes.');
 
 		$this->submissionService->validateSubmission($this->datePollQuestion(3), [
 			'1' => [10 => 'yes'],
@@ -2377,7 +2377,7 @@ file2.txt"
 		$this->answerMapper->method('findByQuestion')->with(1)->willReturn($answers);
 
 		$this->expectException(\InvalidArgumentException::class);
-		$this->expectExceptionMessage('Slot "2026-11-17 10:00" already has 1 yes.');
+		$this->expectExceptionMessage('Option "2026-11-17 10:00" already has 1 yes.');
 
 		$this->submissionService->enforceDatePollSlotLimit($this->datePollQuestion(1), 2);
 	}
@@ -2407,7 +2407,7 @@ file2.txt"
 
 	public function testDatePollRejectsVotesWithoutSlots(): void {
 		$this->expectException(\InvalidArgumentException::class);
-		$this->expectExceptionMessage('Question "When can you meet?" votes must name a slot.');
+		$this->expectExceptionMessage('Question "When can you meet?" votes must name an option.');
 
 		$this->submissionService->validateSubmission($this->datePollQuestion(1), [
 			'1' => ['yes'],
@@ -2471,7 +2471,7 @@ file2.txt"
 		$this->answerMapper->method('findByQuestion')->with(1)->willReturn($this->datePollYesAnswers(12, 2));
 
 		$this->expectException(\InvalidArgumentException::class);
-		$this->expectExceptionMessage('Slot "12" already has 1 yes.');
+		$this->expectExceptionMessage('Option "12" already has 1 yes.');
 
 		$this->submissionService->enforceDatePollSlotLimit($this->datePollQuestion(1), 2);
 	}

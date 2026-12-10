@@ -1084,7 +1084,7 @@ class ApiControllerTest extends TestCase {
 		$this->submissionService->expects($this->once())
 			->method('enforceDatePollSlotLimit')
 			->with($questions, 12)
-			->willThrowException(new \InvalidArgumentException('Slot "1800000000" already has 1 yes.'));
+			->willThrowException(new \InvalidArgumentException('Option "1800000000" already has 1 yes.'));
 
 		$this->submissionMapper->expects($this->once())
 			->method('deleteById')
@@ -1093,7 +1093,7 @@ class ApiControllerTest extends TestCase {
 			->method('notifyNewSubmission');
 
 		$this->expectException(OCSBadRequestException::class);
-		$this->expectExceptionMessage('Slot "1800000000" already has 1 yes.');
+		$this->expectExceptionMessage('Option "1800000000" already has 1 yes.');
 
 		$this->apiController->newSubmission(1, $answers, '');
 	}
@@ -1834,9 +1834,9 @@ class ApiControllerTest extends TestCase {
 
 	public static function dataNewOptionRejectsDatePollSlot(): array {
 		return [
-			'not a timestamp' => [['tomorrow'], 'A datepoll slot must be a Unix timestamp in seconds'],
-			'already a slot' => [['1800003600'], 'This date and time is already a slot'],
-			'twice in one request' => [['1800000000', '1800000000'], 'This date and time is already a slot'],
+			'not a timestamp' => [['tomorrow'], 'A datepoll option must be a Unix timestamp in seconds'],
+			'already an option' => [['1800003600'], 'This date and time is already an option'],
+			'twice in one request' => [['1800000000', '1800000000'], 'This date and time is already an option'],
 		];
 	}
 
@@ -1877,8 +1877,8 @@ class ApiControllerTest extends TestCase {
 
 	public static function dataUpdateOptionRejectsDatePollSlot(): array {
 		return [
-			'not a timestamp' => ['tomorrow', 'A datepoll slot must be a Unix timestamp in seconds'],
-			'another slot' => ['1800003600', 'This date and time is already a slot'],
+			'not a timestamp' => ['tomorrow', 'A datepoll option must be a Unix timestamp in seconds'],
+			'another option' => ['1800003600', 'This date and time is already an option'],
 		];
 	}
 
@@ -2963,7 +2963,7 @@ class ApiControllerTest extends TestCase {
 		$this->submissionService->expects($this->once())
 			->method('enforceDatePollSlotLimit')
 			->with($questions, $submissionId)
-			->willThrowException(new \InvalidArgumentException('Slot "1800000000" already has 1 yes.'));
+			->willThrowException(new \InvalidArgumentException('Option "1800000000" already has 1 yes.'));
 
 		$this->submissionMapper->expects($this->never())->method('deleteById');
 		$this->formsService->expects($this->never())->method('notifyNewSubmission');
@@ -2972,7 +2972,7 @@ class ApiControllerTest extends TestCase {
 			$this->apiController->updateSubmission($formId, $submissionId, $answers);
 			$this->fail('Expected OCSBadRequestException');
 		} catch (OCSBadRequestException $e) {
-			$this->assertSame('Slot "1800000000" already has 1 yes.', $e->getMessage());
+			$this->assertSame('Option "1800000000" already has 1 yes.', $e->getMessage());
 		}
 
 		$this->assertSame(['{"10":"yes"}', '{"10":"no"}'], $inserted);
