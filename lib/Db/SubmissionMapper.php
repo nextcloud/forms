@@ -144,6 +144,26 @@ class SubmissionMapper extends QBMapper {
 	}
 
 	/**
+	 * Counts the submissions of a form whose id is at most the given submission id.
+	 *
+	 * @param int $formId The ID of the form whose submissions are counted.
+	 * @param int $submissionId The highest submission id to count.
+	 * @return int The number of submissions of the form up to and including the given id.
+	 */
+	public function countSubmissionsUpTo(int $formId, int $submissionId): int {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select($qb->func()->count('id'))
+			->from($this->getTableName())
+			->where($qb->expr()->eq('form_id', $qb->createNamedParameter($formId, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->lte('id', $qb->createNamedParameter($submissionId, IQueryBuilder::PARAM_INT)));
+
+		$result = $qb->executeQuery();
+		$count = (int)$result->fetchOne();
+		$result->closeCursor();
+		return $count;
+	}
+
+	/**
 	 * Counts the number of submissions associated with a specific form.
 	 *
 	 * @param int $formId The ID of the form for which submissions are to be counted.
