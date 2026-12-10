@@ -1075,6 +1075,7 @@ file2.txt"
 			'number-short' => [['type' => 'short', 'extraSettings' => ['validationType' => 'number']], '100.45', ['typedValue' => 100.45, 'numberFormat' => null, 'stringValue' => '100.45']],
 			'number-short-leading-zero' => [['type' => 'short', 'extraSettings' => ['validationType' => 'number']], '007', ['typedValue' => 7, 'numberFormat' => null, 'stringValue' => '007']],
 			'number-short-not-numeric' => [['type' => 'short', 'extraSettings' => ['validationType' => 'number']], 'abc', 'abc'],
+			'number-short-not-finite' => [['type' => 'short', 'extraSettings' => ['validationType' => 'number']], '1e999', '1e999'],
 			'short-without-validation' => [['type' => 'short'], '42', '42'],
 			'short-with-email-validation' => [['type' => 'short', 'extraSettings' => ['validationType' => 'email']], '42', '42'],
 			'date' => [['type' => 'date'], '2024-03-05', ['typedValue' => 45356.0, 'numberFormat' => NumberFormat::SHORT_DATE_INDEX, 'stringValue' => '2024-03-05']],
@@ -1696,6 +1697,11 @@ file2.txt"
 				// Expected Result
 				'Invalid input for question "q1".',
 			],
+			'invalid-short-number-not-finite' => [
+				[['id' => 1, 'type' => 'short', 'text' => 'q1', 'isRequired' => false, 'extraSettings' => ['validationType' => 'number']]],
+				['1' => ['1e999']],
+				'Invalid input for question "q1".',
+			],
 			'short-length-within-limits' => [
 				[['id' => 1, 'type' => 'short', 'text' => 'q1', 'isRequired' => false, 'extraSettings' => ['lengthMin' => 2, 'lengthMax' => 4]]],
 				['1' => ['äöü€']],
@@ -1854,7 +1860,7 @@ file2.txt"
 			'short-number-integer-infinite' => [
 				[['id' => 1, 'type' => 'short', 'text' => 'q1', 'isRequired' => false, 'extraSettings' => ['validationType' => 'number', 'numberInteger' => true]]],
 				['1' => ['1e400']],
-				'The answer for question "q1" must be a whole number.',
+				'Invalid input for question "q1".',
 			],
 			'short-number-integer-fraction-in-range' => [
 				[['id' => 1, 'type' => 'short', 'text' => 'q1', 'isRequired' => false, 'extraSettings' => ['validationType' => 'number', 'numberMin' => 1, 'numberMax' => 10, 'numberInteger' => true]]],
@@ -2348,6 +2354,16 @@ file2.txt"
 				],
 				['1' => ['10' => ['20' => 'not a number']]],
 				'Answer "not a number" for question "Number grid" must be a number.',
+			],
+			'invalid-number-grid-value-not-finite' => [
+				[
+					['id' => 1, 'type' => 'grid', 'text' => 'Number grid', 'isRequired' => false, 'extraSettings' => ['questionType' => Constants::ANSWER_GRID_TYPE_NUMBER], 'options' => [
+						['id' => 10, 'optionType' => 'row'],
+						['id' => 20, 'optionType' => 'column'],
+					]],
+				],
+				['1' => ['10' => ['20' => '-1e999']]],
+				'Answer "-1e999" for question "Number grid" must be a number.',
 			],
 			'invalid-number-grid-column' => [
 				[

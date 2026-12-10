@@ -1257,7 +1257,7 @@ class SubmissionService {
 			case 'email':
 				return $this->emailValidator->isValid($data);
 			case 'number':
-				return is_numeric($data);
+				return is_numeric($data) && is_finite((float)$data);
 			case 'url':
 				$url = parse_url($data);
 				return is_array($url)
@@ -1357,7 +1357,7 @@ class SubmissionService {
 					if ($normalizedColumnId === null || !in_array($normalizedColumnId, $columnIds, true)) {
 						throw new \InvalidArgumentException(sprintf('Column "%s" for question "%s" is not a valid option.', $columnId, $question['text']));
 					}
-					if ($value !== '' && !is_numeric($value)) {
+					if ($value !== '' && (!is_numeric($value) || !is_finite((float)$value))) {
 						throw new \InvalidArgumentException(sprintf('Answer "%s" for question "%s" must be a number.', is_scalar($value) ? (string)$value : gettype($value), $question['text']));
 					}
 				}
@@ -1463,7 +1463,7 @@ class SubmissionService {
 
 		$questionType = $question->getType();
 		if ($questionType === Constants::ANSWER_TYPE_SHORT) {
-			return ($question->getExtraSettings()['validationType'] ?? null) === 'number' && is_numeric($answer)
+			return ($question->getExtraSettings()['validationType'] ?? null) === 'number' && is_numeric($answer) && is_finite((float)$answer)
 				? $this->typedCellValue(+$answer, null, $answer)
 				: $answer;
 		}
