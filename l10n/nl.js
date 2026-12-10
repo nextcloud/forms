@@ -182,7 +182,7 @@ OC.L10N.register(
     "Title" : "Titel",
     "Color" : "Kleur",
     "People can pick a color" : "Mensen kunnen een kleur kiezen",
-    "Date poll" : "Datum peiling",
+    "Date poll" : "Datumpeiling",
     "Section" : "Sectie",
     "Section title" : "Sectietitel",
     "Image" : "Afbeelding",

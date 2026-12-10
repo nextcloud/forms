@@ -191,7 +191,6 @@
     "_You can choose at most one \"yes\"_::_You can choose at most %n \"yes\"_" : ["Vi povas elekti maksimume unu „jes“","Vi povas elekti maksimume %n „jes“"],
     "Allow \"maybe\"" : "Permesi „eble“",
     "Limit \"yes\" votes per person" : "Limigi „jes“-voĉojn po persono",
-    "&quot;Yes&quot; votes per person" : "&quot;Jes&quot;-voĉoj po persono",
     "Timezone: {timeZone}. Change the timezone" : "Horzono: {timeZone}. Ŝanĝi la horzonon",
     "Timezone of the poll: {timeZone}. Change the timezone of the poll" : "Horzono de la enketo: {timeZone}. Ŝanĝi la horzonon de la enketo",
     "Timezone, currently {timeZone}" : "Horzono, nuntempe {timeZone}",
