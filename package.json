@@ -67,7 +67,7 @@
     "eslint-plugin-prettier": "^5.5.7",
     "prettier": "^3.10.1",
     "vite": "^7.3.7",
-    "vue-tsc": "^3.3.14"
+    "vue-tsc": "^3.4.0"
   },
   "engines": {
     "node": "^24.0.0",
