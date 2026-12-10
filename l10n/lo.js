@@ -193,7 +193,6 @@ OC.L10N.register(
     "_You can choose at most one \"yes\"_::_You can choose at most %n \"yes\"_" : ["ທ່ານສາມາດເລືອກ \"ແມ່ນ\" ໄດ້ສູງສຸດ %n ຄັ້ງ"],
     "Allow \"maybe\"" : "ອະນຸຍາດ \"ອາດຈະ\"",
     "Limit \"yes\" votes per person" : "ຈຳກັດການໂຫວດ \"ແມ່ນ\" ຕໍ່ຄົນ",
-    "&quot;Yes&quot; votes per person" : "ການໂຫວດ &quot;ແມ່ນ&quot; ຕໍ່ຄົນ",
     "Timezone: {timeZone}. Change the timezone" : "ເຂດເວລາ: {timeZone}. ປ່ຽນເຂດເວລາ",
     "Timezone of the poll: {timeZone}. Change the timezone of the poll" : "ເຂດເວລາຂອງການສຳຫຼວດ: {timeZone}. ປ່ຽນເຂດເວລາຂອງການສຳຫຼວດ",
     "Timezone, currently {timeZone}" : "ເຂດເວລາ, ປັດຈຸບັນ {timeZone}",
