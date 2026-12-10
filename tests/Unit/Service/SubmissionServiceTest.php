@@ -840,6 +840,7 @@ file2.txt"
 			// loss (leading-zero phone numbers, scientific notation, trailing decimal zeros, …).
 			'leading-zero' => ['xlsx', '0123456789', DataType::TYPE_STRING, '0123456789'],
 			'scientific' => ['xlsx', '1e5', DataType::TYPE_STRING, '1e5'],
+			'not-finite' => ['xlsx', '1e999', DataType::TYPE_STRING, '1e999'],
 			'trailing-decimal-zero' => ['xlsx', '3.50', DataType::TYPE_STRING, '3.50'],
 			'text' => ['xlsx', 'Option A', DataType::TYPE_STRING, 'Option A'],
 			// CSV is always escaped and kept as string, even for pure numbers.
@@ -1334,6 +1335,11 @@ file2.txt"
 				// Expected Result
 				'Invalid input for question "q1".',
 			],
+			'invalid-short-number-not-finite' => [
+				[['id' => 1, 'type' => 'short', 'text' => 'q1', 'isRequired' => false, 'extraSettings' => ['validationType' => 'number']]],
+				['1' => ['1e999']],
+				'Invalid input for question "q1".',
+			],
 			'invalid-date-question' => [
 				// Questions
 				[
@@ -1676,6 +1682,16 @@ file2.txt"
 				],
 				['1' => ['10' => ['20' => 'not a number']]],
 				'Answer "not a number" for question "Number grid" must be a number.',
+			],
+			'invalid-number-grid-value-not-finite' => [
+				[
+					['id' => 1, 'type' => 'grid', 'text' => 'Number grid', 'isRequired' => false, 'extraSettings' => ['questionType' => Constants::ANSWER_GRID_TYPE_NUMBER], 'options' => [
+						['id' => 10, 'optionType' => 'row'],
+						['id' => 20, 'optionType' => 'column'],
+					]],
+				],
+				['1' => ['10' => ['20' => '-1e999']]],
+				'Answer "-1e999" for question "Number grid" must be a number.',
 			],
 			'invalid-number-grid-column' => [
 				[
