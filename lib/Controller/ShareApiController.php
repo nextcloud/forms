@@ -16,7 +16,6 @@ use OCA\Forms\Db\Form;
 use OCA\Forms\Db\FormMapper;
 use OCA\Forms\Db\Share;
 use OCA\Forms\Db\ShareMapper;
-use OCA\Forms\Helper\FilePathHelper;
 use OCA\Forms\ResponseDefinitions;
 use OCA\Forms\Service\CirclesService;
 use OCA\Forms\Service\ConfigService;
@@ -33,15 +32,12 @@ use OCP\AppFramework\OCS\OCSBadRequestException;
 use OCP\AppFramework\OCS\OCSForbiddenException;
 use OCP\AppFramework\OCS\OCSNotFoundException;
 use OCP\AppFramework\OCSController;
-use OCP\Files\IRootFolder;
-use OCP\Files\NotFoundException;
 use OCP\IGroup;
 use OCP\IGroupManager;
 use OCP\IRequest;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\Security\ISecureRandom;
-use OCP\Share\IManager;
 use OCP\Share\IShare;
 use Psr\Log\LoggerInterface;
 
@@ -62,9 +58,6 @@ class ShareApiController extends OCSController {
 		private readonly IUserManager $userManager,
 		private readonly ISecureRandom $secureRandom,
 		private readonly CirclesService $circlesService,
-		private readonly IRootFolder $rootFolder,
-		private readonly FilePathHelper $filePathHelper,
-		private readonly IManager $shareManager,
 		private readonly UploadedFilesShareService $uploadedFilesShareService,
 		private readonly AuditLogger $auditLogger,
 	) {
@@ -197,6 +190,9 @@ class ShareApiController extends OCSController {
 		/** @var Share */
 		$share = $this->shareMapper->insert($share);
 		$this->formMapper->update($form);
+		if (in_array(Constants::PERMISSION_RESULTS, $permissions, true)) {
+			$this->uploadedFilesShareService->addForCollaborator($form, $share);
+		}
 		$this->auditLogger->logShare(Operation::ShareCreated, 'Share %s of form %s was created', $share);
 
 		// Create share-notifications (activity)
@@ -322,24 +318,7 @@ class ShareApiController extends OCSController {
 		if (array_key_exists('permissions', $keyValuePairs)
 			&& in_array($formShare->getShareType(), [IShare::TYPE_USER, IShare::TYPE_GROUP, IShare::TYPE_USERGROUP, IShare::TYPE_CIRCLE], true)) {
 			if (in_array(Constants::PERMISSION_RESULTS, $keyValuePairs['permissions'], true)) {
-				$userFolder = $this->rootFolder->getUserFolder($form->getOwnerId());
-				$uploadedFilesFolderPath = $this->filePathHelper->getFormUploadedFilesFolderPath($form);
-				try {
-					/** @var \OCP\Files\Folder $folder */
-					$folder = $userFolder->get($uploadedFilesFolderPath);
-				} catch (NotFoundException) {
-					$folder = $userFolder->newFolder($uploadedFilesFolderPath);
-				}
-
-				$folderShare = $this->shareManager->newShare();
-				$folderShare->setShareType($formShare->getShareType());
-				$folderShare->setSharedWith($formShare->getShareWith());
-				$folderShare->setSharedBy($form->getOwnerId());
-				$folderShare->setPermissions(\OCP\Constants::PERMISSION_READ);
-				$folderShare->setNode($folder);
-				$folderShare->setShareOwner($form->getOwnerId());
-
-				$this->shareManager->createShare($folderShare);
+				$this->uploadedFilesShareService->addForCollaborator($form, $formShare);
 			} else {
 				$this->uploadedFilesShareService->removeForCollaborator($form, $formShare);
 			}
