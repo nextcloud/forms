@@ -240,6 +240,30 @@ class SubmissionMapper extends QBMapper {
 	}
 
 	/**
+	 * Replace the user ID on all Submissions of a user with a new anonymous ID per Submission.
+	 * @param string $userId ID of the user whose Submissions are anonymized
+	 */
+	public function anonymizeByUser(string $userId): void {
+		$select = $this->db->getQueryBuilder();
+		$select->select('id')
+			->from($this->getTableName())
+			->where($select->expr()->eq('user_id', $select->createNamedParameter($userId, IQueryBuilder::PARAM_STR)));
+		$result = $select->executeQuery();
+		$ids = array_column($result->fetchAll(), 'id');
+		$result->closeCursor();
+
+		$update = $this->db->getQueryBuilder();
+		$update->update($this->getTableName())
+			->set('user_id', $update->createParameter('anon_id'))
+			->where($update->expr()->eq('id', $update->createParameter('id')));
+		foreach ($ids as $id) {
+			$update->setParameter('anon_id', 'anon-user-' . bin2hex(random_bytes(16)), IQueryBuilder::PARAM_STR);
+			$update->setParameter('id', (int)$id, IQueryBuilder::PARAM_INT);
+			$update->executeStatement();
+		}
+	}
+
+	/**
 	 * Delete the Submission, including answers.
 	 * @param Form $form Form the submission belongs to.
 	 * @param int $id of the submission to delete
