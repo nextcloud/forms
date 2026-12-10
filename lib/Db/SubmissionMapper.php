@@ -257,19 +257,23 @@ class SubmissionMapper extends QBMapper {
 	/**
 	 * Delete all Submissions corresponding to form, including answers and uploaded files.
 	 * Submissions and answers are deleted in one transaction, the upload folders afterwards.
+	 * Submissions created after their ids were read have higher ids and are kept.
 	 * @param Form $form Form the submissions belong to.
 	 */
 	public function deleteByForm(Form $form): void {
 		$submissionIds = $this->findIdsByForm($form->getId());
+
+		if ($submissionIds === []) {
+			return;
+		}
 
 		$this->atomic(function () use ($form, $submissionIds): void {
 			$this->answerMapper->deleteBySubmissions($submissionIds);
 
 			$qb = $this->db->getQueryBuilder();
 			$qb->delete($this->getTableName())
-				->where(
-					$qb->expr()->eq('form_id', $qb->createNamedParameter($form->getId(), IQueryBuilder::PARAM_INT))
-				);
+				->where($qb->expr()->eq('form_id', $qb->createNamedParameter($form->getId(), IQueryBuilder::PARAM_INT)))
+				->andWhere($qb->expr()->lte('id', $qb->createNamedParameter(max($submissionIds), IQueryBuilder::PARAM_INT)));
 			$qb->executeStatement();
 		}, $this->db);
 
