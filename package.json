@@ -65,7 +65,7 @@
     "@vue/tsconfig": "^0.9.1",
     "eslint-config-prettier": "^10.1.9",
     "eslint-plugin-prettier": "^5.5.7",
-    "prettier": "^3.10.1",
+    "prettier": "^3.10.2",
     "vite": "^7.3.7",
     "vue-tsc": "^3.3.14"
   },
