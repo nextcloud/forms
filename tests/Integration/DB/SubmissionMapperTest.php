@@ -187,6 +187,17 @@ class SubmissionMapperTest extends IntegrationBase {
 		$this->assertCount(2, $submissions);
 	}
 
+	public function testCountSubmissionsUpTo(): void {
+		$formId = $this->testForms[0]['id'];
+		$submissionIds = array_map(fn ($submission) => $submission->getId(), $this->submissionMapper->findByForm($formId));
+		sort($submissionIds);
+
+		$this->assertSame(1, $this->submissionMapper->countSubmissionsUpTo($formId, $submissionIds[0]));
+		$this->assertSame(2, $this->submissionMapper->countSubmissionsUpTo($formId, $submissionIds[1]));
+		$this->assertSame(3, $this->submissionMapper->countSubmissionsUpTo($formId, $submissionIds[2] + 1000));
+		$this->assertSame(0, $this->submissionMapper->countSubmissionsUpTo($this->testForms[1]['id'], $submissionIds[2]));
+	}
+
 	public function testCountSubmissionsBasic(): void {
 		$count = $this->submissionMapper->countSubmissions($this->testForms[0]['id']);
 
