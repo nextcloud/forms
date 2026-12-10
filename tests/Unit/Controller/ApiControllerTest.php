@@ -963,6 +963,55 @@ class ApiControllerTest extends TestCase {
 		$this->apiController->newSubmission(1, [], '');
 	}
 
+	public static function dataNewSubmissionMaxSubmissionsAfterInsert(): array {
+		return [
+			'last free slot is kept' => [1, false],
+			'a parallel submission took the last slot' => [2, true],
+		];
+	}
+
+	/**
+	 * @dataProvider dataNewSubmissionMaxSubmissionsAfterInsert
+	 */
+	public function testNewSubmission_maxSubmissionsCheckedAgainAfterInsert(int $countUpToOwnId, bool $rejected) {
+		$form = new Form();
+		$form->setId(1);
+		$form->setHash('hash');
+		$form->setOwnerId('admin');
+		$form->setMaxSubmissions(1);
+
+		$this->formsService->method('loadFormForSubmission')->willReturn($form);
+		$this->formsService->method('getQuestions')->willReturn([
+			['id' => 2, 'type' => Constants::ANSWER_TYPE_SHORT, 'text' => 'q2', 'isRequired' => false, 'options' => [], 'extraSettings' => []],
+		]);
+		$this->submissionService->method('validateSubmission')->willReturnArgument(1);
+		$this->formAccess();
+
+		$this->submissionMapper->method('countSubmissions')->with(1)->willReturn(0);
+		$this->submissionMapper->expects($this->once())->method('insert')
+			->willReturnCallback(function ($submission) {
+				$submission->setId(12);
+				return $submission;
+			});
+		$this->submissionMapper->expects($this->once())
+			->method('countSubmissionsUpTo')
+			->with(1, 12)
+			->willReturn($countUpToOwnId);
+		$this->submissionMapper->expects($rejected ? $this->once() : $this->never())
+			->method('delete')
+			->with($this->callback(fn ($submission) => $submission->getId() === 12));
+		$this->answerMapper->expects($rejected ? $this->never() : $this->once())->method('insert');
+		$this->formsService->expects($rejected ? $this->never() : $this->once())->method('notifyNewSubmission');
+
+		if ($rejected) {
+			$this->expectException(OCSForbiddenException::class);
+			$this->expectExceptionMessage('Maximum number of submissions reached');
+		}
+
+		$response = $this->apiController->newSubmission(1, [2 => ['Rex']], '');
+		$this->assertSame(201, $response->getStatus());
+	}
+
 	public function testNewSubmission_validateSubmission() {
 		$form = new Form();
 		$form->setId(1);
