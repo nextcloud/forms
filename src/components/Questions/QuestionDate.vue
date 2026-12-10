@@ -240,6 +240,16 @@ export default {
 	},
 
 	methods: {
+		/**
+		 * Format a date in the storage format with Latin digits, independent of the user's locale
+		 *
+		 * @param {moment.MomentInput} value the date to format
+		 * @return {string}
+		 */
+		toStorage(value) {
+			return moment(value).locale('en').format(this.answerType.storageFormat)
+		},
+
 		async validate() {
 			if (this.isRequired && this.time === null) {
 				this.errorMessage = t('forms', 'You must answer this question')
@@ -286,9 +296,7 @@ export default {
 		onDateMaxChange(value) {
 			this.onExtraSettingsChange({
 				dateMax:
-					value === null || value === ''
-						? null
-						: moment(value).format(this.answerType.storageFormat),
+					value === null || value === '' ? null : this.toStorage(value),
 			})
 		},
 
@@ -301,9 +309,7 @@ export default {
 		onDateMinChange(value) {
 			this.onExtraSettingsChange({
 				dateMin:
-					value === null || value === ''
-						? null
-						: moment(value).format(this.answerType.storageFormat),
+					value === null || value === '' ? null : this.toStorage(value),
 			})
 		},
 
@@ -333,7 +339,7 @@ export default {
 						&& value.getTime()
 							=== new Date(new Date().setHours(24, 0, 0, 0)).getTime())
 						? null
-						: moment(value).format(this.answerType.storageFormat),
+						: this.toStorage(value),
 			})
 		},
 
@@ -352,7 +358,7 @@ export default {
 						&& value.getTime()
 							=== new Date(new Date().setHours(0, 0, 0, 0)).getTime())
 						? null
-						: moment(value).format(this.answerType.storageFormat),
+						: this.toStorage(value),
 			})
 		},
 
@@ -380,13 +386,11 @@ export default {
 
 			if (this.isRangeQuestion) {
 				this.$emit('update:values', [
-					moment(date[0]).format(this.answerType.storageFormat),
-					moment(date[1]).format(this.answerType.storageFormat),
+					this.toStorage(date[0]),
+					this.toStorage(date[1]),
 				])
 			} else {
-				this.$emit('update:values', [
-					moment(date).format(this.answerType.storageFormat),
-				])
+				this.$emit('update:values', [this.toStorage(date)])
 			}
 		},
 
