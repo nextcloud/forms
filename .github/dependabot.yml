@@ -55,7 +55,7 @@ updates:
       - dependencies
 
   - package-ecosystem: composer
-    target-branch: 'stable5.4'
+    target-branch: 'stable5.5'
     directories:
       - '/'
       - '/vendor-bin/*/'
@@ -74,7 +74,7 @@ updates:
       - dependencies
 
   - package-ecosystem: npm
-    target-branch: 'stable5.4'
+    target-branch: 'stable5.5'
     directory: '/'
     schedule:
       interval: weekly
