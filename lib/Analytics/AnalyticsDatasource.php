@@ -13,6 +13,7 @@ use OCA\Forms\Db\FormMapper;
 use OCA\Forms\Service\FormsService;
 use OCA\Forms\Service\SubmissionService;
 use OCP\IL10N;
+use Override;
 
 class AnalyticsDatasource implements IDatasource {
 
@@ -28,6 +29,7 @@ class AnalyticsDatasource implements IDatasource {
 	/**
 	 * @return string Display Name of the datasource
 	 */
+	#[Override]
 	public function getName(): string {
 		return $this->l10n->t('Nextcloud Forms');
 	}
@@ -35,6 +37,7 @@ class AnalyticsDatasource implements IDatasource {
 	/**
 	 * @return int 2 digit unique datasource id
 	 */
+	#[Override]
 	public function getId(): int {
 		return 66;
 	}
@@ -60,6 +63,7 @@ class AnalyticsDatasource implements IDatasource {
 	 *
 	 * @return array
 	 */
+	#[Override]
 	public function getTemplate(): array {
 		$formsString = '';
 		$questionString = '';
@@ -95,6 +99,7 @@ class AnalyticsDatasource implements IDatasource {
 	 * @param array $option
 	 * @return array
 	 */
+	#[Override]
 	public function readData($option): array {
 		$questionMap = [];
 		$answerCounts = [];
