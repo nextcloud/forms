@@ -1958,7 +1958,7 @@
             "post": {
                 "operationId": "api-new-question",
                 "summary": "Add a new question",
-                "description": "A clone loses its jumps to itself, to an earlier question or into the middle of another section, and the header `X-Forms-Adjusted` then holds `removed-jumps` with its id. A section inserted or cloned at a position removes the jumps of other questions that would go into its middle, and the header then holds `removed-jumps` with their ids.\nThis endpoint allows CORS requests",
+                "description": "A clone loses its jumps to itself, to an earlier question or into the middle of another section, and the header `X-Forms-Adjusted` then holds `removed-jumps` with its id. A clone of a question of another form loses its jumps to questions, keeping its jumps to the end of the form, with the same header. A section inserted or cloned at a position removes the jumps of other questions that would go into its middle, and the header then holds `removed-jumps` with their ids.\nThis endpoint allows CORS requests",
                 "tags": [
                     "api"
                 ],
