@@ -123,3 +123,9 @@ export default defineComponent({
 	},
 })
 </script>
+
+<style scoped lang="scss">
+.pill-menu :deep(input[type='radio']:disabled) {
+	opacity: 0;
+}
+</style>
