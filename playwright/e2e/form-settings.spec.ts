@@ -37,7 +37,7 @@ test.describe('Form settings', () => {
 		await page.getByRole('button', { name: /Share/ }).click()
 		const settingsTab = page.getByRole('tab', { name: /Settings/ })
 		await settingsTab.click()
-		await expect(page.getByRole('switch', { name: /Close form/ })).toBeVisible()
+		await expect(page.getByRole('radio', { name: 'Open' })).toBeChecked()
 	})
 
 	test('Focusing the submission message preview opens its field', async ({
@@ -67,7 +67,7 @@ test.describe('Form settings', () => {
 
 	test('Closing a form blocks submissions', async ({ page, topBar }) => {
 		const saved = waitForApiResponse(page, 'PATCH')
-		await page.getByRole('switch', { name: /Close form/ }).click({ force: true })
+		await page.getByRole('radio', { name: 'Closed' }).click({ force: true })
 		await saved
 
 		await topBar.toggleView(FormsView.View)
@@ -88,12 +88,12 @@ test.describe('Form settings', () => {
 	}) => {
 		// Close the form
 		const closed = waitForApiResponse(page, 'PATCH')
-		await page.getByRole('switch', { name: /Close form/ }).click({ force: true })
+		await page.getByRole('radio', { name: 'Closed' }).click({ force: true })
 		await closed
 
 		// Reopen the form
 		const reopened = waitForApiResponse(page, 'PATCH')
-		await page.getByRole('switch', { name: /Close form/ }).click({ force: true })
+		await page.getByRole('radio', { name: 'Open' }).click({ force: true })
 		await reopened
 
 		await topBar.toggleView(FormsView.View)

@@ -5,310 +5,306 @@
 
 <template>
 	<div class="sidebar-tabs__content">
-		<NcNoteCard
-			v-if="locked"
-			type="info"
-			:heading="t('forms', 'Form is locked')"
-			:text="
-				t('forms', 'Lock by {lockedBy}, expires: {lockedUntil}', {
-					lockedBy: form.lockedBy ? form.lockedBy : form.ownerId,
-					lockedUntil:
-						lockedUntil === '' ? t('forms', 'never') : lockedUntil,
-				})
-			" />
-		<NcButton
-			v-if="locked && isCurrentUserOwner"
-			wide
-			@click="onFormLockChange(false)">
-			<template #icon>
-				<NcIconSvgWrapper :svg="svgLockOpen" />
-			</template>
-			<!-- TRANSLATORS text for the action triggered by the button -->
-			{{ t('forms', 'Unlock form') }}
-		</NcButton>
-		<NcCheckboxRadioSwitch
-			:modelValue="form.isAnonymous"
-			:disabled="formArchived || locked"
-			type="switch"
-			@update:modelValue="onAnonChange">
-			<!-- TRANSLATORS Checkbox to select whether responses will be stored anonymously or not -->
-			{{ t('forms', 'Store responses anonymously') }}
-		</NcCheckboxRadioSwitch>
-		<NcCheckboxRadioSwitch
-			:title="disableSubmitMultipleExplanation"
-			:modelValue="submitMultiple"
-			:disabled="disableSubmitMultiple || formArchived || locked"
-			type="switch"
-			@update:modelValue="onSubmitMultipleChange">
-			{{ t('forms', 'Allow multiple responses per person') }}
-		</NcCheckboxRadioSwitch>
-		<NcCheckboxRadioSwitch
-			:modelValue="form.allowEditSubmissions"
-			:disabled="formArchived || locked"
-			type="switch"
-			@update:modelValue="onAllowEditSubmissionsChange">
-			{{ t('forms', 'Allow editing own responses') }}
-		</NcCheckboxRadioSwitch>
-		<NcCheckboxRadioSwitch
-			v-if="appConfig.allowComments"
-			:modelValue="form.allowComments"
-			:disabled="formArchived || locked"
-			type="switch"
-			@update:modelValue="onAllowCommentsChange">
-			{{ t('forms', 'Allow comments') }}
-		</NcCheckboxRadioSwitch>
-		<NcCheckboxRadioSwitch
-			:modelValue="formOpens"
-			:disabled="formArchived || locked || (!formOpens && !canSetOpeningDate)"
-			aria-describedby="forms-settings__opening-date"
-			type="switch"
-			@update:modelValue="onFormOpensChange">
-			{{ t('forms', 'Set opening date') }}
-		</NcCheckboxRadioSwitch>
-		<p
-			v-if="!formOpens && !canSetOpeningDate && !formArchived"
-			id="forms-settings__opening-date"
-			class="settings-hint">
-			{{ t('forms', 'The form expires too soon to set an opening date.') }}
-		</p>
-		<div v-show="formOpens && !formArchived" class="settings-div--indent">
-			<NcDateTimePicker
-				v-if="!locked"
-				id="opensDatetimePicker"
-				:ariaLabel="t('forms', 'Opening date')"
-				:ariaLabelMenu="t('forms', 'Choose opening date')"
-				:clearable="false"
-				:format="stringifyOpeningDate"
-				:min="openingDateMin"
-				:max="openingDateMax"
-				:minuteStep="5"
-				:modelValue="openingDate"
-				type="datetime"
-				@update:modelValue="onDateChange('opens', $event)" />
-			<p v-else>
-				{{ stringifyOpeningDate(openingDate) }}
-			</p>
+		<div v-if="locked">
+			<NcNoteCard
+				type="info"
+				:heading="t('forms', 'Form is locked')"
+				:text="
+					t('forms', 'Lock by {lockedBy}, expires: {lockedUntil}', {
+						lockedBy: form.lockedBy ? form.lockedBy : form.ownerId,
+						lockedUntil:
+							lockedUntil === '' ? t('forms', 'never') : lockedUntil,
+					})
+				" />
+			<NcButton
+				v-if="isCurrentUserOwner"
+				wide
+				@click="onFormLockChange(false)">
+				<template #icon>
+					<NcIconSvgWrapper :svg="svgLockOpen" />
+				</template>
+				<!-- TRANSLATORS text for the action triggered by the button -->
+				{{ t('forms', 'Unlock form') }}
+			</NcButton>
 		</div>
-		<NcCheckboxRadioSwitch
-			:modelValue="formExpires"
-			:disabled="formArchived || locked"
-			type="switch"
-			@update:modelValue="onFormExpiresChange">
-			{{ t('forms', 'Set expiration date') }}
-		</NcCheckboxRadioSwitch>
-		<div v-show="formExpires && !formArchived" class="settings-div--indent">
-			<NcDateTimePicker
-				v-if="!locked"
-				id="expiresDatetimePicker"
-				:ariaLabel="t('forms', 'Expiration date')"
-				:ariaLabelMenu="t('forms', 'Choose expiration date')"
-				:clearable="false"
-				:format="stringifyDate"
-				:min="expirationDateMin"
-				:minuteStep="5"
-				:modelValue="expirationDate"
-				type="datetime"
-				@update:modelValue="onDateChange('expires', $event)" />
-			<p v-else>
-				{{ stringifyDate(expirationDate) }}
-			</p>
-			<NcCheckboxRadioSwitch
-				:modelValue="form.showExpiration"
-				:disabled="locked"
-				type="switch"
-				@update:modelValue="onShowExpirationChange">
-				{{ t('forms', 'Show expiration date on form') }}
-			</NcCheckboxRadioSwitch>
-		</div>
-		<NcCheckboxRadioSwitch
-			:modelValue="hasMaxSubmissions"
-			:disabled="formArchived || locked"
-			type="switch"
-			@update:modelValue="onMaxSubmissionsChange">
-			{{ t('forms', 'Limit number of responses') }}
-		</NcCheckboxRadioSwitch>
-		<div
-			v-show="hasMaxSubmissions && !formArchived"
-			class="settings-div--indent">
-			<NcInputField
-				:modelValue="maxSubmissionsValue"
-				type="number"
-				:min="1"
-				:disabled="locked"
-				:label="t('forms', 'Maximum number of responses')"
-				@update:modelValue="onMaxSubmissionsValueChange" />
+
+		<NcFormGroup :label="t('forms', 'Availability')">
+			<PillMenu
+				:active="activeStateOption"
+				:groupLabel="t('forms', 'Form status')"
+				:options="stateOptions"
+				@update:active="onFormStateChange" />
 			<p class="settings-hint">
+				{{ t('forms', 'Closed forms do not accept new responses.') }}
 				{{
 					t(
 						'forms',
-						'Form will be closed automatically when the limit is reached.',
+						'Archived forms do not accept new responses and cannot be modified.',
 					)
 				}}
 			</p>
-		</div>
-		<NcCheckboxRadioSwitch
-			:modelValue="formClosed"
-			:disabled="formArchived || locked"
-			aria-describedby="forms-settings__close-form"
-			type="switch"
-			@update:modelValue="onFormClosedChange">
-			{{ t('forms', 'Close form') }}
-		</NcCheckboxRadioSwitch>
-		<p id="forms-settings__close-form" class="settings-hint">
-			{{ t('forms', 'Closed forms do not accept new responses.') }}
-		</p>
-		<NcCheckboxRadioSwitch
-			:modelValue="isFormLockedPermanently"
-			:disabled="
-				formArchived
-				|| (locked && form.lockedUntil !== 0)
-				|| !isCurrentUserOwner
-			"
-			type="switch"
-			@update:modelValue="onFormLockChange">
-			{{ t('forms', 'Lock form permanently') }}
-		</NcCheckboxRadioSwitch>
-		<NcCheckboxRadioSwitch
-			:modelValue="formArchived"
-			aria-describedby="forms-settings__archive-form"
-			:disabled="locked || !isCurrentUserOwner"
-			type="switch"
-			@update:modelValue="onFormArchivedChange">
-			{{ t('forms', 'Archive form') }}
-		</NcCheckboxRadioSwitch>
-		<p id="forms-settings__archive-form" class="settings-hint">
-			{{
-				t(
-					'forms',
-					'Archived forms do not accept new responses and cannot be modified.',
-				)
-			}}
-		</p>
-		<NcCheckboxRadioSwitch
-			:modelValue="hasCustomSubmissionMessage"
-			:disabled="formArchived || locked"
-			type="switch"
-			@update:modelValue="onUpdateHasCustomSubmissionMessage">
-			{{ t('forms', 'Custom submission message') }}
-		</NcCheckboxRadioSwitch>
-		<div
-			v-show="hasCustomSubmissionMessage"
-			class="settings-div--indent submission-message">
-			<textarea
-				v-if="!formArchived && (editMessage || !form.submissionMessage)"
-				ref="submissionMessageInput"
-				v-click-outside="
-					() => {
-						editMessage = false
-					}
-				"
-				aria-describedby="forms-submission-message-description"
-				:aria-label="t('forms', 'Custom submission message')"
-				:value="form.submissionMessage"
-				:disabled="locked"
-				:maxlength="maxStringLengths.submissionMessage"
-				:placeholder="
-					t(
-						'forms',
-						'Message to show after a user submitted the form (formatting using Markdown is supported)',
-					)
-				"
-				class="submission-message__input"
-				@blur="editMessage = false"
-				@change="onSubmissionMessageChange" />
-			<NcRichText
-				v-else
-				role="textbox"
-				aria-multiline="true"
-				:aria-readonly="formArchived ? 'true' : undefined"
-				aria-describedby="forms-submission-message-description"
-				:aria-label="t('forms', 'Custom submission message')"
-				class="submission-message__output"
-				tabindex="0"
-				dir="auto"
-				:text="form.submissionMessage ?? ''"
-				useExtendedMarkdown
-				@focus="onEditSubmissionMessage" />
-			<div
-				id="forms-submission-message-description"
-				class="submission-message__description">
-				{{
-					t(
-						'forms',
-						'Message to show after a user submitted the form. Please note that the message will not be translated!',
-					)
-				}}
-			</div>
-		</div>
-
-		<template v-if="appConfig.allowConfirmationEmail">
-			<NcCheckboxRadioSwitch
-				:modelValue="form.confirmationEmailEnabled"
-				:disabled="formArchived || locked"
-				type="switch"
-				@update:modelValue="onConfirmationEmailEnabledChange">
-				{{ t('forms', 'Send confirmation email to respondents') }}
-			</NcCheckboxRadioSwitch>
-			<div
-				v-show="form.confirmationEmailEnabled && !formArchived"
-				class="settings-div--indent confirmation-email">
-				<NcNoteCard
-					v-if="confirmationEmailErrorText"
-					:type="confirmationEmailNoteCardType"
-					:text="confirmationEmailErrorText" />
-				<div
-					v-if="emailQuestionCount > 0"
-					class="confirmation-email__recipient">
-					<label
-						for="confirmation-email-recipient"
-						class="confirmation-email__label">
-						{{ t('forms', 'Recipient field') }}
-					</label>
-					<NcSelect
-						inputId="confirmation-email-recipient"
-						:modelValue="selectedConfirmationEmailQuestionOption"
-						:disabled="locked || emailQuestionCount === 1"
-						:options="confirmationEmailQuestionOptions"
-						:placeholder="t('forms', 'Select an email field')"
-						class="confirmation-email__select"
-						label="label"
-						:searchable="false"
-						:clearable="false"
-						trackBy="id"
-						@update:modelValue="
-							onConfirmationEmailQuestionIdSelectionChange
-						" />
-				</div>
-				<p class="confirmation-email__placeholder-hint">
-					{{ t('forms', 'Available placeholders:') }}
-					<code>{formTitle}</code>, <code>{formDescription}</code>,
-					{{ t('forms', 'and field labels.') }}
-				</p>
-				<NcInputField
-					v-model="confirmationEmailSubject"
-					:disabled="locked || isConfirmationEmailConfigurationBlocked"
-					:maxlength="255"
-					:placeholder="
-						t('forms', 'Thank you for your {formTitle} submission')
+			<NcFormBox>
+				<NcFormBoxSwitch
+					:modelValue="formOpens"
+					:label="t('forms', 'Set opening date')"
+					:description="
+						!formOpens && !canSetOpeningDate && !formArchived
+							? t(
+									'forms',
+									'The form expires too soon to set an opening date.',
+								)
+							: undefined
 					"
-					:label="t('forms', 'Email subject')"
-					class="confirmation-email__input"
-					@blur="onConfirmationEmailSubjectChange" />
-				<NcTextArea
-					v-model="confirmationEmailBody"
-					:disabled="locked || isConfirmationEmailConfigurationBlocked"
-					:placeholder="emailBodyPlaceholder"
-					:label="t('forms', 'Email body')"
-					:maxlength="8192"
-					class="confirmation-email__textarea"
-					@blur="onConfirmationEmailBodyChange" />
+					:disabled="
+						formArchived || locked || (!formOpens && !canSetOpeningDate)
+					"
+					@update:modelValue="onFormOpensChange" />
+			</NcFormBox>
+			<div v-show="formOpens && !formArchived" class="settings-div--indent">
+				<NcDateTimePicker
+					v-if="!locked"
+					id="opensDatetimePicker"
+					:ariaLabel="t('forms', 'Opening date')"
+					:ariaLabelMenu="t('forms', 'Choose opening date')"
+					:clearable="false"
+					:format="stringifyOpeningDate"
+					:min="openingDateMin"
+					:max="openingDateMax"
+					:minuteStep="5"
+					:modelValue="openingDate"
+					type="datetime"
+					@update:modelValue="onDateChange('opens', $event)" />
+				<p v-else>
+					{{ stringifyOpeningDate(openingDate) }}
+				</p>
 			</div>
-		</template>
+			<NcFormBox>
+				<NcFormBoxSwitch
+					:modelValue="formExpires"
+					:label="t('forms', 'Set expiration date')"
+					:disabled="formArchived || locked"
+					@update:modelValue="onFormExpiresChange" />
+			</NcFormBox>
+			<div v-show="formExpires && !formArchived" class="settings-div--indent">
+				<NcDateTimePicker
+					v-if="!locked"
+					id="expiresDatetimePicker"
+					:ariaLabel="t('forms', 'Expiration date')"
+					:ariaLabelMenu="t('forms', 'Choose expiration date')"
+					:clearable="false"
+					:format="stringifyDate"
+					:min="expirationDateMin"
+					:minuteStep="5"
+					:modelValue="expirationDate"
+					type="datetime"
+					@update:modelValue="onDateChange('expires', $event)" />
+				<p v-else>
+					{{ stringifyDate(expirationDate) }}
+				</p>
+				<NcCheckboxRadioSwitch
+					:modelValue="form.showExpiration"
+					:disabled="locked"
+					type="switch"
+					@update:modelValue="onShowExpirationChange">
+					{{ t('forms', 'Show expiration date on form') }}
+				</NcCheckboxRadioSwitch>
+			</div>
+			<NcFormBox>
+				<NcFormBoxSwitch
+					:modelValue="hasMaxSubmissions"
+					:label="t('forms', 'Limit number of responses')"
+					:disabled="formArchived || locked"
+					@update:modelValue="onMaxSubmissionsChange" />
+			</NcFormBox>
+			<div
+				v-show="hasMaxSubmissions && !formArchived"
+				class="settings-div--indent">
+				<NcInputField
+					:modelValue="maxSubmissionsValue"
+					type="number"
+					:min="1"
+					:disabled="locked"
+					:label="t('forms', 'Maximum number of responses')"
+					@update:modelValue="onMaxSubmissionsValueChange" />
+				<p class="settings-hint">
+					{{
+						t(
+							'forms',
+							'Form will be closed automatically when the limit is reached.',
+						)
+					}}
+				</p>
+			</div>
+		</NcFormGroup>
 
-		<TransferOwnership
-			:locked="locked"
-			:isOwner="isCurrentUserOwner"
-			:form="form" />
+		<NcFormGroup :label="t('forms', 'Responses')">
+			<NcFormBox>
+				<NcFormBoxSwitch
+					:modelValue="form.isAnonymous"
+					:label="t('forms', 'Store responses anonymously')"
+					:disabled="formArchived || locked"
+					@update:modelValue="onAnonChange" />
+				<NcFormBoxSwitch
+					:modelValue="submitMultiple"
+					:label="t('forms', 'Allow multiple responses per person')"
+					:description="disableSubmitMultipleExplanation || undefined"
+					:disabled="disableSubmitMultiple || formArchived || locked"
+					@update:modelValue="onSubmitMultipleChange" />
+				<NcFormBoxSwitch
+					:modelValue="form.allowEditSubmissions"
+					:label="t('forms', 'Allow editing own responses')"
+					:disabled="formArchived || locked"
+					@update:modelValue="onAllowEditSubmissionsChange" />
+				<NcFormBoxSwitch
+					v-if="appConfig.allowComments"
+					:modelValue="form.allowComments"
+					:label="t('forms', 'Allow comments')"
+					:disabled="formArchived || locked"
+					@update:modelValue="onAllowCommentsChange" />
+			</NcFormBox>
+		</NcFormGroup>
+
+		<NcFormGroup :label="t('forms', 'After submission')">
+			<NcFormBox>
+				<NcFormBoxSwitch
+					:modelValue="hasCustomSubmissionMessage"
+					:label="t('forms', 'Custom submission message')"
+					:disabled="formArchived || locked"
+					@update:modelValue="onUpdateHasCustomSubmissionMessage" />
+			</NcFormBox>
+			<div
+				v-show="hasCustomSubmissionMessage"
+				class="settings-div--indent submission-message">
+				<textarea
+					v-if="!formArchived && (editMessage || !form.submissionMessage)"
+					ref="submissionMessageInput"
+					v-click-outside="
+						() => {
+							editMessage = false
+						}
+					"
+					aria-describedby="forms-submission-message-description"
+					:aria-label="t('forms', 'Custom submission message')"
+					:value="form.submissionMessage"
+					:disabled="locked"
+					:maxlength="maxStringLengths.submissionMessage"
+					:placeholder="
+						t(
+							'forms',
+							'Message to show after a user submitted the form (formatting using Markdown is supported)',
+						)
+					"
+					class="submission-message__input"
+					@blur="editMessage = false"
+					@change="onSubmissionMessageChange" />
+				<NcRichText
+					v-else
+					role="textbox"
+					aria-multiline="true"
+					:aria-readonly="formArchived ? 'true' : undefined"
+					aria-describedby="forms-submission-message-description"
+					:aria-label="t('forms', 'Custom submission message')"
+					class="submission-message__output"
+					tabindex="0"
+					dir="auto"
+					:text="form.submissionMessage ?? ''"
+					useExtendedMarkdown
+					@focus="onEditSubmissionMessage" />
+				<div
+					id="forms-submission-message-description"
+					class="submission-message__description">
+					{{
+						t(
+							'forms',
+							'Message to show after a user submitted the form. Please note that the message will not be translated!',
+						)
+					}}
+				</div>
+			</div>
+
+			<template v-if="appConfig.allowConfirmationEmail">
+				<NcFormBox>
+					<NcFormBoxSwitch
+						:modelValue="form.confirmationEmailEnabled"
+						:label="t('forms', 'Send confirmation email to respondents')"
+						:disabled="formArchived || locked"
+						@update:modelValue="onConfirmationEmailEnabledChange" />
+				</NcFormBox>
+				<div
+					v-show="form.confirmationEmailEnabled && !formArchived"
+					class="settings-div--indent confirmation-email">
+					<NcNoteCard
+						v-if="confirmationEmailErrorText"
+						:type="confirmationEmailNoteCardType"
+						:text="confirmationEmailErrorText" />
+					<div
+						v-if="emailQuestionCount > 0"
+						class="confirmation-email__recipient">
+						<label
+							for="confirmation-email-recipient"
+							class="confirmation-email__label">
+							{{ t('forms', 'Recipient field') }}
+						</label>
+						<NcSelect
+							inputId="confirmation-email-recipient"
+							:modelValue="selectedConfirmationEmailQuestionOption"
+							:disabled="locked || emailQuestionCount === 1"
+							:options="confirmationEmailQuestionOptions"
+							:placeholder="t('forms', 'Select an email field')"
+							class="confirmation-email__select"
+							label="label"
+							:searchable="false"
+							:clearable="false"
+							trackBy="id"
+							@update:modelValue="
+								onConfirmationEmailQuestionIdSelectionChange
+							" />
+					</div>
+					<p class="confirmation-email__placeholder-hint">
+						{{ t('forms', 'Available placeholders:') }}
+						<code>{formTitle}</code>, <code>{formDescription}</code>,
+						{{ t('forms', 'and field labels.') }}
+					</p>
+					<NcInputField
+						v-model="confirmationEmailSubject"
+						:disabled="locked || isConfirmationEmailConfigurationBlocked"
+						:maxlength="255"
+						:placeholder="
+							t('forms', 'Thank you for your {formTitle} submission')
+						"
+						:label="t('forms', 'Email subject')"
+						class="confirmation-email__input"
+						@blur="onConfirmationEmailSubjectChange" />
+					<NcTextArea
+						v-model="confirmationEmailBody"
+						:disabled="locked || isConfirmationEmailConfigurationBlocked"
+						:placeholder="emailBodyPlaceholder"
+						:label="t('forms', 'Email body')"
+						:maxlength="8192"
+						class="confirmation-email__textarea"
+						@blur="onConfirmationEmailBodyChange" />
+				</div>
+			</template>
+		</NcFormGroup>
+
+		<NcFormGroup v-if="isCurrentUserOwner" :label="t('forms', 'Owner actions')">
+			<div class="owner-actions">
+				<NcButton
+					:pressed="isFormLockedPermanently"
+					:disabled="formArchived || (locked && form.lockedUntil !== 0)"
+					:title="t('forms', 'Only you can edit or unlock it.')"
+					@update:pressed="onFormLockChange">
+					<template #icon>
+						<NcIconSvgWrapper :svg="IconLock" />
+					</template>
+					{{ t('forms', 'Lock form permanently') }}
+				</NcButton>
+				<TransferOwnership
+					:locked="locked"
+					:isOwner="isCurrentUserOwner"
+					:form="form" />
+			</div>
+		</NcFormGroup>
 	</div>
 </template>
 
@@ -316,6 +312,13 @@
 import type { PropType } from 'vue'
 import type { FormsForm, FormsQuestion } from '../../types/Entities.d.ts'
 
+import IconArchiveFill from '@material-symbols/svg-400/outlined/archive-fill.svg?raw'
+import IconArchive from '@material-symbols/svg-400/outlined/archive.svg?raw'
+import IconBlockFill from '@material-symbols/svg-400/outlined/block-fill.svg?raw'
+import IconBlock from '@material-symbols/svg-400/outlined/block.svg?raw'
+import IconLock from '@material-symbols/svg-400/outlined/lock.svg?raw'
+import IconLockOpenFill from '@material-symbols/svg-400/outlined/lock_open-fill.svg?raw'
+import IconLockOpen from '@material-symbols/svg-400/outlined/lock_open.svg?raw'
 import { getCurrentUser } from '@nextcloud/auth'
 import { loadState } from '@nextcloud/initial-state'
 import { t } from '@nextcloud/l10n'
@@ -325,12 +328,16 @@ import { computed, defineComponent, nextTick, ref, watch } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcDateTimePicker from '@nextcloud/vue/components/NcDateTimePicker'
+import NcFormBox from '@nextcloud/vue/components/NcFormBox'
+import NcFormBoxSwitch from '@nextcloud/vue/components/NcFormBoxSwitch'
+import NcFormGroup from '@nextcloud/vue/components/NcFormGroup'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcInputField from '@nextcloud/vue/components/NcInputField'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcRichText from '@nextcloud/vue/components/NcRichText'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcTextArea from '@nextcloud/vue/components/NcTextArea'
+import PillMenu from '../PillMenu.vue'
 import TransferOwnership from './TransferOwnership.vue'
 import svgLockOpen from '../../../img/lock_open.svg?raw'
 import { useShareTypes } from '../../composables/useShareTypes.ts'
@@ -355,11 +362,15 @@ export default defineComponent({
 		NcInputField,
 		NcCheckboxRadioSwitch,
 		NcDateTimePicker,
+		NcFormBox,
+		NcFormBoxSwitch,
+		NcFormGroup,
 		NcIconSvgWrapper,
 		NcNoteCard,
 		NcRichText,
 		NcSelect,
 		NcTextArea,
+		PillMenu,
 		TransferOwnership,
 	},
 
@@ -445,7 +456,39 @@ export default defineComponent({
 		const formArchived = computed(
 			() => props.form.state === FormState.FormArchived,
 		)
-		const formClosed = computed(() => props.form.state !== FormState.FormActive)
+		const stateOptions = computed(() => [
+			{
+				id: FormState.FormActive,
+				title: t('forms', 'Open'),
+				ariaLabel: t('forms', 'Open'),
+				icon: IconLockOpen,
+				iconActive: IconLockOpenFill,
+				disabled: formArchived.value || props.locked,
+			},
+			{
+				id: FormState.FormClosed,
+				title: t('forms', 'Closed'),
+				ariaLabel: t('forms', 'Closed'),
+				icon: IconBlock,
+				iconActive: IconBlockFill,
+				disabled:
+					props.locked
+					|| (formArchived.value && !isCurrentUserOwner.value),
+			},
+			{
+				id: FormState.FormArchived,
+				title: t('forms', 'Archived'),
+				ariaLabel: t('forms', 'Archived'),
+				icon: IconArchive,
+				iconActive: IconArchiveFill,
+				disabled: props.locked || !isCurrentUserOwner.value,
+			},
+		])
+		const activeStateOption = computed(
+			() =>
+				stateOptions.value.find((option) => option.id === props.form.state)
+				?? stateOptions.value[0],
+		)
 		const hasMaxSubmissions = computed(
 			() =>
 				props.form.maxSubmissions !== null
@@ -761,22 +804,11 @@ export default defineComponent({
 				emit('update:formProp', 'maxSubmissions', parsedValue)
 			}
 		}
-		const onFormClosedChange = (isClosed: boolean): void => {
-			emit(
-				'update:formProp',
-				'state',
-				isClosed ? FormState.FormClosed : FormState.FormActive,
-			)
+		const onFormStateChange = (option: { id: string | number }): void => {
+			emit('update:formProp', 'state', option.id)
 		}
 		const onFormLockChange = (locked: boolean): void => {
 			emit('update:formProp', 'lockedUntil', locked ? 0 : null)
-		}
-		const onFormArchivedChange = (isArchived: boolean): void => {
-			emit(
-				'update:formProp',
-				'state',
-				isArchived ? FormState.FormArchived : FormState.FormClosed,
-			)
 		}
 		const onSubmissionMessageChange = (event: Event): void => {
 			emit(
@@ -842,6 +874,7 @@ export default defineComponent({
 			submissionMessageInput,
 			onEditSubmissionMessage,
 			svgLockOpen,
+			IconLock,
 			confirmationEmailSubject,
 			confirmationEmailBody,
 			isCurrentUserOwner,
@@ -855,7 +888,8 @@ export default defineComponent({
 			formOpens,
 			canSetOpeningDate,
 			formArchived,
-			formClosed,
+			stateOptions,
+			activeStateOption,
 			hasMaxSubmissions,
 			maxSubmissionsValue,
 			isExpired,
@@ -889,9 +923,8 @@ export default defineComponent({
 			onDateChange,
 			onMaxSubmissionsChange,
 			onMaxSubmissionsValueChange,
-			onFormClosedChange,
+			onFormStateChange,
 			onFormLockChange,
-			onFormArchivedChange,
 			onSubmissionMessageChange,
 			onUpdateHasCustomSubmissionMessage,
 			onConfirmationEmailEnabledChange,
@@ -909,21 +942,37 @@ export default defineComponent({
 
 #opensDatetimePicker,
 #expiresDatetimePicker {
-	width: calc(100% - var(--default-clickable-area));
+	width: 100%;
 }
 
 .settings-div--indent {
-	margin-inline-start: 40px;
+	padding-inline: calc(
+		var(--border-radius-element) + var(--default-grid-baseline)
+	);
+}
+
+.settings-div--indent .settings-hint {
+	padding-inline: 0;
+}
+
+.owner-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: calc(2 * var(--default-grid-baseline));
 }
 
 .settings-hint {
+	margin: 0;
+	padding-inline: calc(
+		var(--border-radius-element) + var(--default-grid-baseline)
+	);
 	color: var(--color-text-maxcontrast);
-	padding-inline-start: 16px;
 }
 
 .sidebar-tabs__content {
 	display: flex;
 	flex-direction: column;
+	gap: calc(6 * var(--default-grid-baseline));
 }
 
 .submission-message {
