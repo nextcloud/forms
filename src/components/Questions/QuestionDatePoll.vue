@@ -100,7 +100,8 @@
 			v-if="readOnly"
 			class="question__content"
 			role="group"
-			:aria-labelledby="titleId">
+			:aria-labelledby="titleId"
+			:aria-describedby="describedBy">
 			<div
 				v-for="slot in savedSlots"
 				:key="slot.id"
@@ -120,6 +121,7 @@
 						v-for="vote in allowedVotes"
 						:key="vote"
 						type="radio"
+						:aria-describedby="hasError ? errorId : undefined"
 						:aria-invalid="hasError ? 'true' : undefined"
 						:aria-errormessage="hasError ? errorId : undefined"
 						:name="`datepoll-${id}-${slot.id}`"
