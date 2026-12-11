@@ -121,6 +121,107 @@ class SubmissionServiceTest extends TestCase {
 		);
 	}
 
+	public function testGetSummary(): void {
+		$questions = [];
+		foreach ([
+			[1, Constants::ANSWER_TYPE_LINEARSCALE, []],
+			[2, Constants::ANSWER_TYPE_RANKING, []],
+			[3, Constants::ANSWER_TYPE_GRID, ['questionType' => Constants::ANSWER_GRID_TYPE_RADIO]],
+			[4, Constants::ANSWER_TYPE_GRID, ['questionType' => Constants::ANSWER_GRID_TYPE_CHECKBOX]],
+			[5, Constants::ANSWER_TYPE_GRID, ['questionType' => Constants::ANSWER_GRID_TYPE_NUMBER]],
+			[6, Constants::ANSWER_TYPE_DATE, []],
+			[7, Constants::ANSWER_TYPE_FILE, []],
+			[8, Constants::ANSWER_TYPE_CONTENT, []],
+		] as [$id, $type, $extraSettings]) {
+			$question = new Question();
+			$question->setId($id);
+			$question->setFormId(5);
+			$question->setType($type);
+			$question->setExtraSettings($extraSettings);
+			$questions[] = $question;
+		}
+
+		$submissions = [];
+		foreach ([10, 11, 12] as $submissionId) {
+			$submission = new Submission();
+			$submission->setId($submissionId);
+			$submission->setFormId(5);
+			$submissions[] = $submission;
+		}
+
+		$answers = [];
+		foreach ([
+			[10, 1, '0', null],
+			[11, 1, '0', null],
+			[12, 1, '10', null],
+			[10, 2, '[21,22,23]', null],
+			[11, 2, '[22,21]', null],
+			[10, 3, '{"31":33,"32":33}', null],
+			[11, 3, '{"31":34}', null],
+			[10, 4, '{"41":[43,44]}', null],
+			[10, 5, '{"51":{"53":"2.5","54":""}}', null],
+			[11, 5, '{"51":{"53":"4"}}', null],
+			[10, 6, '2026-01-01', null],
+			[10, 6, '2026-01-05', null],
+			[11, 6, '2026-02-01', null],
+			[12, 7, 'report.pdf', 99],
+		] as [$submissionId, $questionId, $text, $fileId]) {
+			$answer = new Answer();
+			$answer->setSubmissionId($submissionId);
+			$answer->setQuestionId($questionId);
+			$answer->setText($text);
+			$answer->setFileId($fileId);
+			$answers[] = $answer;
+		}
+
+		$this->submissionMapper->expects($this->once())
+			->method('findByForm')
+			->with(5, 'someUser')
+			->willReturn($submissions);
+		$this->answerMapper->expects($this->once())
+			->method('findBySubmissions')
+			->with([10, 11, 12])
+			->willReturn($answers);
+		$this->questionMapper->expects($this->once())
+			->method('findByForm')
+			->with(5)
+			->willReturn($questions);
+
+		$this->assertSame([
+			'submissionsCount' => 3,
+			'summaries' => [
+				['questionId' => 1, 'noResponse' => 0, 'counts' => [
+					['text' => '0', 'count' => 2],
+					['text' => '10', 'count' => 1],
+				]],
+				['questionId' => 2, 'noResponse' => 1, 'ranks' => [
+					['optionId' => 21, 'rankSum' => 3, 'count' => 2],
+					['optionId' => 22, 'rankSum' => 3, 'count' => 2],
+					['optionId' => 23, 'rankSum' => 3, 'count' => 1],
+				]],
+				['questionId' => 3, 'noResponse' => 1, 'cells' => [
+					['rowId' => 31, 'columnId' => 33, 'count' => 1, 'sum' => 0.0],
+					['rowId' => 32, 'columnId' => 33, 'count' => 1, 'sum' => 0.0],
+					['rowId' => 31, 'columnId' => 34, 'count' => 1, 'sum' => 0.0],
+				]],
+				['questionId' => 4, 'noResponse' => 2, 'cells' => [
+					['rowId' => 41, 'columnId' => 43, 'count' => 1, 'sum' => 0.0],
+					['rowId' => 41, 'columnId' => 44, 'count' => 1, 'sum' => 0.0],
+				]],
+				['questionId' => 5, 'noResponse' => 1, 'cells' => [
+					['rowId' => 51, 'columnId' => 53, 'count' => 2, 'sum' => 6.5],
+				]],
+				['questionId' => 6, 'noResponse' => 1, 'answers' => [
+					['text' => '2026-01-01', 'end' => '2026-01-05'],
+					['text' => '2026-02-01'],
+				]],
+				['questionId' => 7, 'noResponse' => 2, 'answers' => [
+					['text' => 'report.pdf', 'fileId' => 99],
+				]],
+			],
+		], $this->submissionService->getSummary(5, 'someUser'));
+	}
+
 	public function testGetSubmissions() {
 		$submission_1 = new Submission();
 		$submission_1->setId(42);
