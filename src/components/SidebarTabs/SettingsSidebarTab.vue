@@ -58,6 +58,17 @@
 			{{ t('forms', 'Allow comments') }}
 		</NcCheckboxRadioSwitch>
 		<NcCheckboxRadioSwitch
+			:modelValue="form.shuffleQuestions"
+			:disabled="formArchived || locked"
+			aria-describedby="forms-settings__shuffle-questions"
+			type="switch"
+			@update:modelValue="onShuffleQuestionsChange">
+			{{ t('forms', 'Shuffle question order') }}
+		</NcCheckboxRadioSwitch>
+		<p id="forms-settings__shuffle-questions" class="settings-hint">
+			{{ shuffleQuestionsHint }}
+		</p>
+		<NcCheckboxRadioSwitch
 			:modelValue="formOpens"
 			:disabled="formArchived || locked || (!formOpens && !canSetOpeningDate)"
 			aria-describedby="forms-settings__opening-date"
@@ -335,6 +346,7 @@ import TransferOwnership from './TransferOwnership.vue'
 import svgLockOpen from '../../../img/lock_open.svg?raw'
 import { useShareTypes } from '../../composables/useShareTypes.ts'
 import { FormState } from '../../models/Constants.ts'
+import { getShuffleParts } from '../../utils/Shuffle.ts'
 
 const formsAppName = 'forms'
 
@@ -713,6 +725,42 @@ export default defineComponent({
 		const onAllowCommentsChange = (checked: boolean): void => {
 			emit('update:formProp', 'allowComments', checked)
 		}
+		const onShuffleQuestionsChange = (checked: boolean): void => {
+			emit('update:formProp', 'shuffleQuestions', checked)
+		}
+		const shuffleQuestionsHint = computed<string>(() => {
+			const parts = getShuffleParts(props.form.questions ?? [])
+			const hasSections = parts.some(({ sectionId }) => sectionId !== null)
+			if (parts.length > 0 && parts.every(({ shuffled }) => !shuffled)) {
+				return hasSections
+					? t(
+							'forms',
+							'No questions are shuffled: every section has jumps or content blocks between questions.',
+						)
+					: t(
+							'forms',
+							'No questions are shuffled while the form has jumps or content blocks between questions.',
+						)
+			}
+			if (!hasSections) {
+				return t(
+					'forms',
+					'Each respondent gets the questions in a random order. Content blocks at the beginning or end of the form stay in place.',
+				)
+			}
+			const hint = t(
+				'forms',
+				'Each respondent gets the questions in a random order. Sections keep their order, and content blocks at the beginning or end of a section stay in place.',
+			)
+			return parts.some(({ shuffled }) => !shuffled)
+				? hint
+						+ ' '
+						+ t(
+							'forms',
+							'Questions in sections with jumps, or with content blocks between questions, keep their order.',
+						)
+				: hint
+		})
 		const onFormOpensChange = (checked: boolean): void => {
 			let opens = 0
 			if (checked) {
@@ -883,6 +931,8 @@ export default defineComponent({
 			onSubmitMultipleChange,
 			onAllowEditSubmissionsChange,
 			onAllowCommentsChange,
+			onShuffleQuestionsChange,
+			shuffleQuestionsHint,
 			onFormOpensChange,
 			onFormExpiresChange,
 			onShowExpirationChange,

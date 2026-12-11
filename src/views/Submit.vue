@@ -367,6 +367,12 @@ import {
 	QUESTION_TYPE_SECTION,
 } from '../utils/Sections.ts'
 import SetWindowTitle from '../utils/SetWindowTitle.ts'
+import {
+	getShuffleSeed,
+	removeShuffleSeed,
+	seededRandom,
+	shuffleQuestions,
+} from '../utils/Shuffle.ts'
 
 const formsAppName = 'forms'
 
@@ -530,8 +536,43 @@ export default defineComponent({
 		const answersToChooseAgain = ref<Set<number>>(new Set())
 		const confirmButtonCallback = ref<(val: boolean) => void>(() => {})
 
+		const shuffleSeedKey = computed(
+			() =>
+				`nextcloud_forms_${props.publicView ? props.shareHash : props.hash}`,
+		)
+		const shuffleSeed = ref<number | null>(null)
+		const orderedQuestions = computed<FormsQuestion[]>(() => {
+			const questions = props.form.questions ?? []
+			return props.form.shuffleQuestions && shuffleSeed.value !== null
+				? shuffleQuestions(questions, seededRandom(shuffleSeed.value))
+				: questions
+		})
+
+		/**
+		 * Take the respondent's seed of the question order from the browser, or draw one, while the form shuffles its questions
+		 */
+		function loadShuffleSeed(): void {
+			shuffleSeed.value = props.form.shuffleQuestions
+				? getShuffleSeed(shuffleSeedKey.value, props.isLoggedIn)
+				: null
+		}
+
+		watch(
+			() => [props.form.shuffleQuestions, shuffleSeedKey.value],
+			loadShuffleSeed,
+			{ immediate: true },
+		)
+
+		/**
+		 * Draw a new question order for the next response
+		 */
+		function reshuffle(): void {
+			removeShuffleSeed(shuffleSeedKey.value, props.isLoggedIn)
+			loadShuffleSeed()
+		}
+
 		const validQuestions = computed<SubmitQuestion[]>(() => {
-			return (props.form.questions ?? []).filter((question: FormsQuestion) => {
+			return orderedQuestions.value.filter((question: FormsQuestion) => {
 				// All questions must have a valid title, sections may go without
 				if (
 					question.type !== QUESTION_TYPE_SECTION
@@ -1585,6 +1626,7 @@ export default defineComponent({
 				success.value = true
 				answersToChooseAgain.value = new Set()
 				deleteFormFieldFromLocalStorage()
+				reshuffle()
 				emitEvent('forms:last-updated:set', props.form.id)
 			} catch (error) {
 				const response = (
@@ -1667,6 +1709,7 @@ export default defineComponent({
 		 */
 		function onResetSubmission(): void {
 			deleteFormFieldFromLocalStorage()
+			reshuffle()
 			resetData()
 		}
 
