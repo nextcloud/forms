@@ -30,6 +30,7 @@ enum Operation: string {
 	case SubmissionUpdated = 'forms.submission.updated';
 	case SubmissionDeleted = 'forms.submission.deleted';
 	case SubmissionsDeletedAll = 'forms.submissions.deleted_all';
+	case SubmissionsDeletedBefore = 'forms.submissions.deleted_before';
 	case ConfigUpdated = 'forms.config.updated';
 
 	/**
@@ -52,6 +53,7 @@ enum Operation: string {
 			self::SubmissionUpdated => 'The answers of a submission were replaced',
 			self::SubmissionDeleted => 'A submission was deleted',
 			self::SubmissionsDeletedAll => 'All submissions of a form were deleted',
+			self::SubmissionsDeletedBefore => 'The submissions of a form older than a given time were deleted',
 			self::ConfigUpdated => 'An admin setting of Forms (sharing, form creation, confirmation emails, comments) was changed',
 		};
 	}

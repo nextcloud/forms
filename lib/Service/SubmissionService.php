@@ -120,6 +120,8 @@ class SubmissionService {
 	 * @param string|null $query optional search query to filter submissions
 	 * @param int|null $limit the maximum number of submissions to return
 	 * @param int $offset the number of submissions to skip
+	 * @param int|null $before only submissions with a timestamp before this Unix timestamp
+	 * @param int|null $after only submissions with a timestamp at or after this Unix timestamp
 	 * @return list<array{
 	 *     id: int,
 	 *     formId: int,
@@ -128,10 +130,10 @@ class SubmissionService {
 	 *     answers: list<FormsAnswer>,
 	 * }>
 	 */
-	public function getSubmissions(int $formId, ?string $userId = null, ?string $query = null, ?int $limit = null, int $offset = 0): array {
+	public function getSubmissions(int $formId, ?string $userId = null, ?string $query = null, ?int $limit = null, int $offset = 0, ?int $before = null, ?int $after = null): array {
 		$submissionList = [];
 		try {
-			$submissionEntities = $this->submissionMapper->findByForm($formId, $userId, $query, $limit, $offset);
+			$submissionEntities = $this->submissionMapper->findByForm($formId, $userId, $query, $limit, $offset, $before, $after);
 
 			$submissionIds = array_map(static fn (Submission $submission) => $submission->getId(), $submissionEntities);
 			$answersBySubmission = [];

@@ -211,6 +211,34 @@ class SubmissionMapperTest extends IntegrationBase {
 		$this->assertSame(0, $this->submissionMapper->countSubmissionsUpTo($this->testForms[1]['id'], $submissionIds[2]));
 	}
 
+	public static function dataTimestampFilters(): array {
+		return [
+			'before excludes its own timestamp' => [100001, null, [100000]],
+			'after includes its own timestamp' => [null, 100001, [100002, 100001]],
+			'range' => [100002, 100001, [100001]],
+			'empty range' => [100001, 100001, []],
+		];
+	}
+
+	/**
+	 * @dataProvider dataTimestampFilters
+	 */
+	public function testFindAndCountByFormWithTimestampFilters(?int $before, ?int $after, array $expectedTimestamps): void {
+		$formId = $this->testForms[0]['id'];
+		$submissions = $this->submissionMapper->findByForm($formId, before: $before, after: $after);
+
+		$this->assertSame($expectedTimestamps, array_map(fn ($submission) => $submission->getTimestamp(), $submissions));
+		$this->assertSame(count($expectedTimestamps), $this->submissionMapper->countSubmissions($formId, before: $before, after: $after));
+	}
+
+	public function testFindAndCountByFormWithTimestampAndUserFilters(): void {
+		$formId = $this->testForms[0]['id'];
+
+		$this->assertCount(1, $this->submissionMapper->findByForm($formId, 'user1', after: 100001));
+		$this->assertSame(1, $this->submissionMapper->countSubmissions($formId, 'user1', after: 100001));
+		$this->assertSame(0, $this->submissionMapper->countSubmissions($formId, 'user2', before: 100002));
+	}
+
 	public function testCountSubmissionsBasic(): void {
 		$count = $this->submissionMapper->countSubmissions($this->testForms[0]['id']);
 
@@ -346,10 +374,10 @@ class SubmissionMapperTest extends IntegrationBase {
 	}
 
 	public function testDeleteByFormWithoutSubmissionsKeepsOtherForms(): void {
-		$this->submissionMapper->deleteByForm(Form::fromParams([
+		$this->assertSame(0, $this->submissionMapper->deleteByForm(Form::fromParams([
 			'id' => $this->testForms[1]['id'],
 			'ownerId' => 'test',
-		]));
+		])));
 
 		$this->assertCount(0, $this->submissionMapper->findByForm($this->testForms[1]['id']));
 		$this->assertCount(3, $this->submissionMapper->findByForm($this->testForms[0]['id']));
@@ -400,6 +428,26 @@ class SubmissionMapperTest extends IntegrationBase {
 		$this->assertCount(4, $answerMapper->findBySubmissions($submissionIds));
 	}
 
+	public function testDeleteByFormBeforeRollsBackDeletedAnswersOnFailure(): void {
+		$formId = $this->testForms[0]['id'];
+		$answerMapper = \OCP\Server::get(AnswerMapper::class);
+		$submissionIds = array_map(fn ($submission) => $submission->getId(), $this->submissionMapper->findByForm($formId));
+		$mapper = $this->createSubmissionMapperWithAnswerDelete(function (array $ids) use ($answerMapper): void {
+			$answerMapper->deleteBySubmissions($ids);
+			throw new \RuntimeException('Simulated database failure');
+		});
+
+		try {
+			$mapper->deleteByForm(Form::fromParams(['id' => $formId, 'ownerId' => 'test']), 100002);
+			$this->fail('The simulated failure was not passed on');
+		} catch (\RuntimeException $e) {
+			$this->assertSame('Simulated database failure', $e->getMessage());
+		}
+
+		$this->assertCount(3, $this->submissionMapper->findByForm($formId));
+		$this->assertCount(4, $answerMapper->findBySubmissions($submissionIds));
+	}
+
 	public function testDeleteByFormKeepsSubmissionsCreatedWhileDeleting(): void {
 		$formId = $this->testForms[0]['id'];
 		$answerMapper = \OCP\Server::get(AnswerMapper::class);
@@ -418,5 +466,38 @@ class SubmissionMapperTest extends IntegrationBase {
 		$remaining = $this->submissionMapper->findByForm($formId);
 		$this->assertCount(1, $remaining);
 		$this->assertSame($newSubmission->getId(), $remaining[0]->getId());
+	}
+
+	public function testDeleteByFormBeforeKeepsNewerSubmissions(): void {
+		$formId = $this->testForms[0]['id'];
+		$submissions = $this->submissionMapper->findByForm($formId);
+		$keptId = $submissions[0]->getId();
+		$deletedIds = [$submissions[1]->getId(), $submissions[2]->getId()];
+
+		self::loginAsUser('test');
+		$formFolder = \OCP\Server::get(IRootFolder::class)->getUserFolder('test')
+			->newFolder(Constants::FILES_FOLDER)
+			->newFolder($formId . ' - Test Form 1');
+		try {
+			$formFolder->newFolder((string)$keptId);
+			$formFolder->newFolder((string)$deletedIds[0]);
+
+			$this->assertSame(2, $this->submissionMapper->deleteByForm(Form::fromParams([
+				'id' => $formId,
+				'ownerId' => 'test',
+			]), 100002));
+
+			$remaining = $this->submissionMapper->findByForm($formId);
+			$this->assertCount(1, $remaining);
+			$this->assertSame($keptId, $remaining[0]->getId());
+			$answerMapper = \OCP\Server::get(\OCA\Forms\Db\AnswerMapper::class);
+			$this->assertSame([], $answerMapper->findBySubmissions($deletedIds));
+			$this->assertCount(1, $answerMapper->findBySubmissions([$keptId]));
+			$this->assertTrue($formFolder->nodeExists((string)$keptId));
+			$this->assertFalse($formFolder->nodeExists((string)$deletedIds[0]));
+		} finally {
+			$formFolder->delete();
+			self::logout();
+		}
 	}
 }

@@ -3994,6 +3994,28 @@
                         }
                     },
                     {
+                        "name": "before",
+                        "in": "query",
+                        "description": "(optional) Only submissions with a timestamp before this Unix timestamp, not with `fileFormat`. Defaults to `null`",
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "nullable": true,
+                            "default": null
+                        }
+                    },
+                    {
+                        "name": "after",
+                        "in": "query",
+                        "description": "(optional) Only submissions with a timestamp at or after this Unix timestamp, not with `fileFormat`. Defaults to `null`",
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "nullable": true,
+                            "default": null
+                        }
+                    },
+                    {
                         "name": "OCS-APIRequest",
                         "in": "header",
                         "description": "Required to be true for the API request to pass",
@@ -4049,6 +4071,34 @@
                                 "schema": {
                                     "type": "string",
                                     "format": "binary"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "`fileFormat` combined with `before` or `after`, or `before` or `after` is negative or beyond 2147483647",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {}
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -4141,7 +4191,7 @@
             },
             "delete": {
                 "operationId": "api-delete-all-submissions",
-                "summary": "Delete all submissions of a specified form",
+                "summary": "Delete all submissions of a specified form, or only those older than a given time",
                 "description": "This endpoint allows CORS requests",
                 "tags": [
                     "api"
@@ -4160,6 +4210,28 @@
                         "schema": {
                             "type": "integer",
                             "format": "int64"
+                        }
+                    },
+                    {
+                        "name": "before",
+                        "in": "query",
+                        "description": "(optional) Only delete submissions with a timestamp before this Unix timestamp. Defaults to `null`, deleting all submissions",
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "nullable": true,
+                            "default": null
+                        }
+                    },
+                    {
+                        "name": "after",
+                        "in": "query",
+                        "description": "Not supported, a request with it is rejected with 400. Defaults to `null`",
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "nullable": true,
+                            "default": null
                         }
                     },
                     {
@@ -4198,6 +4270,34 @@
                                                     "type": "integer",
                                                     "format": "int64"
                                                 }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "`before` is negative or lies in the future, or `after` is given",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {}
                                             }
                                         }
                                     }

@@ -1089,6 +1089,16 @@ file2.txt"
 			],
 		];
 	}
+
+	public function testGetSubmissionsPassesDateFilters(): void {
+		$this->submissionMapper->expects($this->once())
+			->method('findByForm')
+			->with(5, 'someUser', 'term', 20, 40, 2000, 1000)
+			->willReturn([]);
+
+		$this->assertSame([], $this->submissionService->getSubmissions(5, 'someUser', 'term', 20, 40, 2000, 1000));
+	}
+
 	/**
 	 * @dataProvider dataGetSubmissionsData
 	 *

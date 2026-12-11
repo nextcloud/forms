@@ -510,6 +510,103 @@ class ApiControllerTest extends TestCase {
 		$this->apiController->getSubmissions(1);
 	}
 
+	public static function dataGetSubmissions_dateFilters(): array {
+		return [
+			'all submissions' => [[Constants::PERMISSION_RESULTS], null],
+			'own submissions' => [[Constants::PERMISSION_SUBMIT], 'currentUser'],
+		];
+	}
+
+	/**
+	 * @dataProvider dataGetSubmissions_dateFilters
+	 */
+	public function testGetSubmissions_dateFilters(array $permissions, ?string $userId): void {
+		$form = new Form();
+		$form->setId(1);
+		$form->setOwnerId('otherUser');
+
+		$this->formsService->expects($this->once())
+			->method('getFormIfAllowed')
+			->with(1, Constants::PERMISSION_RESULTS)
+			->willReturn($form);
+
+		$this->formsService->expects($this->once())
+			->method('getPermissions')
+			->with($form)
+			->willReturn($permissions);
+
+		$this->submissionService->expects($this->once())
+			->method('getSubmissions')
+			->with(1, $userId, null, null, 0, 2000, 1000)
+			->willReturn([]);
+
+		$this->submissionMapper->expects($this->once())
+			->method('countSubmissions')
+			->with(1, $userId, null, 2000, 1000)
+			->willReturn(0);
+
+		$this->formsService->expects($this->once())
+			->method('getQuestions')
+			->with(1)
+			->willReturn([]);
+
+		$this->apiController->getSubmissions(1, before: 2000, after: 1000);
+	}
+
+	public function testGetSubmissions_dateFiltersRejectedForFileDownload(): void {
+		$form = new Form();
+		$form->setId(1);
+		$form->setOwnerId('otherUser');
+
+		$this->formsService->method('getFormIfAllowed')->willReturn($form);
+		$this->formsService->method('getPermissions')->willReturn([Constants::PERMISSION_RESULTS]);
+		$this->submissionService->expects($this->never())->method('getSubmissionsData');
+		$this->expectNoAuditLog();
+
+		$this->expectException(OCSBadRequestException::class);
+		$this->apiController->getSubmissions(1, fileFormat: 'csv', after: 1000);
+	}
+
+	public static function dataGetSubmissionsRejectsTimestampsOutOfRange(): array {
+		return [
+			'milliseconds after' => [null, 1700000000000],
+			'milliseconds before' => [1700000000000, null],
+			'negative before' => [-1, null],
+			'negative after' => [null, -1],
+		];
+	}
+
+	/**
+	 * @dataProvider dataGetSubmissionsRejectsTimestampsOutOfRange
+	 */
+	public function testGetSubmissions_rejectsTimestampsOutOfRange(?int $before, ?int $after): void {
+		$form = new Form();
+		$form->setId(1);
+		$form->setOwnerId('currentUser');
+
+		$this->formsService->method('getFormIfAllowed')->willReturn($form);
+		$this->formsService->method('getPermissions')->willReturn([Constants::PERMISSION_RESULTS]);
+		$this->submissionService->expects($this->never())->method('getSubmissions');
+		$this->submissionMapper->expects($this->never())->method('countSubmissions');
+
+		$this->expectException(OCSBadRequestException::class);
+		$this->apiController->getSubmissions(1, before: $before, after: $after);
+	}
+
+	public function testGetSubmissions_fileDownloadChecksPermissionBeforeDateFilters(): void {
+		$form = new Form();
+		$form->setId(1);
+		$form->setOwnerId('otherUser');
+
+		$this->formsService->method('getFormIfAllowed')->willReturn($form);
+		$this->formsService->method('getPermissions')->willReturn([Constants::PERMISSION_SUBMIT]);
+		$this->submissionService->expects($this->never())->method('getSubmissionsData');
+
+		$this->expectException(NoSuchFormException::class);
+		$this->expectExceptionCode(Http::STATUS_FORBIDDEN);
+		$this->apiController->getSubmissions(1, fileFormat: 'csv', after: 1000);
+	}
+
 	public function testExportSubmissions_invalidForm() {
 		$this->formsService->expects($this->once())
 			->method('getFormIfAllowed')
@@ -1486,7 +1583,8 @@ class ApiControllerTest extends TestCase {
 		$this->submissionMapper
 			->expects($this->once())
 			->method('deleteByForm')
-			->with($form);
+			->with($form)
+			->willReturn(3);
 
 		$this->jobList->expects($this->once())
 			->method('add')
@@ -1531,7 +1629,8 @@ class ApiControllerTest extends TestCase {
 		$this->submissionMapper
 			->expects($this->once())
 			->method('deleteByForm')
-			->with($form);
+			->with($form)
+			->willReturn(3);
 
 		// Form is not linked to a file, so no sync job should be queued
 		$this->jobList->expects($this->never())
@@ -1541,6 +1640,131 @@ class ApiControllerTest extends TestCase {
 		$this->assertAuditLogged([
 			[Operation::SubmissionsDeletedAll, 'All submissions of form %s were deleted', ['formId' => 1]],
 		]);
+	}
+
+	public function testDeleteAllSubmissionsBefore(): void {
+		$form = new Form();
+		$form->setId(1);
+		$form->setOwnerId('currentUser');
+
+		$this->formsService
+			->method('getFormIfAllowed')
+			->with(1, Constants::PERMISSION_RESULTS_DELETE)
+			->willReturn($form);
+
+		$this->formsService
+			->method('getPermissions')
+			->with($form)
+			->willReturn(Constants::PERMISSION_ALL);
+
+		$this->submissionMapper
+			->expects($this->once())
+			->method('deleteByForm')
+			->with($form, 1700000000)
+			->willReturn(2);
+		$this->formMapper->expects($this->once())->method('update')->with($form);
+
+		$this->assertEquals(new DataResponse(1), $this->apiController->deleteAllSubmissions(1, 1700000000));
+		$this->assertAuditLogged([
+			[Operation::SubmissionsDeletedBefore, 'Submissions of form %s older than %s were deleted: %s', ['formId' => 1, 'before' => 1700000000, 'count' => 2]],
+		]);
+	}
+
+	public function testDeleteAllSubmissionsBeforeWithoutMatchesLeavesFormUntouched(): void {
+		$form = new Form();
+		$form->setId(1);
+		$form->setOwnerId('currentUser');
+		$form->setFileId(100);
+
+		$this->formsService->method('getFormIfAllowed')->willReturn($form);
+		$this->formsService->method('getPermissions')->willReturn(Constants::PERMISSION_ALL);
+		$this->submissionMapper->expects($this->once())
+			->method('deleteByForm')
+			->with($form, 1700000000)
+			->willReturn(0);
+		$this->formMapper->expects($this->never())->method('update');
+		$this->jobList->expects($this->never())->method('add');
+
+		$this->assertEquals(new DataResponse(1), $this->apiController->deleteAllSubmissions(1, 1700000000));
+		$this->assertAuditLogged([
+			[Operation::SubmissionsDeletedBefore, 'Submissions of form %s older than %s were deleted: %s', ['formId' => 1, 'before' => 1700000000, 'count' => 0]],
+		]);
+	}
+
+	public function testDeleteAllSubmissionsWithoutSubmissionsStillUpdatesForm(): void {
+		$form = new Form();
+		$form->setId(1);
+		$form->setOwnerId('currentUser');
+		$form->setFileId(100);
+
+		$this->formsService->method('getFormIfAllowed')->willReturn($form);
+		$this->formsService->method('getPermissions')->willReturn(Constants::PERMISSION_ALL);
+		$this->submissionMapper->expects($this->once())
+			->method('deleteByForm')
+			->with($form, null)
+			->willReturn(0);
+		$this->formMapper->expects($this->once())->method('update')->with($form);
+		$this->jobList->expects($this->once())
+			->method('add')
+			->with(SyncSubmissionsWithLinkedFileJob::class, ['form_id' => 1]);
+
+		$this->assertEquals(new DataResponse(1), $this->apiController->deleteAllSubmissions(1));
+	}
+
+	public function testDeleteAllSubmissionsRejectsAfter(): void {
+		$form = new Form();
+		$form->setId(1);
+		$form->setOwnerId('currentUser');
+
+		$this->formsService->method('getFormIfAllowed')->willReturn($form);
+		$this->formsService->method('getPermissions')->willReturn(Constants::PERMISSION_ALL);
+		$this->submissionMapper->expects($this->never())->method('deleteByForm');
+		$this->expectNoAuditLog();
+
+		$this->expectException(OCSBadRequestException::class);
+		$this->apiController->deleteAllSubmissions(1, after: 1700000000);
+	}
+
+	public function testDeleteAllSubmissionsNegativeBefore(): void {
+		$form = new Form();
+		$form->setId(1);
+		$form->setOwnerId('currentUser');
+
+		$this->formsService->method('getFormIfAllowed')->willReturn($form);
+		$this->formsService->method('getPermissions')->willReturn(Constants::PERMISSION_ALL);
+		$this->submissionMapper->expects($this->never())->method('deleteByForm');
+		$this->expectNoAuditLog();
+
+		$this->expectException(OCSBadRequestException::class);
+		$this->apiController->deleteAllSubmissions(1, -1);
+	}
+
+	public function testDeleteAllSubmissionsBeforeInTheFuture(): void {
+		$form = new Form();
+		$form->setId(1);
+		$form->setOwnerId('currentUser');
+
+		$this->formsService->method('getFormIfAllowed')->willReturn($form);
+		$this->formsService->method('getPermissions')->willReturn(Constants::PERMISSION_ALL);
+		$this->submissionMapper->expects($this->never())->method('deleteByForm');
+		$this->expectNoAuditLog();
+
+		$this->expectException(OCSBadRequestException::class);
+		$this->apiController->deleteAllSubmissions(1, time() + 3600);
+	}
+
+	public function testDeleteAllSubmissionsBeforeInMilliseconds(): void {
+		$form = new Form();
+		$form->setId(1);
+		$form->setOwnerId('currentUser');
+
+		$this->formsService->method('getFormIfAllowed')->willReturn($form);
+		$this->formsService->method('getPermissions')->willReturn(Constants::PERMISSION_ALL);
+		$this->submissionMapper->expects($this->never())->method('deleteByForm');
+		$this->expectNoAuditLog();
+
+		$this->expectException(OCSBadRequestException::class);
+		$this->apiController->deleteAllSubmissions(1, 1700000000000);
 	}
 
 	public function testUpdateFormAllowsValidConfirmationEmailQuestionId(): void {

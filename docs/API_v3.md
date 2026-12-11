@@ -66,6 +66,7 @@ When more than 100 questions lost jumps, which only a reorder can cause, `remove
 ### Other API changes
 
 - `GET /api/v3/forms/{formId}` lists the shares of the form only for users who may edit it. Other users get an empty `shares` list.
+- `GET /api/v3/forms/{formId}/submissions` takes the optional parameters `before` and `after` to get only the submissions of a time range, and `DELETE /api/v3/forms/{formId}/submissions` takes `before` to delete only the submissions older than a given time.
 - Questions can jump to a later question or to the end of the form with the extra settings `goTo` (per answer, on dropdown, radio and linear scale questions) or `next` (after the question, on the other types with jumps), never both (see [Jumps](DataStructure.md#jumps)). Jumps to questions of other forms are rejected, jumps for options that are not options of the question are removed, deleting an option removes its jumps, and narrowing a linear scale removes the jumps of the values that are gone. Submissions and submission updates ignore answers to the questions the jumps skip and do not require them, the path ends at an unanswered question with a jump per answer past the following question, and an answer "Other" needs a text where the question has a jump for "Other". Updating, reordering and copying questions removes jumps to the question itself, to an earlier question or into the middle of another section; the response header `X-Forms-Adjusted` then lists the questions concerned under `removed-jumps` (see [Adjustments by the server](#adjustments-by-the-server)). Copying or importing a form drops such jumps as well, without the header, as these create a new form.
 - `GET /api/v3/forms/{formId}/summary` returns the answer totals per question for the results summary, so clients no longer need to load every submission for it (see [Get the summary of Form Submissions](#get-the-summary-of-form-submissions)).
 - In API version 3.0 the following endpoints were introduced/changed:
@@ -749,6 +750,9 @@ Get all Submissions to a Form
   | _query_ | String | Phrase for full text search |
   | _limit_ | Integer | How many items to get |
   | _offset_ | Integer | How many items to skip for a pagination |
+  | _before_ | Integer | Optional Unix timestamp, only submissions older than it. A submission's `timestamp` is the time it was submitted or last edited |
+  | _after_ | Integer | Optional Unix timestamp, only submissions at or after it |
+- Restrictions: _before_ and _after_ are Unix timestamps in seconds between 0 and 2147483647, otherwise the request is rejected with **400 Bad Request**. They cannot be combined with _fileFormat_, which always downloads all submissions; such a request is rejected with **400 Bad Request**. _before_ and _after_ need Forms 6.0; older versions ignore them and return all submissions, so check `capabilities.forms.version` first.
 - Response: An Array of all submissions, sorted as newest first, as well as an array of the corresponding questions, without content blocks and sections.
   Answers to deleted questions are left out, and the search does not match them.
 
@@ -930,7 +934,7 @@ Creates a csv file and stores it to the cloud, resp. Files-App.
 
 ### Delete Submissions
 
-Delete all Submissions to a form
+Delete all Submissions to a form, or only those older than a given time, with their answers and uploaded files. The uploaded files go to the trash bin of the form owner; files moved out of the form's folder in `Forms` stay.
 
 - Endpoint: `/api/v3/forms/{formId}/submissions`
 - Method: `DELETE`
@@ -938,6 +942,11 @@ Delete all Submissions to a form
   | Parameter | Type | Description |
   |-----------|---------|-------------|
   | _formId_ | Integer | ID of the form to delete the submissions for |
+- Parameters:
+  | Parameter | Type | Description |
+  |-----------|---------|-------------|
+  | _before_ | Integer | Optional Unix timestamp, only submissions older than it are deleted |
+- Restrictions: _before_ is a Unix timestamp in seconds and must neither be negative nor lie in the future, otherwise the request is rejected with **400 Bad Request**. _after_ is not supported here and rejected with **400 Bad Request**. _before_ needs Forms 6.0; older versions ignore it and delete all submissions, so check `capabilities.forms.version` first.
 - Response: **Status-Code OK**, as well as the id of the corresponding form.
 
 ```
