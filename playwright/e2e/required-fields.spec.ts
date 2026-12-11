@@ -159,6 +159,11 @@ test('The error of a question is part of the description of its fields', async (
 		short: 'Your name',
 		multiple: 'Your pets',
 		linearscale: 'Rate the event',
+		datepoll: 'When can we meet?',
+	}
+	const optionTexts: Record<string, string[]> = {
+		multiple: ['One', 'Two'],
+		datepoll: ['1800000000'],
 	}
 	for (const [type, text] of Object.entries(questions)) {
 		const question = await api(
@@ -170,12 +175,12 @@ test('The error of a question is part of the description of its fields', async (
 				text,
 			},
 		)
-		if (type === 'multiple') {
+		if (optionTexts[type]) {
 			await api(
 				page.request,
 				'POST',
 				`/forms/${form.id}/questions/${question.id}/options`,
-				{ optionTexts: ['One', 'Two'] },
+				{ optionTexts: optionTexts[type] },
 			)
 		}
 		await api(
@@ -197,6 +202,9 @@ test('The error of a question is part of the description of its fields', async (
 	).toHaveAccessibleDescription(error)
 	await expect(
 		submitView.getQuestion('Rate the event').getByRole('radio').first(),
+	).toHaveAccessibleDescription(error)
+	await expect(
+		submitView.getQuestion('When can we meet?').getByRole('radio').first(),
 	).toHaveAccessibleDescription(error)
 
 	await submitView.fillText('Your name', 'Ada')
