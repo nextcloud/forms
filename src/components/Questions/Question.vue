@@ -60,6 +60,14 @@
 					})
 				}}
 			</span>
+			<span
+				v-if="isShuffled"
+				class="question__section-bar__shuffled"
+				role="img"
+				:aria-label="t('forms', 'Questions in this section are shuffled')"
+				:title="t('forms', 'Questions in this section are shuffled')">
+				<NcIconSvgWrapper :svg="IconShuffle" :size="16" />
+			</span>
 			<div :id="sectionBarMenuId" class="question__section-bar__menu" />
 		</div>
 
@@ -337,6 +345,7 @@ import IconRemoveMedia from '@material-symbols/svg-400/outlined/hide_image.svg?r
 import IconArrowDown from '@material-symbols/svg-400/outlined/keyboard_arrow_down.svg?raw'
 import IconArrowUp from '@material-symbols/svg-400/outlined/keyboard_arrow_up.svg?raw'
 import IconDotsHorizontal from '@material-symbols/svg-400/outlined/more_horiz.svg?raw'
+import IconShuffle from '@material-symbols/svg-400/outlined/shuffle.svg?raw'
 import IconSwapVert from '@material-symbols/svg-400/outlined/swap_vert.svg?raw'
 import { t } from '@nextcloud/l10n'
 import {
@@ -367,6 +376,7 @@ import {
 	QUESTION_TYPE_SECTION,
 	STUCK_SECTION_KEY,
 } from '../../utils/Sections.ts'
+import { SHUFFLED_SECTIONS_KEY } from '../../utils/Shuffle.ts'
 
 let sectionBarCount = 0
 
@@ -549,6 +559,10 @@ export default defineComponent({
 		const actionsId = computed(() => idPrefix.value + '_actions')
 		const sectionBarMenuId = 'forms-section-bar-menu-' + ++sectionBarCount
 		const stuckSection = inject(STUCK_SECTION_KEY, null)
+		const shuffledSections = inject(SHUFFLED_SECTIONS_KEY, null)
+		const isShuffled = computed(
+			() => hasSectionBar.value && !!shuffledSections?.value.has(props.index),
+		)
 		const sectionMenuTarget = computed(() =>
 			hasSectionBar.value && stuckSection?.value === props.index
 				? '#section-sticky-menu'
@@ -736,6 +750,7 @@ export default defineComponent({
 		}
 
 		return {
+			isShuffled,
 			buttonUp,
 			buttonDown,
 			descriptionField,
@@ -745,6 +760,7 @@ export default defineComponent({
 			IconArrowDown,
 			IconArrowUp,
 			IconContentCopy,
+			IconShuffle,
 			IconSwapVert,
 			IconDelete,
 			IconDotsHorizontal,
@@ -887,6 +903,11 @@ export default defineComponent({
 		border-start-end-radius: calc(var(--border-radius-large) - 2px);
 		background-color: var(--color-primary-element-light);
 		color: var(--color-primary-element-light-text);
+
+		&__shuffled {
+			display: flex;
+			margin-inline-end: auto;
+		}
 	}
 
 	&__title,

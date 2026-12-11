@@ -160,6 +160,7 @@ export interface FormsForm {
 	confirmationEmailBody?: string | null
 	confirmationEmailQuestionId?: number | null
 	allowComments: boolean
+	shuffleQuestions: boolean
 	submissions?: FormsSubmission[]
 }
 
