@@ -127,7 +127,6 @@
     "Move option down" : "Válaszlehetőség lejjebb mozgatása",
     "Delete answer" : "Válasz törlése",
     "Add a date and time" : "Dátum és idő hozzáadása",
-    "Slot {index}" : "{index}. időpont",
     "Length" : "Hossz",
     "Must contain" : "Tartalmaznia kell",
     "Must not contain" : "Nem tartalmazhatja",
@@ -192,7 +191,6 @@
     "_You can choose at most one \"yes\"_::_You can choose at most %n \"yes\"_" : ["Legfeljebb egy „igen” választ jelölhet meg","Legfeljebb %n „igen” választ jelölhet meg"],
     "Allow \"maybe\"" : "„Talán” engedélyezése",
     "Limit \"yes\" votes per person" : "„Igen” szavazatok korlátozása személyenként",
-    "Limit \"yes\" votes per slot" : "„Igen” szavazatok korlátozása időpontonként",
     "Timezone: {timeZone}. Change the timezone" : "Időzóna: {timeZone}. Időzóna módosítása",
     "Timezone of the poll: {timeZone}. Change the timezone of the poll" : "A szavazás időzónája: {timeZone}. A szavazás időzónájának módosítása",
     "Timezone, currently {timeZone}" : "Időzóna, jelenleg: {timeZone}",
@@ -582,7 +580,6 @@
     "Pick a color" : "Szín kiválasztása",
     "Date poll" : "Dátumszavazás",
     "Date poll question title" : "Dátumszavazás kérdésének címe",
-    "This question needs a title and at least one slot!" : "Ehhez a kérdéshez cím és legalább egy időpont szükséges!",
     "Ranking" : "Rangsor",
     "Ranking question title" : "Kérdések címeinek rangsorolása",
     "People can rank options" : "Rangsorolható lehetőségek",
@@ -618,7 +615,6 @@
     "Enter a number" : "Adjon meg egy számot",
     "Custom regular expression" : "Egyéni reguláris kifejezés",
     "The input does not match the required pattern" : "A bemenet nem felel meg a kért mintának",
-    "Maybe" : "Talán",
-    "The form has changed since your last visit. Do you want to clear all answers?" : "Az űrlap megváltozott a legutóbbi látogatása óta. Törli az összes választ?"
+    "Maybe" : "Talán"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

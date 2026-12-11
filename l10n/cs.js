@@ -129,7 +129,6 @@ OC.L10N.register(
     "Move option down" : "Posunout volbu dolů",
     "Delete answer" : "Smazat odpověď",
     "Add a date and time" : "Přidat datum a čas",
-    "Slot {index}" : "Termín {index}",
     "Length" : "Délka",
     "Must contain" : "Musí obsahovat",
     "Must not contain" : "Nesmí obsahovat",
@@ -194,7 +193,6 @@ OC.L10N.register(
     "_You can choose at most one \"yes\"_::_You can choose at most %n \"yes\"_" : ["Můžete zvolit nejvýše jedno „ano“","Můžete zvolit nejvýše %n „ano“","Můžete zvolit nejvýše %n „ano“","Můžete zvolit nejvýše %n „ano“"],
     "Allow \"maybe\"" : "Povolit „možná“",
     "Limit \"yes\" votes per person" : "Omezit hlasy „ano“ na osobu",
-    "Limit \"yes\" votes per slot" : "Omezit hlasy „ano“ na termín",
     "Timezone: {timeZone}. Change the timezone" : "Časové pásmo: {timeZone}. Změnit časové pásmo",
     "Timezone of the poll: {timeZone}. Change the timezone of the poll" : "Časové pásmo ankety: {timeZone}. Změnit časové pásmo ankety",
     "Timezone, currently {timeZone}" : "Časové pásmo, nyní {timeZone}",
@@ -584,7 +582,6 @@ OC.L10N.register(
     "Pick a color" : "Zvolte barvu",
     "Date poll" : "Datumová anketa",
     "Date poll question title" : "Nadpis otázky datumové ankety",
-    "This question needs a title and at least one slot!" : "Tato otázka potřebuje nadpis a alespoň jeden termín!",
     "Ranking" : "Hodnocení",
     "Ranking question title" : "Nadpis otázky na pořadí",
     "People can rank options" : "Lidé mohou seřadit možnosti",
@@ -620,7 +617,6 @@ OC.L10N.register(
     "Enter a number" : "Zadat číslo",
     "Custom regular expression" : "Uživatelsky určený regulární výraz",
     "The input does not match the required pattern" : "Zadání neodpovídá požadovanému vzoru",
-    "Maybe" : "Možná",
-    "The form has changed since your last visit. Do you want to clear all answers?" : "Formulář byl od vaší poslední návštěvy změněn. Chcete vyčistit veškeré odpovědi?"
+    "Maybe" : "Možná"
 },
 "nplurals=4; plural=(n == 1 && n % 1 == 0) ? 0 : (n >= 2 && n <= 4 && n % 1 == 0) ? 1: (n % 1 != 0 ) ? 2 : 3;");

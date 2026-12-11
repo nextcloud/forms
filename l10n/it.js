@@ -129,7 +129,6 @@ OC.L10N.register(
     "Move option down" : "Sposta l'opzione in basso",
     "Delete answer" : "Elimina risposta",
     "Add a date and time" : "Aggiungi una data e un orario",
-    "Slot {index}" : "Slot {index}",
     "Length" : "Durata",
     "Must contain" : "Deve contenere",
     "Must not contain" : "Non deve contenere",
@@ -194,7 +193,6 @@ OC.L10N.register(
     "_You can choose at most one \"yes\"_::_You can choose at most %n \"yes\"_" : ["Puoi scegliere al massimo un \"sì\"","Puoi scegliere al massimo %n \"sì\"","Puoi scegliere al massimo %n \"sì\""],
     "Allow \"maybe\"" : "Consenti \"forse\"",
     "Limit \"yes\" votes per person" : "Limita i voti \"sì\" per persona",
-    "Limit \"yes\" votes per slot" : "Limita i voti \"sì\" per slot",
     "Timezone: {timeZone}. Change the timezone" : "Fuso orario: {timeZone}. Cambia il fuso orario",
     "Timezone of the poll: {timeZone}. Change the timezone of the poll" : "Fuso orario del sondaggio: {timeZone}. Cambia il fuso orario del sondaggio",
     "Timezone, currently {timeZone}" : "Fuso orario, attualmente {timeZone}",
@@ -584,7 +582,6 @@ OC.L10N.register(
     "Pick a color" : "Scegli un colore",
     "Date poll" : "Sondaggio di date",
     "Date poll question title" : "Titolo della domanda del sondaggio di date",
-    "This question needs a title and at least one slot!" : "Questa domanda richiede un titolo e almeno uno slot!",
     "Ranking" : "Classifica",
     "Ranking question title" : "Titolo della domanda di classifica",
     "People can rank options" : "Le persone possono classificare le opzioni",
@@ -620,7 +617,6 @@ OC.L10N.register(
     "Enter a number" : "Inserisci un numero",
     "Custom regular expression" : "Espressione regolare personalizzata",
     "The input does not match the required pattern" : "L'input non corrisponde al modello richiesto",
-    "Maybe" : "Forse",
-    "The form has changed since your last visit. Do you want to clear all answers?" : "Il modulo è cambiato dalla tua ultima visita. Vuoi cancellare tutte le risposte?"
+    "Maybe" : "Forse"
 },
 "nplurals=3; plural=n == 1 ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;");

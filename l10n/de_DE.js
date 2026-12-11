@@ -129,7 +129,6 @@ OC.L10N.register(
     "Move option down" : "Option nach unten verschieben",
     "Delete answer" : "Antwort löschen",
     "Add a date and time" : "Datum und Zeit hinzufügen",
-    "Slot {index}" : "Zeitfenster {index}",
     "Length" : "Länge",
     "Must contain" : "Muss enthalten",
     "Must not contain" : "Darf nicht enthalten",
@@ -191,10 +190,10 @@ OC.L10N.register(
     "Use time range" : "Zeitbereich verwenden",
     "Earliest time" : "Früheste Zeit",
     "Latest time" : "Späteste Zeit",
+    "\"Yes\" votes per person" : "\"Ja\"-Stimmen pro Person",
     "_You can choose at most one \"yes\"_::_You can choose at most %n \"yes\"_" : ["Maximal einmal \"Ja\" wählbar","Maximal %n-mal \"Ja\" wählbar"],
     "Allow \"maybe\"" : "\"Vielleicht\" erlauben",
     "Limit \"yes\" votes per person" : "\"Ja\"-Stimmen pro Person begrenzen",
-    "Limit \"yes\" votes per slot" : "\"Ja\"-Stimmen pro Termin begrenzen",
     "Timezone: {timeZone}. Change the timezone" : "Zeitzone: {timeZone}. Zeitzone ändern",
     "Timezone of the poll: {timeZone}. Change the timezone of the poll" : "Zeitzone der Umfrage: {timeZone}. Zeitzone der Umfrage ändern",
     "Timezone, currently {timeZone}" : "Zeitzone, aktuell {timeZone}",
@@ -584,7 +583,6 @@ OC.L10N.register(
     "Pick a color" : "Wählen Sie eine Farbe",
     "Date poll" : "Datumsumfrage",
     "Date poll question title" : "Titel der Datumsumfrage",
-    "This question needs a title and at least one slot!" : "Diese Frage braucht einen Titel und mindestens einen Termin!",
     "Ranking" : "Rangliste",
     "Ranking question title" : "Titel der Bewertungsfrage",
     "People can rank options" : "Personen können Optionen bewerten",
@@ -620,7 +618,6 @@ OC.L10N.register(
     "Enter a number" : "Zahl eingeben",
     "Custom regular expression" : "Benutzerdefinierter regulärer Ausdruck",
     "The input does not match the required pattern" : "Die Eingabe entspricht nicht dem erforderlichen Muster",
-    "Maybe" : "Vielleicht",
-    "The form has changed since your last visit. Do you want to clear all answers?" : "Das Formular hat sich seit Ihrem letzten Besuch geändert. Möchten Sie alle Antworten löschen?"
+    "Maybe" : "Vielleicht"
 },
 "nplurals=2; plural=(n != 1);");

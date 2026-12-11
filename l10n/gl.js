@@ -129,7 +129,6 @@ OC.L10N.register(
     "Move option down" : "Mover a opción cara abaixo",
     "Delete answer" : "Eliminar resposta",
     "Add a date and time" : "Engadir unha data e hora",
-    "Slot {index}" : "Franxa {index}",
     "Length" : "Lonxitude",
     "Must contain" : "Debe conter",
     "Must not contain" : "Non debe conter",
@@ -194,7 +193,6 @@ OC.L10N.register(
     "_You can choose at most one \"yes\"_::_You can choose at most %n \"yes\"_" : ["Pode escoller como máximo un «si»","Pode escoller como máximo %n «si»"],
     "Allow \"maybe\"" : "Permitir «quizais»",
     "Limit \"yes\" votes per person" : "Limitar os votos «si» por persoa",
-    "Limit \"yes\" votes per slot" : "Limitar os votos «si» por franxa",
     "Timezone: {timeZone}. Change the timezone" : "Fuso horario: {timeZone}. Cambiar o fuso horario",
     "Timezone of the poll: {timeZone}. Change the timezone of the poll" : "Fuso horario da enquisa: {timeZone}. Cambiar o fuso horario da enquisa",
     "Timezone, currently {timeZone}" : "Fuso horario, actualmente {timeZone}",
@@ -584,7 +582,6 @@ OC.L10N.register(
     "Pick a color" : "Escolla unha cor",
     "Date poll" : "Data da enquisa",
     "Date poll question title" : "Título da pregunta da enquisa de datas",
-    "This question needs a title and at least one slot!" : "Esta pregunta necesita un título e polo menos unha franxa.",
     "Ranking" : "Clasificación",
     "Ranking question title" : "Título da pregunta de clasificación",
     "People can rank options" : "A xente pode clasificar opcións",
@@ -620,7 +617,6 @@ OC.L10N.register(
     "Enter a number" : "Introduza un número",
     "Custom regular expression" : "Expresión regular personalizada",
     "The input does not match the required pattern" : "A entrada non coincide co patrón requirido",
-    "Maybe" : "Quizais",
-    "The form has changed since your last visit. Do you want to clear all answers?" : "O formulario cambiou desde a súa última visita. Quere limpar todas as respostas?"
+    "Maybe" : "Quizais"
 },
 "nplurals=2; plural=(n != 1);");

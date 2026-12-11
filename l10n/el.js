@@ -129,7 +129,6 @@ OC.L10N.register(
     "Move option down" : "Μετακίνηση επιλογής προς τα κάτω",
     "Delete answer" : "Διαγραφή απάντησης",
     "Add a date and time" : "Προσθήκη ημερομηνίας και ώρας",
-    "Slot {index}" : "Χρονοθυρίδα {index}",
     "Length" : "Διάρκεια",
     "Must contain" : "Πρέπει να περιέχει",
     "Must not contain" : "Δεν πρέπει να περιέχει",
@@ -194,7 +193,6 @@ OC.L10N.register(
     "_You can choose at most one \"yes\"_::_You can choose at most %n \"yes\"_" : ["Μπορείτε να επιλέξετε το πολύ ένα \"ναι\"","Μπορείτε να επιλέξετε το πολύ %n \"ναι\""],
     "Allow \"maybe\"" : "Να επιτρέπεται το \"ίσως\"",
     "Limit \"yes\" votes per person" : "Περιορισμός ψήφων \"ναι\" ανά άτομο",
-    "Limit \"yes\" votes per slot" : "Περιορισμός ψήφων \"ναι\" ανά χρονοθυρίδα",
     "Timezone: {timeZone}. Change the timezone" : "Ζώνη ώρας: {timeZone}. Αλλαγή της ζώνης ώρας",
     "Timezone of the poll: {timeZone}. Change the timezone of the poll" : "Ζώνη ώρας της δημοσκόπησης: {timeZone}. Αλλαγή της ζώνης ώρας της δημοσκόπησης",
     "Timezone, currently {timeZone}" : "Ζώνη ώρας, τρέχουσα {timeZone}",
@@ -584,7 +582,6 @@ OC.L10N.register(
     "Pick a color" : "Επιλέξτε ένα χρώμα",
     "Date poll" : "Δημοσκόπηση ημερομηνίας",
     "Date poll question title" : "Τίτλος ερώτησης δημοσκόπησης ημερομηνίας",
-    "This question needs a title and at least one slot!" : "Αυτή η ερώτηση χρειάζεται έναν τίτλο και τουλάχιστον μία χρονοθυρίδα!",
     "Ranking" : "Κατάταξη",
     "Ranking question title" : "Τίτλος ερώτησης κατάταξης",
     "People can rank options" : "Οι χρήστες μπορούν να κατατάξουν τις επιλογές",
@@ -620,7 +617,6 @@ OC.L10N.register(
     "Enter a number" : "Πληκτρολογήστε έναν αριθμό",
     "Custom regular expression" : "Προσαρμοσμένη κανονική έκφραση",
     "The input does not match the required pattern" : "Η καταχώρηση δεν ταιριάζει με το απαιτούμενο μοτίβο",
-    "Maybe" : "Ίσως",
-    "The form has changed since your last visit. Do you want to clear all answers?" : "Η φόρμα έχει αλλάξει από την τελευταία σας επίσκεψη. Θέλετε να εκκαθαρίσετε όλες τις απαντήσεις;"
+    "Maybe" : "Ίσως"
 },
 "nplurals=2; plural=(n != 1);");

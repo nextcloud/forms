@@ -129,7 +129,6 @@ OC.L10N.register(
     "Move option down" : "Déplacer l'option vers le bas",
     "Delete answer" : "Supprimer la réponse",
     "Add a date and time" : "Ajouter une date et une heure",
-    "Slot {index}" : "Créneau {index}",
     "Length" : "Longueur",
     "Must contain" : "Doit contenir",
     "Must not contain" : "Ne doit pas contenir",
@@ -194,7 +193,6 @@ OC.L10N.register(
     "_You can choose at most one \"yes\"_::_You can choose at most %n \"yes\"_" : ["Vous pouvez choisir au maximum un « oui »","Vous pouvez choisir au maximum %n « oui »","Vous pouvez choisir au maximum %n « oui »"],
     "Allow \"maybe\"" : "Autoriser « peut-être »",
     "Limit \"yes\" votes per person" : "Limiter les votes « oui » par personne",
-    "Limit \"yes\" votes per slot" : "Limiter les votes « oui » par créneau",
     "Timezone: {timeZone}. Change the timezone" : "Fuseau horaire : {timeZone}. Changer le fuseau horaire",
     "Timezone of the poll: {timeZone}. Change the timezone of the poll" : "Fuseau horaire du sondage : {timeZone}. Changer le fuseau horaire du sondage",
     "Timezone, currently {timeZone}" : "Fuseau horaire, actuellement {timeZone}",
@@ -584,7 +582,6 @@ OC.L10N.register(
     "Pick a color" : "Sélectionnez une couleur",
     "Date poll" : "Sondage pour des dates",
     "Date poll question title" : "Titre de la question de sondage pour des dates",
-    "This question needs a title and at least one slot!" : "Cette question nécessite un titre et au moins un créneau !",
     "Ranking" : "Classement",
     "Ranking question title" : "Titre de la question de classement",
     "People can rank options" : "Les répondants peuvent classer des options",
@@ -620,7 +617,6 @@ OC.L10N.register(
     "Enter a number" : "Saisissez un nombre",
     "Custom regular expression" : "Expression régulière personnalisée",
     "The input does not match the required pattern" : "La saisie ne correspond pas au format requis",
-    "Maybe" : "Peut-être",
-    "The form has changed since your last visit. Do you want to clear all answers?" : "Le formulaire a changé depuis votre dernière visite. Voulez-vous effacer toutes vos réponses ?"
+    "Maybe" : "Peut-être"
 },
 "nplurals=3; plural=(n == 0 || n == 1) ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;");

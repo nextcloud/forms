@@ -127,7 +127,6 @@
     "Move option down" : "Flytta ned alternativ",
     "Delete answer" : "Ta bort svaret",
     "Add a date and time" : "Lägg till datum och tid",
-    "Slot {index}" : "Tidpunkt {index}",
     "Length" : "Längd",
     "Must contain" : "Måste innehålla",
     "Must not contain" : "Får inte innehålla",
@@ -192,7 +191,6 @@
     "_You can choose at most one \"yes\"_::_You can choose at most %n \"yes\"_" : ["Du kan välja högst ett \"ja\"","Du kan välja högst %n \"ja\""],
     "Allow \"maybe\"" : "Tillåt \"kanske\"",
     "Limit \"yes\" votes per person" : "Begränsa antalet \"ja\"-röster per person",
-    "Limit \"yes\" votes per slot" : "Begränsa antalet \"ja\"-röster per tidpunkt",
     "Timezone: {timeZone}. Change the timezone" : "Tidszon: {timeZone}. Ändra tidszonen",
     "Timezone of the poll: {timeZone}. Change the timezone of the poll" : "Omröstningens tidszon: {timeZone}. Ändra omröstningens tidszon",
     "Timezone, currently {timeZone}" : "Tidszon, för närvarande {timeZone}",
@@ -582,7 +580,6 @@
     "Pick a color" : "Välj en färg",
     "Date poll" : "Datumomröstning",
     "Date poll question title" : "Rubrik för datumomröstningsfråga",
-    "This question needs a title and at least one slot!" : "Frågan måste ha en rubrik och minst en tidpunkt!",
     "Ranking" : "Rangordning",
     "Ranking question title" : "Rubrik för rangordningsfråga",
     "People can rank options" : "Deltagarna kan rangordna alternativ",
@@ -618,7 +615,6 @@
     "Enter a number" : "Fyll i ett tal",
     "Custom regular expression" : "Anpassat reguljärt uttryck",
     "The input does not match the required pattern" : "Inmatningen matchar inte det obligatoriska mönstret",
-    "Maybe" : "Kanske",
-    "The form has changed since your last visit. Do you want to clear all answers?" : "Formuläret har ändrats sedan ditt senaste besök. Vill du rensa alla svar?"
+    "Maybe" : "Kanske"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

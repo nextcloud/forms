@@ -129,7 +129,6 @@ OC.L10N.register(
     "Move option down" : "Mou l'opció cap avall",
     "Delete answer" : "Suprimeix la resposta",
     "Add a date and time" : "Afegeix una data i hora",
-    "Slot {index}" : "Franja {index}",
     "Length" : "Duració",
     "Must contain" : "Ha de contenir",
     "Must not contain" : "No ha de contenir",
@@ -194,7 +193,6 @@ OC.L10N.register(
     "_You can choose at most one \"yes\"_::_You can choose at most %n \"yes\"_" : ["Podeu triar com a màxim un \"sí\"","Podeu triar com a màxim %n \"sí\""],
     "Allow \"maybe\"" : "Permet \"potser\"",
     "Limit \"yes\" votes per person" : "Limita els vots \"sí\" per persona",
-    "Limit \"yes\" votes per slot" : "Limita els vots \"sí\" per franja",
     "Timezone: {timeZone}. Change the timezone" : "Fus horari: {timeZone}. Canvia el fus horari",
     "Timezone of the poll: {timeZone}. Change the timezone of the poll" : "Fus horari de l'enquesta: {timeZone}. Canvia el fus horari de l'enquesta",
     "Timezone, currently {timeZone}" : "Fus horari, actualment {timeZone}",
@@ -584,7 +582,6 @@ OC.L10N.register(
     "Pick a color" : "Trieu un color",
     "Date poll" : "Enquesta de dates",
     "Date poll question title" : "Títol de la pregunta d'enquesta de dates",
-    "This question needs a title and at least one slot!" : "Aquesta pregunta necessita un títol i com a mínim una franja!",
     "Ranking" : "Classificació",
     "Ranking question title" : "Títol de la pregunta de classificació",
     "People can rank options" : "Els usuaris poden classificar les opcions",
@@ -620,7 +617,6 @@ OC.L10N.register(
     "Enter a number" : "Introduïu un número",
     "Custom regular expression" : "Expresión regular personalizada",
     "The input does not match the required pattern" : "L'entrada no coincideix amb el patró requerit",
-    "Maybe" : "Potser",
-    "The form has changed since your last visit. Do you want to clear all answers?" : "El formulari ha canviat des de la teva última visita. Vols esborrar totes les respostes?"
+    "Maybe" : "Potser"
 },
 "nplurals=2; plural=(n != 1);");

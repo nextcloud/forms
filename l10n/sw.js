@@ -129,7 +129,6 @@ OC.L10N.register(
     "Move option down" : "Hamisha chaguo chini",
     "Delete answer" : "Futa jibu",
     "Add a date and time" : "Ongeza tarehe na muda",
-    "Slot {index}" : "Nafasi {index}",
     "Length" : "Urefu",
     "Must contain" : "Lazima iwe na",
     "Must not contain" : "Lazima isiwe na",
@@ -194,7 +193,6 @@ OC.L10N.register(
     "_You can choose at most one \"yes\"_::_You can choose at most %n \"yes\"_" : ["Unaweza kuchagua \"ndiyo\" mara moja tu","Unaweza kuchagua \"ndiyo\" hadi mara %n"],
     "Allow \"maybe\"" : "Ruhusu \"labda\"",
     "Limit \"yes\" votes per person" : "Weka kikomo cha kura za \"ndiyo\" kwa kila mtu",
-    "Limit \"yes\" votes per slot" : "Weka kikomo cha kura za \"ndiyo\" kwa kila nafasi",
     "Timezone: {timeZone}. Change the timezone" : "Saa za eneo: {timeZone}. Badilisha saa za eneo",
     "Timezone of the poll: {timeZone}. Change the timezone of the poll" : "Saa za eneo za kura ya maoni: {timeZone}. Badilisha saa za eneo za kura ya maoni",
     "Timezone, currently {timeZone}" : "Saa za eneo, kwa sasa {timeZone}",
@@ -531,7 +529,6 @@ OC.L10N.register(
     "Pick a color" : "Chagua rangi",
     "Date poll" : "Kura ya maoni ya tarehe",
     "Date poll question title" : "Kichwa cha swali la kura ya maoni ya tarehe",
-    "This question needs a title and at least one slot!" : "Swali hili linahitaji kichwa na angalau nafasi moja!",
     "Section" : "Sehemu",
     "Section title" : "Kichwa cha sehemu",
     "This section needs a title!" : "Sehemu hii inahitaji kichwa!",
@@ -563,7 +560,6 @@ OC.L10N.register(
     "Enter a number" : "Ingiza namba",
     "Custom regular expression" : "Maelezo ya wateja ya mara kwa mara",
     "The input does not match the required pattern" : "Ingizo halilingani na mchoro unaohitajika",
-    "Maybe" : "Labda",
-    "The form has changed since your last visit. Do you want to clear all answers?" : "Fomu imebadilika tangu ulipotembelea mara ya mwisho. Je unataka kufuta majibu yote?"
+    "Maybe" : "Labda"
 },
 "nplurals=2; plural=(n != 1);");

@@ -129,7 +129,6 @@ OC.L10N.register(
     "Move option down" : "Сонголтыг доош зөөх",
     "Delete answer" : "Хариулт устгах",
     "Add a date and time" : "Огноо, цаг нэмэх",
-    "Slot {index}" : "Цагийн сонголт {index}",
     "Length" : "Урт",
     "Must contain" : "Агуулсан байх ёстой",
     "Must not contain" : "Агуулаагүй байх ёстой",
@@ -194,7 +193,6 @@ OC.L10N.register(
     "_You can choose at most one \"yes\"_::_You can choose at most %n \"yes\"_" : ["Та ихдээ нэг \"тийм\" сонгож болно","Та ихдээ %n \"тийм\" сонгож болно"],
     "Allow \"maybe\"" : "\"Магадгүй\"-г зөвшөөрөх",
     "Limit \"yes\" votes per person" : "Хүн бүрийн \"тийм\" саналыг хязгаарлах",
-    "Limit \"yes\" votes per slot" : "Цагийн сонголт бүрийн \"тийм\" саналыг хязгаарлах",
     "Timezone: {timeZone}. Change the timezone" : "Цагийн бүс: {timeZone}. Цагийн бүсийг өөрчлөх",
     "Timezone of the poll: {timeZone}. Change the timezone of the poll" : "Санал асуулгын цагийн бүс: {timeZone}. Санал асуулгын цагийн бүсийг өөрчлөх",
     "Timezone, currently {timeZone}" : "Цагийн бүс, одоогоор {timeZone}",
@@ -558,7 +556,6 @@ OC.L10N.register(
     "Pick a color" : "Өнгө сонгох",
     "Date poll" : "Огноо санал асуулга",
     "Date poll question title" : "Огноо санал асуулгын асуултын гарчиг",
-    "This question needs a title and at least one slot!" : "Энэ асуултад гарчиг болон хамгийн багадаа нэг цагийн сонголт хэрэгтэй!",
     "Ranking" : "Эрэмбэлэх",
     "Ranking question title" : "Эрэмбэлэх асуултын гарчиг",
     "People can rank options" : "Хүмүүс сонголтуудыг эрэмбэлж болно",
@@ -594,7 +591,6 @@ OC.L10N.register(
     "Enter a number" : "Тоо оруулна уу",
     "Custom regular expression" : "Тусгай regular expression",
     "The input does not match the required pattern" : "Оруулсан утга шаардлагатай загварт таарахгүй байна",
-    "Maybe" : "Магадгүй",
-    "The form has changed since your last visit. Do you want to clear all answers?" : "Маягт таны сүүлийн зочилсноос хойш өөрчлөгдсөн байна. Бүх хариултыг арилгахыг хүсэж байна уу?"
+    "Maybe" : "Магадгүй"
 },
 "nplurals=2; plural=(n != 1);");

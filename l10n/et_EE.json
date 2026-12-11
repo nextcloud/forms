@@ -127,7 +127,6 @@
     "Move option down" : "Nihuta valik allapoole",
     "Delete answer" : "Kustuta vastus",
     "Add a date and time" : "Lisa kuupäev ja kellaaeg",
-    "Slot {index}" : "Ajapilu {index}",
     "Length" : "Pikkus",
     "Must contain" : "Peab sisaldama",
     "Must not contain" : "Ei tohi sisaldada",
@@ -189,10 +188,10 @@
     "Use time range" : "Kasuta ajavahemikku",
     "Earliest time" : "Varaseim aeg",
     "Latest time" : "Viimane aeg",
+    "\"Yes\" votes per person" : "„Jah“ hääli kasutaja kohta",
     "_You can choose at most one \"yes\"_::_You can choose at most %n \"yes\"_" : ["Saad valida kõige rohkem ühe „jah“ vastuse","Saad valida kõige rohkem %n „jah“ vastust"],
     "Allow \"maybe\"" : "Luba „võib-olla“",
     "Limit \"yes\" votes per person" : "Piira „jah“ häälte arvu inimese kohta",
-    "Limit \"yes\" votes per slot" : "Piira „jah“ häälte arvu ajapilu kohta",
     "Timezone: {timeZone}. Change the timezone" : "Ajavöönd: {timeZone}. Muuda ajavööndit",
     "Timezone of the poll: {timeZone}. Change the timezone of the poll" : "Küsitluse ajavöönd: {timeZone}. Muuda küsitluse ajavööndit",
     "Timezone, currently {timeZone}" : "Ajavöönd, hetkel {timeZone}",
@@ -582,7 +581,6 @@
     "Pick a color" : "Vali värv",
     "Date poll" : "Kuupäevadega küsitlus",
     "Date poll question title" : "Kuupäevadega küsitluse pealkiri",
-    "This question needs a title and at least one slot!" : "See küsimus vajab pealkirja ja vähemalt üht ajapilu!",
     "Ranking" : "Järjestus",
     "Ranking question title" : "Järjestusega küsimuse pealkiri",
     "People can rank options" : "Osalejad võivad valikuid järjestada",
@@ -618,7 +616,6 @@
     "Enter a number" : "Sisesta number",
     "Custom regular expression" : "Sinu loodud regulaaravaldis",
     "The input does not match the required pattern" : "Sisend ei vasta etteantud nõutavale mustrlile",
-    "Maybe" : "Võib-olla",
-    "The form has changed since your last visit. Do you want to clear all answers?" : "Vorm on peale sinu viimast külastust muutunud. Kas sa sooviksid kõik vastused eemaldada?"
+    "Maybe" : "Võib-olla"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

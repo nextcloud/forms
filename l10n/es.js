@@ -129,7 +129,6 @@ OC.L10N.register(
     "Move option down" : "Mover acción hacia abajo",
     "Delete answer" : "Eliminar respuesta",
     "Add a date and time" : "Añadir una fecha y hora",
-    "Slot {index}" : "Franja {index}",
     "Length" : "Longitud",
     "Must contain" : "Debe contener",
     "Must not contain" : "No debe contener",
@@ -194,7 +193,6 @@ OC.L10N.register(
     "_You can choose at most one \"yes\"_::_You can choose at most %n \"yes\"_" : ["Puede elegir como máximo un \"sí\"","Puede elegir como máximo %n \"sí\"","Puede elegir como máximo %n \"sí\""],
     "Allow \"maybe\"" : "Permitir \"quizás\"",
     "Limit \"yes\" votes per person" : "Limitar los votos \"sí\" por persona",
-    "Limit \"yes\" votes per slot" : "Limitar los votos \"sí\" por franja",
     "Timezone: {timeZone}. Change the timezone" : "Zona horaria: {timeZone}. Cambiar la zona horaria",
     "Timezone of the poll: {timeZone}. Change the timezone of the poll" : "Zona horaria de la encuesta: {timeZone}. Cambiar la zona horaria de la encuesta",
     "Timezone, currently {timeZone}" : "Zona horaria, actualmente {timeZone}",
@@ -584,7 +582,6 @@ OC.L10N.register(
     "Pick a color" : "Escoja un color",
     "Date poll" : "Encuesta de fechas",
     "Date poll question title" : "Título de la pregunta de encuesta de fechas",
-    "This question needs a title and at least one slot!" : "¡Esta pregunta necesita un título y al menos una franja!",
     "Ranking" : "Clasificación",
     "Ranking question title" : "Título de la pregunta de clasificación",
     "People can rank options" : "Las personas pueden clasificar opciones",
@@ -620,7 +617,6 @@ OC.L10N.register(
     "Enter a number" : "Ingrese un número",
     "Custom regular expression" : "Expresión regular personalizada",
     "The input does not match the required pattern" : "El valor ingresado no coincide con el patrón requerido",
-    "Maybe" : "Quizás",
-    "The form has changed since your last visit. Do you want to clear all answers?" : "El formulario ha cambiado desde su última visita. ¿Desea limpiar todas las respuestas?"
+    "Maybe" : "Quizás"
 },
 "nplurals=3; plural=n == 1 ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;");

@@ -129,7 +129,6 @@ OC.L10N.register(
     "Move option down" : "Presunúť voľbu nadol",
     "Delete answer" : "Odstrániť odpoveď",
     "Add a date and time" : "Pridať dátum a čas",
-    "Slot {index}" : "Termín {index}",
     "Length" : "Dĺžka",
     "Must contain" : "Musí obsahovať",
     "Must not contain" : "Nesmie obsahovať",
@@ -191,10 +190,10 @@ OC.L10N.register(
     "Use time range" : "Použiť časový rozsah",
     "Earliest time" : "Najskorší čas",
     "Latest time" : "Najneskorší čas",
+    "\"Yes\" votes per person" : "Počet hlasov „Áno“ na osobu",
     "_You can choose at most one \"yes\"_::_You can choose at most %n \"yes\"_" : ["Môžete vybrať najviac jedno „áno“","Môžete vybrať najviac %n odpovede „áno“","Môžete vybrať najviac %n odpovede „áno“","Môžete vybrať najviac %n odpovedí „áno“"],
     "Allow \"maybe\"" : "Povoliť odpoveď „možno“",
     "Limit \"yes\" votes per person" : "Obmedziť počet hlasov „áno“ na osobu",
-    "Limit \"yes\" votes per slot" : "Obmedziť počet hlasov „áno“ na termín",
     "Timezone: {timeZone}. Change the timezone" : "Časové pásmo: {timeZone}. Zmeniť časové pásmo",
     "Timezone of the poll: {timeZone}. Change the timezone of the poll" : "Časové pásmo hlasovania: {timeZone}. Zmeniť časové pásmo hlasovania",
     "Timezone, currently {timeZone}" : "Časové pásmo, aktuálne {timeZone}",
@@ -584,7 +583,6 @@ OC.L10N.register(
     "Pick a color" : "Vyberte farbu",
     "Date poll" : "Hlasovanie o dátume",
     "Date poll question title" : "Názov otázky hlasovania o dátume",
-    "This question needs a title and at least one slot!" : "Táto otázka musí mať názov a aspoň jeden termín!",
     "Ranking" : "Poradie",
     "Ranking question title" : "Názov otázky typu poradie",
     "People can rank options" : "Používatelia môžu zoradiť možnosti",
@@ -620,7 +618,6 @@ OC.L10N.register(
     "Enter a number" : "Zadajte číslo",
     "Custom regular expression" : "Vlastný regulárny výraz",
     "The input does not match the required pattern" : "Vstup nezodpovedá požadovanému vzoru",
-    "Maybe" : "Možno",
-    "The form has changed since your last visit. Do you want to clear all answers?" : "Od vašej poslednej návštevy sa formulár zmenil. Chcete vymazať všetky odpovede?"
+    "Maybe" : "Možno"
 },
 "nplurals=4; plural=(n % 1 == 0 && n == 1 ? 0 : n % 1 == 0 && n >= 2 && n <= 4 ? 1 : n % 1 != 0 ? 2: 3);");

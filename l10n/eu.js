@@ -129,7 +129,6 @@ OC.L10N.register(
     "Move option down" : "Eraman aukera behera",
     "Delete answer" : "Ezabatu erantzuna",
     "Add a date and time" : "Gehitu data eta ordua",
-    "Slot {index}" : "{index}. tartea",
     "Length" : "Iraupena",
     "Must contain" : "Hau eduki behar du",
     "Must not contain" : "Hau ez du eduki behar",
@@ -194,7 +193,6 @@ OC.L10N.register(
     "_You can choose at most one \"yes\"_::_You can choose at most %n \"yes\"_" : ["Gehienez \"bai\" bat aukera dezakezu","Gehienez %n \"bai\" aukera ditzakezu"],
     "Allow \"maybe\"" : "Baimendu \"agian\"",
     "Limit \"yes\" votes per person" : "Mugatu \"bai\" botoak pertsonako",
-    "Limit \"yes\" votes per slot" : "Mugatu \"bai\" botoak tarteko",
     "Timezone: {timeZone}. Change the timezone" : "Ordu-zona: {timeZone}. Aldatu ordu-zona",
     "Timezone of the poll: {timeZone}. Change the timezone of the poll" : "Galdeketaren ordu-zona: {timeZone}. Aldatu galdeketaren ordu-zona",
     "Timezone, currently {timeZone}" : "Ordu-zona, une honetan {timeZone}",
@@ -584,7 +582,6 @@ OC.L10N.register(
     "Pick a color" : "Aukeratu kolore bat",
     "Date poll" : "Data-galdeketa",
     "Date poll question title" : "Data-galdeketako galderaren izenburua",
-    "This question needs a title and at least one slot!" : "Galdera honek izenburua eta gutxienez tarte bat behar ditu!",
     "Ranking" : "Sailkapena",
     "Ranking question title" : "Sailkapen galderaren izenburua",
     "People can rank options" : "Jendeak aukerak sailka ditzake",
@@ -620,7 +617,6 @@ OC.L10N.register(
     "Enter a number" : "Sartu zenbaki bat",
     "Custom regular expression" : "Pertsonalizatu adierazpen erregularra",
     "The input does not match the required pattern" : "Sarrera ez dator bat behar den ereduarekin",
-    "Maybe" : "Agian",
-    "The form has changed since your last visit. Do you want to clear all answers?" : "Galdetegia aldatu egin da zure azken bisitatik. Erantzun guztiak garbitu nahi dituzu?"
+    "Maybe" : "Agian"
 },
 "nplurals=2; plural=(n != 1);");

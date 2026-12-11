@@ -129,7 +129,6 @@ OC.L10N.register(
     "Move option down" : "Преместване на опцията надолу",
     "Delete answer" : "Изтриване на отговора",
     "Add a date and time" : "Добавяне на дата и час",
-    "Slot {index}" : "Слот {index}",
     "Length" : "Времетраене",
     "Must contain" : "Трябва да съдържа",
     "Must not contain" : "Не трябва да съдържа",
@@ -194,7 +193,6 @@ OC.L10N.register(
     "_You can choose at most one \"yes\"_::_You can choose at most %n \"yes\"_" : ["Можете да изберете най-много едно „да“","Можете да изберете най-много %n „да“"],
     "Allow \"maybe\"" : "Разрешаване на „може би“",
     "Limit \"yes\" votes per person" : "Ограничаване на гласовете „да“ на човек",
-    "Limit \"yes\" votes per slot" : "Ограничаване на гласовете „да“ на слот",
     "Timezone: {timeZone}. Change the timezone" : "Часова зона: {timeZone}. Промяна на часовата зона",
     "Timezone of the poll: {timeZone}. Change the timezone of the poll" : "Часова зона на анкетата: {timeZone}. Промяна на часовата зона на анкетата",
     "Timezone, currently {timeZone}" : "Часова зона, текущо {timeZone}",
@@ -584,7 +582,6 @@ OC.L10N.register(
     "Pick a color" : "Избор на цвят",
     "Date poll" : "Анкета за дата",
     "Date poll question title" : "Заглавие на въпроса за анкета за дата",
-    "This question needs a title and at least one slot!" : "Този въпрос се нуждае от заглавие и поне един слот!",
     "Ranking" : "Класиране",
     "Ranking question title" : "Заглавие на въпроса за класиране",
     "People can rank options" : "Хората могат да класират опции",
@@ -620,7 +617,6 @@ OC.L10N.register(
     "Enter a number" : "Въведете число",
     "Custom regular expression" : "Персонализиран регулярен израз",
     "The input does not match the required pattern" : "Въведеното не съответства на изисквания шаблон",
-    "Maybe" : "Може би",
-    "The form has changed since your last visit. Do you want to clear all answers?" : "Формулярът е променен след последното ви посещение. Искате ли да изчистите всички отговори?"
+    "Maybe" : "Може би"
 },
 "nplurals=2; plural=(n != 1);");

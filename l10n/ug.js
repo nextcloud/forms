@@ -456,7 +456,6 @@ OC.L10N.register(
     "Enter a number" : "سان كىرگۈزۈڭ",
     "Custom regular expression" : "دائىملىق ئىپادىلەش",
     "The input does not match the required pattern" : "كىرگۈزۈش تەلەپ قىلىنغان ئەندىزىگە ماس كەلمەيدۇ",
-    "Maybe" : "مۇمكىن",
-    "The form has changed since your last visit. Do you want to clear all answers?" : "ئالدىنقى قېتىملىق زىيارىتىڭىزدىن باشلاپ بۇ جەدۋەل ئۆزگەردى. بارلىق جاۋابلارنى تازىلىماقچىمۇ؟"
+    "Maybe" : "مۇمكىن"
 },
 "nplurals=2; plural=(n != 1);");

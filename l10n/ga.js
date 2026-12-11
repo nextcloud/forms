@@ -129,7 +129,6 @@ OC.L10N.register(
     "Move option down" : "Bog rogha síos",
     "Delete answer" : "Scrios an freagra",
     "Add a date and time" : "Cuir dáta agus am leis",
-    "Slot {index}" : "Sliotán {index}",
     "Length" : "Fad",
     "Must contain" : "Caithfidh a bheith ann",
     "Must not contain" : "Ní mór gan a bheith ann",
@@ -194,7 +193,6 @@ OC.L10N.register(
     "_You can choose at most one \"yes\"_::_You can choose at most %n \"yes\"_" : ["Is féidir leat \"tá\" amháin ar a mhéad a roghnú","Is féidir leat %n \"tá\" ar a mhéad a roghnú","Is féidir leat %n \"tá\" ar a mhéad a roghnú","Is féidir leat %n \"tá\" ar a mhéad a roghnú","Is féidir leat %n \"tá\" ar a mhéad a roghnú"],
     "Allow \"maybe\"" : "Ceadaigh \"b'fhéidir\"",
     "Limit \"yes\" votes per person" : "Teorainn le vótaí \"tá\" in aghaidh an duine",
-    "Limit \"yes\" votes per slot" : "Teorainn le vótaí \"tá\" in aghaidh an tsliotáin",
     "Timezone: {timeZone}. Change the timezone" : "Crios ama: {timeZone}. Athraigh an crios ama",
     "Timezone of the poll: {timeZone}. Change the timezone of the poll" : "Crios ama na vótaíochta: {timeZone}. Athraigh crios ama na vótaíochta",
     "Timezone, currently {timeZone}" : "Crios ama, faoi láthair {timeZone}",
@@ -584,7 +582,6 @@ OC.L10N.register(
     "Pick a color" : "Roghnaigh dath",
     "Date poll" : "Dáta vótaíochta",
     "Date poll question title" : "Teideal ceiste vótaíochta dáta",
-    "This question needs a title and at least one slot!" : "Teastaíonn teideal agus sliotán amháin ar a laghad ar an gceist seo!",
     "Ranking" : "Rangú",
     "Ranking question title" : "Teideal na ceiste rangúcháin",
     "People can rank options" : "Is féidir le daoine roghanna a rangú",
@@ -620,7 +617,6 @@ OC.L10N.register(
     "Enter a number" : "Cuir isteach uimhir",
     "Custom regular expression" : "Sloinneadh rialta saincheaptha",
     "The input does not match the required pattern" : "Ní mheaitseálann an t-ionchur an patrún riachtanach",
-    "Maybe" : "B'fhéidir",
-    "The form has changed since your last visit. Do you want to clear all answers?" : "Tá an fhoirm athraithe ó do chuairt dheireanach. Ar mhaith leat gach freagra a ghlanadh?"
+    "Maybe" : "B'fhéidir"
 },
 "nplurals=5; plural=(n==1 ? 0 : n==2 ? 1 : n<7 ? 2 : n<11 ? 3 : 4);");

@@ -129,7 +129,6 @@ OC.L10N.register(
     "Move option down" : "將選項下移",
     "Delete answer" : "刪除答案",
     "Add a date and time" : "新增日期及時間",
-    "Slot {index}" : "時段 {index}",
     "Length" : "長度",
     "Must contain" : "必須包含",
     "Must not contain" : "不得包含",
@@ -194,7 +193,6 @@ OC.L10N.register(
     "_You can choose at most one \"yes\"_::_You can choose at most %n \"yes\"_" : ["您最多可選擇 %n 個「是」"],
     "Allow \"maybe\"" : "允許「也許」",
     "Limit \"yes\" votes per person" : "限制每人的「是」票數",
-    "Limit \"yes\" votes per slot" : "限制每個時段的「是」票數",
     "Timezone: {timeZone}. Change the timezone" : "時區：{timeZone}。更改時區",
     "Timezone of the poll: {timeZone}. Change the timezone of the poll" : "投票的時區：{timeZone}。更改投票的時區",
     "Timezone, currently {timeZone}" : "時區，目前為 {timeZone}",
@@ -584,7 +582,6 @@ OC.L10N.register(
     "Pick a color" : "挑選顏色",
     "Date poll" : "日期投票",
     "Date poll question title" : "日期投票問題標題",
-    "This question needs a title and at least one slot!" : "此問題需要標題與至少一個時段！",
     "Ranking" : "排序",
     "Ranking question title" : "排序問題標題",
     "People can rank options" : "使用者可為選項排序",
@@ -620,7 +617,6 @@ OC.L10N.register(
     "Enter a number" : "輸入數字",
     "Custom regular expression" : "自訂正規表示式",
     "The input does not match the required pattern" : "輸入與所需的模式不相符",
-    "Maybe" : "也許",
-    "The form has changed since your last visit. Do you want to clear all answers?" : "自您上次造訪以後，表單已變更。您想要清除所有答案嗎？"
+    "Maybe" : "也許"
 },
 "nplurals=1; plural=0;");
