@@ -859,6 +859,7 @@ Get the answer totals per question of a form, for the results summary. Users wit
   | `multiple`, `multiple_unique`, `dropdown`, `linearscale` | `counts` | Number of answers per answer text |
   | `ranking` | `ranks` | Per ranked option the number of rankings and the sum of its positions, counted from 1 |
   | `grid` | `cells` | Per answered cell the number of answers and, for number grids, the sum of the values |
+  | `datepoll` | `votes` | Per submission with an answer, in the order of the submissions, newest first: its `submissionId`, `userId` and `userDisplayName` and its votes as `text`, the JSON object of option id and `yes`, `no` or `maybe` |
   | all other types | `answers` | Every answer as `text`, per submission in the order of the submissions, newest first; with `fileId` for uploaded files, and date and time ranges as one answer with an `end` |
 
 ```

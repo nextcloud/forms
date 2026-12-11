@@ -164,15 +164,16 @@ class SubmissionService {
 	 *
 	 * Choice, dropdown and linear scale questions get the number of answers per answer text, ranking questions the
 	 * number of rankings and the sum of the positions per option, grid questions the number of answers and the sum of
-	 * the values per cell, and all other questions their answers, per submission in submission order, with date and
-	 * time ranges as one answer with an end.
+	 * the values per cell, date poll questions the votes of each submission with its user, and all other questions their
+	 * answers, per submission in submission order, with date and time ranges as one answer with an end.
 	 *
 	 * @param int $formId the form id
 	 * @param string|null $userId only count the submissions of this user
 	 * @return array{submissionsCount: int, summaries: list<FormsQuestionSummary>}
 	 */
 	public function getSummary(int $formId, ?string $userId = null): array {
-		$submissionIds = array_map(static fn (Submission $submission) => $submission->getId(), $this->submissionMapper->findByForm($formId, $userId));
+		$submissions = $this->submissionMapper->findByForm($formId, $userId);
+		$submissionIds = array_map(static fn (Submission $submission) => $submission->getId(), $submissions);
 
 		$answersByQuestion = [];
 		foreach ($this->answerMapper->findBySubmissions($submissionIds) as $answer) {
@@ -197,6 +198,21 @@ class SubmissionService {
 					break;
 				case Constants::ANSWER_TYPE_GRID:
 					$summary['cells'] = $this->summarizeGrid($answersBySubmission, $question->getExtraSettings()['questionType'] ?? null);
+					break;
+				case Constants::ANSWER_TYPE_DATEPOLL:
+					$summary['votes'] = [];
+					foreach ($submissions as $submission) {
+						$answers = $answersBySubmission[$submission->getId()] ?? [];
+						if ($answers === []) {
+							continue;
+						}
+						$summary['votes'][] = [
+							'submissionId' => $submission->getId(),
+							'userId' => $submission->getUserId(),
+							'userDisplayName' => $this->getUserDisplayName($submission->getUserId()),
+							'text' => $answers[0]->getText(),
+						];
+					}
 					break;
 				case Constants::ANSWER_TYPE_DROPDOWN:
 				case Constants::ANSWER_TYPE_LINEARSCALE:
@@ -234,6 +250,19 @@ class SubmissionService {
 			'submissionsCount' => count($submissionIds),
 			'summaries' => $summaries,
 		];
+	}
+
+	/**
+	 * Display name of the user who submitted a response, or "Anonymous response" for anonymous responses
+	 *
+	 * @param string $userId the user id of the submission
+	 */
+	private function getUserDisplayName(string $userId): string {
+		if (str_starts_with($userId, 'anon-user-')) {
+			// TRANSLATORS On Results, this text is shown instead of the name of who sent an anonymous response.
+			return $this->l10n->t('Anonymous response');
+		}
+		return $this->userManager->getDisplayName($userId) ?? $userId;
 	}
 
 	/**

@@ -187,6 +187,12 @@ export interface FormsQuestionSummary {
 	counts?: { text: string; count: number }[]
 	ranks?: { optionId: number; rankSum: number; count: number }[]
 	cells?: { rowId: number; columnId: number; count: number; sum: number }[]
+	votes?: {
+		submissionId: number
+		userId: string
+		userDisplayName: string
+		text: string
+	}[]
 	answers?: { text: string; fileId?: number; end?: string }[]
 }
 
