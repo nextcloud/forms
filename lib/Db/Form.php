@@ -65,6 +65,8 @@ use OCP\AppFramework\Db\Entity;
  * @method void setConfirmationEmailQuestionId(int|null $value)
  * @method bool getAllowComments()
  * @method void setAllowComments(bool $value)
+ * @method bool getShuffleQuestions()
+ * @method void setShuffleQuestions(bool $value)
  */
 class Form extends Entity {
 	protected $hash;
@@ -92,6 +94,7 @@ class Form extends Entity {
 	protected $confirmationEmailBody;
 	protected $confirmationEmailQuestionId;
 	protected $allowComments;
+	protected $shuffleQuestions;
 
 	/**
 	 * Form constructor.
@@ -112,6 +115,7 @@ class Form extends Entity {
 		$this->addType('confirmationEmailEnabled', 'boolean');
 		$this->addType('confirmationEmailQuestionId', 'integer');
 		$this->addType('allowComments', 'boolean');
+		$this->addType('shuffleQuestions', 'boolean');
 	}
 
 	// JSON-Decoding of access-column.
@@ -192,6 +196,7 @@ class Form extends Entity {
 	 *   confirmationEmailBody: ?string,
 	 *   confirmationEmailQuestionId: ?int,
 	 *   allowComments: bool,
+	 *   shuffleQuestions: bool,
 	 *  }
 	 */
 	public function read() {
@@ -222,6 +227,7 @@ class Form extends Entity {
 			'confirmationEmailBody' => $this->getConfirmationEmailBody(),
 			'confirmationEmailQuestionId' => $this->getConfirmationEmailQuestionId(),
 			'allowComments' => (bool)$this->getAllowComments(),
+			'shuffleQuestions' => (bool)$this->getShuffleQuestions(),
 		];
 	}
 }
