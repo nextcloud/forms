@@ -127,7 +127,6 @@
     "Move option down" : "Pomeri opciju naniže",
     "Delete answer" : "Obriši odgovor",
     "Add a date and time" : "Dodaj datum i vreme",
-    "Slot {index}" : "Termin {index}",
     "Length" : "Dužina",
     "Must contain" : "Mora da sadrži",
     "Must not contain" : "Ne sme da sadrži",
@@ -192,7 +191,6 @@
     "_You can choose at most one \"yes\"_::_You can choose at most %n \"yes\"_" : ["Možete da izaberete najviše jedno „da”","Možete da izaberete najviše %n „da”","Možete da izaberete najviše %n „da”"],
     "Allow \"maybe\"" : "Dozvoli „možda”",
     "Limit \"yes\" votes per person" : "Ograniči broj „da” glasova po osobi",
-    "Limit \"yes\" votes per slot" : "Ograniči broj „da” glasova po terminu",
     "Timezone: {timeZone}. Change the timezone" : "Vremenska zona: {timeZone}. Promeni vremensku zonu",
     "Timezone of the poll: {timeZone}. Change the timezone of the poll" : "Vremenska zona glasanja: {timeZone}. Promeni vremensku zonu glasanja",
     "Timezone, currently {timeZone}" : "Vremenska zona, trenutno {timeZone}",
@@ -582,7 +580,6 @@
     "Pick a color" : "Izaberite boju",
     "Date poll" : "Glasanje o datumu",
     "Date poll question title" : "Naslov pitanja glasanja o datumu",
-    "This question needs a title and at least one slot!" : "Za ovo pitanje je potreban naslov i barem jedan termin!",
     "Ranking" : "Rangiranje",
     "Ranking question title" : "Naslov pitanja rangiranja",
     "People can rank options" : "Ljudi mogu da rangiraju opcije",
@@ -618,7 +615,6 @@
     "Enter a number" : "Unesite broj",
     "Custom regular expression" : "Proizvoljni regularni izraz",
     "The input does not match the required pattern" : "Unos ne zadovoljava traženi šablon",
-    "Maybe" : "Možda",
-    "The form has changed since your last visit. Do you want to clear all answers?" : "Formular se izmenio nakon što ste mu pristupili poslednji put. Želite li da obrišete sve odgovore?"
+    "Maybe" : "Možda"
 },"pluralForm" :"nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);"
 }

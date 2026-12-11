@@ -129,7 +129,6 @@ OC.L10N.register(
     "Move option down" : "Flyt mulighed ned",
     "Delete answer" : "Slet svar",
     "Add a date and time" : "Tilføj en dato og et tidspunkt",
-    "Slot {index}" : "Tidspunkt {index}",
     "Length" : "Længde",
     "Must contain" : "Skal indeholde",
     "Must not contain" : "Må ikke indeholde",
@@ -191,10 +190,10 @@ OC.L10N.register(
     "Use time range" : "Brug tidsinterval",
     "Earliest time" : "Tidligste tidspunkt",
     "Latest time" : "Seneste tidspunkt",
+    "\"Yes\" votes per person" : "\"Ja\"-stemmer pr. person",
     "_You can choose at most one \"yes\"_::_You can choose at most %n \"yes\"_" : ["Du kan højst vælge ét \"ja\"","Du kan højst vælge %n \"ja\""],
     "Allow \"maybe\"" : "Tillad \"måske\"",
     "Limit \"yes\" votes per person" : "Begræns antal \"ja\"-stemmer pr. person",
-    "Limit \"yes\" votes per slot" : "Begræns antal \"ja\"-stemmer pr. tidspunkt",
     "Timezone: {timeZone}. Change the timezone" : "Tidszone: {timeZone}. Skift tidszone.",
     "Timezone of the poll: {timeZone}. Change the timezone of the poll" : "Afstemningens tidszone: {timeZone}. Skift afstemningens tidszone.",
     "Timezone, currently {timeZone}" : "Tidszone, i øjeblikket {timeZone}",
@@ -584,7 +583,6 @@ OC.L10N.register(
     "Pick a color" : "Vælg en farve",
     "Date poll" : "Datoafstemning",
     "Date poll question title" : "Titel på spørgsmål (datoafstemning)",
-    "This question needs a title and at least one slot!" : "Dette spørgsmål kræver en titel og mindst ét tidspunkt!",
     "Ranking" : "Rangordning",
     "Ranking question title" : "Titel på rangordningsspørgsmål",
     "People can rank options" : "Deltagerne kan rangordne muligheder",
@@ -620,7 +618,6 @@ OC.L10N.register(
     "Enter a number" : "Angiv et tal",
     "Custom regular expression" : "Brugerdefineret regulært udtryk",
     "The input does not match the required pattern" : "Indtastningen matcher ikke det krævede mønster",
-    "Maybe" : "Måske",
-    "The form has changed since your last visit. Do you want to clear all answers?" : "Formularen er ændret siden dit sidste besøg. Vil du slette alle svar?"
+    "Maybe" : "Måske"
 },
 "nplurals=2; plural=(n != 1);");

@@ -129,7 +129,6 @@ OC.L10N.register(
     "Move option down" : "Przesuń opcję niżej",
     "Delete answer" : "Usuń odpowiedź",
     "Add a date and time" : "Dodaj datę i godzinę",
-    "Slot {index}" : "Termin {index}",
     "Length" : "Trwanie",
     "Must contain" : "Musi zawierać",
     "Must not contain" : "Nie może zawierać",
@@ -194,7 +193,6 @@ OC.L10N.register(
     "_You can choose at most one \"yes\"_::_You can choose at most %n \"yes\"_" : ["Możesz wybrać co najwyżej jedno \"tak\"","Możesz wybrać co najwyżej %n \"tak\"","Możesz wybrać co najwyżej %n \"tak\"","Możesz wybrać co najwyżej %n \"tak\""],
     "Allow \"maybe\"" : "Zezwalaj na \"może\"",
     "Limit \"yes\" votes per person" : "Ogranicz głosy \"tak\" na osobę",
-    "Limit \"yes\" votes per slot" : "Ogranicz głosy \"tak\" na termin",
     "Timezone: {timeZone}. Change the timezone" : "Strefa czasowa: {timeZone}. Zmień strefę czasową",
     "Timezone of the poll: {timeZone}. Change the timezone of the poll" : "Strefa czasowa sondy: {timeZone}. Zmień strefę czasową sondy",
     "Timezone, currently {timeZone}" : "Strefa czasowa, obecnie {timeZone}",
@@ -584,7 +582,6 @@ OC.L10N.register(
     "Pick a color" : "Wybierz kolor",
     "Date poll" : "Sonda dat",
     "Date poll question title" : "Tytuł pytania sondy dat",
-    "This question needs a title and at least one slot!" : "To pytanie wymaga tytułu i co najmniej jednego terminu!",
     "Ranking" : "Ranking",
     "Ranking question title" : "Tytuł pytania rankingowego",
     "People can rank options" : "Ludzie mogą uszeregować opcje",
@@ -620,7 +617,6 @@ OC.L10N.register(
     "Enter a number" : "Wpisz liczbę",
     "Custom regular expression" : "Niestandardowe wyrażenie regularne",
     "The input does not match the required pattern" : "Wprowadzona wartość nie pasuje do wymaganego wzorca",
-    "Maybe" : "Może",
-    "The form has changed since your last visit. Do you want to clear all answers?" : "Formularz zmienił się od Twojej ostatniej wizyty. Czy chcesz wyczyścić wszystkie odpowiedzi?"
+    "Maybe" : "Może"
 },
 "nplurals=4; plural=(n==1 ? 0 : (n%10>=2 && n%10<=4) && (n%100<12 || n%100>14) ? 1 : n!=1 && (n%10>=0 && n%10<=1) || (n%10>=5 && n%10<=9) || (n%100>=12 && n%100<=14) ? 2 : 3);");

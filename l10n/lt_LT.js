@@ -129,7 +129,6 @@ OC.L10N.register(
     "Move option down" : "Perkelti parinktį žemyn",
     "Delete answer" : "Ištrinti atsakymą",
     "Add a date and time" : "Pridėti datą ir laiką",
-    "Slot {index}" : "Laiko variantas {index}",
     "Length" : "Trukmė",
     "Must contain" : "Privalo turėti",
     "Must not contain" : "Negali turėti",
@@ -194,7 +193,6 @@ OC.L10N.register(
     "_You can choose at most one \"yes\"_::_You can choose at most %n \"yes\"_" : ["Galite pasirinkti ne daugiau kaip vieną „taip“","Galite pasirinkti ne daugiau kaip %n „taip“","Galite pasirinkti ne daugiau kaip %n „taip“","Galite pasirinkti ne daugiau kaip %n „taip“"],
     "Allow \"maybe\"" : "Leisti „galbūt“",
     "Limit \"yes\" votes per person" : "Riboti „taip“ balsų skaičių vienam asmeniui",
-    "Limit \"yes\" votes per slot" : "Riboti „taip“ balsų skaičių vienam laiko variantui",
     "Timezone: {timeZone}. Change the timezone" : "Laiko juosta: {timeZone}. Keisti laiko juostą",
     "Timezone of the poll: {timeZone}. Change the timezone of the poll" : "Apklausos laiko juosta: {timeZone}. Keisti apklausos laiko juostą",
     "Timezone, currently {timeZone}" : "Laiko juosta, šiuo metu {timeZone}",
@@ -584,7 +582,6 @@ OC.L10N.register(
     "Pick a color" : "Pasirinkti spalvą",
     "Date poll" : "Datos apklausa",
     "Date poll question title" : "Datos apklausos klausimo antraštė",
-    "This question needs a title and at least one slot!" : "Šiam klausimui reikia antraštės ir bent vieno laiko varianto!",
     "Ranking" : "Reitingavimas",
     "Ranking question title" : "Reitingo klausimo pavadinimas",
     "People can rank options" : "Žmonės gali reitinguoti parinktis",
@@ -620,7 +617,6 @@ OC.L10N.register(
     "Enter a number" : "Įvesti skaičių",
     "Custom regular expression" : "Pasirinktinė reguliarioji išraiška",
     "The input does not match the required pattern" : "Įvestis neatitinka reikiamo šablono",
-    "Maybe" : "Galbūt",
-    "The form has changed since your last visit. Do you want to clear all answers?" : "Anketa pasikeitė nuo paskutinio jūsų apsilankymo. Ar norite išvalyti visus atsakymus?"
+    "Maybe" : "Galbūt"
 },
 "nplurals=4; plural=(n % 10 == 1 && (n % 100 > 19 || n % 100 < 11) ? 0 : (n % 10 >= 2 && n % 10 <=9) && (n % 100 > 19 || n % 100 < 11) ? 1 : n % 1 != 0 ? 2: 3);");

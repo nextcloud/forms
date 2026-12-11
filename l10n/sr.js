@@ -129,7 +129,6 @@ OC.L10N.register(
     "Move option down" : "Помери опцију наниже",
     "Delete answer" : "Обриши одговор",
     "Add a date and time" : "Додај датум и време",
-    "Slot {index}" : "Термин {index}",
     "Length" : "Дужина",
     "Must contain" : "Мора да садржи",
     "Must not contain" : "Не сме да садржи",
@@ -194,7 +193,6 @@ OC.L10N.register(
     "_You can choose at most one \"yes\"_::_You can choose at most %n \"yes\"_" : ["Можете да изаберете највише једно „да”","Можете да изаберете највише %n „да”","Можете да изаберете највише %n „да”"],
     "Allow \"maybe\"" : "Дозволи „можда”",
     "Limit \"yes\" votes per person" : "Ограничи број „да” гласова по особи",
-    "Limit \"yes\" votes per slot" : "Ограничи број „да” гласова по термину",
     "Timezone: {timeZone}. Change the timezone" : "Временска зона: {timeZone}. Промени временску зону",
     "Timezone of the poll: {timeZone}. Change the timezone of the poll" : "Временска зона гласања: {timeZone}. Промени временску зону гласања",
     "Timezone, currently {timeZone}" : "Временска зона, тренутно {timeZone}",
@@ -584,7 +582,6 @@ OC.L10N.register(
     "Pick a color" : "Изаберите боју",
     "Date poll" : "Гласање о датуму",
     "Date poll question title" : "Наслов питања гласања о датуму",
-    "This question needs a title and at least one slot!" : "За ово питање је потребан наслов и барем један термин!",
     "Ranking" : "Рангирање",
     "Ranking question title" : "Наслов питања рангирања",
     "People can rank options" : "Људи могу да рангирају опције",
@@ -620,7 +617,6 @@ OC.L10N.register(
     "Enter a number" : "Унесите број",
     "Custom regular expression" : "Произвољни регуларни израз",
     "The input does not match the required pattern" : "Унос не задовољава тражени шаблон",
-    "Maybe" : "Можда",
-    "The form has changed since your last visit. Do you want to clear all answers?" : "Формулар се изменио након што сте му приступили последњи пут. Желите ли да обришете све одговоре?"
+    "Maybe" : "Можда"
 },
 "nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);");

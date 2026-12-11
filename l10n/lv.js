@@ -129,7 +129,6 @@ OC.L10N.register(
     "Move option down" : "Pārvietot iespēju lejup",
     "Delete answer" : "Izdzēst atbildi",
     "Add a date and time" : "Pievienot datumu un laiku",
-    "Slot {index}" : "Laika posms {index}",
     "Length" : "Garums",
     "Must contain" : "Jāsatur",
     "Must not contain" : "Nedrīkst saturēt",
@@ -194,7 +193,6 @@ OC.L10N.register(
     "_You can choose at most one \"yes\"_::_You can choose at most %n \"yes\"_" : ["Var izvēlēties ne vairāk kā %n \"jā\"","Var izvēlēties ne vairāk kā vienu \"jā\"","Var izvēlēties ne vairāk kā %n \"jā\""],
     "Allow \"maybe\"" : "Atļaut \"varbūt\"",
     "Limit \"yes\" votes per person" : "Ierobežot \"jā\" balsu skaitu uz personu",
-    "Limit \"yes\" votes per slot" : "Ierobežot \"jā\" balsu skaitu uz laika posmu",
     "Timezone: {timeZone}. Change the timezone" : "Laika josla: {timeZone}. Mainīt laika joslu",
     "Timezone of the poll: {timeZone}. Change the timezone of the poll" : "Aptaujas laika josla: {timeZone}. Mainīt aptaujas laika joslu",
     "Timezone, currently {timeZone}" : "Laika josla, pašlaik {timeZone}",
@@ -584,7 +582,6 @@ OC.L10N.register(
     "Pick a color" : "Izvēlēties krāsu",
     "Date poll" : "Datumu aptauja",
     "Date poll question title" : "Datumu aptaujas jautājuma virsraksts",
-    "This question needs a title and at least one slot!" : "Šim jautājumam ir nepieciešams virsraksts un vismaz viens laika posms!",
     "Ranking" : "Sarindošana",
     "Ranking question title" : "Sarindošanas jautājuma virsraksts",
     "People can rank options" : "Cilvēki var sarindot iespējas",
@@ -620,7 +617,6 @@ OC.L10N.register(
     "Enter a number" : "Ievadīt skaitli",
     "Custom regular expression" : "Pielāgota regulārā izteiksme",
     "The input does not match the required pattern" : "Ievade neatbilst nepieciešamajam paraugam",
-    "Maybe" : "Varbūt",
-    "The form has changed since your last visit. Do you want to clear all answers?" : "Veidlapa kopš pēdējā apmeklējuma ir mainījusies. Vai notīrīt visas atbildes?"
+    "Maybe" : "Varbūt"
 },
 "nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n != 0 ? 1 : 2);");

@@ -129,7 +129,6 @@ OC.L10N.register(
     "Move option down" : "Pomakni opciju dolje",
     "Delete answer" : "Izbriši odgovor",
     "Add a date and time" : "Dodaj datum i vrijeme",
-    "Slot {index}" : "Termin {index}",
     "Length" : "Dužina",
     "Must contain" : "Mora sadržavati",
     "Must not contain" : "Ne smije sadržavati",
@@ -194,7 +193,6 @@ OC.L10N.register(
     "_You can choose at most one \"yes\"_::_You can choose at most %n \"yes\"_" : ["Možete odabrati najviše jedno „da”","Možete odabrati najviše %n „da”","Možete odabrati najviše %n „da”"],
     "Allow \"maybe\"" : "Dopusti „možda”",
     "Limit \"yes\" votes per person" : "Ograniči glasove „da” po osobi",
-    "Limit \"yes\" votes per slot" : "Ograniči glasove „da” po terminu",
     "Timezone: {timeZone}. Change the timezone" : "Vremenska zona: {timeZone}. Promijeni vremensku zonu",
     "Timezone of the poll: {timeZone}. Change the timezone of the poll" : "Vremenska zona ankete: {timeZone}. Promijeni vremensku zonu ankete",
     "Timezone, currently {timeZone}" : "Vremenska zona, trenutačno {timeZone}",
@@ -584,7 +582,6 @@ OC.L10N.register(
     "Pick a color" : "Odaberite boju",
     "Date poll" : "Datum ankete",
     "Date poll question title" : "Naslov pitanja za anketu o datumu",
-    "This question needs a title and at least one slot!" : "Ovo pitanje treba naslov i barem jedan termin!",
     "Ranking" : "Rangiranje",
     "Ranking question title" : "Naslov pitanja za rangiranje",
     "People can rank options" : "Osobe mogu rangirati opcije",
@@ -620,7 +617,6 @@ OC.L10N.register(
     "Enter a number" : "Unesite broj",
     "Custom regular expression" : "Prilagođeni regularni izraz",
     "The input does not match the required pattern" : "Unos ne odgovara traženom uzorku",
-    "Maybe" : "Možda",
-    "The form has changed since your last visit. Do you want to clear all answers?" : "Obrazac se promijenio od vašeg zadnjeg posjeta. Želite li očistiti sve odgovore?"
+    "Maybe" : "Možda"
 },
 "nplurals=3; plural=n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2;");

@@ -129,7 +129,6 @@ OC.L10N.register(
     "Move option down" : "Mover a opção para baixo",
     "Delete answer" : "Apagar resposta",
     "Add a date and time" : "Adicionar uma data e hora",
-    "Slot {index}" : "Horário {index}",
     "Length" : "Comprimento",
     "Must contain" : "Tem de conter",
     "Must not contain" : "Não pode conter",
@@ -194,7 +193,6 @@ OC.L10N.register(
     "_You can choose at most one \"yes\"_::_You can choose at most %n \"yes\"_" : ["Pode escolher no máximo um \"sim\"","Pode escolher no máximo %n \"sim\"","Pode escolher no máximo %n \"sim\""],
     "Allow \"maybe\"" : "Permitir \"talvez\"",
     "Limit \"yes\" votes per person" : "Limitar votos \"sim\" por pessoa",
-    "Limit \"yes\" votes per slot" : "Limitar votos \"sim\" por horário",
     "Timezone: {timeZone}. Change the timezone" : "Fuso horário: {timeZone}. Alterar o fuso horário",
     "Timezone of the poll: {timeZone}. Change the timezone of the poll" : "Fuso horário da sondagem: {timeZone}. Alterar o fuso horário da sondagem",
     "Timezone, currently {timeZone}" : "Fuso horário, atualmente {timeZone}",
@@ -584,7 +582,6 @@ OC.L10N.register(
     "Pick a color" : "Selecione uma cor",
     "Date poll" : "Sondagem de datas",
     "Date poll question title" : "Título da pergunta de sondagem de datas",
-    "This question needs a title and at least one slot!" : "Esta pergunta precisa de um título e de pelo menos um horário!",
     "Ranking" : "Classificação",
     "Ranking question title" : "Título da pergunta sobre classificação",
     "People can rank options" : "As pessoas podem classificar as opções",
@@ -620,7 +617,6 @@ OC.L10N.register(
     "Enter a number" : "Insira um número",
     "Custom regular expression" : "Expressão regular personalizada",
     "The input does not match the required pattern" : "A entrada não corresponde ao padrão exigido",
-    "Maybe" : "Talvez",
-    "The form has changed since your last visit. Do you want to clear all answers?" : "O formulário foi alterado desde a sua última visita. Deseja apagar todas as respostas?"
+    "Maybe" : "Talvez"
 },
 "nplurals=3; plural=(n == 0 || n == 1) ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;");

@@ -129,7 +129,6 @@ OC.L10N.register(
     "Move option down" : "Seçeneği aşağı taşı",
     "Delete answer" : "Yanıtı sil",
     "Add a date and time" : "Bir tarih ve saat ekle",
-    "Slot {index}" : "Zaman aralığı {index}",
     "Length" : "Süre",
     "Must contain" : "İçermeli",
     "Must not contain" : "İçermemeli",
@@ -194,7 +193,6 @@ OC.L10N.register(
     "_You can choose at most one \"yes\"_::_You can choose at most %n \"yes\"_" : ["En fazla bir \"evet\" seçebilirsiniz","En fazla %n \"evet\" seçebilirsiniz"],
     "Allow \"maybe\"" : "\"Belki\" seçilebilsin",
     "Limit \"yes\" votes per person" : "Kişi başına \"evet\" oyları sınırlansın",
-    "Limit \"yes\" votes per slot" : "Zaman aralığı başına \"evet\" oyları sınırlansın",
     "Timezone: {timeZone}. Change the timezone" : "Saat dilimi: {timeZone}. Saat dilimini değiştir",
     "Timezone of the poll: {timeZone}. Change the timezone of the poll" : "Anketin saat dilimi: {timeZone}. Anketin saat dilimini değiştir",
     "Timezone, currently {timeZone}" : "Saat dilimi, şu anda {timeZone}",
@@ -584,7 +582,6 @@ OC.L10N.register(
     "Pick a color" : "Bir renk seçin",
     "Date poll" : "Tarih anketi",
     "Date poll question title" : "Tarih anketi sorusunun başlığı",
-    "This question needs a title and at least one slot!" : "Bu sorunun bir başlığı ve en az bir zaman aralığı olmalıdır!",
     "Ranking" : "Sıralama",
     "Ranking question title" : "Sıralama sorusu başlığı",
     "People can rank options" : "İnsanlar seçenekleri sıralayabilir",
@@ -620,7 +617,6 @@ OC.L10N.register(
     "Enter a number" : "Bir sayı yazın",
     "Custom regular expression" : "Özel kurallı ifade",
     "The input does not match the required pattern" : "Yazdığınız bilgi istenilen biçimde değil",
-    "Maybe" : "Belki",
-    "The form has changed since your last visit. Do you want to clear all answers?" : "Form son ziyaretinizden sonra değişmiş. Tüm yanıtları silmek ister misiniz?"
+    "Maybe" : "Belki"
 },
 "nplurals=2; plural=(n > 1);");

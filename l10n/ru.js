@@ -129,7 +129,6 @@ OC.L10N.register(
     "Move option down" : "Переместить вариант вниз",
     "Delete answer" : "Удалить ответ",
     "Add a date and time" : "Добавить дату и время",
-    "Slot {index}" : "Слот {index}",
     "Length" : "Длина",
     "Must contain" : "Должно содержать",
     "Must not contain" : "Не должно содержать",
@@ -191,10 +190,10 @@ OC.L10N.register(
     "Use time range" : "Использовать диапазон времени",
     "Earliest time" : "Самое раннее время",
     "Latest time" : "Самое позднее время",
+    "\"Yes\" votes per person" : "Голосов «да» на человека",
     "_You can choose at most one \"yes\"_::_You can choose at most %n \"yes\"_" : ["Ответов «да»: не более %n","Ответов «да»: не более %n","Ответов «да»: не более %n","Ответов «да»: не более %n"],
     "Allow \"maybe\"" : "Разрешить «возможно»",
     "Limit \"yes\" votes per person" : "Ограничить количество голосов «да» на человека",
-    "Limit \"yes\" votes per slot" : "Ограничить количество голосов «да» на слот",
     "Timezone: {timeZone}. Change the timezone" : "Часовой пояс: {timeZone}. Изменить часовой пояс",
     "Timezone of the poll: {timeZone}. Change the timezone of the poll" : "Часовой пояс опроса: {timeZone}. Изменить часовой пояс опроса",
     "Timezone, currently {timeZone}" : "Часовой пояс, сейчас: {timeZone}",
@@ -584,7 +583,6 @@ OC.L10N.register(
     "Pick a color" : "Выберите цвет",
     "Date poll" : "Опрос по датам",
     "Date poll question title" : "Заголовок вопроса опроса по датам",
-    "This question needs a title and at least one slot!" : "Необходимо задать название вопроса и добавить хотя бы один слот.",
     "Ranking" : "Ранжирование",
     "Ranking question title" : "Название вопроса с ранжированием",
     "People can rank options" : "Пользователи могут ранжировать варианты",
@@ -620,7 +618,6 @@ OC.L10N.register(
     "Enter a number" : "Введите число",
     "Custom regular expression" : "Пользовательское регулярное выражение",
     "The input does not match the required pattern" : "Ввод не соответствует требуемому шаблону",
-    "Maybe" : "Возможно",
-    "The form has changed since your last visit. Do you want to clear all answers?" : "Форма изменилась с вашего последнего посещения. Очистить все ответы?"
+    "Maybe" : "Возможно"
 },
 "nplurals=4; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : n%10==0 || (n%10>=5 && n%10<=9) || (n%100>=11 && n%100<=14)? 2 : 3);");

@@ -129,7 +129,6 @@ OC.L10N.register(
     "Move option down" : "Pomakni možnost nižje",
     "Delete answer" : "Izbriši odgovor",
     "Add a date and time" : "Dodaj datum in čas",
-    "Slot {index}" : "Termin {index}",
     "Length" : "Dolžina",
     "Must contain" : "Mora vsebovati",
     "Must not contain" : "Ne sme vsebovati",
@@ -194,7 +193,6 @@ OC.L10N.register(
     "_You can choose at most one \"yes\"_::_You can choose at most %n \"yes\"_" : ["Izberete lahko največ %n \"da\"","Izberete lahko največ %n \"da\"","Izberete lahko največ %n \"da\"","Izberete lahko največ %n \"da\""],
     "Allow \"maybe\"" : "Dovoli \"morda\"",
     "Limit \"yes\" votes per person" : "Omeji število glasov \"da\" na osebo",
-    "Limit \"yes\" votes per slot" : "Omeji število glasov \"da\" na termin",
     "Timezone: {timeZone}. Change the timezone" : "Časovni pas: {timeZone}. Spremeni časovni pas",
     "Timezone of the poll: {timeZone}. Change the timezone of the poll" : "Časovni pas usklajevanja: {timeZone}. Spremeni časovni pas usklajevanja",
     "Timezone, currently {timeZone}" : "Časovni pas, trenutno {timeZone}",
@@ -584,7 +582,6 @@ OC.L10N.register(
     "Pick a color" : "Izberite barvo",
     "Date poll" : "Usklajevanje dogodka",
     "Date poll question title" : "Vprašanje za usklajevanje dogodka",
-    "This question needs a title and at least one slot!" : "To vprašanje zahteva naslov in vsaj en termin!",
     "Ranking" : "Razvrščanje",
     "Ranking question title" : "Vprašanje z razvrščanjem",
     "People can rank options" : "Možnosti je mogoče razvrstiti",
@@ -620,7 +617,6 @@ OC.L10N.register(
     "Enter a number" : "Vpišite število",
     "Custom regular expression" : "Regularni izraz po meri",
     "The input does not match the required pattern" : "Vnos ne ustreza zahtevanemu vzorcu",
-    "Maybe" : "Morda",
-    "The form has changed since your last visit. Do you want to clear all answers?" : "Vprašalnik se je od vašega zadnjega obiska spremenil. Ali želite počistiti vse odgovore?"
+    "Maybe" : "Morda"
 },
 "nplurals=4; plural=(n%100==1 ? 0 : n%100==2 ? 1 : n%100==3 || n%100==4 ? 2 : 3);");

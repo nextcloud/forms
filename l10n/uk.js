@@ -129,7 +129,6 @@ OC.L10N.register(
     "Move option down" : "Перемістити параметр вниз",
     "Delete answer" : "Вилучити відповідь",
     "Add a date and time" : "Додати дату й час",
-    "Slot {index}" : "Слот {index}",
     "Length" : "Довжина",
     "Must contain" : "Має містити",
     "Must not contain" : "Не має містити",
@@ -194,7 +193,6 @@ OC.L10N.register(
     "_You can choose at most one \"yes\"_::_You can choose at most %n \"yes\"_" : ["Можна вибрати щонайбільше %n \"так\"","Можна вибрати щонайбільше %n \"так\"","Можна вибрати щонайбільше %n \"так\"","Можна вибрати щонайбільше %n \"так\""],
     "Allow \"maybe\"" : "Дозволити \"можливо\"",
     "Limit \"yes\" votes per person" : "Обмежити кількість голосів \"так\" на особу",
-    "Limit \"yes\" votes per slot" : "Обмежити кількість голосів \"так\" на слот",
     "Timezone: {timeZone}. Change the timezone" : "Часовий пояс: {timeZone}. Змінити часовий пояс",
     "Timezone of the poll: {timeZone}. Change the timezone of the poll" : "Часовий пояс опитування: {timeZone}. Змінити часовий пояс опитування",
     "Timezone, currently {timeZone}" : "Часовий пояс, зараз {timeZone}",
@@ -584,7 +582,6 @@ OC.L10N.register(
     "Pick a color" : "Виберіть колір",
     "Date poll" : "Календарне опитування",
     "Date poll question title" : "Текст запитання для календарного опитування",
-    "This question needs a title and at least one slot!" : "Це запитання потребує заголовка і щонайменше одного слоту!",
     "Ranking" : "Ранжування",
     "Ranking question title" : "Заголовок питання для оцінювання",
     "People can rank options" : "Користувачі можуть оцінювати варіанти відповідей",
@@ -620,7 +617,6 @@ OC.L10N.register(
     "Enter a number" : "Введіть число",
     "Custom regular expression" : "Регулярний вираз",
     "The input does not match the required pattern" : "Поле не відповідає визначеному шаблону",
-    "Maybe" : "Можливо.",
-    "The form has changed since your last visit. Do you want to clear all answers?" : "Цю форму було змінено після вашого останнього відвідування. Дійсно очистити всі відповіді?"
+    "Maybe" : "Можливо."
 },
 "nplurals=4; plural=(n % 1 == 0 && n % 10 == 1 && n % 100 != 11 ? 0 : n % 1 == 0 && n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 1 : n % 1 == 0 && (n % 10 ==0 || (n % 10 >=5 && n % 10 <=9) || (n % 100 >=11 && n % 100 <=14 )) ? 2: 3);");

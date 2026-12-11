@@ -129,7 +129,6 @@ OC.L10N.register(
     "Move option down" : "Siirrä valinta alas",
     "Delete answer" : "Poista vastaus",
     "Add a date and time" : "Lisää päivämäärä ja aika",
-    "Slot {index}" : "Aikavaihtoehto {index}",
     "Length" : "Pituus",
     "Must contain" : "Täytyy sisältää",
     "Must not contain" : "Ei saa sisältää",
@@ -194,7 +193,6 @@ OC.L10N.register(
     "_You can choose at most one \"yes\"_::_You can choose at most %n \"yes\"_" : ["Voit valita enintään yhden \"kyllä\"-vastauksen","Voit valita enintään %n \"kyllä\"-vastausta"],
     "Allow \"maybe\"" : "Salli \"ehkä\"",
     "Limit \"yes\" votes per person" : "Rajoita \"kyllä\"-ääniä henkilöä kohden",
-    "Limit \"yes\" votes per slot" : "Rajoita \"kyllä\"-ääniä aikavaihtoehtoa kohden",
     "Timezone: {timeZone}. Change the timezone" : "Aikavyöhyke: {timeZone}. Vaihda aikavyöhyke",
     "Timezone of the poll: {timeZone}. Change the timezone of the poll" : "Kyselyn aikavyöhyke: {timeZone}. Vaihda kyselyn aikavyöhyke",
     "Timezone, currently {timeZone}" : "Aikavyöhyke, nykyinen {timeZone}",
@@ -584,7 +582,6 @@ OC.L10N.register(
     "Pick a color" : "Valitse väri",
     "Date poll" : "Päiväyskysely",
     "Date poll question title" : "Päiväyskysely-kysymyksen otsikko",
-    "This question needs a title and at least one slot!" : "Tämä kysymys vaatii otsikon ja vähintään yhden aikavaihtoehdon!",
     "Ranking" : "Järjestys",
     "Ranking question title" : "Järjestys-kysymyksen otsikko",
     "People can rank options" : "Ihmiset voivat asettaa vaihtoehdot järjestykseen",
@@ -620,7 +617,6 @@ OC.L10N.register(
     "Enter a number" : "Kirjoita numero",
     "Custom regular expression" : "Mukautettu säännöllinen lauseke",
     "The input does not match the required pattern" : "Syöte ei vastaa vaadittua kaavaa",
-    "Maybe" : "Ehkä",
-    "The form has changed since your last visit. Do you want to clear all answers?" : "Lomake on muuttunut edellisen käyntisi jälkeen. Haluatko tyhjentää kaikki vastaukset?"
+    "Maybe" : "Ehkä"
 },
 "nplurals=2; plural=(n != 1);");

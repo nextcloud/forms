@@ -127,7 +127,6 @@
     "Move option down" : "Move option down",
     "Delete answer" : "Delete answer",
     "Add a date and time" : "Add a date and time",
-    "Slot {index}" : "Slot {index}",
     "Length" : "Length",
     "Must contain" : "Must contain",
     "Must not contain" : "Must not contain",
@@ -192,7 +191,6 @@
     "_You can choose at most one \"yes\"_::_You can choose at most %n \"yes\"_" : ["You can choose at most one \"yes\"","You can choose at most %n \"yes\""],
     "Allow \"maybe\"" : "Allow \"maybe\"",
     "Limit \"yes\" votes per person" : "Limit \"yes\" votes per person",
-    "Limit \"yes\" votes per slot" : "Limit \"yes\" votes per slot",
     "Timezone: {timeZone}. Change the timezone" : "Timezone: {timeZone}. Change the timezone",
     "Timezone of the poll: {timeZone}. Change the timezone of the poll" : "Timezone of the poll: {timeZone}. Change the timezone of the poll",
     "Timezone, currently {timeZone}" : "Timezone, currently {timeZone}",
@@ -582,7 +580,6 @@
     "Pick a color" : "Pick a colour",
     "Date poll" : "Date poll",
     "Date poll question title" : "Date poll question title",
-    "This question needs a title and at least one slot!" : "This question needs a title and at least one slot!",
     "Ranking" : "Ranking",
     "Ranking question title" : "Ranking question title",
     "People can rank options" : "People can rank options",
@@ -618,7 +615,6 @@
     "Enter a number" : "Enter a number",
     "Custom regular expression" : "Custom regular expression",
     "The input does not match the required pattern" : "The input does not match the required pattern",
-    "Maybe" : "Maybe",
-    "The form has changed since your last visit. Do you want to clear all answers?" : "The form has changed since your last visit. Do you want to clear all answers?"
+    "Maybe" : "Maybe"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

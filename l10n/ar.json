@@ -127,7 +127,6 @@
     "Move option down" : "نقل الخيار لأسفل",
     "Delete answer" : "حذف الإجابة ",
     "Add a date and time" : "إضافة تاريخ ووقت",
-    "Slot {index}" : "الفترة الزمنية {index}",
     "Length" : "الطول",
     "Must contain" : "يجب أن يحتوي على",
     "Must not contain" : "يجب ألّا يحتوي على",
@@ -189,10 +188,10 @@
     "Use time range" : "استعمل نطاق الوقت",
     "Earliest time" : "أقرب وقت",
     "Latest time" : "أبعد وقت",
+    "\"Yes\" votes per person" : "أصوات \"نعم\" لكل شخص",
     "_You can choose at most one \"yes\"_::_You can choose at most %n \"yes\"_" : ["يمكنك اختيار %n \"نعم\" كحد أقصى","يمكنك اختيار \"نعم\" واحدة كحد أقصى","يمكنك اختيار %n \"نعم\" كحد أقصى","يمكنك اختيار %n \"نعم\" كحد أقصى","يمكنك اختيار %n \"نعم\" كحد أقصى","يمكنك اختيار %n \"نعم\" كحد أقصى"],
     "Allow \"maybe\"" : "السماح بـ \"ربما\"",
     "Limit \"yes\" votes per person" : "تحديد عدد أصوات \"نعم\" لكل شخص",
-    "Limit \"yes\" votes per slot" : "تحديد عدد أصوات \"نعم\" لكل فترة زمنية",
     "Timezone: {timeZone}. Change the timezone" : "المنطقة الزمنية: {timeZone}. تغيير المنطقة الزمنية",
     "Timezone of the poll: {timeZone}. Change the timezone of the poll" : "المنطقة الزمنية للاستبيان: {timeZone}. تغيير المنطقة الزمنية للاستبيان",
     "Timezone, currently {timeZone}" : "المنطقة الزمنية، حاليًا {timeZone}",
@@ -582,7 +581,6 @@
     "Pick a color" : "اختر لوناً",
     "Date poll" : "تاريخ الاستبيان",
     "Date poll question title" : "عنوان سؤال استبيان التاريخ",
-    "This question needs a title and at least one slot!" : "هذا السؤال بحاجة إلى عنوان وفترة زمنية واحدة على الأقل!",
     "Ranking" : "الترتيب",
     "Ranking question title" : "عنوان سؤال الترتيب",
     "People can rank options" : "يمكن للأشخاص ترتيب الخيارات",
@@ -618,7 +616,6 @@
     "Enter a number" : "أدخِل عدداً",
     "Custom regular expression" : "تعبير نمطي مخصص",
     "The input does not match the required pattern" : "البيان المُدخل لا يتطابق مع النمط المطلوب",
-    "Maybe" : "ربما",
-    "The form has changed since your last visit. Do you want to clear all answers?" : "النموذج أجريت عليه تغييرات منذ آخر زيارة لك. هل ترغب في محو كل الإجابات؟"
+    "Maybe" : "ربما"
 },"pluralForm" :"nplurals=6; plural=n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 && n%100<=99 ? 4 : 5;"
 }

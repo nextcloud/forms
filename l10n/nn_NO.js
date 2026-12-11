@@ -129,7 +129,6 @@ OC.L10N.register(
     "Move option down" : "Flytt alternativ ned",
     "Delete answer" : "Slett svar",
     "Add a date and time" : "Legg til dato og tid",
-    "Slot {index}" : "Tidspunkt {index}",
     "Length" : "Lengd",
     "Must contain" : "Må innehalde",
     "Must not contain" : "Må ikkje innehalde",
@@ -194,7 +193,6 @@ OC.L10N.register(
     "_You can choose at most one \"yes\"_::_You can choose at most %n \"yes\"_" : ["Du kan velje maksimalt eitt \"ja\"","Du kan velje maksimalt %n \"ja\""],
     "Allow \"maybe\"" : "Tillat \"kanskje\"",
     "Limit \"yes\" votes per person" : "Avgrens \"ja\"-røyster per person",
-    "Limit \"yes\" votes per slot" : "Avgrens \"ja\"-røyster per tidspunkt",
     "Timezone: {timeZone}. Change the timezone" : "Tidssone: {timeZone}. Endre tidssona",
     "Timezone of the poll: {timeZone}. Change the timezone of the poll" : "Tidssona for avrøystinga: {timeZone}. Endre tidssona for avrøystinga",
     "Timezone, currently {timeZone}" : "Tidssone, for tida {timeZone}",
@@ -584,7 +582,6 @@ OC.L10N.register(
     "Pick a color" : "Vel ein farge",
     "Date poll" : "Datoavrøysting",
     "Date poll question title" : "Spørsmålstittel for datoavrøysting",
-    "This question needs a title and at least one slot!" : "Dette spørsmålet treng ein tittel og minst eitt tidspunkt!",
     "Ranking" : "Rangering",
     "Ranking question title" : "Spørsmålstittel for rangering",
     "People can rank options" : "Folk kan rangere alternativ",
@@ -620,7 +617,6 @@ OC.L10N.register(
     "Enter a number" : "Skriv inn eit tal",
     "Custom regular expression" : "Eigendefinert regulært uttrykk",
     "The input does not match the required pattern" : "Inndata samsvarer ikkje med det påkravde mønsteret",
-    "Maybe" : "Kanskje",
-    "The form has changed since your last visit. Do you want to clear all answers?" : "Skjemaet er endra sidan det førre besøket ditt. Vil du tømme alle svara?"
+    "Maybe" : "Kanskje"
 },
 "nplurals=2; plural=(n != 1);");

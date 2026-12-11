@@ -129,7 +129,6 @@ OC.L10N.register(
     "Move option down" : "انتقال گزینه به پایین",
     "Delete answer" : "حذف پاسخ",
     "Add a date and time" : "افزودن تاریخ و زمان",
-    "Slot {index}" : "بازه زمانی {index}",
     "Length" : "مدت",
     "Must contain" : "باید شامل باشد",
     "Must not contain" : "نباید شامل باشد",
@@ -194,7 +193,6 @@ OC.L10N.register(
     "_You can choose at most one \"yes\"_::_You can choose at most %n \"yes\"_" : ["حداکثر می‌توانید یک «بله» انتخاب کنید","حداکثر می‌توانید %n «بله» انتخاب کنید"],
     "Allow \"maybe\"" : "اجازه «شاید»",
     "Limit \"yes\" votes per person" : "محدود کردن رأی‌های «بله» برای هر شخص",
-    "Limit \"yes\" votes per slot" : "محدود کردن رأی‌های «بله» برای هر بازه زمانی",
     "Timezone: {timeZone}. Change the timezone" : "منطقه زمانی: {timeZone}. تغییر منطقه زمانی",
     "Timezone of the poll: {timeZone}. Change the timezone of the poll" : "منطقه زمانی نظرسنجی: {timeZone}. تغییر منطقه زمانی نظرسنجی",
     "Timezone, currently {timeZone}" : "منطقه زمانی، در حال حاضر {timeZone}",
@@ -584,7 +582,6 @@ OC.L10N.register(
     "Pick a color" : "یک رنگ را انتخاب کنید",
     "Date poll" : "نظرسنجی تاریخ",
     "Date poll question title" : "عنوان سوال نظرسنجی تاریخ",
-    "This question needs a title and at least one slot!" : "این سوال نیاز به عنوان و حداقل یک بازه زمانی دارد!",
     "Ranking" : "رتبه‌بندی",
     "Ranking question title" : "عنوان سوال رتبه‌بندی",
     "People can rank options" : "افراد می‌توانند گزینه‌ها را رتبه‌بندی کنند",
@@ -620,7 +617,6 @@ OC.L10N.register(
     "Enter a number" : "یک عدد وارد کنید",
     "Custom regular expression" : "عبارت منظم سفارشی",
     "The input does not match the required pattern" : "ورودی با الگوی مورد نیاز مطابقت ندارد",
-    "Maybe" : "شاید",
-    "The form has changed since your last visit. Do you want to clear all answers?" : "فرم از آخرین بازدید شما تغییر کرده است. آیا می‌خواهید همه پاسخ‌ها را پاک کنید؟"
+    "Maybe" : "شاید"
 },
 "nplurals=2; plural=(n > 1);");

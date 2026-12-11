@@ -129,7 +129,6 @@ OC.L10N.register(
     "Move option down" : "Mută opțiunea mai jos",
     "Delete answer" : "Șterge răspunsul",
     "Add a date and time" : "Adaugă o dată și o oră",
-    "Slot {index}" : "Interval {index}",
     "Length" : "Durată",
     "Must contain" : "Trebuie să conțină",
     "Must not contain" : "Nu trebuie să conțină",
@@ -194,7 +193,6 @@ OC.L10N.register(
     "_You can choose at most one \"yes\"_::_You can choose at most %n \"yes\"_" : ["Poți alege cel mult un „da”","Poți alege cel mult %n „da”","Poți alege cel mult %n de „da”"],
     "Allow \"maybe\"" : "Permite „poate”",
     "Limit \"yes\" votes per person" : "Limitează voturile „da” per persoană",
-    "Limit \"yes\" votes per slot" : "Limitează voturile „da” per interval",
     "Timezone: {timeZone}. Change the timezone" : "Fus orar: {timeZone}. Schimbă fusul orar",
     "Timezone of the poll: {timeZone}. Change the timezone of the poll" : "Fusul orar al sondajului: {timeZone}. Schimbă fusul orar al sondajului",
     "Timezone, currently {timeZone}" : "Fus orar, în prezent {timeZone}",
@@ -584,7 +582,6 @@ OC.L10N.register(
     "Pick a color" : "Alege o culoare",
     "Date poll" : "Sondaj cu date",
     "Date poll question title" : "Titlul întrebării cu sondaj cu date",
-    "This question needs a title and at least one slot!" : "Această întrebare are nevoie de un titlu și de cel puțin un interval!",
     "Ranking" : "Ordonare",
     "Ranking question title" : "Titlul întrebării cu ordonare",
     "People can rank options" : "Se pot ordona opțiunile",
@@ -620,7 +617,6 @@ OC.L10N.register(
     "Enter a number" : "Introdu un număr",
     "Custom regular expression" : "Expresie regulată personalizată",
     "The input does not match the required pattern" : "Textul introdus nu corespunde modelului necesar",
-    "Maybe" : "Poate",
-    "The form has changed since your last visit. Do you want to clear all answers?" : "Formularul s-a modificat de la ultima ta vizită. Vrei să ștergi toate răspunsurile?"
+    "Maybe" : "Poate"
 },
 "nplurals=3; plural=(n==1?0:(((n%100>19)||((n%100==0)&&(n!=0)))?2:1));");

@@ -614,7 +614,6 @@ OC.L10N.register(
     "Enter a number" : "Entajpu nombron",
     "Custom regular expression" : "Propra regula esprimo",
     "The input does not match the required pattern" : "La enigo ne kongruas kun la postulata ŝablono",
-    "Maybe" : "Eble",
-    "The form has changed since your last visit. Do you want to clear all answers?" : "La formularo ŝanĝiĝis ekde via lasta vizito. Ĉu vi volas viŝi ĉiujn respondojn?"
+    "Maybe" : "Eble"
 },
 "nplurals=2; plural=(n != 1);");
