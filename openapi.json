@@ -834,6 +834,33 @@
                             }
                         }
                     },
+                    "votes": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "required": [
+                                "submissionId",
+                                "userId",
+                                "userDisplayName",
+                                "text"
+                            ],
+                            "properties": {
+                                "submissionId": {
+                                    "type": "integer",
+                                    "format": "int64"
+                                },
+                                "userId": {
+                                    "type": "string"
+                                },
+                                "userDisplayName": {
+                                    "type": "string"
+                                },
+                                "text": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
                     "answers": {
                         "type": "array",
                         "items": {

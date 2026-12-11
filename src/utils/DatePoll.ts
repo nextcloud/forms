@@ -7,7 +7,6 @@ import type {
 	DatePollCount,
 	DatePollVote,
 	FormsOption,
-	FormsSubmission,
 } from '../types/Entities.d.ts'
 
 import { getCanonicalLocale, t } from '@nextcloud/l10n'
@@ -326,14 +325,12 @@ export function parseDatePollVotes(
 /**
  * Count yes, no, and maybe for each slot of a question.
  *
- * @param questionId The date poll question
  * @param slots The slots of the question
- * @param submissions All submissions of the form
+ * @param answers The stored answer texts of the question, one per submission
  */
 export function countDatePollVotes(
-	questionId: number,
 	slots: FormsOption[],
-	submissions: FormsSubmission[],
+	answers: string[],
 ): DatePollCount[] {
 	const counts = new Map<string, DatePollCount>(
 		slots.map((slot) => [
@@ -342,13 +339,8 @@ export function countDatePollVotes(
 		]),
 	)
 
-	for (const submission of submissions) {
-		const answer = submission.answers.find(
-			(answer) => answer.questionId === questionId,
-		)
-		for (const [slotId, vote] of Object.entries(
-			parseDatePollVotes(answer?.text),
-		)) {
+	for (const answer of answers) {
+		for (const [slotId, vote] of Object.entries(parseDatePollVotes(answer))) {
 			const count = counts.get(slotId)
 			if (count) {
 				count[vote]++

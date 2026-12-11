@@ -704,29 +704,23 @@ export default defineComponent({
 				(left, right) =>
 					Number(left.text) - Number(right.text) || left.id - right.id,
 			)
+			const votes = props.summary?.votes ?? []
 			const counts = countDatePollVotes(
-				props.question.id,
 				slots,
-				props.submissions,
+				votes.map((vote) => vote.text),
 			)
 			const votersBySlot = new Map<
 				number,
 				Record<DatePollVote, DatePollVoter[]>
 			>(slots.map((slot) => [slot.id, { yes: [], no: [], maybe: [] }]))
 
-			for (const submission of props.submissions) {
-				const answer = submission.answers.find(
-					(item) => Number(item.questionId) === props.question.id,
-				)
-				const stored = parseDatePollVotes(answer?.text)
+			for (const vote of votes) {
+				const stored = parseDatePollVotes(vote.text)
 				const voter: DatePollVoter = {
-					submissionId: submission.id,
-					userId: submission.userId,
-					name:
-						submission.userDisplayName
-						|| t('forms', 'Anonymous response'),
-					anonymous:
-						!submission.userId || submission.userId.startsWith('anon-'),
+					submissionId: vote.submissionId,
+					userId: vote.userId,
+					name: vote.userDisplayName || t('forms', 'Anonymous response'),
+					anonymous: !vote.userId || vote.userId.startsWith('anon-'),
 				}
 				for (const slot of slots) {
 					const vote = stored[String(slot.id)]
@@ -757,7 +751,7 @@ export default defineComponent({
 			})
 		})
 
-		const datePollMax = computed(() => Math.max(props.submissions.length, 1))
+		const datePollMax = computed(() => Math.max(props.submissionsCount, 1))
 
 		const datePollShowMaybe = computed(
 			() =>

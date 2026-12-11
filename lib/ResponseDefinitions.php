@@ -111,6 +111,7 @@ namespace OCA\Forms;
  *   counts?: list<array{text: string, count: int}>,
  *   ranks?: list<array{optionId: int, rankSum: int, count: int}>,
  *   cells?: list<array{rowId: int, columnId: int, count: int, sum: float}>,
+ *   votes?: list<array{submissionId: int, userId: string, userDisplayName: string, text: string}>,
  *   answers?: list<array{text: string, fileId?: int, end?: string}>
  * }
  *

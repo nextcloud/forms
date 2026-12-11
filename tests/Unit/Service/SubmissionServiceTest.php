@@ -132,6 +132,7 @@ class SubmissionServiceTest extends TestCase {
 			[6, Constants::ANSWER_TYPE_DATE, []],
 			[7, Constants::ANSWER_TYPE_FILE, []],
 			[8, Constants::ANSWER_TYPE_CONTENT, []],
+			[9, Constants::ANSWER_TYPE_DATEPOLL, []],
 		] as [$id, $type, $extraSettings]) {
 			$question = new Question();
 			$question->setId($id);
@@ -142,10 +143,11 @@ class SubmissionServiceTest extends TestCase {
 		}
 
 		$submissions = [];
-		foreach ([10, 11, 12] as $submissionId) {
+		foreach ([10 => 'alice', 11 => 'anon-user-1234', 12 => 'bob'] as $submissionId => $submissionUserId) {
 			$submission = new Submission();
 			$submission->setId($submissionId);
 			$submission->setFormId(5);
+			$submission->setUserId($submissionUserId);
 			$submissions[] = $submission;
 		}
 
@@ -165,6 +167,8 @@ class SubmissionServiceTest extends TestCase {
 			[10, 6, '2026-01-05', null],
 			[11, 6, '2026-02-01', null],
 			[12, 7, 'report.pdf', 99],
+			[10, 9, '{"91":"yes","92":"maybe"}', null],
+			[11, 9, '{"91":"no"}', null],
 		] as [$submissionId, $questionId, $text, $fileId]) {
 			$answer = new Answer();
 			$answer->setSubmissionId($submissionId);
@@ -186,6 +190,9 @@ class SubmissionServiceTest extends TestCase {
 			->method('findByForm')
 			->with(5)
 			->willReturn($questions);
+		$this->userManager->method('getDisplayName')
+			->with('alice')
+			->willReturn('Alice');
 
 		$this->assertSame([
 			'submissionsCount' => 3,
@@ -217,6 +224,10 @@ class SubmissionServiceTest extends TestCase {
 				]],
 				['questionId' => 7, 'noResponse' => 2, 'answers' => [
 					['text' => 'report.pdf', 'fileId' => 99],
+				]],
+				['questionId' => 9, 'noResponse' => 1, 'votes' => [
+					['submissionId' => 10, 'userId' => 'alice', 'userDisplayName' => 'Alice', 'text' => '{"91":"yes","92":"maybe"}'],
+					['submissionId' => 11, 'userId' => 'anon-user-1234', 'userDisplayName' => 'Anonymous response', 'text' => '{"91":"no"}'],
 				]],
 			],
 		], $this->submissionService->getSummary(5, 'someUser'));
