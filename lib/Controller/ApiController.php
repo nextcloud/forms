@@ -729,7 +729,7 @@ class ApiController extends OCSController {
 			self::checkInsertKeepsSections($allQuestions, $sourceQuestion->getType(), $position);
 
 			$questionData = $sourceQuestion->read();
-			unset($questionData['id']);
+			unset($questionData['id'], $questionData['correlationId']);
 
 			if ($position !== null) {
 				$position = $this->shiftQuestionsForInsert($allQuestions, $position);
@@ -749,7 +749,7 @@ class ApiController extends OCSController {
 			foreach ($sourceOptions as $sourceOption) {
 				$optionData = $sourceOption->read();
 
-				unset($optionData['id']);
+				unset($optionData['id'], $optionData['correlationId']);
 				$optionData['questionId'] = $newQuestion->getId();
 				$newOption = Option::fromParams($optionData);
 				$insertedOption = $this->optionMapper->insert($newOption);

@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace OCA\Forms\Db;
 
+use OCP\AppFramework\Db\Entity;
 use OCP\AppFramework\Db\QBMapper;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IDBConnection;
@@ -25,6 +26,18 @@ class OptionMapper extends QBMapper {
 	 */
 	public function __construct(IDBConnection $db) {
 		parent::__construct($db, 'forms_v2_options', Option::class);
+	}
+
+	/**
+	 * Inserts the option, with a new correlation ID unless it already has one
+	 *
+	 * @param Option $entity
+	 * @return Option
+	 */
+	#[\Override]
+	public function insert(Entity $entity): Entity {
+		$entity->assignCorrelationId();
+		return parent::insert($entity);
 	}
 
 	/**

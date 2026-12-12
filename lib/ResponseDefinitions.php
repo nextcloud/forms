@@ -10,6 +10,7 @@ namespace OCA\Forms;
 /**
  * @psalm-type FormsOption = array{
  *   id: int,
+ *   correlationId: string,
  *   questionId: int|float,
  *   text: string,
  *   order: ?int,
@@ -70,6 +71,7 @@ namespace OCA\Forms;
  *
  * @psalm-type FormsQuestion = array{
  *   id: int,
+ *   correlationId: string,
  *   formId: int,
  *   order: int,
  *   type: FormsQuestionType,
