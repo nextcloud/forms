@@ -20,5 +20,8 @@
 		<include>
 			<directory suffix=".php">../lib</directory>
 		</include>
+		<exclude>
+			<directory suffix=".php">../lib/Vendor</directory>
+		</exclude>
 	</source>
 </phpunit>
