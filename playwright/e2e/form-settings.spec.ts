@@ -9,7 +9,7 @@ import { test as appNavigationTest } from '../support/fixtures/navigation.ts'
 import { test as randomUserTest } from '../support/fixtures/random-user.ts'
 import { test as submitTest } from '../support/fixtures/submit.ts'
 import { test as topBarTest } from '../support/fixtures/topBar.ts'
-import { waitForApiResponse } from '../support/helpers.ts'
+import { api, waitForApiResponse } from '../support/helpers.ts'
 import { QuestionType } from '../support/sections/QuestionType.ts'
 import { FormsView } from '../support/sections/TopBarSection.ts'
 
@@ -171,5 +171,31 @@ test.describe('Form settings', () => {
 		await expect(
 			page.getByText('Responses are connected to your account.'),
 		).toBeVisible()
+	})
+})
+
+test.describe('Form settings on a phone', () => {
+	test('The sidebar fits into the content area', async ({ page }) => {
+		const form = await api(page.request, 'POST', '/forms')
+		await page.setViewportSize({ width: 390, height: 844 })
+		await page.goto(`apps/forms/${form.hash}/edit`)
+
+		await page.getByRole('button', { name: 'Share form' }).click()
+		await page.getByRole('tab', { name: /Settings/ }).click()
+		await expect(page.getByRole('switch', { name: /Close form/ })).toBeVisible()
+
+		const content = await page.locator('#content-vue').boundingBox()
+		const sidebar = await page.locator('aside.app-sidebar').boundingBox()
+		const heading = await page
+			.getByRole('heading', { name: 'Form settings' })
+			.boundingBox()
+		expect(content).not.toBeNull()
+		expect(sidebar).not.toBeNull()
+		expect(heading).not.toBeNull()
+		expect(sidebar!.x).toBeGreaterThanOrEqual(content!.x)
+		expect(sidebar!.x + sidebar!.width).toBeLessThanOrEqual(
+			content!.x + content!.width,
+		)
+		expect(heading!.x).toBeGreaterThanOrEqual(content!.x)
 	})
 })

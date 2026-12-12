@@ -392,4 +392,10 @@ h3 {
 	margin-inline-start: 8px;
 	margin-block-end: 8px;
 }
+
+@media only screen and (max-width: 512px) {
+	aside.app-sidebar {
+		--app-sidebar-width: 100%;
+	}
+}
 </style>
