@@ -604,10 +604,14 @@ class ApiV3Test extends IntegrationBase {
 
 			foreach ($question['options'] as $oIndex => $option) {
 				$this->assertEquals($question['id'], $option['questionId']);
+				$this->assertMatchesRegularExpression(self::UUID_V7, $option['correlationId']);
 				unset($data['questions'][$qIndex]['options'][$oIndex]['questionId']);
 				unset($data['questions'][$qIndex]['options'][$oIndex]['id']);
+				unset($data['questions'][$qIndex]['options'][$oIndex]['correlationId']);
 			}
+			$this->assertMatchesRegularExpression(self::UUID_V7, $question['correlationId']);
 			unset($data['questions'][$qIndex]['id']);
+			unset($data['questions'][$qIndex]['correlationId']);
 		}
 		foreach ($data['shares'] as $sIndex => $share) {
 			$this->assertEquals($data['id'], $share['formId']);
@@ -672,10 +676,14 @@ class ApiV3Test extends IntegrationBase {
 
 			foreach ($question['options'] as $oIndex => $option) {
 				$this->assertEquals($question['id'], $option['questionId']);
+				$this->assertSame($this->testForms[0]['questions'][$qIndex]['options'][$oIndex]['correlationId'], $option['correlationId']);
 				unset($data['questions'][$qIndex]['options'][$oIndex]['questionId']);
 				unset($data['questions'][$qIndex]['options'][$oIndex]['id']);
+				unset($data['questions'][$qIndex]['options'][$oIndex]['correlationId']);
 			}
+			$this->assertSame($this->testForms[0]['questions'][$qIndex]['correlationId'], $question['correlationId']);
 			unset($data['questions'][$qIndex]['id']);
+			unset($data['questions'][$qIndex]['correlationId']);
 		}
 		foreach ($data['shares'] as $sIndex => $share) {
 			$this->assertEquals($data['id'], $share['formId']);
@@ -1058,6 +1066,8 @@ class ApiV3Test extends IntegrationBase {
 		$this->assertEquals(count($this->testForms[0]['questions']), $data['order']);
 		unset($data['order']);
 		unset($data['id']);
+		$this->assertMatchesRegularExpression(self::UUID_V7, $data['correlationId']);
+		unset($data['correlationId']);
 
 		$this->assertEquals(201, $resp->getStatusCode());
 		$this->assertEquals($expected, $data);
@@ -1099,6 +1109,25 @@ class ApiV3Test extends IntegrationBase {
 
 		// Check if form equals updated form.
 		$this->testGetFullForm($fullFormExpected);
+	}
+
+	public function testUpdateQuestionAndOptionRejectCorrelationId(): void {
+		$question = $this->testForms[0]['questions'][1];
+		$urls = [
+			"api/v3/forms/{$this->testForms[0]['id']}/questions/{$question['id']}",
+			"api/v3/forms/{$this->testForms[0]['id']}/questions/{$question['id']}/options/{$question['options'][0]['id']}",
+		];
+		foreach ($urls as $url) {
+			$resp = $this->http->request('PATCH', $url, [
+				'json' => ['keyValuePairs' => ['correlationId' => '01936b7e-0000-7000-8000-000000000001']],
+				'http_errors' => false,
+			]);
+			$this->assertEquals(403, $resp->getStatusCode(), $url);
+		}
+
+		$data = $this->OcsResponse2Data($this->http->request('GET', "api/v3/forms/{$this->testForms[0]['id']}"));
+		$this->assertSame($question['correlationId'], $data['questions'][1]['correlationId']);
+		$this->assertSame($question['options'][0]['correlationId'], $data['questions'][1]['options'][0]['correlationId']);
 	}
 
 	public function testUpdateQuestionRejectsSubtypeChange(): void {
@@ -1294,9 +1323,13 @@ class ApiV3Test extends IntegrationBase {
 		$this->assertEquals(201, $resp->getStatusCode());
 		$this->assertNotEquals($data['id'], $this->testForms[0]['questions'][0]['id']);
 
+		$this->assertMatchesRegularExpression(self::UUID_V7, $data['correlationId']);
+		$this->assertNotEquals($this->testForms[0]['questions'][0]['correlationId'], $data['correlationId']);
+
 		$copy = $this->testForms[0]['questions'][0];
 		unset($copy['id']);
 		unset($copy['order']);
+		unset($copy['correlationId']);
 		foreach ($copy as $key => $value) {
 			$this->assertEquals($value, $data[$key]);
 		}
@@ -1336,9 +1369,44 @@ class ApiV3Test extends IntegrationBase {
 		$this->assertEquals($this->testForms[0]['questions'][1]['id'], $data['questionId']);
 		unset($data['questionId']);
 		unset($data['id']);
+		$this->assertMatchesRegularExpression(self::UUID_V7, $data['correlationId']);
+		unset($data['correlationId']);
 
 		$this->assertEquals(201, $resp->getStatusCode());
 		$this->assertEquals($expected, $data);
+	}
+
+	public function testCreateGridQuestionAssignsCorrelationIdsToRowsAndColumns(): void {
+		$formId = $this->testForms[0]['id'];
+		$question = $this->OcsResponse2Data($this->http->request('POST', "api/v3/forms/{$formId}/questions", [
+			'json' => [
+				'type' => 'grid',
+				'subtype' => 'radio',
+				'text' => 'Grid question',
+			],
+		]));
+		$this->testForms[0]['questions'][] = $question;
+
+		$correlationIds = [$question['correlationId']];
+		foreach (['row', 'column'] as $optionType) {
+			$resp = $this->http->request('POST', "api/v3/forms/{$formId}/questions/{$question['id']}/options", [
+				'json' => [
+					'optionTexts' => ['First ' . $optionType, 'Second ' . $optionType],
+					'optionType' => $optionType,
+				],
+			]);
+			$this->assertEquals(201, $resp->getStatusCode());
+			foreach ($this->OcsResponse2Data($resp) as $option) {
+				$this->assertSame($optionType, $option['optionType']);
+				$correlationIds[] = $option['correlationId'];
+			}
+		}
+
+		$this->assertCount(5, $correlationIds);
+		foreach ($correlationIds as $correlationId) {
+			$this->assertMatchesRegularExpression(self::UUID_V7, $correlationId);
+		}
+		$this->assertCount(5, array_unique($correlationIds));
 	}
 
 	public function testCreateNewOptionRejectsQuestionWithoutOptions(): void {
@@ -1714,10 +1782,14 @@ class ApiV3Test extends IntegrationBase {
 
 			foreach ($question['options'] as $oIndex => $option) {
 				$this->assertEquals($question['id'], $option['questionId']);
+				$this->assertMatchesRegularExpression(self::UUID_V7, $option['correlationId']);
 				unset($data['questions'][$qIndex]['options'][$oIndex]['questionId']);
 				unset($data['questions'][$qIndex]['options'][$oIndex]['id']);
+				unset($data['questions'][$qIndex]['options'][$oIndex]['correlationId']);
 			}
+			$this->assertMatchesRegularExpression(self::UUID_V7, $question['correlationId']);
 			unset($data['questions'][$qIndex]['id']);
+			unset($data['questions'][$qIndex]['correlationId']);
 		}
 
 		$this->assertEquals(200, $resp->getStatusCode());

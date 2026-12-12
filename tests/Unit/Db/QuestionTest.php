@@ -86,4 +86,31 @@ class QuestionTest extends TestCase {
 		$question->setExtraSettingsJson($json);
 		$this->assertSame($expected, $question->getExtraSettings());
 	}
+
+	public function testAssignCorrelationIdCreatesAUuidV7Once(): void {
+		$question = new Question();
+		$question->assignCorrelationId();
+		$correlationId = $question->getCorrelationId();
+
+		$this->assertMatchesRegularExpression('/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/', (string)$correlationId);
+		$this->assertContains('correlationId', array_keys($question->getUpdatedFields()));
+
+		$question->assignCorrelationId();
+		$this->assertSame($correlationId, $question->getCorrelationId());
+		$this->assertSame($correlationId, $question->read()['correlationId']);
+	}
+
+	public function testAssignCorrelationIdKeepsAGivenOne(): void {
+		$question = Question::fromParams(['correlationId' => '01936b7e-0000-7000-8000-000000000001']);
+		$question->assignCorrelationId();
+
+		$this->assertSame('01936b7e-0000-7000-8000-000000000001', $question->getCorrelationId());
+	}
+
+	public function testCorrelationIdIsImmutable(): void {
+		$question = Question::fromRow(['correlation_id' => '01936b7e-0000-7000-8000-000000000001']);
+
+		$this->expectException(\LogicException::class);
+		$question->setCorrelationId('01936b7e-0000-7000-8000-000000000002');
+	}
 }

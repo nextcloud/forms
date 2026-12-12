@@ -6,6 +6,7 @@
 export interface FormsOption {
 	local?: boolean
 	id: number
+	correlationId: string
 	text: string
 	order?: number
 	questionId: number
@@ -97,6 +98,7 @@ export interface FormsJump {
 
 export interface FormsQuestion {
 	id: number
+	correlationId: string
 	formId?: number | null
 	text: string
 	type: string
@@ -183,7 +185,7 @@ export type GridQuestionValues = Record<
 >
 
 /** Statistics for a single option in a countable question (e.g., multiple choice, checkboxes) */
-export interface OptionStats extends FormsOption {
+export interface OptionStats extends Omit<FormsOption, 'correlationId'> {
 	count: number
 	percentage: number
 	best?: boolean

@@ -97,6 +97,7 @@ The form state is used for additional states, currently following states are def
 | Property      | Type                              | Restrictions                  | Description                                                                                                                  |
 | ------------- | --------------------------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | id            | Integer                           | unique                        | An instance-wide unique id of the question                                                                                   |
+| correlationId | String                            | unique within form; read-only | UUID v7 identifying the question across form copies and exports; new for a copied question                                   |
 | formId        | Integer                           |                               | The id of the form, the question belongs to                                                                                  |
 | order         | Integer                           | unique within form; _not_ `0` | The order of the question within that form. Value `0` indicates deleted questions within database (typ. not visible outside) |
 | type          | [Question-Type](#question-types)  |                               | Type of the question                                                                                                         |
@@ -109,6 +110,7 @@ The form state is used for additional states, currently following states are def
 ```
 {
   "id": 1,
+  "correlationId": "0193b8e2-4c1a-7d2e-9f3b-6a2c41d0e1f5",
   "formId": 3,
   "order": 1,
   "type": "dropdown",
@@ -120,21 +122,25 @@ The form state is used for additional states, currently following states are def
 }
 ```
 
+The `correlationId` of questions and options identifies an element only within one form and its copies. Imports keep the values of the imported file if they are UUIDs in lowercase and unique within the form, and replace all others, including upper-case, nil and duplicate values, with new ones. As imported values are kept, it is no identity or ownership key: look elements up by it only inside a form that access was already checked for.
+
 ### Option
 
 Options are predefined answer-possibilities corresponding to questions with appropriate question-type.
 
-| Property   | Type                          | Restrictions  | Description                                   |
-| ---------- | ----------------------------- | ------------- | --------------------------------------------- |
-| id         | Integer                       | unique        | An instance-wide unique id of the option      |
-| questionId | Integer                       |               | The id of the question, the option belongs to |
-| order      | Integer                       |               | The order of the option                       |
-| text       | String                        | max. 1024 ch. | The option-text                               |
-| optionType | [Option Types](#option-types) |               | The visual/semantic type of the option.       |
+| Property      | Type                          | Restrictions                  | Description                                                                                             |
+| ------------- | ----------------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------- |
+| id            | Integer                       | unique                        | An instance-wide unique id of the option                                                                |
+| correlationId | String                        | unique within form; read-only | UUID v7 identifying the option across form copies and exports; new for the options of a copied question |
+| questionId    | Integer                       |                               | The id of the question, the option belongs to                                                           |
+| order         | Integer                       |                               | The order of the option                                                                                 |
+| text          | String                        | max. 1024 ch.                 | The option-text                                                                                         |
+| optionType    | [Option Types](#option-types) |                               | The visual/semantic type of the option.                                                                 |
 
 ```
 {
   "id": 1,
+  "correlationId": "0193b8e2-4c1a-7d2e-9f3b-6a2c41d0e1f6",
   "questionId": 1,
   "order": 1,
   "text": "Option 1",

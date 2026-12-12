@@ -24,6 +24,7 @@ use OCP\AppFramework\Db\Entity;
  * @method void setOptionType(string $value)
  */
 class Option extends Entity {
+	use CorrelationIdTrait;
 
 	// For 32bit PHP long integers, like IDs, are represented by floats
 	protected int|float|null $questionId;
@@ -48,6 +49,7 @@ class Option extends Entity {
 	public function read(): array {
 		return [
 			'id' => $this->getId(),
+			'correlationId' => (string)$this->getCorrelationId(),
 			'questionId' => $this->getQuestionId(),
 			'order' => $this->getOrder(),
 			'text' => (string)$this->getText(),

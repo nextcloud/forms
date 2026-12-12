@@ -13,6 +13,7 @@ use OCA\Forms\Db\Form;
 use OCA\Forms\Db\FormMapper;
 use OCA\Forms\Db\Option;
 use OCA\Forms\Db\OptionMapper;
+use OCA\Forms\Db\Question;
 use OCA\Forms\Db\QuestionMapper;
 use OCA\Forms\Db\SubmissionMapper;
 use OCA\Forms\FormsMigrator;
@@ -593,6 +594,36 @@ JSON
 			$configService,
 		);
 		$migrator->import($user, $importSource, $this->createMock(OutputInterface::class));
+	}
+
+	public function testImportKeepsValidUniqueLowercaseCorrelationIds(): void {
+		$inputJson = '[{"title":"Link","description":"","created":1646251830,"access":{"permitAllUsers":false,"showToAllUsers":false},"expires":0,"state":0,"isAnonymous":false,"submitMultiple":false,"allowEditSubmissions":false,"showExpiration":false,"lastUpdated":123456789,'
+			. '"questions":[{"id":14,"correlationId":"01936b7e-0000-7000-8000-000000000001","order":1,"type":"multiple","isRequired":false,"text":"Pet?","description":"","extraSettings":{},"options":[{"id":35,"correlationId":"01936b7e-0000-7000-8000-000000000011","text":"Cat"},{"id":36,"correlationId":"no uuid","text":"Dog"},{"id":37,"correlationId":"00000000-0000-0000-0000-000000000000","text":"Bird"},{"id":38,"correlationId":"01936b7e-0000-7000-8000-000000000001","text":"Fish"}]},'
+			. '{"id":15,"correlationId":"01936B7E-0000-7000-8000-00000000000A","order":2,"type":"short","isRequired":false,"text":"Name?","description":"","extraSettings":{},"options":[]}],'
+			. '"submissions":[]}]';
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('someUser');
+		$importSource = $this->createMock(IImportSource::class);
+		$importSource->method('getMigratorVersion')->willReturn(1);
+		$importSource->method('getFileContents')->willReturn($inputJson);
+
+		$questionIds = [];
+		$this->questionMapper->method('insert')->willReturnCallback(function (Question $question) use (&$questionIds) {
+			$questionIds[] = $question->getCorrelationId();
+			$question->setId(count($questionIds));
+			return $question;
+		});
+		$optionIds = [];
+		$this->optionMapper->method('insert')->willReturnCallback(function (Option $option) use (&$optionIds) {
+			$optionIds[] = $option->getCorrelationId();
+			$option->setId(count($optionIds));
+			return $option;
+		});
+
+		$this->formsMigrator->import($user, $importSource, $this->createMock(OutputInterface::class));
+
+		$this->assertSame(['01936b7e-0000-7000-8000-000000000001', null], $questionIds);
+		$this->assertSame(['01936b7e-0000-7000-8000-000000000011', null, null, null], $optionIds);
 	}
 
 	public function testImport_NoVersion() {
