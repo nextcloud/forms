@@ -233,6 +233,64 @@ class SubmissionServiceTest extends TestCase {
 		], $this->submissionService->getSummary(5, 'someUser'));
 	}
 
+	public function testGetSummary_onlyQuestionsWithOtherAnswersGrouped(): void {
+		$questions = [];
+		foreach ([[1, ['allowOtherAnswer' => true]], [2, []], [3, []]] as [$id, $extraSettings]) {
+			$question = new Question();
+			$question->setId($id);
+			$question->setFormId(5);
+			$question->setType(Constants::ANSWER_TYPE_MULTIPLE);
+			$question->setExtraSettings($extraSettings);
+			$questions[] = $question;
+		}
+
+		$submission = new Submission();
+		$submission->setId(10);
+		$submission->setFormId(5);
+
+		$answers = [];
+		foreach ([[1, 'Yes'], [1, 'my phone number'], [1, 'my address'], [2, 'Removed option']] as [$questionId, $text]) {
+			$answer = new Answer();
+			$answer->setSubmissionId(10);
+			$answer->setQuestionId($questionId);
+			$answer->setText($text);
+			$answers[] = $answer;
+		}
+
+		$option = new Option();
+		$option->setText('Yes');
+
+		$this->submissionMapper->expects($this->once())
+			->method('findByForm')
+			->with(5, null)
+			->willReturn([$submission]);
+		$this->answerMapper->expects($this->once())
+			->method('findBySubmissions')
+			->with([10], [1, 2])
+			->willReturn($answers);
+		$this->questionMapper->expects($this->once())
+			->method('findByForm')
+			->with(5)
+			->willReturn($questions);
+		$this->optionMapper->expects($this->once())
+			->method('findByQuestion')
+			->with(1)
+			->willReturn([$option]);
+
+		$this->assertSame([
+			'submissionsCount' => 1,
+			'summaries' => [
+				['questionId' => 1, 'noResponse' => 0, 'counts' => [
+					['text' => 'Yes', 'count' => 1],
+					['text' => Constants::QUESTION_EXTRASETTINGS_OTHER_PREFIX, 'count' => 2],
+				]],
+				['questionId' => 2, 'noResponse' => 0, 'counts' => [
+					['text' => 'Removed option', 'count' => 1],
+				]],
+			],
+		], $this->submissionService->getSummary(5, null, [1, 2], true));
+	}
+
 	public function testGetSubmissions() {
 		$submission_1 = new Submission();
 		$submission_1->setId(42);
