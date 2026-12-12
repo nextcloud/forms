@@ -148,6 +148,7 @@ namespace OCA\Forms;
  *   state: int,
  *   lockedBy: ?string,
  *   lockedUntil: ?int,
+ *   favorite: bool,
  *   maxSubmissions: ?int,
  * }
  *

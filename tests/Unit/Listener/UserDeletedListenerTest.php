@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OCA\Forms\Tests\Unit\Listener;
 
 use OCA\Forms\BackgroundJob\UserDeletedJob;
+use OCA\Forms\Db\FavoriteMapper;
 use OCA\Forms\Db\ShareMapper;
 use OCA\Forms\Db\SubmissionMapper;
 use OCA\Forms\Listener\UserDeletedListener;
@@ -25,13 +26,15 @@ class UserDeletedListenerTest extends TestCase {
 	private IJobList|MockObject $jobList;
 	private ShareMapper|MockObject $shareMapper;
 	private SubmissionMapper|MockObject $submissionMapper;
+	private FavoriteMapper|MockObject $favoriteMapper;
 
 	public function setUp(): void {
 		parent::setUp();
 		$this->jobList = $this->createMock(IJobList::class);
 		$this->shareMapper = $this->createMock(ShareMapper::class);
 		$this->submissionMapper = $this->createMock(SubmissionMapper::class);
-		$this->userDeletedListener = new UserDeletedListener($this->jobList, $this->shareMapper, $this->submissionMapper);
+		$this->favoriteMapper = $this->createMock(FavoriteMapper::class);
+		$this->userDeletedListener = new UserDeletedListener($this->jobList, $this->shareMapper, $this->submissionMapper, $this->favoriteMapper);
 	}
 
 	public function testHandle() {
@@ -50,6 +53,9 @@ class UserDeletedListenerTest extends TestCase {
 		$this->submissionMapper->expects($this->once())
 			->method('anonymizeByUser')
 			->with('someUser');
+		$this->favoriteMapper->expects($this->once())
+			->method('deleteByUser')
+			->with('someUser');
 		$this->jobList->expects($this->once())
 			->method('add')
 			->with(UserDeletedJob::class, ['owner_id' => 'someUser']);
@@ -59,6 +65,8 @@ class UserDeletedListenerTest extends TestCase {
 
 	public function testWrongEvent() {
 		$event = $this->createMock(UserCreatedEvent::class);
+		$this->favoriteMapper->expects($this->never())
+			->method('deleteByUser');
 		$this->jobList->expects($this->never())
 			->method('add');
 		$this->shareMapper->expects($this->never())
