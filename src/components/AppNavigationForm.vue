@@ -51,7 +51,7 @@
 				{{ t('forms', 'Back') }}
 			</NcActionButton>
 			<NcActionCheckbox
-				v-for="label in labels"
+				v-for="label in customLabels"
 				:key="label.id"
 				:modelValue="shownLabelIds.includes(label.id)"
 				@update:modelValue="onToggleLabel(label.id, $event)"
@@ -258,7 +258,7 @@ export default defineComponent({
 	setup(props, { emit }) {
 		const route = useRoute()
 		const loading = ref(false)
-		const { labels, createLabel, setFormLabels } = useLabels()
+		const { customLabels, createLabel, setFormLabels } = useLabels()
 		const showLabels = ref(false)
 		const newLabelName = ref('')
 		const formLabelIds = computed(() => props.form.labels ?? [])
@@ -581,7 +581,7 @@ export default defineComponent({
 			IconArrowBack,
 			IconLabel,
 			IconNewLabel,
-			labels,
+			customLabels,
 			showLabels,
 			newLabelName,
 			shownLabelIds,

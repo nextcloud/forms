@@ -51,7 +51,7 @@ class LabelApiController extends OCSController {
 	}
 
 	/**
-	 * List the labels of the current user in their order
+	 * List the labels and built-in navigation sections of the current user in their order
 	 *
 	 * @return DataResponse<Http::STATUS_OK, list<FormsLabel>, array{}>
 	 *
@@ -61,11 +61,11 @@ class LabelApiController extends OCSController {
 	#[NoAdminRequired()]
 	#[ApiRoute(verb: 'GET', url: '/api/v3/labels')]
 	public function getLabels(): DataResponse {
-		return new DataResponse($this->readLabels($this->labelMapper->findByUser($this->userId)));
+		return new DataResponse($this->readLabels($this->labelMapper->findOrCreateByUser($this->userId)));
 	}
 
 	/**
-	 * Create a label of the current user, placed after the existing ones
+	 * Create a label of the current user, placed after their last label, or after Favorites for the first one
 	 *
 	 * @param string $name the name of the label
 	 * @return DataResponse<Http::STATUS_CREATED, FormsLabel, array{}>
@@ -77,7 +77,8 @@ class LabelApiController extends OCSController {
 	#[NoAdminRequired()]
 	#[ApiRoute(verb: 'POST', url: '/api/v3/labels')]
 	public function createLabel(string $name): DataResponse {
-		$labels = $this->labelMapper->findByUser($this->userId);
+		$sections = $this->labelMapper->findOrCreateByUser($this->userId);
+		$labels = array_filter($sections, fn (Label $label) => $label->isCustom());
 		if (count($labels) >= Constants::MAX_LABELS_PER_USER) {
 			throw new OCSBadRequestException('Too many labels');
 		}
@@ -85,7 +86,9 @@ class LabelApiController extends OCSController {
 		$label = new Label();
 		$label->setUserId($this->userId);
 		$label->setName($this->checkName($name, $labels));
-		$label->setSortOrder($labels === [] ? 0 : max(array_map(fn (Label $label) => $label->getSortOrder(), $labels)) + 1);
+		$anchors = $labels !== [] ? $labels : array_filter($sections, fn (Label $label) => $label->getType() === Constants::LABEL_TYPE_FAVORITES);
+		$sortOrder = max(array_map(fn (Label $label) => $label->getSortOrder(), $anchors !== [] ? $anchors : $sections)) + 1;
+		$label->setSortOrder($sortOrder);
 
 		return new DataResponse($this->saveLabel($label, true)->read(), Http::STATUS_CREATED);
 	}
@@ -96,7 +99,7 @@ class LabelApiController extends OCSController {
 	 * @param int $labelId the label id
 	 * @param string $name the new name of the label
 	 * @return DataResponse<Http::STATUS_OK, FormsLabel, array{}>
-	 * @throws OCSBadRequestException The name is empty, too long or used by another label
+	 * @throws OCSBadRequestException The name is empty, too long or used by another label, or the label is a built-in section
 	 * @throws OCSNotFoundException Label not found
 	 *
 	 * 200: the renamed label
@@ -105,10 +108,10 @@ class LabelApiController extends OCSController {
 	#[NoAdminRequired()]
 	#[ApiRoute(verb: 'PATCH', url: '/api/v3/labels/{labelId}', requirements: ['labelId' => '\d+'])]
 	public function updateLabel(int $labelId, string $name): DataResponse {
-		$label = $this->findLabel($labelId);
+		$label = $this->findCustomLabel($labelId);
 		$otherLabels = array_filter(
 			$this->labelMapper->findByUser($this->userId),
-			fn (Label $other) => $other->getId() !== $label->getId(),
+			fn (Label $other) => $other->isCustom() && $other->getId() !== $label->getId(),
 		);
 		$label->setName($this->checkName($name, $otherLabels));
 
@@ -120,6 +123,7 @@ class LabelApiController extends OCSController {
 	 *
 	 * @param int $labelId the label id
 	 * @return DataResponse<Http::STATUS_OK, int, array{}>
+	 * @throws OCSBadRequestException The label is a built-in section
 	 * @throws OCSNotFoundException Label not found
 	 *
 	 * 200: the id of the deleted label
@@ -128,7 +132,7 @@ class LabelApiController extends OCSController {
 	#[NoAdminRequired()]
 	#[ApiRoute(verb: 'DELETE', url: '/api/v3/labels/{labelId}', requirements: ['labelId' => '\d+'])]
 	public function deleteLabel(int $labelId): DataResponse {
-		$label = $this->findLabel($labelId);
+		$label = $this->findCustomLabel($labelId);
 		$this->formLabelMapper->deleteByLabel($label->getId());
 		$this->labelMapper->delete($label);
 
@@ -136,7 +140,30 @@ class LabelApiController extends OCSController {
 	}
 
 	/**
-	 * Change the order of the labels of the current user
+	 * Collapse or expand the section of a label or a built-in section of the current user
+	 *
+	 * @param int $labelId the label id
+	 * @param bool $collapsed whether the section is collapsed
+	 * @return DataResponse<Http::STATUS_OK, FormsLabel, array{}>
+	 * @throws OCSNotFoundException Label not found
+	 *
+	 * 200: the changed label
+	 */
+	#[CORS()]
+	#[NoAdminRequired()]
+	#[ApiRoute(verb: 'PUT', url: '/api/v3/labels/{labelId}/collapsed', requirements: ['labelId' => '\d+'])]
+	public function setLabelCollapsed(int $labelId, bool $collapsed): DataResponse {
+		$label = $this->findLabel($labelId);
+		if ($label->getCollapsed() !== $collapsed) {
+			$label->setCollapsed($collapsed);
+			$this->labelMapper->update($label);
+		}
+
+		return new DataResponse($label->read());
+	}
+
+	/**
+	 * Change the order of the labels and built-in navigation sections of the current user
 	 *
 	 * @param list<int> $labelIds the label ids in their new order; labels left out keep their order after the listed ones
 	 * @return DataResponse<Http::STATUS_OK, list<FormsLabel>, array{}>
@@ -187,7 +214,10 @@ class LabelApiController extends OCSController {
 			throw new OCSForbiddenException('The form is not listed for the user');
 		}
 
-		$ownedIds = array_map(fn (Label $label) => $label->getId(), $this->labelMapper->findByUser($this->userId));
+		$ownedIds = array_map(
+			fn (Label $label) => $label->getId(),
+			array_filter($this->labelMapper->findByUser($this->userId), fn (Label $label) => $label->isCustom()),
+		);
 		$validIds = array_values(array_intersect(array_unique($this->toIds($labelIds)), $ownedIds));
 		if (count($validIds) > Constants::MAX_LABELS_PER_FORM) {
 			throw new OCSBadRequestException('Too many labels on this form');
@@ -208,6 +238,18 @@ class LabelApiController extends OCSController {
 		} catch (DoesNotExistException) {
 			throw new OCSNotFoundException('Label not found');
 		}
+	}
+
+	/**
+	 * @throws OCSBadRequestException the label is a built-in section
+	 * @throws OCSNotFoundException
+	 */
+	private function findCustomLabel(int $labelId): Label {
+		$label = $this->findLabel($labelId);
+		if (!$label->isCustom()) {
+			throw new OCSBadRequestException('Built-in sections cannot be changed');
+		}
+		return $label;
 	}
 
 	/**
@@ -233,7 +275,7 @@ class LabelApiController extends OCSController {
 	 */
 	private function saveLabel(Label $label, bool $new): Label {
 		try {
-			return $new ? $this->labelMapper->insert($label) : $this->labelMapper->update($label);
+			return $new ? $this->labelMapper->insertAt($label) : $this->labelMapper->update($label);
 		} catch (Exception $e) {
 			if ($e->getReason() === Exception::REASON_UNIQUE_CONSTRAINT_VIOLATION) {
 				throw new OCSBadRequestException('Label name already used');
