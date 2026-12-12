@@ -16,6 +16,9 @@ return RectorConfig::configure()
 		__DIR__ . '/lib',
 		__DIR__ . '/tests',
 	])
+	->withSkip([
+		__DIR__ . '/lib/Vendor',
+	])
 	// uncomment to reach your current PHP version
 	->withPhpSets(php82: true)
 	->withTypeCoverageLevel(0)

@@ -49,6 +49,7 @@ appstore:
 	mkdir -p $(build_dir)
 	tar cvzf $(appstore_package_name).tar.gz \
 	--exclude-vcs \
+	--exclude=vendor/bin \
 	$(project_dir)/appinfo \
 	$(project_dir)/COPYING \
 	$(project_dir)/LICENSES \

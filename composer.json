@@ -12,7 +12,22 @@
 		}
 	},
 	"scripts": {
-		"post-install-cmd": "@composer bin all install --ansi",
+		"post-install-cmd": [
+			"@composer bin all install --ansi",
+			"@php -d xdebug.mode=off vendor/bin/php-scoper add-prefix --force",
+			"@php .lib-vendor-organizer.php lib/Vendor/ OCA\\\\Forms\\\\Vendor",
+			"cat .scoper-production-dependencies | uniq | xargs -I {} rm -Rf vendor/{}",
+			"cat .scoper-production-dependencies | cut -d / -f1 | uniq | xargs -I {} rmdir vendor/{} || true",
+			"composer dump-autoload -o"
+		],
+		"post-update-cmd": [
+			"@composer bin php-scoper install --ansi",
+			"@php -d xdebug.mode=off vendor/bin/php-scoper add-prefix --force",
+			"@php .lib-vendor-organizer.php lib/Vendor/ OCA\\\\Forms\\\\Vendor",
+			"cat .scoper-production-dependencies | uniq | xargs -I {} rm -Rf vendor/{}",
+			"cat .scoper-production-dependencies | cut -d / -f1 | uniq | xargs -I {} rmdir vendor/{} || true",
+			"composer dump-autoload -o"
+		],
 		"bin": "echo 'bin not installed'",
 		"cs:fix": "php-cs-fixer fix",
 		"cs:check": "php-cs-fixer fix --dry-run --diff",
@@ -23,12 +38,11 @@
 		"openapi": "generate-spec",
 		"rector": "./vendor/bin/rector process"
 	},
-	"require-dev": {
-		"bamarni/composer-bin-plugin": "^1.8"
-	},
 	"require": {
+		"bamarni/composer-bin-plugin": "^1.8",
 		"maennchen/zipstream-php": "^2.4",
-		"phpoffice/phpspreadsheet": "^5.0"
+		"phpoffice/phpspreadsheet": "^5.0",
+		"symfony/uid": "^6.4.48"
 	},
 	"extra": {
 		"bamarni-bin": {
