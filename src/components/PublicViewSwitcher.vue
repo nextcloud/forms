@@ -18,7 +18,7 @@ import { t } from '@nextcloud/l10n'
 import { computed, defineComponent } from 'vue'
 import PillMenu from './PillMenu.vue'
 
-type PublicView = 'form' | 'summary'
+type PublicView = 'form' | 'summary' | 'responses'
 
 type PublicViewOption = {
 	id: PublicView
@@ -56,28 +56,52 @@ export default defineComponent({
 			type: String,
 			default: '',
 		},
+
+		/**
+		 * Whether the link also shows the individual responses
+		 */
+		showsResponses: {
+			type: Boolean,
+			default: false,
+		},
 	},
 
-	setup(props) {
-		const options: PublicViewOption[] = [
+	emits: ['update:active'],
+
+	setup(props, { emit }) {
+		const options = computed<PublicViewOption[]>(() => [
 			{ id: 'form', title: t('forms', 'Form') },
 			{ id: 'summary', title: t('forms', 'Summary') },
-		]
+			...(props.showsResponses
+				? [{ id: 'responses' as const, title: t('forms', 'Responses') }]
+				: []),
+		])
 
 		const activeOption = computed(
-			() => options.find((option) => option.id === props.active) ?? options[0],
+			() =>
+				options.value.find((option) => option.id === props.active)
+				?? options.value[0],
 		)
 
 		/**
-		 * Open the page of the chosen view
+		 * Open the page of the chosen view, or emit the chosen view when it is on the summary page as well
 		 *
 		 * @param option the chosen view
 		 */
 		function onUpdateActive(option: PublicViewOption): void {
-			if (option.id !== props.active) {
+			if (option.id === props.active) {
+				return
+			}
+			if (option.id === 'form') {
+				window.location.assign(props.formUrl)
+			} else if (props.active === 'form') {
 				window.location.assign(
-					option.id === 'form' ? props.formUrl : props.summaryUrl,
+					option.id === 'responses'
+						? props.summaryUrl + '#responses'
+						: props.summaryUrl,
 				)
+			} else {
+				emit('update:active', option.id)
 			}
 		}
 
