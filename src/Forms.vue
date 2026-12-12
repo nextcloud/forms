@@ -469,36 +469,36 @@ export default defineComponent({
 
 		const isFiltering = computed(() => filterQuery.value !== '')
 
-		/**
-		 * Filter the forms that are not archived and whose title contains the navigation filter text.
-		 *
-		 * @param list The forms to filter.
-		 * @return The matching forms, most recently updated first.
-		 */
-		const filterActiveForms = (list: FormsForm[]): FormsForm[] =>
-			list
-				.filter(
-					(form) =>
-						form.state !== FormState.FormArchived
-						&& foldText(form.title || t('forms', 'New form')).includes(
-							filterQuery.value,
-						),
-				)
-				.sort((a, b) => b.lastUpdated - a.lastUpdated)
-
 		const labelIds = computed(
 			() => new Set(customLabels.value.map((label) => label.id)),
 		)
 
-		/**
-		 * Whether a form is listed under Favorites or a label instead of its own group.
-		 *
-		 * @param form The form.
-		 * @return True if the form is a favorite or has one of the loaded labels.
-		 */
-		const isGrouped = (form: FormsForm): boolean =>
-			Boolean(form.favorite)
-			|| (form.labels ?? []).some((id) => labelIds.value.has(id))
+		const foldedLabelNames = computed(
+			() =>
+				new Map(
+					customLabels.value.map((label) => [
+						label.id,
+						foldText(label.name),
+					]),
+				),
+		)
+
+		/** The own and shared forms that are not archived, most recently updated first */
+		const activeForms = computed(() =>
+			[...forms.value, ...allSharedForms.value]
+				.filter((form) => form.state !== FormState.FormArchived)
+				.sort((a, b) => b.lastUpdated - a.lastUpdated),
+		)
+
+		const foldedTitles = computed(
+			() =>
+				new Map(
+					activeForms.value.map((form) => [
+						form.id,
+						foldText(form.title || t('forms', 'New form')),
+					]),
+				),
+		)
 
 		const defaultSections = reactive<FormsLabel[]>(
 			(['favorites', 'owned', 'shared'] as const).map((type, index) => ({
@@ -518,51 +518,68 @@ export default defineComponent({
 		/**
 		 * The navigation sections in the user's order with the forms each lists. Labels and
 		 * built-in sections come from the server; none show until they are loaded, and the
-		 * built-in sections show in their default order if they could not be loaded.
+		 * built-in sections show in their default order if they could not be loaded. While
+		 * the filter is used, a label whose name matches lists all its forms, every other
+		 * section only the forms whose title matches.
 		 */
 		const sections = computed(() => {
 			if (!labelsLoaded.value) {
 				return []
 			}
-			const activeForms = filterActiveForms([
-				...forms.value,
-				...allSharedForms.value,
-			])
+			const query = isFiltering.value ? filterQuery.value : null
+			const matchingLabelIds = new Set(
+				query === null
+					? []
+					: [...foldedLabelNames.value]
+							.filter(([, name]) => name.includes(query))
+							.map(([id]) => id),
+			)
+			const builtIn: Record<
+				Exclude<FormsLabel['type'], 'custom'>,
+				FormsForm[]
+			> = { favorites: [], owned: [], shared: [] }
 			const byLabel = new Map<number, FormsForm[]>()
-			for (const form of activeForms) {
+			for (const form of activeForms.value) {
+				const titleMatches =
+					query === null
+					|| foldedTitles.value.get(form.id)!.includes(query)
+				let grouped = Boolean(form.favorite)
+				if (form.favorite && titleMatches) {
+					builtIn.favorites.push(form)
+				}
 				for (const id of form.labels ?? []) {
-					const list = byLabel.get(id)
-					if (list) {
-						list.push(form)
-					} else {
-						byLabel.set(id, [form])
+					if (!labelIds.value.has(id)) {
+						continue
+					}
+					grouped = true
+					if (titleMatches || matchingLabelIds.has(id)) {
+						const list = byLabel.get(id)
+						if (list) {
+							list.push(form)
+						} else {
+							byLabel.set(id, [form])
+						}
 					}
 				}
-			}
-			const formsOf = (label: FormsLabel): FormsForm[] => {
-				switch (label.type) {
-					case 'favorites':
-						return activeForms.filter((form) => form.favorite)
-					case 'owned':
-						return activeForms.filter(
-							(form) =>
-								ownFormIds.value.has(form.id) && !isGrouped(form),
-						)
-					case 'shared':
-						return activeForms.filter(
-							(form) =>
-								!ownFormIds.value.has(form.id) && !isGrouped(form),
-						)
-					default:
-						return byLabel.get(label.id) ?? []
+				if (!grouped && titleMatches) {
+					builtIn[ownFormIds.value.has(form.id) ? 'owned' : 'shared'].push(
+						form,
+					)
 				}
 			}
 			return (labels.value.length > 0 ? labels.value : defaultSections)
-				.map((label) => ({ label, forms: formsOf(label) }))
+				.map((label) => ({
+					label,
+					forms:
+						label.type === 'custom'
+							? (byLabel.get(label.id) ?? [])
+							: builtIn[label.type],
+				}))
 				.filter(({ label, forms: sectionForms }) => {
 					return (
 						sectionForms.length > 0
-						|| (label.type === 'custom' && !isFiltering.value)
+						|| (label.type === 'custom'
+							&& (query === null || matchingLabelIds.has(label.id)))
 					)
 				})
 		})
@@ -650,7 +667,7 @@ export default defineComponent({
 			() =>
 				isFiltering.value
 				&& labelsLoaded.value
-				&& sections.value.every((section) => section.forms.length === 0),
+				&& sections.value.length === 0,
 		)
 
 		const archivedForms = computed(() => {
@@ -889,8 +906,9 @@ export default defineComponent({
 		}
 
 		/**
-		 * Move the focus to the link of a form that moved to another navigation section, or to
-		 * the toggle of the collapsed section listing it, unless the focus is elsewhere already.
+		 * Move the focus to the link of a form that moved to another navigation section, to the
+		 * toggle of the collapsed section listing it, or to the navigation filter if no section
+		 * lists it, unless the focus is elsewhere already.
 		 *
 		 * @param formId The id of the form.
 		 */
@@ -911,6 +929,8 @@ export default defineComponent({
 			)
 			if (section) {
 				sectionRefs.get(section.label.id)?.focus()
+			} else {
+				focusFilter()
 			}
 		}
 
@@ -931,6 +951,15 @@ export default defineComponent({
 			const name = labelNameDrafts[label.id]
 			if (name !== undefined && (await renameLabel(label, name))) {
 				delete labelNameDrafts[label.id]
+				await nextTick()
+				if (
+					!sections.value.some((section) => section.label.id === label.id)
+				) {
+					renamingLabelId.value = null
+					if (document.activeElement === document.body) {
+						focusFilter()
+					}
+				}
 			}
 		}
 

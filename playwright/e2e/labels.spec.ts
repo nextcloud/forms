@@ -79,6 +79,8 @@ test('A labelled form is listed under its label until the label is removed', asy
 
 	await appNavigation.filterLocator.fill('offsite')
 	await expect(appNavigation.getLabelForms('Finance')).toHaveCount(1)
+	await appNavigation.filterLocator.fill('FÏN')
+	await expect(appNavigation.getLabelForms('Finance')).toHaveCount(2)
 	await appNavigation.filterLocator.fill('')
 
 	await appNavigation.openFormLabels('Budget review')
@@ -351,4 +353,64 @@ test('Creating a label after the labels failed to load keeps the built-in sectio
 		appNavigation.getLabelForm('Finance', 'Budget review'),
 	).toBeVisible()
 	await expect(appNavigation.getOwnForm('Team offsite')).toBeVisible()
+})
+
+test('The filter lists the forms of a matching label under that label only', async ({
+	page,
+	appNavigation,
+}) => {
+	const [offsite] = await createForms(page.request, [
+		'Team offsite',
+		'Budget review',
+	])
+	const finance = await api(page.request, 'POST', '/labels', { name: 'Finance' })
+	const events = await api(page.request, 'POST', '/labels', { name: 'Events' })
+	await api(page.request, 'POST', '/labels', { name: 'Empty' })
+	await api(page.request, 'PUT', `/forms/${offsite}/labels`, {
+		labelIds: [finance.id, events.id],
+	})
+	await page.goto('apps/forms', { waitUntil: 'networkidle' })
+	const headings = appNavigation.navigationLocator.getByRole('heading', {
+		level: 2,
+	})
+
+	await appNavigation.filterLocator.fill('events')
+	await expect(headings).toHaveText(['Events'])
+	await expect(appNavigation.getLabelForms('Events')).toHaveCount(1)
+
+	await appNavigation.filterLocator.fill('offsite')
+	await expect(headings).toHaveText(['Finance', 'Events'])
+
+	await appNavigation.filterLocator.fill('empty')
+	await expect(headings).toHaveText(['Empty'])
+	await expect(
+		appNavigation.navigationLocator.getByText('No forms with this label'),
+	).toBeVisible()
+	await expect(appNavigation.navigationLocator.getByRole('status')).toHaveText('')
+
+	await appNavigation.navigationLocator
+		.getByRole('button', { name: 'Actions for label Empty' })
+		.click()
+	await page.getByRole('menuitem', { name: 'Rename label' }).click()
+	const rename = page.getByRole('textbox', { name: 'Rename label' })
+	await rename.fill('Unused')
+	await rename.press('Enter')
+	await expect(headings).toHaveCount(0)
+	await expect(appNavigation.filterLocator).toBeFocused()
+	await appNavigation.filterLocator.fill('')
+	await appNavigation.navigationLocator
+		.getByRole('button', { name: 'Actions for label Unused' })
+		.click()
+	await expect(page.getByRole('menuitem', { name: 'Rename label' })).toBeVisible()
+	await page.keyboard.press('Escape')
+
+	await appNavigation.filterLocator.fill('finance')
+	await expect(headings).toHaveText(['Finance'])
+	await appNavigation.clickLabelAction('Finance', 'Delete label')
+	await page
+		.getByRole('dialog', { name: 'Delete label' })
+		.getByRole('button', { name: 'Delete label' })
+		.click()
+	await expect(headings).toHaveCount(0)
+	await expect(appNavigation.filterLocator).toBeFocused()
 })
