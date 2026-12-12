@@ -425,7 +425,7 @@ class ApiController extends OCSController {
 		$this->logFormUpdate($form, $previousAccess, $previousState, $previousSettings, $fileLinked);
 
 		if ($previousAccess['permitAllUsers'] && !$form->getAccess()['permitAllUsers']) {
-			$this->formsService->removeFormFavoritesWithoutAccess($form);
+			$this->formsService->removeFormFavoritesAndLabelsWithoutAccess($form);
 		}
 
 		return new DataResponse($form->getId());
@@ -2554,7 +2554,7 @@ class ApiController extends OCSController {
 			'oldOwnerId' => $previousOwnerId,
 			'newOwnerId' => $form->getOwnerId(),
 		]);
-		$this->formsService->removeFormFavoritesWithoutAccess($form, null, $previousOwnerId);
+		$this->formsService->removeFormFavoritesAndLabelsWithoutAccess($form, null, $previousOwnerId);
 		return new DataResponse($form->getOwnerId());
 	}
 

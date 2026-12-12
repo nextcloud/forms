@@ -62,7 +62,14 @@ class Constants {
 		'questionDescription' => 4096,
 		'optionText' => 1024,
 		'answerText' => 4096,
+		'labelName' => 64,
 	];
+
+	/**
+	 * Most labels a user can create, and give to one form
+	 */
+	public const MAX_LABELS_PER_USER = 100;
+	public const MAX_LABELS_PER_FORM = 20;
 
 	/**
 	 * State flags of a form

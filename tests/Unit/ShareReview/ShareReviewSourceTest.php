@@ -379,7 +379,7 @@ final class ShareReviewSourceTest extends TestCase {
 		$this->formMapper->method('findById')->with(10)->willReturn($form);
 		$this->shareMapper->expects($this->once())->method('delete')->with($share);
 		$this->formMapper->expects($this->once())->method('update')->with($form);
-		$this->formsService->expects($this->once())->method('removeFormFavoritesWithoutAccess')->with($form, $share);
+		$this->formsService->expects($this->once())->method('removeFormFavoritesAndLabelsWithoutAccess')->with($form, $share);
 		// No results permission — the uploaded-files share must not be touched
 		$this->uploadedFilesShareService->expects($this->never())->method('removeForCollaborator');
 		$this->auditEventDispatcher->expects($this->once())
