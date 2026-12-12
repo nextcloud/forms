@@ -125,7 +125,8 @@
                     "confirmationEmailSubject",
                     "confirmationEmailBody",
                     "confirmationEmailQuestionId",
-                    "allowComments"
+                    "allowComments",
+                    "shuffleQuestions"
                 ],
                 "properties": {
                     "id": {
@@ -260,6 +261,9 @@
                         "nullable": true
                     },
                     "allowComments": {
+                        "type": "boolean"
+                    },
+                    "shuffleQuestions": {
                         "type": "boolean"
                     }
                 }

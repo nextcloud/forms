@@ -185,6 +185,7 @@ namespace OCA\Forms;
  *   confirmationEmailBody: ?string,
  *   confirmationEmailQuestionId: ?int,
  *   allowComments: bool,
+ *   shuffleQuestions: bool,
  * }
  *
  * @psalm-type FormsUploadedFile = array{

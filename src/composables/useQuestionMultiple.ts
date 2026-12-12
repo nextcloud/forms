@@ -20,6 +20,7 @@ import { INPUT_DEBOUNCE_MS, OptionType } from '../models/Constants.ts'
 import { getJumps, isJumpOf } from '../utils/Jumps.ts'
 import logger from '../utils/Logger.ts'
 import OcsResponse2Data from '../utils/OcsResponse2Data.ts'
+import { shuffleArray } from '../utils/Shuffle.ts'
 import { queueQuestionRequest } from './useQuestion.ts'
 
 export const QUESTION_MULTIPLE_EMITS = ['update:options']
@@ -168,16 +169,6 @@ export function useQuestionMultiple(
 				options.isLoading.value = false
 			}
 		}
-	}
-
-	function shuffleArray(input: FormsOption[]): FormsOption[] {
-		const shuffled = [...input]
-		let idx = shuffled.length
-		while (--idx > 0) {
-			const rndIdx = Math.floor(Math.random() * (idx + 1))
-			;[shuffled[rndIdx], shuffled[idx]] = [shuffled[idx], shuffled[rndIdx]]
-		}
-		return shuffled
 	}
 
 	function focusNextInput(index: number, optionType: string) {

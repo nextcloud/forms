@@ -369,16 +369,6 @@ export function useQuestion(props: QuestionPropsLike, options: UseQuestionOption
 		})
 	}
 
-	const shuffleArray = <T>(input: T[]): T[] => {
-		const shuffled = [...input]
-		let idx = shuffled.length
-		while (--idx > 0) {
-			const rndIdx = Math.floor(Math.random() * (idx + 1))
-			;[shuffled[rndIdx], shuffled[idx]] = [shuffled[idx], shuffled[rndIdx]]
-		}
-		return shuffled
-	}
-
 	const queuedValues = new Map<string, unknown>()
 	const savingKeys = new Set<string>()
 
@@ -501,7 +491,6 @@ export function useQuestion(props: QuestionPropsLike, options: UseQuestionOption
 		onDelete,
 		onClone,
 		focus,
-		shuffleArray,
 		saveQuestionProperty,
 	}
 }

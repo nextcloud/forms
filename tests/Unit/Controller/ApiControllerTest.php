@@ -789,6 +789,7 @@ class ApiControllerTest extends TestCase {
 				'confirmationEmailBody' => null,
 				'confirmationEmailQuestionId' => null,
 				'allowComments' => false,
+				'shuffleQuestions' => false,
 			]]
 		];
 	}

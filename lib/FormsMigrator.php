@@ -164,6 +164,7 @@ class FormsMigrator implements IMigrator {
 				$form->setConfirmationEmailBody($formData['confirmationEmailBody'] ?? null);
 				$form->setConfirmationEmailQuestionId(null); // Set to null initially, updated after questions are imported
 				$form->setAllowComments($formData['allowComments'] ?? false);
+				$form->setShuffleQuestions($formData['shuffleQuestions'] ?? false);
 
 				$this->formMapper->insert($form);
 

@@ -36,6 +36,7 @@ This document describes the Object-Structure, that is used within the Forms App 
 | submitMultiple              | Boolean                              |                                         | If users are allowed to submit multiple times to the form                                                                        |
 | allowEditSubmissions        | Boolean                              |                                         | If users are allowed to edit or delete their response                                                                            |
 | showExpiration              | Boolean                              |                                         | If the expiration date will be shown on the form                                                                                 |
+| shuffleQuestions            | Boolean                              |                                         | If respondents get the questions in a random order, see [Shuffled question order](#shuffled-question-order)                      |
 | canSubmit                   | Boolean                              |                                         | If the user can Submit to the form, i.e. calculated information out of `submitMultiple` and existing submissions.                |
 | permissions                 | Array of [Permissions](#permissions) | Array of permissions regarding the form |
 | questions                   | Array of [Questions](#question)      |                                         | Array of questions belonging to the form                                                                                         |
@@ -63,6 +64,7 @@ This document describes the Object-Structure, that is used within the Forms App 
   "submitMultiple": true,
   "allowEditSubmissions": false,
   "showExpiration": false,
+  "shuffleQuestions": false,
   "canSubmit": true,
   "permissions": [
     "edit",
@@ -256,6 +258,14 @@ Once a form has a section, every question is in a section: the form starts with 
 - A request that would put more questions before the first section is rejected, see [Create a new question](API_v3.md#create-a-new-question) and [Reorder questions](API_v3.md#reorder-questions). To add the first section below existing questions, first insert a section at position 1, so that it holds them. The editor does this by itself and leaves the title of that section empty.
 - Deleting the first section moves the next section up to its place, so the questions of the deleted section join the next section. Deleting any other section lets its questions join the section before it. Deleting the only section leaves a form without sections.
 - A form whose questions were stored before the first section by an earlier version keeps them there, and requests that do not add to them keep working.
+
+### Shuffled question order
+
+With `shuffleQuestions` set, the submit page shows each respondent the questions in a random order; the stored order, the results and the exports do not change.
+
+- Sections keep their order and questions never move to another section. A form without sections counts as one section, and so do questions stored before the first section.
+- A section is shuffled only if none of its questions and content blocks has a jump (`goTo` or `next`, see [Jumps](#jumps)) and no content block stands between two of its questions. Content blocks at the beginning or the end of a section keep their place. The section's own `next` does not prevent shuffling.
+- The server stores the setting only: in a shuffled section the questions on a respondent's path do not depend on their order, so submissions are validated against the stored order.
 
 ## Extra Settings
 

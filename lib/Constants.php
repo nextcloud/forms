@@ -216,6 +216,7 @@ class Constants {
 		'confirmationEmailBody',
 		'confirmationEmailQuestionId',
 		'allowComments',
+		'shuffleQuestions',
 		'state',
 		'lockedUntil',
 		'ownerId',

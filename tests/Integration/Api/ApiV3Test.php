@@ -428,6 +428,7 @@ class ApiV3Test extends IntegrationBase {
 					'confirmationEmailBody' => null,
 					'confirmationEmailQuestionId' => null,
 					'allowComments' => false,
+					'shuffleQuestions' => false,
 				]
 			]
 		];
@@ -567,6 +568,7 @@ class ApiV3Test extends IntegrationBase {
 					'confirmationEmailBody' => null,
 					'confirmationEmailQuestionId' => null,
 					'allowComments' => false,
+					'shuffleQuestions' => false,
 				]
 			]
 		];
@@ -690,6 +692,7 @@ class ApiV3Test extends IntegrationBase {
 			'permitAllUsers' => true,
 			'showToAllUsers' => true
 		];
+		$fullFormExpected['shuffleQuestions'] = true;
 		return [
 			'updateFormProps' => [
 				'expected' => $fullFormExpected
@@ -709,7 +712,8 @@ class ApiV3Test extends IntegrationBase {
 					'access' => [
 						'permitAllUsers' => true,
 						'showToAllUsers' => true
-					]
+					],
+					'shuffleQuestions' => true,
 				]
 			]
 		]);
