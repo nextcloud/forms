@@ -5,6 +5,40 @@
 
 # Changelog
 
+## v5.5.0 - 2026-12-13
+
+[Full Changelog](https://github.com/nextcloud/forms/compare/v5.4.6...v5.5.0)
+
+### Enhancements
+
+- feature: Add a date poll question by @samin-z in [\#4006](https://github.com/nextcloud/forms/pull/4006)
+- feat: tell editors and respondents about answers no longer offered by @AndyScherzinger in [\#4029](https://github.com/nextcloud/forms/pull/4029)
+- feat(results): average, median, range and a promoter score sub type for scale questions by @AndyScherzinger in [\#3984](https://github.com/nextcloud/forms/pull/3984)
+- feat(linearscale): rating sub type with stars, hearts or thumbs by @AndyScherzinger in [\#3978](https://github.com/nextcloud/forms/pull/3978)
+- feat: allow to specify opening date by @susnux in [\#3810](https://github.com/nextcloud/forms/pull/3810)
+- feat: Improve date-related fields formatting by @Koc in [\#3867](https://github.com/nextcloud/forms/pull/3867)
+- feat(navigation): filter the forms list and create forms from its heading by @AndyScherzinger in [\#4041](https://github.com/nextcloud/forms/pull/4041)
+- feat: fill active tab and view icons and harmonize icons by @AndyScherzinger in [\#4124](https://github.com/nextcloud/forms/pull/4124)
+
+### Fixed
+
+- fix(results): keep the responses and their pagination while a page loads by @AndyScherzinger in [\#4260](https://github.com/nextcloud/forms/pull/4260)
+- fix(sidebar): keep the sidebar inside the content area on phones by @AndyScherzinger in [\#4253](https://github.com/nextcloud/forms/pull/4253)
+- fix(a11y): describe the date poll votes by the question's error by @AndyScherzinger in [\#4242](https://github.com/nextcloud/forms/pull/4242)
+- fix(submission): accept a linear scale answer only as its plain number by @AndyScherzinger in [\#3977](https://github.com/nextcloud/forms/pull/3977)
+- fix(datepoll): call the date poll entries options instead of slots by @AndyScherzinger in [\#4201](https://github.com/nextcloud/forms/pull/4201)
+- fix(l10n): Use plain quotes in the date poll vote limit labels by @rakekniven in [\#4171](https://github.com/nextcloud/forms/pull/4171)
+- fix(submissions): enforce the response limit for parallel submissions by @AndyScherzinger in [\#4190](https://github.com/nextcloud/forms/pull/4190)
+- fix(submissions): reject numbers too large to be finite by @AndyScherzinger in [\#4191](https://github.com/nextcloud/forms/pull/4191)
+- fix(date): store date and time answers with latin digits by @AndyScherzinger in [\#4192](https://github.com/nextcloud/forms/pull/4192)
+- fix(sharing): clean up shares and responses of deleted users and groups by @AndyScherzinger in [\#4182](https://github.com/nextcloud/forms/pull/4182)
+- fix(sharing): share uploaded files when results access is granted on creation by @AndyScherzinger in [\#4184](https://github.com/nextcloud/forms/pull/4184)
+- fix(submissions): pass on database errors when loading submissions by @AndyScherzinger in [\#4172](https://github.com/nextcloud/forms/pull/4172)
+
+### Merged
+
+- docs: not all question types listed in DataStructure.md by @Vignesh1231234 in [\#4075](https://github.com/nextcloud/forms/pull/4075)
+
 ## v5.4.6 - 2026-12-09
 
 [Full Changelog](https://github.com/nextcloud/forms/compare/v5.4.5...v5.4.6)
