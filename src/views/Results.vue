@@ -182,7 +182,7 @@
 
 		<!-- Loading submissions -->
 		<NcEmptyContent
-			v-if="loadingResults"
+			v-if="loadingResults && (isSummaryView || submissions.length === 0)"
 			class="forms-emptycontent"
 			:name="t('forms', 'Loading responses …')">
 			<template #icon>
@@ -674,10 +674,13 @@ export default defineComponent({
 			emitEvent('forms:last-updated:set', props.form.id)
 		}
 
+		let resultsRequest = 0
+
 		/**
 		 * Load form results
 		 */
 		async function loadFormResults(): Promise<void> {
+			const request = ++resultsRequest
 			loadingResults.value = true
 			logger.debug(`Loading responses for form ${props.form.hash}`)
 
@@ -690,6 +693,9 @@ export default defineComponent({
 							}),
 						),
 					)
+					if (request !== resultsRequest) {
+						return
+					}
 					summaries.value = formatDateSummaries(
 						data.summaries,
 						data.questions,
@@ -708,6 +714,9 @@ export default defineComponent({
 							},
 						),
 					)
+					if (request !== resultsRequest) {
+						return
+					}
 					const data = OcsResponse2Data<ResultsResponse>(response)
 
 					submissions.value = formatDateAnswers(
@@ -719,9 +728,15 @@ export default defineComponent({
 				}
 			} catch (error) {
 				logger.error('Error while loading responses', { error })
-				showError(t('forms', 'An error occurred while loading responses'))
+				if (request === resultsRequest) {
+					showError(
+						t('forms', 'An error occurred while loading responses'),
+					)
+				}
 			} finally {
-				loadingResults.value = false
+				if (request === resultsRequest) {
+					loadingResults.value = false
+				}
 			}
 		}
 
@@ -1137,6 +1152,7 @@ export default defineComponent({
 		watch(
 			() => props.hash,
 			async () => {
+				submissions.value = []
 				await viewForm.fetchFullForm(props.form.id)
 				await loadFormResults()
 				SetWindowTitle(viewForm.formTitle.value)
