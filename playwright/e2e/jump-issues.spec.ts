@@ -16,6 +16,24 @@ import {
 } from '../../src/utils/Jumps.ts'
 
 /**
+ * The correlation ID of the question with the id
+ *
+ * @param id the id of the question
+ */
+function q(id: number): string {
+	return `00000000-0000-7000-8000-${String(id).padStart(12, '0')}`
+}
+
+/**
+ * The correlation ID of the option with the id
+ *
+ * @param id the id of the option
+ */
+function o(id: number): string {
+	return `00000000-0000-7000-8001-${String(id).padStart(12, '0')}`
+}
+
+/**
  * A radio question with the options "Yes" (id 11) and "No" (id 12)
  *
  * @param id the id of the question
@@ -29,12 +47,13 @@ function radio(
 ): FormsQuestion {
 	return {
 		id,
+		correlationId: q(id),
 		text: `Question ${id}`,
 		type: 'multiple_unique',
 		isRequired,
 		options: [
-			{ id: 11, questionId: id, text: 'Yes', order: 1 },
-			{ id: 12, questionId: id, text: 'No', order: 2 },
+			{ id: 11, correlationId: o(11), questionId: id, text: 'Yes', order: 1 },
+			{ id: 12, correlationId: o(12), questionId: id, text: 'No', order: 2 },
 		],
 		extraSettings,
 	} as FormsQuestion
@@ -52,7 +71,14 @@ function short(
 	extraSettings: FormsQuestion['extraSettings'] = {},
 	isRequired = false,
 ): FormsQuestion {
-	return { id, text: `Question ${id}`, type: 'short', isRequired, extraSettings }
+	return {
+		id,
+		correlationId: q(id),
+		text: `Question ${id}`,
+		type: 'short',
+		isRequired,
+		extraSettings,
+	}
 }
 
 /**
@@ -77,7 +103,7 @@ test('jump lists: a language variant such as sr@latin lists as its base language
 test('jump issues: a jump over a question lets respondents skip it', () => {
 	expect(
 		issues([
-			radio(1, { goTo: [{ optionId: 12, target: 3 }] }),
+			radio(1, { goTo: [{ option: o(12), target: q(3) }] }),
 			short(2),
 			short(3),
 		]),
@@ -87,7 +113,7 @@ test('jump issues: a jump over a question lets respondents skip it', () => {
 test('jump issues: "End of the form" lets respondents skip all later questions', () => {
 	expect(
 		issues([
-			radio(1, { goTo: [{ optionId: 12, target: 'submit' }] }),
+			radio(1, { goTo: [{ option: o(12), target: 'submit' }] }),
 			short(2),
 			short(3),
 		]),
@@ -101,8 +127,8 @@ test('jump issues: a required question whose answers all jump past a question ma
 				1,
 				{
 					goTo: [
-						{ optionId: 11, target: 3 },
-						{ optionId: 12, target: 'submit' },
+						{ option: o(11), target: q(3) },
+						{ option: o(12), target: 'submit' },
 					],
 				},
 				true,
@@ -118,8 +144,8 @@ test('jump issues: an optional question whose answers all jump past a question m
 		issues([
 			radio(1, {
 				goTo: [
-					{ optionId: 11, target: 3 },
-					{ optionId: 12, target: 3 },
+					{ option: o(11), target: q(3) },
+					{ option: o(12), target: q(3) },
 				],
 			}),
 			short(2),
@@ -140,8 +166,8 @@ test('jump issues: a jump to an earlier or deleted question is broken', () => {
 	expect(
 		issues([
 			short(1),
-			radio(2, { goTo: [{ optionId: 12, target: 1 }] }),
-			short(3, { next: 99 }),
+			radio(2, { goTo: [{ option: o(12), target: q(1) }] }),
+			short(3, { next: q(99) }),
 			short(4),
 		]),
 	).toEqual({ broken: [2, 3], unreachable: [], skippable: [] })
@@ -150,8 +176,8 @@ test('jump issues: a jump to an earlier or deleted question is broken', () => {
 test('jump issues: a jump that breaks is new even when its question has a broken jump already', () => {
 	const pet = radio(1, {
 		goTo: [
-			{ optionId: 11, target: 99 },
-			{ optionId: 12, target: 3 },
+			{ option: o(11), target: q(99) },
+			{ option: o(12), target: q(3) },
 		],
 	})
 	const before = getJumpIssues([pet, short(2), short(3)])
@@ -165,7 +191,7 @@ test('jump issues: a malformed jump is ignored', () => {
 	expect(
 		issues([
 			radio(1, {
-				goTo: [null, { optionId: 12, target: [3] }],
+				goTo: [null, { option: o(12), target: [3] }],
 			} as unknown as FormsQuestion['extraSettings']),
 			short(2),
 			short(3),
@@ -176,7 +202,7 @@ test('jump issues: a malformed jump is ignored', () => {
 test('jump issues: a jump of a deleted option is ignored', () => {
 	expect(
 		issues([
-			radio(1, { goTo: [{ optionId: 99, target: 3 }] }),
+			radio(1, { goTo: [{ option: o(99), target: q(3) }] }),
 			short(2),
 			short(3),
 		]),
@@ -185,8 +211,8 @@ test('jump issues: a jump of a deleted option is ignored', () => {
 
 test('jump issues: with "Other" allowed, the answer "Other" needs a jump as well to make a question unreachable', () => {
 	const goTo = [
-		{ optionId: 11, target: 3 },
-		{ optionId: 12, target: 3 },
+		{ option: o(11), target: q(3) },
+		{ option: o(12), target: q(3) },
 	]
 	expect(
 		issues([
@@ -200,7 +226,7 @@ test('jump issues: with "Other" allowed, the answer "Other" needs a jump as well
 			radio(
 				1,
 				{
-					goTo: [...goTo, { other: true, target: 3 }],
+					goTo: [...goTo, { other: true, target: q(3) }],
 					allowOtherAnswer: true,
 				},
 				true,
@@ -217,8 +243,8 @@ test('jump issues: a dropdown has no answer "Other", also while "Other" is allow
 			1,
 			{
 				goTo: [
-					{ optionId: 11, target: 3 },
-					{ optionId: 12, target: 3 },
+					{ option: o(11), target: q(3) },
+					{ option: o(12), target: q(3) },
 				],
 				allowOtherAnswer: true,
 			},
@@ -232,7 +258,7 @@ test('jump issues: a dropdown has no answer "Other", also while "Other" is allow
 test('jump issues: the jumps of a question the submit view does not show lead nowhere', () => {
 	const other = radio(
 		1,
-		{ goTo: [{ other: true, target: 3 }], allowOtherAnswer: true },
+		{ goTo: [{ other: true, target: q(3) }], allowOtherAnswer: true },
 		true,
 	)
 	expect(issues([{ ...other, options: [] }, short(2), short(3)])).toEqual({
@@ -240,7 +266,7 @@ test('jump issues: the jumps of a question the submit view does not show lead no
 		unreachable: [],
 		skippable: [],
 	})
-	const untitled = radio(1, { goTo: [{ optionId: 12, target: 3 }] }, true)
+	const untitled = radio(1, { goTo: [{ option: o(12), target: q(3) }] }, true)
 	expect(issues([{ ...untitled, text: ' ' }, short(2), short(3)])).toEqual({
 		broken: [],
 		unreachable: [],
@@ -262,20 +288,20 @@ test('jumps: a new order loses only the jumps to the question itself or to an ea
 		short(2),
 		radio(1, {
 			goTo: [
-				{ optionId: 11, target: 2 },
-				{ optionId: 12, target: 3 },
+				{ option: o(11), target: q(2) },
+				{ option: o(12), target: q(3) },
 			],
 		}),
-		short(4, { next: 1 }),
+		short(4, { next: q(1) }),
 		unchanged,
-		short(5, { next: 99 }),
+		short(5, { next: q(99) }),
 	])
 	expect(reordered.map((question) => question.extraSettings)).toEqual([
 		{},
-		{ goTo: [{ optionId: 12, target: 3 }] },
+		{ goTo: [{ option: o(12), target: q(3) }] },
 		{},
 		{ next: 'submit' },
-		{ next: 99 },
+		{ next: q(99) },
 	])
 	expect(reordered[3]).toBe(unchanged)
 })
@@ -288,30 +314,30 @@ test('jumps: in a form with sections, a jump into the middle of another section 
 	const allowed = withoutDisallowedJumps([
 		radio(1, {
 			goTo: [
-				{ optionId: 11, target: 2 },
-				{ optionId: 12, target: 3 },
-				{ optionId: 13, target: 4 },
-				{ optionId: 14, target: 6 },
-				{ optionId: 15, target: 5 },
-				{ optionId: 16, target: 'submit' },
+				{ option: o(11), target: q(2) },
+				{ option: o(12), target: q(3) },
+				{ option: o(13), target: q(4) },
+				{ option: o(14), target: q(6) },
+				{ option: o(15), target: q(5) },
+				{ option: o(16), target: 'submit' },
 			],
 		}),
-		short(2, { next: 5 }),
+		short(2, { next: q(5) }),
 		section(3),
-		short(4, { next: 6 }),
+		short(4, { next: q(6) }),
 		section(5),
 		short(6),
 	])
 	expect(allowed.map((question) => question.extraSettings)).toEqual([
 		{
 			goTo: [
-				{ optionId: 11, target: 2 },
-				{ optionId: 12, target: 3 },
-				{ optionId: 15, target: 5 },
-				{ optionId: 16, target: 'submit' },
+				{ option: o(11), target: q(2) },
+				{ option: o(12), target: q(3) },
+				{ option: o(15), target: q(5) },
+				{ option: o(16), target: 'submit' },
 			],
 		},
-		{ next: 5 },
+		{ next: q(5) },
 		{},
 		{},
 		{},
@@ -325,9 +351,9 @@ test('jumps: a section jumps only to a later section or the end of the form', ()
 		extraSettings: FormsQuestion['extraSettings'] = {},
 	): FormsQuestion => ({ ...short(id, extraSettings), type: 'section' })
 	const allowed = withoutDisallowedJumps([
-		section(1, { next: 2 }),
+		section(1, { next: q(2) }),
 		short(2),
-		section(3, { next: 5 }),
+		section(3, { next: q(5) }),
 		short(4),
 		section(5, { next: 'submit' }),
 		short(6),
@@ -335,7 +361,7 @@ test('jumps: a section jumps only to a later section or the end of the form', ()
 	expect(allowed.map((question) => question.extraSettings)).toEqual([
 		{},
 		{},
-		{ next: 5 },
+		{ next: q(5) },
 		{},
 		{ next: 'submit' },
 		{},
@@ -349,7 +375,7 @@ test('jumps: questions skipped by the next target of a section are unreachable',
 	): FormsQuestion => ({ ...short(id, extraSettings), type: 'section' })
 	expect([
 		...getJumpIssues([
-			section(1, { next: 5 }),
+			section(1, { next: q(5) }),
 			short(2),
 			section(3),
 			short(4),
@@ -367,9 +393,9 @@ test('jump issues: two questions of a section that jump out of it are both named
 	expect([
 		...getJumpIssues([
 			section(1),
-			radio(2, { goTo: [{ optionId: 11, target: 6 }] }),
+			radio(2, { goTo: [{ option: o(11), target: q(6) }] }),
 			short(3, { next: 'submit' }),
-			short(4, { next: 5 }),
+			short(4, { next: q(5) }),
 			short(5),
 			section(6),
 			short(7),
@@ -378,7 +404,7 @@ test('jump issues: two questions of a section that jump out of it are both named
 	expect([
 		...getJumpIssues([
 			section(1),
-			radio(2, { goTo: [{ optionId: 11, target: 4 }] }),
+			radio(2, { goTo: [{ option: o(11), target: q(4) }] }),
 			short(3),
 			section(4),
 			short(5),
@@ -389,32 +415,32 @@ test('jump issues: two questions of a section that jump out of it are both named
 test('jumps: only the jumps a reorder removed are removed from newer extra settings', () => {
 	const before = {
 		goTo: [
-			{ optionId: 11, target: 2 },
-			{ optionId: 12, target: 3 },
+			{ option: o(11), target: q(2) },
+			{ option: o(12), target: q(3) },
 		],
-		next: 4,
+		next: q(4),
 	}
-	const after = { goTo: [{ optionId: 12, target: 3 }] }
+	const after = { goTo: [{ option: o(12), target: q(3) }] }
 	expect(
 		withoutRemovedJumps(
 			{
 				goTo: [
-					{ optionId: 11, target: 2 },
-					{ optionId: 12, target: 5 },
+					{ option: o(11), target: q(2) },
+					{ option: o(12), target: q(5) },
 				],
-				next: 4,
+				next: q(4),
 				shuffleOptions: true,
 			},
 			before,
 			after,
 		),
-	).toEqual({ goTo: [{ optionId: 12, target: 5 }], shuffleOptions: true })
-	const newer = { goTo: [{ optionId: 12, target: 1 }], next: 6 }
+	).toEqual({ goTo: [{ option: o(12), target: q(5) }], shuffleOptions: true })
+	const newer = { goTo: [{ option: o(12), target: q(1) }], next: q(6) }
 	expect(withoutRemovedJumps(newer, before, after)).toBe(newer)
 })
 
 test('jump issues: a jump of the answer "Other" breaks while "Other" is off', () => {
-	const pet = radio(2, { goTo: [{ other: true, target: 3 }] })
+	const pet = radio(2, { goTo: [{ other: true, target: q(3) }] })
 	expect(
 		getNewlyBrokenQuestions(
 			getJumpIssues([short(1), pet, short(3)]),
@@ -424,23 +450,25 @@ test('jump issues: a jump of the answer "Other" breaks while "Other" is off', ()
 })
 
 test('jump issues: a required scale whose values all jump past a question makes it unreachable', () => {
-	const scale = (goTo: Array<{ value: number; target: number }>) =>
+	const scale = (goTo: Array<{ value: number; target: string }>) =>
 		({
 			id: 1,
+			correlationId: q(1),
 			text: 'Question 1',
 			type: 'linearscale',
 			isRequired: true,
 			extraSettings: { optionsLowest: 1, optionsHighest: 2, goTo },
 		}) as FormsQuestion
 	expect(
-		issues([scale([{ value: 1, target: 3 }]), short(2), short(3)]).unreachable,
+		issues([scale([{ value: 1, target: q(3) }]), short(2), short(3)])
+			.unreachable,
 	).toEqual([])
 	expect(
 		issues([
 			scale([
-				{ value: 1, target: 3 },
-				{ value: 2, target: 3 },
-				{ value: 3, target: 2 },
+				{ value: 1, target: q(3) },
+				{ value: 2, target: q(3) },
+				{ value: 3, target: q(2) },
 			]),
 			short(2),
 			short(3),

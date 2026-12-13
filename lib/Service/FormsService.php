@@ -1444,9 +1444,9 @@ class FormsService {
 	 */
 	public function areJumpsOfForm(array $extraSettings, array $formQuestions): bool {
 		$goTo = is_array($extraSettings['goTo'] ?? null) ? $extraSettings['goTo'] : [];
-		$questionIds = array_map(static fn (Question $question): int => $question->getId(), $formQuestions);
+		$correlationIds = array_map(static fn (Question $question): ?string => $question->getCorrelationId(), $formQuestions);
 		foreach ([$extraSettings['next'] ?? null, ...array_column($goTo, 'target')] as $target) {
-			if (is_int($target) && !in_array($target, $questionIds, true)) {
+			if ($target !== null && $target !== Constants::JUMP_TARGET_SUBMIT && !in_array($target, $correlationIds, true)) {
 				return false;
 			}
 		}
@@ -1462,12 +1462,12 @@ class FormsService {
 	public function removeJumpsOfMissingOptions(Question $question): bool {
 		$extraSettings = $question->getExtraSettings();
 		$goTo = is_array($extraSettings['goTo'] ?? null) ? $extraSettings['goTo'] : [];
-		if (array_column($goTo, 'optionId') === []) {
+		if (array_column($goTo, 'option') === []) {
 			return false;
 		}
 
-		$optionIds = array_map(static fn (Option $option): int => $option->getId(), $this->optionMapper->findByQuestion($question->getId()));
-		$kept = array_values(array_filter($goTo, static fn (array $jump): bool => !isset($jump['optionId']) || in_array($jump['optionId'], $optionIds, true)));
+		$optionCorrelationIds = array_map(static fn (Option $option): ?string => $option->getCorrelationId(), $this->optionMapper->findByQuestion($question->getId()));
+		$kept = array_values(array_filter($goTo, static fn (array $jump): bool => !isset($jump['option']) || in_array($jump['option'], $optionCorrelationIds, true)));
 		if (count($kept) === count($goTo)) {
 			return false;
 		}

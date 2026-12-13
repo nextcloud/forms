@@ -2,9 +2,24 @@
 	{
 		"name": "no jumps shows every question",
 		"questions": [
-			{ "id": 1, "type": "multiple_unique", "extraSettings": {} },
-			{ "id": 2, "type": "short", "extraSettings": {} },
-			{ "id": 3, "type": "short", "extraSettings": {} }
+			{
+				"id": 1,
+				"correlationId": "00000000-0000-7000-8000-000000000001",
+				"type": "multiple_unique",
+				"extraSettings": {}
+			},
+			{
+				"id": 2,
+				"correlationId": "00000000-0000-7000-8000-000000000002",
+				"type": "short",
+				"extraSettings": {}
+			},
+			{
+				"id": 3,
+				"correlationId": "00000000-0000-7000-8000-000000000003",
+				"type": "short",
+				"extraSettings": {}
+			}
 		],
 		"answers": { "1": ["11"] },
 		"visible": [1, 2, 3]
@@ -12,9 +27,37 @@
 	{
 		"name": "an option jumps over the questions in between",
 		"questions": [
-			{ "id": 1, "type": "multiple_unique", "extraSettings": { "goTo": [{ "optionId": 11, "target": 3 }] } },
-			{ "id": 2, "type": "short", "extraSettings": {} },
-			{ "id": 3, "type": "short", "extraSettings": {} }
+			{
+				"id": 1,
+				"correlationId": "00000000-0000-7000-8000-000000000001",
+				"type": "multiple_unique",
+				"options": [
+					{
+						"id": 11,
+						"correlationId": "00000000-0000-7000-8001-000000000011"
+					}
+				],
+				"extraSettings": {
+					"goTo": [
+						{
+							"option": "00000000-0000-7000-8001-000000000011",
+							"target": "00000000-0000-7000-8000-000000000003"
+						}
+					]
+				}
+			},
+			{
+				"id": 2,
+				"correlationId": "00000000-0000-7000-8000-000000000002",
+				"type": "short",
+				"extraSettings": {}
+			},
+			{
+				"id": 3,
+				"correlationId": "00000000-0000-7000-8000-000000000003",
+				"type": "short",
+				"extraSettings": {}
+			}
 		],
 		"answers": { "1": ["11"] },
 		"visible": [1, 3]
@@ -22,9 +65,37 @@
 	{
 		"name": "an option id sent as number matches",
 		"questions": [
-			{ "id": 1, "type": "dropdown", "extraSettings": { "goTo": [{ "optionId": 11, "target": 3 }] } },
-			{ "id": 2, "type": "short", "extraSettings": {} },
-			{ "id": 3, "type": "short", "extraSettings": {} }
+			{
+				"id": 1,
+				"correlationId": "00000000-0000-7000-8000-000000000001",
+				"type": "dropdown",
+				"options": [
+					{
+						"id": 11,
+						"correlationId": "00000000-0000-7000-8001-000000000011"
+					}
+				],
+				"extraSettings": {
+					"goTo": [
+						{
+							"option": "00000000-0000-7000-8001-000000000011",
+							"target": "00000000-0000-7000-8000-000000000003"
+						}
+					]
+				}
+			},
+			{
+				"id": 2,
+				"correlationId": "00000000-0000-7000-8000-000000000002",
+				"type": "short",
+				"extraSettings": {}
+			},
+			{
+				"id": 3,
+				"correlationId": "00000000-0000-7000-8000-000000000003",
+				"type": "short",
+				"extraSettings": {}
+			}
 		],
 		"answers": { "1": [11] },
 		"visible": [1, 3]
@@ -32,9 +103,37 @@
 	{
 		"name": "an option id in another notation does not match",
 		"questions": [
-			{ "id": 1, "type": "multiple_unique", "extraSettings": { "goTo": [{ "optionId": 11, "target": 3 }] } },
-			{ "id": 2, "type": "short", "extraSettings": {} },
-			{ "id": 3, "type": "short", "extraSettings": {} }
+			{
+				"id": 1,
+				"correlationId": "00000000-0000-7000-8000-000000000001",
+				"type": "multiple_unique",
+				"options": [
+					{
+						"id": 11,
+						"correlationId": "00000000-0000-7000-8001-000000000011"
+					}
+				],
+				"extraSettings": {
+					"goTo": [
+						{
+							"option": "00000000-0000-7000-8001-000000000011",
+							"target": "00000000-0000-7000-8000-000000000003"
+						}
+					]
+				}
+			},
+			{
+				"id": 2,
+				"correlationId": "00000000-0000-7000-8000-000000000002",
+				"type": "short",
+				"extraSettings": {}
+			},
+			{
+				"id": 3,
+				"correlationId": "00000000-0000-7000-8000-000000000003",
+				"type": "short",
+				"extraSettings": {}
+			}
 		],
 		"answers": { "1": ["011"] },
 		"visible": [1, 2, 3]
@@ -42,9 +141,37 @@
 	{
 		"name": "an option without a jump goes to the following question",
 		"questions": [
-			{ "id": 1, "type": "multiple_unique", "extraSettings": { "goTo": [{ "optionId": 11, "target": 3 }] } },
-			{ "id": 2, "type": "short", "extraSettings": {} },
-			{ "id": 3, "type": "short", "extraSettings": {} }
+			{
+				"id": 1,
+				"correlationId": "00000000-0000-7000-8000-000000000001",
+				"type": "multiple_unique",
+				"options": [
+					{
+						"id": 11,
+						"correlationId": "00000000-0000-7000-8001-000000000011"
+					}
+				],
+				"extraSettings": {
+					"goTo": [
+						{
+							"option": "00000000-0000-7000-8001-000000000011",
+							"target": "00000000-0000-7000-8000-000000000003"
+						}
+					]
+				}
+			},
+			{
+				"id": 2,
+				"correlationId": "00000000-0000-7000-8000-000000000002",
+				"type": "short",
+				"extraSettings": {}
+			},
+			{
+				"id": 3,
+				"correlationId": "00000000-0000-7000-8000-000000000003",
+				"type": "short",
+				"extraSettings": {}
+			}
 		],
 		"answers": { "1": ["12"] },
 		"visible": [1, 2, 3]
@@ -52,9 +179,37 @@
 	{
 		"name": "an unanswered question with jumps per answer ends the path",
 		"questions": [
-			{ "id": 1, "type": "multiple_unique", "extraSettings": { "goTo": [{ "optionId": 11, "target": 3 }] } },
-			{ "id": 2, "type": "short", "extraSettings": {} },
-			{ "id": 3, "type": "short", "extraSettings": {} }
+			{
+				"id": 1,
+				"correlationId": "00000000-0000-7000-8000-000000000001",
+				"type": "multiple_unique",
+				"options": [
+					{
+						"id": 11,
+						"correlationId": "00000000-0000-7000-8001-000000000011"
+					}
+				],
+				"extraSettings": {
+					"goTo": [
+						{
+							"option": "00000000-0000-7000-8001-000000000011",
+							"target": "00000000-0000-7000-8000-000000000003"
+						}
+					]
+				}
+			},
+			{
+				"id": 2,
+				"correlationId": "00000000-0000-7000-8000-000000000002",
+				"type": "short",
+				"extraSettings": {}
+			},
+			{
+				"id": 3,
+				"correlationId": "00000000-0000-7000-8000-000000000003",
+				"type": "short",
+				"extraSettings": {}
+			}
 		],
 		"answers": {},
 		"visible": [1]
@@ -62,9 +217,37 @@
 	{
 		"name": "an empty answer to a question with jumps per answer ends the path",
 		"questions": [
-			{ "id": 1, "type": "dropdown", "extraSettings": { "goTo": [{ "optionId": 11, "target": 3 }] } },
-			{ "id": 2, "type": "short", "extraSettings": {} },
-			{ "id": 3, "type": "short", "extraSettings": {} }
+			{
+				"id": 1,
+				"correlationId": "00000000-0000-7000-8000-000000000001",
+				"type": "dropdown",
+				"options": [
+					{
+						"id": 11,
+						"correlationId": "00000000-0000-7000-8001-000000000011"
+					}
+				],
+				"extraSettings": {
+					"goTo": [
+						{
+							"option": "00000000-0000-7000-8001-000000000011",
+							"target": "00000000-0000-7000-8000-000000000003"
+						}
+					]
+				}
+			},
+			{
+				"id": 2,
+				"correlationId": "00000000-0000-7000-8000-000000000002",
+				"type": "short",
+				"extraSettings": {}
+			},
+			{
+				"id": 3,
+				"correlationId": "00000000-0000-7000-8000-000000000003",
+				"type": "short",
+				"extraSettings": {}
+			}
 		],
 		"answers": { "1": [""] },
 		"visible": [1]
@@ -72,9 +255,48 @@
 	{
 		"name": "an optional question with jumps on all answers ends the path as well",
 		"questions": [
-			{ "id": 1, "type": "multiple_unique", "isRequired": false, "extraSettings": { "goTo": [{ "optionId": 11, "target": 3 }, { "optionId": 12, "target": "submit" }] } },
-			{ "id": 2, "type": "short", "isRequired": true, "extraSettings": {} },
-			{ "id": 3, "type": "short", "isRequired": true, "extraSettings": {} }
+			{
+				"id": 1,
+				"correlationId": "00000000-0000-7000-8000-000000000001",
+				"type": "multiple_unique",
+				"isRequired": false,
+				"options": [
+					{
+						"id": 11,
+						"correlationId": "00000000-0000-7000-8001-000000000011"
+					},
+					{
+						"id": 12,
+						"correlationId": "00000000-0000-7000-8001-000000000012"
+					}
+				],
+				"extraSettings": {
+					"goTo": [
+						{
+							"option": "00000000-0000-7000-8001-000000000011",
+							"target": "00000000-0000-7000-8000-000000000003"
+						},
+						{
+							"option": "00000000-0000-7000-8001-000000000012",
+							"target": "submit"
+						}
+					]
+				}
+			},
+			{
+				"id": 2,
+				"correlationId": "00000000-0000-7000-8000-000000000002",
+				"type": "short",
+				"isRequired": true,
+				"extraSettings": {}
+			},
+			{
+				"id": 3,
+				"correlationId": "00000000-0000-7000-8000-000000000003",
+				"type": "short",
+				"isRequired": true,
+				"extraSettings": {}
+			}
 		],
 		"answers": {},
 		"visible": [1]
@@ -82,10 +304,43 @@
 	{
 		"name": "an unanswered question with jumps per answer ends the path where it is reached",
 		"questions": [
-			{ "id": 1, "type": "short", "extraSettings": {} },
-			{ "id": 2, "type": "multiple_unique", "extraSettings": { "goTo": [{ "optionId": 21, "target": 4 }] } },
-			{ "id": 3, "type": "short", "extraSettings": {} },
-			{ "id": 4, "type": "short", "extraSettings": {} }
+			{
+				"id": 1,
+				"correlationId": "00000000-0000-7000-8000-000000000001",
+				"type": "short",
+				"extraSettings": {}
+			},
+			{
+				"id": 2,
+				"correlationId": "00000000-0000-7000-8000-000000000002",
+				"type": "multiple_unique",
+				"options": [
+					{
+						"id": 21,
+						"correlationId": "00000000-0000-7000-8001-000000000021"
+					}
+				],
+				"extraSettings": {
+					"goTo": [
+						{
+							"option": "00000000-0000-7000-8001-000000000021",
+							"target": "00000000-0000-7000-8000-000000000004"
+						}
+					]
+				}
+			},
+			{
+				"id": 3,
+				"correlationId": "00000000-0000-7000-8000-000000000003",
+				"type": "short",
+				"extraSettings": {}
+			},
+			{
+				"id": 4,
+				"correlationId": "00000000-0000-7000-8000-000000000004",
+				"type": "short",
+				"extraSettings": {}
+			}
 		],
 		"answers": {},
 		"visible": [1, 2]
@@ -93,9 +348,45 @@
 	{
 		"name": "an unanswered question whose jumps all go to the following question does not end the path",
 		"questions": [
-			{ "id": 1, "type": "multiple_unique", "extraSettings": { "goTo": [{ "optionId": 11, "target": 2 }, { "optionId": 12, "target": 2 }] } },
-			{ "id": 2, "type": "short", "extraSettings": {} },
-			{ "id": 3, "type": "short", "extraSettings": {} }
+			{
+				"id": 1,
+				"correlationId": "00000000-0000-7000-8000-000000000001",
+				"type": "multiple_unique",
+				"options": [
+					{
+						"id": 11,
+						"correlationId": "00000000-0000-7000-8001-000000000011"
+					},
+					{
+						"id": 12,
+						"correlationId": "00000000-0000-7000-8001-000000000012"
+					}
+				],
+				"extraSettings": {
+					"goTo": [
+						{
+							"option": "00000000-0000-7000-8001-000000000011",
+							"target": "00000000-0000-7000-8000-000000000002"
+						},
+						{
+							"option": "00000000-0000-7000-8001-000000000012",
+							"target": "00000000-0000-7000-8000-000000000002"
+						}
+					]
+				}
+			},
+			{
+				"id": 2,
+				"correlationId": "00000000-0000-7000-8000-000000000002",
+				"type": "short",
+				"extraSettings": {}
+			},
+			{
+				"id": 3,
+				"correlationId": "00000000-0000-7000-8000-000000000003",
+				"type": "short",
+				"extraSettings": {}
+			}
 		],
 		"answers": {},
 		"visible": [1, 2, 3]
@@ -103,9 +394,53 @@
 	{
 		"name": "an unanswered question whose jumps go to earlier or missing questions does not end the path",
 		"questions": [
-			{ "id": 1, "type": "short", "extraSettings": {} },
-			{ "id": 2, "type": "dropdown", "extraSettings": { "goTo": [{ "optionId": 21, "target": 1 }, { "optionId": 22, "target": 99 }, { "optionId": 23, "target": 2 }] } },
-			{ "id": 3, "type": "short", "extraSettings": {} }
+			{
+				"id": 1,
+				"correlationId": "00000000-0000-7000-8000-000000000001",
+				"type": "short",
+				"extraSettings": {}
+			},
+			{
+				"id": 2,
+				"correlationId": "00000000-0000-7000-8000-000000000002",
+				"type": "dropdown",
+				"options": [
+					{
+						"id": 21,
+						"correlationId": "00000000-0000-7000-8001-000000000021"
+					},
+					{
+						"id": 22,
+						"correlationId": "00000000-0000-7000-8001-000000000022"
+					},
+					{
+						"id": 23,
+						"correlationId": "00000000-0000-7000-8001-000000000023"
+					}
+				],
+				"extraSettings": {
+					"goTo": [
+						{
+							"option": "00000000-0000-7000-8001-000000000021",
+							"target": "00000000-0000-7000-8000-000000000001"
+						},
+						{
+							"option": "00000000-0000-7000-8001-000000000022",
+							"target": "00000000-0000-7000-8000-000000000099"
+						},
+						{
+							"option": "00000000-0000-7000-8001-000000000023",
+							"target": "00000000-0000-7000-8000-000000000002"
+						}
+					]
+				}
+			},
+			{
+				"id": 3,
+				"correlationId": "00000000-0000-7000-8000-000000000003",
+				"type": "short",
+				"extraSettings": {}
+			}
 		],
 		"answers": {},
 		"visible": [1, 2, 3]
@@ -113,9 +448,45 @@
 	{
 		"name": "an unanswered question with one jump past the following question ends the path",
 		"questions": [
-			{ "id": 1, "type": "multiple_unique", "extraSettings": { "goTo": [{ "optionId": 11, "target": 2 }, { "optionId": 12, "target": 3 }] } },
-			{ "id": 2, "type": "short", "extraSettings": {} },
-			{ "id": 3, "type": "short", "extraSettings": {} }
+			{
+				"id": 1,
+				"correlationId": "00000000-0000-7000-8000-000000000001",
+				"type": "multiple_unique",
+				"options": [
+					{
+						"id": 11,
+						"correlationId": "00000000-0000-7000-8001-000000000011"
+					},
+					{
+						"id": 12,
+						"correlationId": "00000000-0000-7000-8001-000000000012"
+					}
+				],
+				"extraSettings": {
+					"goTo": [
+						{
+							"option": "00000000-0000-7000-8001-000000000011",
+							"target": "00000000-0000-7000-8000-000000000002"
+						},
+						{
+							"option": "00000000-0000-7000-8001-000000000012",
+							"target": "00000000-0000-7000-8000-000000000003"
+						}
+					]
+				}
+			},
+			{
+				"id": 2,
+				"correlationId": "00000000-0000-7000-8000-000000000002",
+				"type": "short",
+				"extraSettings": {}
+			},
+			{
+				"id": 3,
+				"correlationId": "00000000-0000-7000-8000-000000000003",
+				"type": "short",
+				"extraSettings": {}
+			}
 		],
 		"answers": {},
 		"visible": [1]
@@ -123,9 +494,38 @@
 	{
 		"name": "next is ignored on question types with goTo",
 		"questions": [
-			{ "id": 1, "type": "multiple_unique", "extraSettings": { "goTo": [{ "optionId": 11, "target": 3 }], "next": 3 } },
-			{ "id": 2, "type": "short", "extraSettings": {} },
-			{ "id": 3, "type": "short", "extraSettings": {} }
+			{
+				"id": 1,
+				"correlationId": "00000000-0000-7000-8000-000000000001",
+				"type": "multiple_unique",
+				"options": [
+					{
+						"id": 11,
+						"correlationId": "00000000-0000-7000-8001-000000000011"
+					}
+				],
+				"extraSettings": {
+					"goTo": [
+						{
+							"option": "00000000-0000-7000-8001-000000000011",
+							"target": "00000000-0000-7000-8000-000000000003"
+						}
+					],
+					"next": "00000000-0000-7000-8000-000000000003"
+				}
+			},
+			{
+				"id": 2,
+				"correlationId": "00000000-0000-7000-8000-000000000002",
+				"type": "short",
+				"extraSettings": {}
+			},
+			{
+				"id": 3,
+				"correlationId": "00000000-0000-7000-8000-000000000003",
+				"type": "short",
+				"extraSettings": {}
+			}
 		],
 		"answers": { "1": ["12"] },
 		"visible": [1, 2, 3]
@@ -133,9 +533,24 @@
 	{
 		"name": "next of a text question jumps",
 		"questions": [
-			{ "id": 1, "type": "short", "extraSettings": { "next": 3 } },
-			{ "id": 2, "type": "short", "extraSettings": {} },
-			{ "id": 3, "type": "short", "extraSettings": {} }
+			{
+				"id": 1,
+				"correlationId": "00000000-0000-7000-8000-000000000001",
+				"type": "short",
+				"extraSettings": { "next": "00000000-0000-7000-8000-000000000003" }
+			},
+			{
+				"id": 2,
+				"correlationId": "00000000-0000-7000-8000-000000000002",
+				"type": "short",
+				"extraSettings": {}
+			},
+			{
+				"id": 3,
+				"correlationId": "00000000-0000-7000-8000-000000000003",
+				"type": "short",
+				"extraSettings": {}
+			}
 		],
 		"answers": {},
 		"visible": [1, 3]
@@ -143,17 +558,72 @@
 	{
 		"name": "next jumps on every question type with next",
 		"questions": [
-			{ "id": 1, "type": "color", "extraSettings": { "next": 3 } },
-			{ "id": 2, "type": "short", "extraSettings": {} },
-			{ "id": 3, "type": "file", "extraSettings": { "next": 5 } },
-			{ "id": 4, "type": "short", "extraSettings": {} },
-			{ "id": 5, "type": "grid", "extraSettings": { "next": 7 } },
-			{ "id": 6, "type": "short", "extraSettings": {} },
-			{ "id": 7, "type": "long", "extraSettings": { "next": 9 } },
-			{ "id": 8, "type": "short", "extraSettings": {} },
-			{ "id": 9, "type": "ranking", "extraSettings": { "next": 11 } },
-			{ "id": 10, "type": "short", "extraSettings": {} },
-			{ "id": 11, "type": "short", "extraSettings": {} }
+			{
+				"id": 1,
+				"correlationId": "00000000-0000-7000-8000-000000000001",
+				"type": "color",
+				"extraSettings": { "next": "00000000-0000-7000-8000-000000000003" }
+			},
+			{
+				"id": 2,
+				"correlationId": "00000000-0000-7000-8000-000000000002",
+				"type": "short",
+				"extraSettings": {}
+			},
+			{
+				"id": 3,
+				"correlationId": "00000000-0000-7000-8000-000000000003",
+				"type": "file",
+				"extraSettings": { "next": "00000000-0000-7000-8000-000000000005" }
+			},
+			{
+				"id": 4,
+				"correlationId": "00000000-0000-7000-8000-000000000004",
+				"type": "short",
+				"extraSettings": {}
+			},
+			{
+				"id": 5,
+				"correlationId": "00000000-0000-7000-8000-000000000005",
+				"type": "grid",
+				"extraSettings": { "next": "00000000-0000-7000-8000-000000000007" }
+			},
+			{
+				"id": 6,
+				"correlationId": "00000000-0000-7000-8000-000000000006",
+				"type": "short",
+				"extraSettings": {}
+			},
+			{
+				"id": 7,
+				"correlationId": "00000000-0000-7000-8000-000000000007",
+				"type": "long",
+				"extraSettings": { "next": "00000000-0000-7000-8000-000000000009" }
+			},
+			{
+				"id": 8,
+				"correlationId": "00000000-0000-7000-8000-000000000008",
+				"type": "short",
+				"extraSettings": {}
+			},
+			{
+				"id": 9,
+				"correlationId": "00000000-0000-7000-8000-000000000009",
+				"type": "ranking",
+				"extraSettings": { "next": "00000000-0000-7000-8000-000000000011" }
+			},
+			{
+				"id": 10,
+				"correlationId": "00000000-0000-7000-8000-000000000010",
+				"type": "short",
+				"extraSettings": {}
+			},
+			{
+				"id": 11,
+				"correlationId": "00000000-0000-7000-8000-000000000011",
+				"type": "short",
+				"extraSettings": {}
+			}
 		],
 		"answers": {},
 		"visible": [1, 3, 5, 7, 9, 11]
@@ -161,10 +631,37 @@
 	{
 		"name": "next jumps on content blocks",
 		"questions": [
-			{ "id": 1, "type": "content", "extraSettings": { "media": { "url": "/core/img/favicon.png", "alt": null, "type": null }, "next": 3 } },
-			{ "id": 2, "type": "short", "extraSettings": {} },
-			{ "id": 3, "type": "content", "extraSettings": { "next": "submit" } },
-			{ "id": 4, "type": "short", "extraSettings": {} }
+			{
+				"id": 1,
+				"correlationId": "00000000-0000-7000-8000-000000000001",
+				"type": "content",
+				"extraSettings": {
+					"media": {
+						"url": "/core/img/favicon.png",
+						"alt": null,
+						"type": null
+					},
+					"next": "00000000-0000-7000-8000-000000000003"
+				}
+			},
+			{
+				"id": 2,
+				"correlationId": "00000000-0000-7000-8000-000000000002",
+				"type": "short",
+				"extraSettings": {}
+			},
+			{
+				"id": 3,
+				"correlationId": "00000000-0000-7000-8000-000000000003",
+				"type": "content",
+				"extraSettings": { "next": "submit" }
+			},
+			{
+				"id": 4,
+				"correlationId": "00000000-0000-7000-8000-000000000004",
+				"type": "short",
+				"extraSettings": {}
+			}
 		],
 		"answers": {},
 		"visible": [1, 3]
@@ -172,9 +669,37 @@
 	{
 		"name": "only the first value of an answer decides",
 		"questions": [
-			{ "id": 1, "type": "multiple_unique", "extraSettings": { "goTo": [{ "optionId": 11, "target": 3 }] } },
-			{ "id": 2, "type": "short", "extraSettings": {} },
-			{ "id": 3, "type": "short", "extraSettings": {} }
+			{
+				"id": 1,
+				"correlationId": "00000000-0000-7000-8000-000000000001",
+				"type": "multiple_unique",
+				"options": [
+					{
+						"id": 11,
+						"correlationId": "00000000-0000-7000-8001-000000000011"
+					}
+				],
+				"extraSettings": {
+					"goTo": [
+						{
+							"option": "00000000-0000-7000-8001-000000000011",
+							"target": "00000000-0000-7000-8000-000000000003"
+						}
+					]
+				}
+			},
+			{
+				"id": 2,
+				"correlationId": "00000000-0000-7000-8000-000000000002",
+				"type": "short",
+				"extraSettings": {}
+			},
+			{
+				"id": 3,
+				"correlationId": "00000000-0000-7000-8000-000000000003",
+				"type": "short",
+				"extraSettings": {}
+			}
 		],
 		"answers": { "1": ["12", "11"] },
 		"visible": [1, 2, 3]
@@ -182,8 +707,31 @@
 	{
 		"name": "submit ends the form",
 		"questions": [
-			{ "id": 1, "type": "multiple_unique", "extraSettings": { "goTo": [{ "optionId": 11, "target": "submit" }] } },
-			{ "id": 2, "type": "short", "extraSettings": {} }
+			{
+				"id": 1,
+				"correlationId": "00000000-0000-7000-8000-000000000001",
+				"type": "multiple_unique",
+				"options": [
+					{
+						"id": 11,
+						"correlationId": "00000000-0000-7000-8001-000000000011"
+					}
+				],
+				"extraSettings": {
+					"goTo": [
+						{
+							"option": "00000000-0000-7000-8001-000000000011",
+							"target": "submit"
+						}
+					]
+				}
+			},
+			{
+				"id": 2,
+				"correlationId": "00000000-0000-7000-8000-000000000002",
+				"type": "short",
+				"extraSettings": {}
+			}
 		],
 		"answers": { "1": ["11"] },
 		"visible": [1]
@@ -191,9 +739,32 @@
 	{
 		"name": "the answer Other jumps",
 		"questions": [
-			{ "id": 1, "type": "multiple_unique", "extraSettings": { "allowOtherAnswer": true, "goTo": [{ "other": true, "target": 3 }] } },
-			{ "id": 2, "type": "short", "extraSettings": {} },
-			{ "id": 3, "type": "short", "extraSettings": {} }
+			{
+				"id": 1,
+				"correlationId": "00000000-0000-7000-8000-000000000001",
+				"type": "multiple_unique",
+				"extraSettings": {
+					"allowOtherAnswer": true,
+					"goTo": [
+						{
+							"other": true,
+							"target": "00000000-0000-7000-8000-000000000003"
+						}
+					]
+				}
+			},
+			{
+				"id": 2,
+				"correlationId": "00000000-0000-7000-8000-000000000002",
+				"type": "short",
+				"extraSettings": {}
+			},
+			{
+				"id": 3,
+				"correlationId": "00000000-0000-7000-8000-000000000003",
+				"type": "short",
+				"extraSettings": {}
+			}
 		],
 		"answers": { "1": ["system-other-answer:Rex"] },
 		"visible": [1, 3]
@@ -201,9 +772,31 @@
 	{
 		"name": "the answer Other does not jump when Other is off",
 		"questions": [
-			{ "id": 1, "type": "multiple_unique", "extraSettings": { "goTo": [{ "other": true, "target": 3 }] } },
-			{ "id": 2, "type": "short", "extraSettings": {} },
-			{ "id": 3, "type": "short", "extraSettings": {} }
+			{
+				"id": 1,
+				"correlationId": "00000000-0000-7000-8000-000000000001",
+				"type": "multiple_unique",
+				"extraSettings": {
+					"goTo": [
+						{
+							"other": true,
+							"target": "00000000-0000-7000-8000-000000000003"
+						}
+					]
+				}
+			},
+			{
+				"id": 2,
+				"correlationId": "00000000-0000-7000-8000-000000000002",
+				"type": "short",
+				"extraSettings": {}
+			},
+			{
+				"id": 3,
+				"correlationId": "00000000-0000-7000-8000-000000000003",
+				"type": "short",
+				"extraSettings": {}
+			}
 		],
 		"answers": { "1": ["system-other-answer:Rex"] },
 		"visible": [1, 2, 3]
@@ -211,9 +804,31 @@
 	{
 		"name": "an unanswered question does not wait for the answer Other when Other is off",
 		"questions": [
-			{ "id": 1, "type": "multiple_unique", "extraSettings": { "goTo": [{ "other": true, "target": 3 }] } },
-			{ "id": 2, "type": "short", "extraSettings": {} },
-			{ "id": 3, "type": "short", "extraSettings": {} }
+			{
+				"id": 1,
+				"correlationId": "00000000-0000-7000-8000-000000000001",
+				"type": "multiple_unique",
+				"extraSettings": {
+					"goTo": [
+						{
+							"other": true,
+							"target": "00000000-0000-7000-8000-000000000003"
+						}
+					]
+				}
+			},
+			{
+				"id": 2,
+				"correlationId": "00000000-0000-7000-8000-000000000002",
+				"type": "short",
+				"extraSettings": {}
+			},
+			{
+				"id": 3,
+				"correlationId": "00000000-0000-7000-8000-000000000003",
+				"type": "short",
+				"extraSettings": {}
+			}
 		],
 		"answers": {},
 		"visible": [1, 2, 3]
@@ -221,9 +836,37 @@
 	{
 		"name": "a target before the question counts as the following question",
 		"questions": [
-			{ "id": 1, "type": "short", "extraSettings": {} },
-			{ "id": 2, "type": "multiple_unique", "extraSettings": { "goTo": [{ "optionId": 21, "target": 1 }] } },
-			{ "id": 3, "type": "short", "extraSettings": {} }
+			{
+				"id": 1,
+				"correlationId": "00000000-0000-7000-8000-000000000001",
+				"type": "short",
+				"extraSettings": {}
+			},
+			{
+				"id": 2,
+				"correlationId": "00000000-0000-7000-8000-000000000002",
+				"type": "multiple_unique",
+				"options": [
+					{
+						"id": 21,
+						"correlationId": "00000000-0000-7000-8001-000000000021"
+					}
+				],
+				"extraSettings": {
+					"goTo": [
+						{
+							"option": "00000000-0000-7000-8001-000000000021",
+							"target": "00000000-0000-7000-8000-000000000001"
+						}
+					]
+				}
+			},
+			{
+				"id": 3,
+				"correlationId": "00000000-0000-7000-8000-000000000003",
+				"type": "short",
+				"extraSettings": {}
+			}
 		],
 		"answers": { "2": ["21"] },
 		"visible": [1, 2, 3]
@@ -231,8 +874,18 @@
 	{
 		"name": "a target that is the question itself counts as the following question",
 		"questions": [
-			{ "id": 1, "type": "short", "extraSettings": { "next": 1 } },
-			{ "id": 2, "type": "short", "extraSettings": {} }
+			{
+				"id": 1,
+				"correlationId": "00000000-0000-7000-8000-000000000001",
+				"type": "short",
+				"extraSettings": { "next": "00000000-0000-7000-8000-000000000001" }
+			},
+			{
+				"id": 2,
+				"correlationId": "00000000-0000-7000-8000-000000000002",
+				"type": "short",
+				"extraSettings": {}
+			}
 		],
 		"answers": {},
 		"visible": [1, 2]
@@ -240,8 +893,31 @@
 	{
 		"name": "a missing target counts as the following question",
 		"questions": [
-			{ "id": 1, "type": "multiple_unique", "extraSettings": { "goTo": [{ "optionId": 11, "target": 99 }] } },
-			{ "id": 2, "type": "short", "extraSettings": {} }
+			{
+				"id": 1,
+				"correlationId": "00000000-0000-7000-8000-000000000001",
+				"type": "multiple_unique",
+				"options": [
+					{
+						"id": 11,
+						"correlationId": "00000000-0000-7000-8001-000000000011"
+					}
+				],
+				"extraSettings": {
+					"goTo": [
+						{
+							"option": "00000000-0000-7000-8001-000000000011",
+							"target": "00000000-0000-7000-8000-000000000099"
+						}
+					]
+				}
+			},
+			{
+				"id": 2,
+				"correlationId": "00000000-0000-7000-8000-000000000002",
+				"type": "short",
+				"extraSettings": {}
+			}
 		],
 		"answers": { "1": ["11"] },
 		"visible": [1, 2]
@@ -249,9 +925,39 @@
 	{
 		"name": "a malformed jump counts as no jump",
 		"questions": [
-			{ "id": 1, "type": "multiple_unique", "extraSettings": { "goTo": [null, "3", { "optionId": 11, "target": [3] }] } },
-			{ "id": 2, "type": "short", "extraSettings": {} },
-			{ "id": 3, "type": "short", "extraSettings": {} }
+			{
+				"id": 1,
+				"correlationId": "00000000-0000-7000-8000-000000000001",
+				"type": "multiple_unique",
+				"options": [
+					{
+						"id": 11,
+						"correlationId": "00000000-0000-7000-8001-000000000011"
+					}
+				],
+				"extraSettings": {
+					"goTo": [
+						null,
+						"3",
+						{
+							"option": "00000000-0000-7000-8001-000000000011",
+							"target": [3]
+						}
+					]
+				}
+			},
+			{
+				"id": 2,
+				"correlationId": "00000000-0000-7000-8000-000000000002",
+				"type": "short",
+				"extraSettings": {}
+			},
+			{
+				"id": 3,
+				"correlationId": "00000000-0000-7000-8000-000000000003",
+				"type": "short",
+				"extraSettings": {}
+			}
 		],
 		"answers": { "1": ["11"] },
 		"visible": [1, 2, 3]
@@ -259,9 +965,41 @@
 	{
 		"name": "the first matching jump decides, even with a malformed target",
 		"questions": [
-			{ "id": 1, "type": "multiple_unique", "extraSettings": { "goTo": [{ "optionId": 11, "target": [3] }, { "optionId": 11, "target": 3 }] } },
-			{ "id": 2, "type": "short", "extraSettings": {} },
-			{ "id": 3, "type": "short", "extraSettings": {} }
+			{
+				"id": 1,
+				"correlationId": "00000000-0000-7000-8000-000000000001",
+				"type": "multiple_unique",
+				"options": [
+					{
+						"id": 11,
+						"correlationId": "00000000-0000-7000-8001-000000000011"
+					}
+				],
+				"extraSettings": {
+					"goTo": [
+						{
+							"option": "00000000-0000-7000-8001-000000000011",
+							"target": [3]
+						},
+						{
+							"option": "00000000-0000-7000-8001-000000000011",
+							"target": "00000000-0000-7000-8000-000000000003"
+						}
+					]
+				}
+			},
+			{
+				"id": 2,
+				"correlationId": "00000000-0000-7000-8000-000000000002",
+				"type": "short",
+				"extraSettings": {}
+			},
+			{
+				"id": 3,
+				"correlationId": "00000000-0000-7000-8000-000000000003",
+				"type": "short",
+				"extraSettings": {}
+			}
 		],
 		"answers": { "1": ["11"] },
 		"visible": [1, 2, 3]
@@ -269,9 +1007,24 @@
 	{
 		"name": "next is ignored on question types without jumps",
 		"questions": [
-			{ "id": 1, "type": "datetime", "extraSettings": { "next": 3 } },
-			{ "id": 2, "type": "short", "extraSettings": {} },
-			{ "id": 3, "type": "short", "extraSettings": {} }
+			{
+				"id": 1,
+				"correlationId": "00000000-0000-7000-8000-000000000001",
+				"type": "datetime",
+				"extraSettings": { "next": "00000000-0000-7000-8000-000000000003" }
+			},
+			{
+				"id": 2,
+				"correlationId": "00000000-0000-7000-8000-000000000002",
+				"type": "short",
+				"extraSettings": {}
+			},
+			{
+				"id": 3,
+				"correlationId": "00000000-0000-7000-8000-000000000003",
+				"type": "short",
+				"extraSettings": {}
+			}
 		],
 		"answers": { "1": ["2026-11-10 10:00"] },
 		"visible": [1, 2, 3]
@@ -279,11 +1032,62 @@
 	{
 		"name": "jumps chain",
 		"questions": [
-			{ "id": 1, "type": "multiple_unique", "extraSettings": { "goTo": [{ "optionId": 11, "target": 3 }] } },
-			{ "id": 2, "type": "short", "extraSettings": {} },
-			{ "id": 3, "type": "dropdown", "extraSettings": { "goTo": [{ "optionId": 31, "target": 5 }] } },
-			{ "id": 4, "type": "short", "extraSettings": {} },
-			{ "id": 5, "type": "short", "extraSettings": {} }
+			{
+				"id": 1,
+				"correlationId": "00000000-0000-7000-8000-000000000001",
+				"type": "multiple_unique",
+				"options": [
+					{
+						"id": 11,
+						"correlationId": "00000000-0000-7000-8001-000000000011"
+					}
+				],
+				"extraSettings": {
+					"goTo": [
+						{
+							"option": "00000000-0000-7000-8001-000000000011",
+							"target": "00000000-0000-7000-8000-000000000003"
+						}
+					]
+				}
+			},
+			{
+				"id": 2,
+				"correlationId": "00000000-0000-7000-8000-000000000002",
+				"type": "short",
+				"extraSettings": {}
+			},
+			{
+				"id": 3,
+				"correlationId": "00000000-0000-7000-8000-000000000003",
+				"type": "dropdown",
+				"options": [
+					{
+						"id": 31,
+						"correlationId": "00000000-0000-7000-8001-000000000031"
+					}
+				],
+				"extraSettings": {
+					"goTo": [
+						{
+							"option": "00000000-0000-7000-8001-000000000031",
+							"target": "00000000-0000-7000-8000-000000000005"
+						}
+					]
+				}
+			},
+			{
+				"id": 4,
+				"correlationId": "00000000-0000-7000-8000-000000000004",
+				"type": "short",
+				"extraSettings": {}
+			},
+			{
+				"id": 5,
+				"correlationId": "00000000-0000-7000-8000-000000000005",
+				"type": "short",
+				"extraSettings": {}
+			}
 		],
 		"answers": { "1": ["11"], "3": ["31"] },
 		"visible": [1, 3, 5]
@@ -291,10 +1095,51 @@
 	{
 		"name": "each option has its own follow-up question, first option",
 		"questions": [
-			{ "id": 1, "type": "multiple_unique", "extraSettings": { "goTo": [{ "optionId": 11, "target": 2 }, { "optionId": 12, "target": 3 }] } },
-			{ "id": 2, "type": "short", "extraSettings": { "next": 4 } },
-			{ "id": 3, "type": "short", "extraSettings": {} },
-			{ "id": 4, "type": "short", "extraSettings": {} }
+			{
+				"id": 1,
+				"correlationId": "00000000-0000-7000-8000-000000000001",
+				"type": "multiple_unique",
+				"options": [
+					{
+						"id": 11,
+						"correlationId": "00000000-0000-7000-8001-000000000011"
+					},
+					{
+						"id": 12,
+						"correlationId": "00000000-0000-7000-8001-000000000012"
+					}
+				],
+				"extraSettings": {
+					"goTo": [
+						{
+							"option": "00000000-0000-7000-8001-000000000011",
+							"target": "00000000-0000-7000-8000-000000000002"
+						},
+						{
+							"option": "00000000-0000-7000-8001-000000000012",
+							"target": "00000000-0000-7000-8000-000000000003"
+						}
+					]
+				}
+			},
+			{
+				"id": 2,
+				"correlationId": "00000000-0000-7000-8000-000000000002",
+				"type": "short",
+				"extraSettings": { "next": "00000000-0000-7000-8000-000000000004" }
+			},
+			{
+				"id": 3,
+				"correlationId": "00000000-0000-7000-8000-000000000003",
+				"type": "short",
+				"extraSettings": {}
+			},
+			{
+				"id": 4,
+				"correlationId": "00000000-0000-7000-8000-000000000004",
+				"type": "short",
+				"extraSettings": {}
+			}
 		],
 		"answers": { "1": ["11"] },
 		"visible": [1, 2, 4]
@@ -302,10 +1147,51 @@
 	{
 		"name": "each option has its own follow-up question, second option",
 		"questions": [
-			{ "id": 1, "type": "multiple_unique", "extraSettings": { "goTo": [{ "optionId": 11, "target": 2 }, { "optionId": 12, "target": 3 }] } },
-			{ "id": 2, "type": "short", "extraSettings": { "next": 4 } },
-			{ "id": 3, "type": "short", "extraSettings": {} },
-			{ "id": 4, "type": "short", "extraSettings": {} }
+			{
+				"id": 1,
+				"correlationId": "00000000-0000-7000-8000-000000000001",
+				"type": "multiple_unique",
+				"options": [
+					{
+						"id": 11,
+						"correlationId": "00000000-0000-7000-8001-000000000011"
+					},
+					{
+						"id": 12,
+						"correlationId": "00000000-0000-7000-8001-000000000012"
+					}
+				],
+				"extraSettings": {
+					"goTo": [
+						{
+							"option": "00000000-0000-7000-8001-000000000011",
+							"target": "00000000-0000-7000-8000-000000000002"
+						},
+						{
+							"option": "00000000-0000-7000-8001-000000000012",
+							"target": "00000000-0000-7000-8000-000000000003"
+						}
+					]
+				}
+			},
+			{
+				"id": 2,
+				"correlationId": "00000000-0000-7000-8000-000000000002",
+				"type": "short",
+				"extraSettings": { "next": "00000000-0000-7000-8000-000000000004" }
+			},
+			{
+				"id": 3,
+				"correlationId": "00000000-0000-7000-8000-000000000003",
+				"type": "short",
+				"extraSettings": {}
+			},
+			{
+				"id": 4,
+				"correlationId": "00000000-0000-7000-8000-000000000004",
+				"type": "short",
+				"extraSettings": {}
+			}
 		],
 		"answers": { "1": ["12"] },
 		"visible": [1, 3, 4]
@@ -313,9 +1199,24 @@
 	{
 		"name": "a checkbox question has one target whichever options are checked",
 		"questions": [
-			{ "id": 1, "type": "multiple", "extraSettings": { "next": 3 } },
-			{ "id": 2, "type": "short", "extraSettings": {} },
-			{ "id": 3, "type": "short", "extraSettings": {} }
+			{
+				"id": 1,
+				"correlationId": "00000000-0000-7000-8000-000000000001",
+				"type": "multiple",
+				"extraSettings": { "next": "00000000-0000-7000-8000-000000000003" }
+			},
+			{
+				"id": 2,
+				"correlationId": "00000000-0000-7000-8000-000000000002",
+				"type": "short",
+				"extraSettings": {}
+			},
+			{
+				"id": 3,
+				"correlationId": "00000000-0000-7000-8000-000000000003",
+				"type": "short",
+				"extraSettings": {}
+			}
 		],
 		"answers": { "1": ["11", "12"] },
 		"visible": [1, 3]
@@ -323,9 +1224,24 @@
 	{
 		"name": "a time question goes to its target",
 		"questions": [
-			{ "id": 1, "type": "time", "extraSettings": { "next": 3 } },
-			{ "id": 2, "type": "short", "extraSettings": {} },
-			{ "id": 3, "type": "short", "extraSettings": {} }
+			{
+				"id": 1,
+				"correlationId": "00000000-0000-7000-8000-000000000001",
+				"type": "time",
+				"extraSettings": { "next": "00000000-0000-7000-8000-000000000003" }
+			},
+			{
+				"id": 2,
+				"correlationId": "00000000-0000-7000-8000-000000000002",
+				"type": "short",
+				"extraSettings": {}
+			},
+			{
+				"id": 3,
+				"correlationId": "00000000-0000-7000-8000-000000000003",
+				"type": "short",
+				"extraSettings": {}
+			}
 		],
 		"answers": { "1": ["10:30"] },
 		"visible": [1, 3]
@@ -333,8 +1249,18 @@
 	{
 		"name": "a date question goes to its target",
 		"questions": [
-			{ "id": 1, "type": "date", "extraSettings": { "next": "submit" } },
-			{ "id": 2, "type": "short", "extraSettings": {} }
+			{
+				"id": 1,
+				"correlationId": "00000000-0000-7000-8000-000000000001",
+				"type": "date",
+				"extraSettings": { "next": "submit" }
+			},
+			{
+				"id": 2,
+				"correlationId": "00000000-0000-7000-8000-000000000002",
+				"type": "short",
+				"extraSettings": {}
+			}
 		],
 		"answers": { "1": ["2026-11-10"] },
 		"visible": [1]
@@ -342,9 +1268,24 @@
 	{
 		"name": "a date poll question goes to its target",
 		"questions": [
-			{ "id": 1, "type": "datepoll", "extraSettings": { "next": 3 } },
-			{ "id": 2, "type": "short", "extraSettings": {} },
-			{ "id": 3, "type": "short", "extraSettings": {} }
+			{
+				"id": 1,
+				"correlationId": "00000000-0000-7000-8000-000000000001",
+				"type": "datepoll",
+				"extraSettings": { "next": "00000000-0000-7000-8000-000000000003" }
+			},
+			{
+				"id": 2,
+				"correlationId": "00000000-0000-7000-8000-000000000002",
+				"type": "short",
+				"extraSettings": {}
+			},
+			{
+				"id": 3,
+				"correlationId": "00000000-0000-7000-8000-000000000003",
+				"type": "short",
+				"extraSettings": {}
+			}
 		],
 		"answers": { "1": { "10": "yes", "11": "no" } },
 		"visible": [1, 3]
@@ -352,9 +1293,35 @@
 	{
 		"name": "a scale value jumps",
 		"questions": [
-			{ "id": 1, "type": "linearscale", "extraSettings": { "goTo": [{ "value": 4, "target": 3 }, { "value": 5, "target": 3 }] } },
-			{ "id": 2, "type": "short", "extraSettings": {} },
-			{ "id": 3, "type": "short", "extraSettings": {} }
+			{
+				"id": 1,
+				"correlationId": "00000000-0000-7000-8000-000000000001",
+				"type": "linearscale",
+				"extraSettings": {
+					"goTo": [
+						{
+							"value": 4,
+							"target": "00000000-0000-7000-8000-000000000003"
+						},
+						{
+							"value": 5,
+							"target": "00000000-0000-7000-8000-000000000003"
+						}
+					]
+				}
+			},
+			{
+				"id": 2,
+				"correlationId": "00000000-0000-7000-8000-000000000002",
+				"type": "short",
+				"extraSettings": {}
+			},
+			{
+				"id": 3,
+				"correlationId": "00000000-0000-7000-8000-000000000003",
+				"type": "short",
+				"extraSettings": {}
+			}
 		],
 		"answers": { "1": ["5"] },
 		"visible": [1, 3]
@@ -362,9 +1329,31 @@
 	{
 		"name": "a scale value with a leading zero matches its value",
 		"questions": [
-			{ "id": 1, "type": "linearscale", "extraSettings": { "goTo": [{ "value": 4, "target": 3 }] } },
-			{ "id": 2, "type": "short", "extraSettings": {} },
-			{ "id": 3, "type": "short", "extraSettings": {} }
+			{
+				"id": 1,
+				"correlationId": "00000000-0000-7000-8000-000000000001",
+				"type": "linearscale",
+				"extraSettings": {
+					"goTo": [
+						{
+							"value": 4,
+							"target": "00000000-0000-7000-8000-000000000003"
+						}
+					]
+				}
+			},
+			{
+				"id": 2,
+				"correlationId": "00000000-0000-7000-8000-000000000002",
+				"type": "short",
+				"extraSettings": {}
+			},
+			{
+				"id": 3,
+				"correlationId": "00000000-0000-7000-8000-000000000003",
+				"type": "short",
+				"extraSettings": {}
+			}
 		],
 		"answers": { "1": ["04"] },
 		"visible": [1, 3]
@@ -372,9 +1361,31 @@
 	{
 		"name": "a scale value without a jump goes to the following question",
 		"questions": [
-			{ "id": 1, "type": "linearscale", "extraSettings": { "goTo": [{ "value": 4, "target": 3 }] } },
-			{ "id": 2, "type": "short", "extraSettings": {} },
-			{ "id": 3, "type": "short", "extraSettings": {} }
+			{
+				"id": 1,
+				"correlationId": "00000000-0000-7000-8000-000000000001",
+				"type": "linearscale",
+				"extraSettings": {
+					"goTo": [
+						{
+							"value": 4,
+							"target": "00000000-0000-7000-8000-000000000003"
+						}
+					]
+				}
+			},
+			{
+				"id": 2,
+				"correlationId": "00000000-0000-7000-8000-000000000002",
+				"type": "short",
+				"extraSettings": {}
+			},
+			{
+				"id": 3,
+				"correlationId": "00000000-0000-7000-8000-000000000003",
+				"type": "short",
+				"extraSettings": {}
+			}
 		],
 		"answers": { "1": ["2"] },
 		"visible": [1, 2, 3]
@@ -382,9 +1393,31 @@
 	{
 		"name": "a negative scale value does not match",
 		"questions": [
-			{ "id": 1, "type": "linearscale", "extraSettings": { "goTo": [{ "value": -1, "target": 3 }] } },
-			{ "id": 2, "type": "short", "extraSettings": {} },
-			{ "id": 3, "type": "short", "extraSettings": {} }
+			{
+				"id": 1,
+				"correlationId": "00000000-0000-7000-8000-000000000001",
+				"type": "linearscale",
+				"extraSettings": {
+					"goTo": [
+						{
+							"value": -1,
+							"target": "00000000-0000-7000-8000-000000000003"
+						}
+					]
+				}
+			},
+			{
+				"id": 2,
+				"correlationId": "00000000-0000-7000-8000-000000000002",
+				"type": "short",
+				"extraSettings": {}
+			},
+			{
+				"id": 3,
+				"correlationId": "00000000-0000-7000-8000-000000000003",
+				"type": "short",
+				"extraSettings": {}
+			}
 		],
 		"answers": { "1": ["-1"] },
 		"visible": [1, 2, 3]
@@ -392,9 +1425,31 @@
 	{
 		"name": "an unanswered scale with jumps ends the path",
 		"questions": [
-			{ "id": 1, "type": "linearscale", "extraSettings": { "goTo": [{ "value": 4, "target": 3 }] } },
-			{ "id": 2, "type": "short", "extraSettings": {} },
-			{ "id": 3, "type": "short", "extraSettings": {} }
+			{
+				"id": 1,
+				"correlationId": "00000000-0000-7000-8000-000000000001",
+				"type": "linearscale",
+				"extraSettings": {
+					"goTo": [
+						{
+							"value": 4,
+							"target": "00000000-0000-7000-8000-000000000003"
+						}
+					]
+				}
+			},
+			{
+				"id": 2,
+				"correlationId": "00000000-0000-7000-8000-000000000002",
+				"type": "short",
+				"extraSettings": {}
+			},
+			{
+				"id": 3,
+				"correlationId": "00000000-0000-7000-8000-000000000003",
+				"type": "short",
+				"extraSettings": {}
+			}
 		],
 		"answers": {},
 		"visible": [1]
@@ -402,9 +1457,50 @@
 	{
 		"name": "the jumps of skipped questions do not count",
 		"questions": [
-			{ "id": 1, "type": "multiple_unique", "extraSettings": { "goTo": [{ "optionId": 11, "target": 3 }] } },
-			{ "id": 2, "type": "multiple_unique", "extraSettings": { "goTo": [{ "optionId": 21, "target": "submit" }] } },
-			{ "id": 3, "type": "short", "extraSettings": {} }
+			{
+				"id": 1,
+				"correlationId": "00000000-0000-7000-8000-000000000001",
+				"type": "multiple_unique",
+				"options": [
+					{
+						"id": 11,
+						"correlationId": "00000000-0000-7000-8001-000000000011"
+					}
+				],
+				"extraSettings": {
+					"goTo": [
+						{
+							"option": "00000000-0000-7000-8001-000000000011",
+							"target": "00000000-0000-7000-8000-000000000003"
+						}
+					]
+				}
+			},
+			{
+				"id": 2,
+				"correlationId": "00000000-0000-7000-8000-000000000002",
+				"type": "multiple_unique",
+				"options": [
+					{
+						"id": 21,
+						"correlationId": "00000000-0000-7000-8001-000000000021"
+					}
+				],
+				"extraSettings": {
+					"goTo": [
+						{
+							"option": "00000000-0000-7000-8001-000000000021",
+							"target": "submit"
+						}
+					]
+				}
+			},
+			{
+				"id": 3,
+				"correlationId": "00000000-0000-7000-8000-000000000003",
+				"type": "short",
+				"extraSettings": {}
+			}
 		],
 		"answers": { "1": ["11"], "2": ["21"] },
 		"visible": [1, 3]
@@ -412,9 +1508,24 @@
 	{
 		"name": "a section is part of the path like a question without an answer",
 		"questions": [
-			{ "id": 1, "type": "short", "extraSettings": {} },
-			{ "id": 2, "type": "section", "extraSettings": {} },
-			{ "id": 3, "type": "short", "extraSettings": {} }
+			{
+				"id": 1,
+				"correlationId": "00000000-0000-7000-8000-000000000001",
+				"type": "short",
+				"extraSettings": {}
+			},
+			{
+				"id": 2,
+				"correlationId": "00000000-0000-7000-8000-000000000002",
+				"type": "section",
+				"extraSettings": {}
+			},
+			{
+				"id": 3,
+				"correlationId": "00000000-0000-7000-8000-000000000003",
+				"type": "short",
+				"extraSettings": {}
+			}
 		],
 		"answers": {},
 		"visible": [1, 2, 3]
@@ -422,10 +1533,43 @@
 	{
 		"name": "an option jumps over a section",
 		"questions": [
-			{ "id": 1, "type": "multiple_unique", "extraSettings": { "goTo": [{ "optionId": 11, "target": 4 }] } },
-			{ "id": 2, "type": "section", "extraSettings": {} },
-			{ "id": 3, "type": "short", "extraSettings": {} },
-			{ "id": 4, "type": "short", "extraSettings": {} }
+			{
+				"id": 1,
+				"correlationId": "00000000-0000-7000-8000-000000000001",
+				"type": "multiple_unique",
+				"options": [
+					{
+						"id": 11,
+						"correlationId": "00000000-0000-7000-8001-000000000011"
+					}
+				],
+				"extraSettings": {
+					"goTo": [
+						{
+							"option": "00000000-0000-7000-8001-000000000011",
+							"target": "00000000-0000-7000-8000-000000000004"
+						}
+					]
+				}
+			},
+			{
+				"id": 2,
+				"correlationId": "00000000-0000-7000-8000-000000000002",
+				"type": "section",
+				"extraSettings": {}
+			},
+			{
+				"id": 3,
+				"correlationId": "00000000-0000-7000-8000-000000000003",
+				"type": "short",
+				"extraSettings": {}
+			},
+			{
+				"id": 4,
+				"correlationId": "00000000-0000-7000-8000-000000000004",
+				"type": "short",
+				"extraSettings": {}
+			}
 		],
 		"answers": { "1": ["11"] },
 		"visible": [1, 4]
@@ -433,11 +1577,49 @@
 	{
 		"name": "an option jumps to a later section",
 		"questions": [
-			{ "id": 1, "type": "multiple_unique", "extraSettings": { "goTo": [{ "optionId": 11, "target": 4 }] } },
-			{ "id": 2, "type": "short", "extraSettings": {} },
-			{ "id": 3, "type": "section", "extraSettings": {} },
-			{ "id": 4, "type": "section", "extraSettings": {} },
-			{ "id": 5, "type": "short", "extraSettings": {} }
+			{
+				"id": 1,
+				"correlationId": "00000000-0000-7000-8000-000000000001",
+				"type": "multiple_unique",
+				"options": [
+					{
+						"id": 11,
+						"correlationId": "00000000-0000-7000-8001-000000000011"
+					}
+				],
+				"extraSettings": {
+					"goTo": [
+						{
+							"option": "00000000-0000-7000-8001-000000000011",
+							"target": "00000000-0000-7000-8000-000000000004"
+						}
+					]
+				}
+			},
+			{
+				"id": 2,
+				"correlationId": "00000000-0000-7000-8000-000000000002",
+				"type": "short",
+				"extraSettings": {}
+			},
+			{
+				"id": 3,
+				"correlationId": "00000000-0000-7000-8000-000000000003",
+				"type": "section",
+				"extraSettings": {}
+			},
+			{
+				"id": 4,
+				"correlationId": "00000000-0000-7000-8000-000000000004",
+				"type": "section",
+				"extraSettings": {}
+			},
+			{
+				"id": 5,
+				"correlationId": "00000000-0000-7000-8000-000000000005",
+				"type": "short",
+				"extraSettings": {}
+			}
 		],
 		"answers": { "1": ["11"] },
 		"visible": [1, 4, 5]
@@ -445,10 +1627,43 @@
 	{
 		"name": "a section after an unanswered question with jumps is not shown yet",
 		"questions": [
-			{ "id": 1, "type": "multiple_unique", "extraSettings": { "goTo": [{ "optionId": 11, "target": 4 }] } },
-			{ "id": 2, "type": "section", "extraSettings": {} },
-			{ "id": 3, "type": "short", "extraSettings": {} },
-			{ "id": 4, "type": "short", "extraSettings": {} }
+			{
+				"id": 1,
+				"correlationId": "00000000-0000-7000-8000-000000000001",
+				"type": "multiple_unique",
+				"options": [
+					{
+						"id": 11,
+						"correlationId": "00000000-0000-7000-8001-000000000011"
+					}
+				],
+				"extraSettings": {
+					"goTo": [
+						{
+							"option": "00000000-0000-7000-8001-000000000011",
+							"target": "00000000-0000-7000-8000-000000000004"
+						}
+					]
+				}
+			},
+			{
+				"id": 2,
+				"correlationId": "00000000-0000-7000-8000-000000000002",
+				"type": "section",
+				"extraSettings": {}
+			},
+			{
+				"id": 3,
+				"correlationId": "00000000-0000-7000-8000-000000000003",
+				"type": "short",
+				"extraSettings": {}
+			},
+			{
+				"id": 4,
+				"correlationId": "00000000-0000-7000-8000-000000000004",
+				"type": "short",
+				"extraSettings": {}
+			}
 		],
 		"answers": {},
 		"visible": [1]
@@ -456,12 +1671,42 @@
 	{
 		"name": "leaving a section goes to the next target of the section",
 		"questions": [
-			{ "id": 1, "type": "section", "extraSettings": { "next": 5 } },
-			{ "id": 2, "type": "short", "extraSettings": {} },
-			{ "id": 3, "type": "section", "extraSettings": {} },
-			{ "id": 4, "type": "short", "extraSettings": {} },
-			{ "id": 5, "type": "section", "extraSettings": {} },
-			{ "id": 6, "type": "short", "extraSettings": {} }
+			{
+				"id": 1,
+				"correlationId": "00000000-0000-7000-8000-000000000001",
+				"type": "section",
+				"extraSettings": { "next": "00000000-0000-7000-8000-000000000005" }
+			},
+			{
+				"id": 2,
+				"correlationId": "00000000-0000-7000-8000-000000000002",
+				"type": "short",
+				"extraSettings": {}
+			},
+			{
+				"id": 3,
+				"correlationId": "00000000-0000-7000-8000-000000000003",
+				"type": "section",
+				"extraSettings": {}
+			},
+			{
+				"id": 4,
+				"correlationId": "00000000-0000-7000-8000-000000000004",
+				"type": "short",
+				"extraSettings": {}
+			},
+			{
+				"id": 5,
+				"correlationId": "00000000-0000-7000-8000-000000000005",
+				"type": "section",
+				"extraSettings": {}
+			},
+			{
+				"id": 6,
+				"correlationId": "00000000-0000-7000-8000-000000000006",
+				"type": "short",
+				"extraSettings": {}
+			}
 		],
 		"answers": {},
 		"visible": [1, 2, 5, 6]
@@ -469,12 +1714,55 @@
 	{
 		"name": "an answer that jumps out of the section wins over the next target of the section",
 		"questions": [
-			{ "id": 1, "type": "section", "extraSettings": { "next": 5 } },
-			{ "id": 2, "type": "multiple_unique", "extraSettings": { "goTo": [{ "optionId": 21, "target": 3 }] } },
-			{ "id": 3, "type": "section", "extraSettings": {} },
-			{ "id": 4, "type": "short", "extraSettings": {} },
-			{ "id": 5, "type": "section", "extraSettings": {} },
-			{ "id": 6, "type": "short", "extraSettings": {} }
+			{
+				"id": 1,
+				"correlationId": "00000000-0000-7000-8000-000000000001",
+				"type": "section",
+				"extraSettings": { "next": "00000000-0000-7000-8000-000000000005" }
+			},
+			{
+				"id": 2,
+				"correlationId": "00000000-0000-7000-8000-000000000002",
+				"type": "multiple_unique",
+				"options": [
+					{
+						"id": 21,
+						"correlationId": "00000000-0000-7000-8001-000000000021"
+					}
+				],
+				"extraSettings": {
+					"goTo": [
+						{
+							"option": "00000000-0000-7000-8001-000000000021",
+							"target": "00000000-0000-7000-8000-000000000003"
+						}
+					]
+				}
+			},
+			{
+				"id": 3,
+				"correlationId": "00000000-0000-7000-8000-000000000003",
+				"type": "section",
+				"extraSettings": {}
+			},
+			{
+				"id": 4,
+				"correlationId": "00000000-0000-7000-8000-000000000004",
+				"type": "short",
+				"extraSettings": {}
+			},
+			{
+				"id": 5,
+				"correlationId": "00000000-0000-7000-8000-000000000005",
+				"type": "section",
+				"extraSettings": {}
+			},
+			{
+				"id": 6,
+				"correlationId": "00000000-0000-7000-8000-000000000006",
+				"type": "short",
+				"extraSettings": {}
+			}
 		],
 		"answers": { "2": ["21"] },
 		"visible": [1, 2, 3, 4, 5, 6]
@@ -482,14 +1770,67 @@
 	{
 		"name": "a jump inside a section still leaves it through the next target of the section",
 		"questions": [
-			{ "id": 1, "type": "section", "extraSettings": { "next": 7 } },
-			{ "id": 2, "type": "multiple_unique", "extraSettings": { "goTo": [{ "optionId": 21, "target": 4 }] } },
-			{ "id": 3, "type": "short", "extraSettings": {} },
-			{ "id": 4, "type": "short", "extraSettings": {} },
-			{ "id": 5, "type": "section", "extraSettings": {} },
-			{ "id": 6, "type": "short", "extraSettings": {} },
-			{ "id": 7, "type": "section", "extraSettings": {} },
-			{ "id": 8, "type": "short", "extraSettings": {} }
+			{
+				"id": 1,
+				"correlationId": "00000000-0000-7000-8000-000000000001",
+				"type": "section",
+				"extraSettings": { "next": "00000000-0000-7000-8000-000000000007" }
+			},
+			{
+				"id": 2,
+				"correlationId": "00000000-0000-7000-8000-000000000002",
+				"type": "multiple_unique",
+				"options": [
+					{
+						"id": 21,
+						"correlationId": "00000000-0000-7000-8001-000000000021"
+					}
+				],
+				"extraSettings": {
+					"goTo": [
+						{
+							"option": "00000000-0000-7000-8001-000000000021",
+							"target": "00000000-0000-7000-8000-000000000004"
+						}
+					]
+				}
+			},
+			{
+				"id": 3,
+				"correlationId": "00000000-0000-7000-8000-000000000003",
+				"type": "short",
+				"extraSettings": {}
+			},
+			{
+				"id": 4,
+				"correlationId": "00000000-0000-7000-8000-000000000004",
+				"type": "short",
+				"extraSettings": {}
+			},
+			{
+				"id": 5,
+				"correlationId": "00000000-0000-7000-8000-000000000005",
+				"type": "section",
+				"extraSettings": {}
+			},
+			{
+				"id": 6,
+				"correlationId": "00000000-0000-7000-8000-000000000006",
+				"type": "short",
+				"extraSettings": {}
+			},
+			{
+				"id": 7,
+				"correlationId": "00000000-0000-7000-8000-000000000007",
+				"type": "section",
+				"extraSettings": {}
+			},
+			{
+				"id": 8,
+				"correlationId": "00000000-0000-7000-8000-000000000008",
+				"type": "short",
+				"extraSettings": {}
+			}
 		],
 		"answers": { "2": ["21"] },
 		"visible": [1, 2, 4, 7, 8]
@@ -497,10 +1838,30 @@
 	{
 		"name": "the next target of a section can end the form",
 		"questions": [
-			{ "id": 1, "type": "section", "extraSettings": { "next": "submit" } },
-			{ "id": 2, "type": "short", "extraSettings": {} },
-			{ "id": 3, "type": "section", "extraSettings": {} },
-			{ "id": 4, "type": "short", "extraSettings": {} }
+			{
+				"id": 1,
+				"correlationId": "00000000-0000-7000-8000-000000000001",
+				"type": "section",
+				"extraSettings": { "next": "submit" }
+			},
+			{
+				"id": 2,
+				"correlationId": "00000000-0000-7000-8000-000000000002",
+				"type": "short",
+				"extraSettings": {}
+			},
+			{
+				"id": 3,
+				"correlationId": "00000000-0000-7000-8000-000000000003",
+				"type": "section",
+				"extraSettings": {}
+			},
+			{
+				"id": 4,
+				"correlationId": "00000000-0000-7000-8000-000000000004",
+				"type": "short",
+				"extraSettings": {}
+			}
 		],
 		"answers": {},
 		"visible": [1, 2]
@@ -508,14 +1869,151 @@
 	{
 		"name": "an empty section goes to its next target",
 		"questions": [
-			{ "id": 1, "type": "short", "extraSettings": {} },
-			{ "id": 2, "type": "section", "extraSettings": { "next": 5 } },
-			{ "id": 3, "type": "section", "extraSettings": {} },
-			{ "id": 4, "type": "short", "extraSettings": {} },
-			{ "id": 5, "type": "section", "extraSettings": {} },
-			{ "id": 6, "type": "short", "extraSettings": {} }
+			{
+				"id": 1,
+				"correlationId": "00000000-0000-7000-8000-000000000001",
+				"type": "short",
+				"extraSettings": {}
+			},
+			{
+				"id": 2,
+				"correlationId": "00000000-0000-7000-8000-000000000002",
+				"type": "section",
+				"extraSettings": { "next": "00000000-0000-7000-8000-000000000005" }
+			},
+			{
+				"id": 3,
+				"correlationId": "00000000-0000-7000-8000-000000000003",
+				"type": "section",
+				"extraSettings": {}
+			},
+			{
+				"id": 4,
+				"correlationId": "00000000-0000-7000-8000-000000000004",
+				"type": "short",
+				"extraSettings": {}
+			},
+			{
+				"id": 5,
+				"correlationId": "00000000-0000-7000-8000-000000000005",
+				"type": "section",
+				"extraSettings": {}
+			},
+			{
+				"id": 6,
+				"correlationId": "00000000-0000-7000-8000-000000000006",
+				"type": "short",
+				"extraSettings": {}
+			}
 		],
 		"answers": {},
 		"visible": [1, 2, 5, 6]
+	},
+	{
+		"name": "a target that is no question of the form counts as the following question",
+		"questions": [
+			{
+				"id": 1,
+				"correlationId": "00000000-0000-7000-8000-000000000001",
+				"type": "multiple_unique",
+				"options": [
+					{
+						"id": 11,
+						"correlationId": "00000000-0000-7000-8001-000000000011"
+					}
+				],
+				"extraSettings": {
+					"goTo": [
+						{
+							"option": "00000000-0000-7000-8001-000000000011",
+							"target": "00000000-0000-7000-8000-000000000099"
+						}
+					]
+				}
+			},
+			{
+				"id": 2,
+				"correlationId": "00000000-0000-7000-8000-000000000002",
+				"type": "short",
+				"extraSettings": {}
+			},
+			{
+				"id": 3,
+				"correlationId": "00000000-0000-7000-8000-000000000003",
+				"type": "short",
+				"extraSettings": {}
+			}
+		],
+		"answers": { "1": ["11"] },
+		"visible": [1, 2, 3]
+	},
+	{
+		"name": "a target that is a database id counts as the following question",
+		"questions": [
+			{
+				"id": 1,
+				"correlationId": "00000000-0000-7000-8000-000000000001",
+				"type": "short",
+				"extraSettings": { "next": 3 }
+			},
+			{
+				"id": 2,
+				"correlationId": "00000000-0000-7000-8000-000000000002",
+				"type": "short",
+				"extraSettings": {}
+			},
+			{
+				"id": 3,
+				"correlationId": "00000000-0000-7000-8000-000000000003",
+				"type": "short",
+				"extraSettings": {}
+			}
+		],
+		"answers": {},
+		"visible": [1, 2, 3]
+	},
+	{
+		"name": "a jump for an option of another question does not match the answer",
+		"questions": [
+			{
+				"id": 1,
+				"correlationId": "00000000-0000-7000-8000-000000000001",
+				"type": "multiple_unique",
+				"options": [
+					{
+						"id": 11,
+						"correlationId": "00000000-0000-7000-8001-000000000011"
+					}
+				],
+				"extraSettings": {
+					"goTo": [
+						{
+							"option": "00000000-0000-7000-8001-000000000021",
+							"target": "00000000-0000-7000-8000-000000000003"
+						}
+					]
+				}
+			},
+			{
+				"id": 2,
+				"correlationId": "00000000-0000-7000-8000-000000000002",
+				"type": "multiple_unique",
+				"options": [
+					{
+						"id": 21,
+						"correlationId": "00000000-0000-7000-8001-000000000021"
+					}
+				],
+				"extraSettings": {}
+			},
+			{
+				"id": 3,
+				"correlationId": "00000000-0000-7000-8000-000000000003",
+				"type": "short",
+				"extraSettings": {}
+			}
+		],
+		"answers": { "1": ["11"] },
+		"visible": [1, 2, 3]
 	}
 ]

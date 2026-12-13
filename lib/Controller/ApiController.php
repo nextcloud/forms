@@ -240,9 +240,8 @@ class ApiController extends OCSController {
 			// Get Questions, set new formId, reinsert
 			$questions = $this->questionMapper->findByForm($oldForm->getId());
 			$oldConfirmationEmailQuestionId = $oldForm->getConfirmationEmailQuestionId();
-			$questionIdMap = [];
-			$optionIdMaps = [];
 			$newQuestions = [];
+			$optionCorrelationIds = [];
 
 			foreach ($questions as $oldQuestion) {
 				$questionData = $oldQuestion->read();
@@ -251,8 +250,8 @@ class ApiController extends OCSController {
 				$questionData['formId'] = $form->getId();
 				$newQuestion = Question::fromParams($questionData);
 				$this->questionMapper->insert($newQuestion);
-				$questionIdMap[$oldQuestion->getId()] = $newQuestion->getId();
 				$newQuestions[] = $newQuestion;
+				$questionOptions = [];
 
 				if (isset($oldConfirmationEmailQuestionId) && $oldConfirmationEmailQuestionId === $oldQuestion->getId()) {
 					$form->setConfirmationEmailQuestionId($newQuestion->getId());
@@ -267,11 +266,12 @@ class ApiController extends OCSController {
 					$optionData['questionId'] = $newQuestion->getId();
 					$newOption = Option::fromParams($optionData);
 					$this->optionMapper->insert($newOption);
-					$optionIdMaps[$newQuestion->getId()][$oldOption->getId()] = $newOption->getId();
+					$questionOptions[] = (string)$newOption->getCorrelationId();
 				}
+				$optionCorrelationIds[] = $questionOptions;
 			}
 
-			foreach (JumpHelper::mapJumpsOfCopies($newQuestions, $questionIdMap, $optionIdMaps) as $newQuestion) {
+			foreach (JumpHelper::removeInvalidJumpsOfCopies($newQuestions, $optionCorrelationIds) as $newQuestion) {
 				$this->questionMapper->update($newQuestion);
 			}
 
@@ -744,7 +744,7 @@ class ApiController extends OCSController {
 			$response = $newQuestion->read();
 			$response['options'] = [];
 			$response['accept'] = [];
-			$optionIdMap = [];
+			$optionMap = [];
 
 			foreach ($sourceOptions as $sourceOption) {
 				$optionData = $sourceOption->read();
@@ -753,14 +753,14 @@ class ApiController extends OCSController {
 				$optionData['questionId'] = $newQuestion->getId();
 				$newOption = Option::fromParams($optionData);
 				$insertedOption = $this->optionMapper->insert($newOption);
-				$optionIdMap[$sourceOption->getId()] = $insertedOption->getId();
+				$optionMap[(string)$sourceOption->getCorrelationId()] = (string)$insertedOption->getCorrelationId();
 
 				$response['options'][] = $insertedOption->read();
 			}
 
 			$extraSettings = $newQuestion->getExtraSettings();
 			if (array_key_exists('goTo', $extraSettings) || array_key_exists('next', $extraSettings)) {
-				$newQuestion->setExtraSettings(JumpHelper::mapJumps($extraSettings, null, $optionIdMap));
+				$newQuestion->setExtraSettings(JumpHelper::mapJumps($extraSettings, $optionMap));
 				$formQuestions = [...$allQuestions, $newQuestion];
 				usort($formQuestions, static fn (Question $a, Question $b): int => $a->getOrder() <=> $b->getOrder());
 				if (in_array($newQuestion, JumpHelper::removeDisallowedJumps($formQuestions), true)) {

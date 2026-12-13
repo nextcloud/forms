@@ -55,8 +55,8 @@ async function createPetForm(request: APIRequestContext) {
 async function createEditedSubmission(
 	request: APIRequestContext,
 	extraSettings: (
-		options: { id: number }[],
-		comments: { id: number },
+		options: { id: number; correlationId: string }[],
+		comments: { id: number; correlationId: string },
 	) => Record<string, unknown>,
 ) {
 	const created = await createPetForm(request)
@@ -117,7 +117,7 @@ test.describe('Jumps', () => {
 				`/forms/${form.id}/questions/${pet.id}`,
 			)
 			expect(stored.extraSettings.goTo).toEqual([
-				{ optionId: options[1].id, target: comments.id },
+				{ option: options[1].correlationId, target: comments.correlationId },
 			])
 		}).toPass()
 	})
@@ -129,7 +129,12 @@ test.describe('Jumps', () => {
 		await api(page.request, 'PATCH', `/forms/${form.id}/questions/${pet.id}`, {
 			keyValuePairs: {
 				extraSettings: {
-					goTo: [{ optionId: options[1].id, target: comments.id }],
+					goTo: [
+						{
+							option: options[1].correlationId,
+							target: comments.correlationId,
+						},
+					],
 				},
 			},
 		})
@@ -181,7 +186,7 @@ test.describe('Jumps', () => {
 			`/forms/${form.id}/questions/${pet.id}`,
 		)
 		expect(stored.extraSettings.goTo).toEqual([
-			{ optionId: options[1].id, target: comments.id },
+			{ option: options[1].correlationId, target: comments.correlationId },
 		])
 	})
 
@@ -258,9 +263,49 @@ test.describe('Jumps', () => {
 			`/forms/${form.id}/questions/${pet.id}`,
 		)
 		expect(stored.extraSettings.goTo).toEqual([
-			{ optionId: options[0].id, target: comments.id },
+			{ option: options[0].correlationId, target: comments.correlationId },
 		])
 		expect(stored.options.map(({ id }) => id)).toEqual([options[0].id])
+	})
+
+	test('Deleting an option removes its jump in the editor', async ({ page }) => {
+		const { form, pet, options, comments } = await createPetForm(page.request)
+		await api(page.request, 'PATCH', `/forms/${form.id}/questions/${pet.id}`, {
+			keyValuePairs: {
+				extraSettings: {
+					goTo: [
+						{
+							option: options[0].correlationId,
+							target: comments.correlationId,
+						},
+						{ option: options[1].correlationId, target: 'submit' },
+					],
+				},
+			},
+		})
+		await page.goto(`apps/forms/${form.hash}/edit`)
+
+		const question = page.getByRole('listitem', { name: 'Question number 1' })
+		const deleted = page.waitForResponse(
+			(response) =>
+				response.request().method() === 'DELETE'
+				&& response.url().includes(`/options/${options[0].id}`),
+		)
+		await question.getByRole('button', { name: 'Delete answer' }).first().click()
+		await deleted
+
+		const saved = page.waitForRequest(
+			(request) =>
+				request.method() === 'PATCH'
+				&& request.url().endsWith(`/questions/${pet.id}`),
+		)
+		await question.getByRole('button', { name: 'Actions', exact: true }).click()
+		await page
+			.getByRole('checkbox', { name: 'Shuffle options' })
+			.click({ force: true })
+		expect(
+			(await saved).postDataJSON().keyValuePairs.extraSettings.goTo,
+		).toEqual([{ option: options[1].correlationId, target: 'submit' }])
 	})
 
 	test('Two moves while a save waits remove the backward jumps in the editor as on the server', async ({
@@ -273,8 +318,14 @@ test.describe('Jumps', () => {
 			keyValuePairs: {
 				extraSettings: {
 					goTo: [
-						{ optionId: options[0].id, target: comments.id },
-						{ optionId: options[1].id, target: which.id },
+						{
+							option: options[0].correlationId,
+							target: comments.correlationId,
+						},
+						{
+							option: options[1].correlationId,
+							target: which.correlationId,
+						},
 					],
 				},
 			},
@@ -526,7 +577,12 @@ test.describe('Jumps', () => {
 		const { form, submissionId } = await createEditedSubmission(
 			page.request,
 			(options, comments) => ({
-				goTo: [{ optionId: options[1].id, target: comments.id }],
+				goTo: [
+					{
+						option: options[1].correlationId,
+						target: comments.correlationId,
+					},
+				],
 			}),
 		)
 		await page.goto(`apps/forms/${form.hash}/submit/${submissionId}`)
@@ -573,7 +629,10 @@ test.describe('Jumps', () => {
 			(options, comments) => ({
 				allowOtherAnswer: true,
 				goTo: [
-					{ optionId: options[1].id, target: comments.id },
+					{
+						option: options[1].correlationId,
+						target: comments.correlationId,
+					},
 					{ other: true, target: 'submit' },
 				],
 			}),
@@ -602,7 +661,12 @@ test.describe('Jumps', () => {
 		await api(page.request, 'PATCH', `/forms/${form.id}/questions/${pet.id}`, {
 			keyValuePairs: {
 				extraSettings: {
-					goTo: [{ optionId: options[1].id, target: comments.id }],
+					goTo: [
+						{
+							option: options[1].correlationId,
+							target: comments.correlationId,
+						},
+					],
 				},
 			},
 		})
@@ -684,7 +748,12 @@ test.describe('Jumps', () => {
 		await api(page.request, 'PATCH', `/forms/${form.id}/questions/${pet.id}`, {
 			keyValuePairs: {
 				extraSettings: {
-					goTo: [{ optionId: options[1].id, target: comments.id }],
+					goTo: [
+						{
+							option: options[1].correlationId,
+							target: comments.correlationId,
+						},
+					],
 				},
 			},
 		})
@@ -712,7 +781,7 @@ test.describe('Jumps', () => {
 		await api(page.request, 'PATCH', `/forms/${form.id}/questions/${pet.id}`, {
 			keyValuePairs: {
 				extraSettings: {
-					goTo: [{ optionId: options[1].id, target: 'submit' }],
+					goTo: [{ option: options[1].correlationId, target: 'submit' }],
 				},
 			},
 		})
@@ -736,7 +805,12 @@ test.describe('Jumps', () => {
 		await api(page.request, 'PATCH', `/forms/${form.id}/questions/${pet.id}`, {
 			keyValuePairs: {
 				extraSettings: {
-					goTo: [{ optionId: options[1].id, target: comments.id }],
+					goTo: [
+						{
+							option: options[1].correlationId,
+							target: comments.correlationId,
+						},
+					],
 				},
 			},
 		})
@@ -764,8 +838,14 @@ test.describe('Jumps', () => {
 			keyValuePairs: {
 				extraSettings: {
 					goTo: [
-						{ optionId: options[0].id, target: which.id },
-						{ optionId: options[1].id, target: comments.id },
+						{
+							option: options[0].correlationId,
+							target: which.correlationId,
+						},
+						{
+							option: options[1].correlationId,
+							target: comments.correlationId,
+						},
 					],
 				},
 			},
@@ -798,7 +878,12 @@ test.describe('Jumps', () => {
 		await api(page.request, 'PATCH', `/forms/${form.id}/questions/${pet.id}`, {
 			keyValuePairs: {
 				extraSettings: {
-					goTo: [{ optionId: options[1].id, target: comments.id }],
+					goTo: [
+						{
+							option: options[1].correlationId,
+							target: comments.correlationId,
+						},
+					],
 				},
 			},
 		})
@@ -882,7 +967,7 @@ test.describe('Jumps', () => {
 				`/forms/${form.id}/questions/${scale.id}`,
 			)
 			expect(stored.extraSettings.goTo).toEqual([
-				{ value: 5, target: comments.id },
+				{ value: 5, target: comments.correlationId },
 			])
 		}).toPass()
 
@@ -977,7 +1062,7 @@ test.describe('Jumps', () => {
 			)
 			expect(stored.extraSettings).toEqual({
 				questionType: 'rating',
-				goTo: [{ value: 5, target: comments.id }],
+				goTo: [{ value: 5, target: comments.correlationId }],
 			})
 		}).toPass()
 

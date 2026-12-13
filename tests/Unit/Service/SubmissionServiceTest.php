@@ -22,6 +22,7 @@ use OCA\Forms\Db\SubmissionMapper;
 use OCA\Forms\Db\UploadedFileMapper;
 use OCA\Forms\Service\FormsService;
 use OCA\Forms\Service\SubmissionService;
+use OCA\Forms\Tests\Unit\CorrelationIdsTrait;
 use OCA\Forms\Tests\Unit\UserFolderMockTrait;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\Config\IUserConfig;
@@ -47,6 +48,7 @@ use Psr\Log\LoggerInterface;
 use Test\TestCase;
 
 class SubmissionServiceTest extends TestCase {
+	use CorrelationIdsTrait;
 	use UserFolderMockTrait;
 
 	private SubmissionService $submissionService;
@@ -3105,14 +3107,16 @@ file2.txt"
 		return [
 			[
 				'id' => 1,
+				'correlationId' => self::q(1),
 				'type' => Constants::ANSWER_TYPE_MULTIPLEUNIQUE,
 				'text' => 'Do you have a pet?',
 				'isRequired' => true,
-				'extraSettings' => ['goTo' => [['optionId' => 12, 'target' => 3]]],
-				'options' => [['id' => 11, 'text' => 'Yes'], ['id' => 12, 'text' => 'No']],
+				'extraSettings' => ['goTo' => [['option' => self::o(12), 'target' => self::q(3)]]],
+				'options' => [['id' => 11, 'correlationId' => self::o(11), 'text' => 'Yes'], ['id' => 12, 'correlationId' => self::o(12), 'text' => 'No']],
 			],
 			[
 				'id' => 2,
+				'correlationId' => self::q(2),
 				'type' => Constants::ANSWER_TYPE_SHORT,
 				'text' => 'Which one?',
 				'isRequired' => true,
@@ -3120,6 +3124,7 @@ file2.txt"
 			],
 			[
 				'id' => 3,
+				'correlationId' => self::q(3),
 				'type' => Constants::ANSWER_TYPE_SHORT,
 				'text' => 'Anything else?',
 				'isRequired' => false,
@@ -3136,7 +3141,7 @@ file2.txt"
 	public function testValidateSubmissionRequiresNothingAfterAnOptionalQuestionWithJumpsLeftEmpty(): void {
 		$questions = self::getJumpQuestions();
 		$questions[0]['isRequired'] = false;
-		$questions[0]['extraSettings'] = ['goTo' => [['optionId' => 11, 'target' => 3], ['optionId' => 12, 'target' => 3]]];
+		$questions[0]['extraSettings'] = ['goTo' => [['option' => self::o(11), 'target' => self::q(3)], ['option' => self::o(12), 'target' => self::q(3)]]];
 		$questions[2]['isRequired'] = true;
 
 		$this->assertSame([], $this->submissionService->validateSubmission($questions, [], 'alice', 7));
@@ -3196,7 +3201,7 @@ file2.txt"
 	public function testValidateSubmissionRejectsOtherAnswerWithoutText(): void {
 		$questions = self::getJumpQuestions();
 		$questions[0]['isRequired'] = false;
-		$questions[0]['extraSettings'] = ['allowOtherAnswer' => true, 'goTo' => [['other' => true, 'target' => 3]]];
+		$questions[0]['extraSettings'] = ['allowOtherAnswer' => true, 'goTo' => [['other' => true, 'target' => self::q(3)]]];
 
 		$this->expectException(\InvalidArgumentException::class);
 		$this->expectExceptionMessage('The answer "Other" for question "Do you have a pet?" needs a text.');
@@ -3207,7 +3212,7 @@ file2.txt"
 	public function testValidateSubmissionAcceptsOtherAnswerWithoutTextWithoutJumpForOther(): void {
 		$questions = self::getJumpQuestions();
 		$questions[0]['isRequired'] = false;
-		$questions[0]['extraSettings'] = ['allowOtherAnswer' => true, 'goTo' => [['optionId' => 12, 'target' => 3]]];
+		$questions[0]['extraSettings'] = ['allowOtherAnswer' => true, 'goTo' => [['option' => self::o(12), 'target' => self::q(3)]]];
 
 		$this->submissionService->validateSubmission($questions, [1 => [Constants::QUESTION_EXTRASETTINGS_OTHER_PREFIX], 2 => ['Rex']], 'alice', 7);
 		$questions[0]['extraSettings'] = ['allowOtherAnswer' => true];

@@ -343,7 +343,7 @@ export function useQuestionMultiple(
 				.then(() => {
 					const goTo = getJumps(props.extraSettings)
 					const kept = goTo.filter(
-						(jump) => !isJumpOf(jump, { optionId: option.id }),
+						(jump) => !isJumpOf(jump, { option: option.correlationId }),
 					)
 					if (kept.length !== goTo.length) {
 						options.emit('update:extraSettings', {

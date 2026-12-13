@@ -89,14 +89,17 @@
 						<template v-if="jumps.showTargets && !answer.local" #default>
 							<JumpTargetSelect
 								:modelValue="
-									jumps.getTarget({ optionId: answer.id })
+									jumps.getTarget({ option: answer.correlationId })
 								"
 								:options="jumps.targetOptions"
 								:ariaLabelCombobox="
 									jumps.getTargetLabel(answer.text)
 								"
 								@update:modelValue="
-									jumps.setTarget({ optionId: answer.id }, $event)
+									jumps.setTarget(
+										{ option: answer.correlationId },
+										$event,
+									)
 								" />
 						</template>
 					</AnswerInput>

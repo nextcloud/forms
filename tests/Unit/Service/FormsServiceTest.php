@@ -52,6 +52,7 @@ use OCA\Forms\Service\CirclesService;
 use OCA\Forms\Service\ConfigService;
 use OCA\Forms\Service\ConfirmationEmailService;
 use OCA\Forms\Service\FormsService;
+use OCA\Forms\Tests\Unit\CorrelationIdsTrait;
 use OCA\Forms\Tests\Unit\UserFolderMockTrait;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\OCS\OCSForbiddenException;
@@ -77,6 +78,7 @@ use Psr\Log\LoggerInterface;
 use Test\TestCase;
 
 class FormsServiceTest extends TestCase {
+	use CorrelationIdsTrait;
 	use UserFolderMockTrait;
 
 	private FormsService $formsService;
@@ -2370,7 +2372,7 @@ class FormsServiceTest extends TestCase {
 	public static function dataAreExtraSettingsValid() {
 		return [
 			'jump: next to a question on a text question' => [
-				'extraSettings' => ['next' => 5],
+				'extraSettings' => ['next' => self::q(5)],
 				'questionType' => Constants::ANSWER_TYPE_SHORT,
 				'expected' => true,
 			],
@@ -2395,7 +2397,7 @@ class FormsServiceTest extends TestCase {
 				'expected' => false,
 			],
 			'jump: next on date questions' => [
-				'extraSettings' => ['next' => 5],
+				'extraSettings' => ['next' => self::q(5)],
 				'questionType' => Constants::ANSWER_TYPE_DATE,
 				'expected' => true,
 			],
@@ -2410,117 +2412,117 @@ class FormsServiceTest extends TestCase {
 				'expected' => true,
 			],
 			'jump: goTo not offered on date poll questions' => [
-				'extraSettings' => ['goTo' => [['optionId' => 5, 'target' => 'submit']]],
+				'extraSettings' => ['goTo' => [['option' => self::o(5), 'target' => 'submit']]],
 				'questionType' => Constants::ANSWER_TYPE_DATEPOLL,
 				'expected' => false,
 			],
 			'jump: next not offered on datetime questions' => [
-				'extraSettings' => ['next' => 5],
+				'extraSettings' => ['next' => self::q(5)],
 				'questionType' => Constants::ANSWER_TYPE_DATETIME,
 				'expected' => false,
 			],
 			'jump: goTo per option and Other' => [
-				'extraSettings' => ['allowOtherAnswer' => true, 'goTo' => [['optionId' => 11, 'target' => 5], ['other' => true, 'target' => 'submit']]],
+				'extraSettings' => ['allowOtherAnswer' => true, 'goTo' => [['option' => self::o(11), 'target' => self::q(5)], ['other' => true, 'target' => 'submit']]],
 				'questionType' => Constants::ANSWER_TYPE_MULTIPLEUNIQUE,
 				'expected' => true,
 			],
 			'jump: goTo on a dropdown' => [
-				'extraSettings' => ['goTo' => [['optionId' => 11, 'target' => 5]]],
+				'extraSettings' => ['goTo' => [['option' => self::o(11), 'target' => self::q(5)]]],
 				'questionType' => Constants::ANSWER_TYPE_DROPDOWN,
 				'expected' => true,
 			],
 			'jump: goTo for Other on a dropdown' => [
-				'extraSettings' => ['allowOtherAnswer' => true, 'goTo' => [['other' => true, 'target' => 5]]],
+				'extraSettings' => ['allowOtherAnswer' => true, 'goTo' => [['other' => true, 'target' => self::q(5)]]],
 				'questionType' => Constants::ANSWER_TYPE_DROPDOWN,
 				'expected' => false,
 			],
 			'jump: next not offered on radio questions' => [
-				'extraSettings' => ['goTo' => [['optionId' => 11, 'target' => 5]], 'next' => 6],
+				'extraSettings' => ['goTo' => [['option' => self::o(11), 'target' => self::q(5)]], 'next' => self::q(6)],
 				'questionType' => Constants::ANSWER_TYPE_MULTIPLEUNIQUE,
 				'expected' => false,
 			],
 			'jump: next not offered on dropdowns' => [
-				'extraSettings' => ['next' => 6],
+				'extraSettings' => ['next' => self::q(6)],
 				'questionType' => Constants::ANSWER_TYPE_DROPDOWN,
 				'expected' => false,
 			],
 			'jump: goTo not offered on text questions' => [
-				'extraSettings' => ['goTo' => [['optionId' => 11, 'target' => 5]]],
+				'extraSettings' => ['goTo' => [['option' => self::o(11), 'target' => self::q(5)]]],
 				'questionType' => Constants::ANSWER_TYPE_SHORT,
 				'expected' => false,
 			],
 			'jump: next on checkboxes' => [
-				'extraSettings' => ['next' => 5],
+				'extraSettings' => ['next' => self::q(5)],
 				'questionType' => Constants::ANSWER_TYPE_MULTIPLE,
 				'expected' => true,
 			],
 			'jump: goTo per scale value' => [
-				'extraSettings' => ['goTo' => [['value' => 1, 'target' => 5], ['value' => 5, 'target' => 'submit']]],
+				'extraSettings' => ['goTo' => [['value' => 1, 'target' => self::q(5)], ['value' => 5, 'target' => 'submit']]],
 				'questionType' => Constants::ANSWER_TYPE_LINEARSCALE,
 				'expected' => true,
 			],
 			'jump: next not offered on linear scales' => [
-				'extraSettings' => ['next' => 6],
+				'extraSettings' => ['next' => self::q(6)],
 				'questionType' => Constants::ANSWER_TYPE_LINEARSCALE,
 				'expected' => false,
 			],
 			'jump: goTo with an option on a scale' => [
-				'extraSettings' => ['goTo' => [['optionId' => 11, 'target' => 5]]],
+				'extraSettings' => ['goTo' => [['option' => self::o(11), 'target' => self::q(5)]]],
 				'questionType' => Constants::ANSWER_TYPE_LINEARSCALE,
 				'expected' => false,
 			],
 			'jump: goTo with a value on a radio question' => [
-				'extraSettings' => ['goTo' => [['value' => 1, 'target' => 5]]],
+				'extraSettings' => ['goTo' => [['value' => 1, 'target' => self::q(5)]]],
 				'questionType' => Constants::ANSWER_TYPE_MULTIPLEUNIQUE,
 				'expected' => false,
 			],
 			'jump: goTo for the values at the ends of all scales' => [
-				'extraSettings' => ['goTo' => [['value' => 0, 'target' => 5], ['value' => 10, 'target' => 'submit']]],
+				'extraSettings' => ['goTo' => [['value' => 0, 'target' => self::q(5)], ['value' => 10, 'target' => 'submit']]],
 				'questionType' => Constants::ANSWER_TYPE_LINEARSCALE,
 				'expected' => true,
 			],
 			'jump: goTo for a value below all scales' => [
-				'extraSettings' => ['goTo' => [['value' => -1, 'target' => 5]]],
+				'extraSettings' => ['goTo' => [['value' => -1, 'target' => self::q(5)]]],
 				'questionType' => Constants::ANSWER_TYPE_LINEARSCALE,
 				'expected' => false,
 			],
 			'jump: goTo for a value above all scales' => [
-				'extraSettings' => ['goTo' => [['value' => 11, 'target' => 5]]],
+				'extraSettings' => ['goTo' => [['value' => 11, 'target' => self::q(5)]]],
 				'questionType' => Constants::ANSWER_TYPE_LINEARSCALE,
 				'expected' => false,
 			],
 			'jump: two jumps for one scale value' => [
-				'extraSettings' => ['goTo' => [['value' => 1, 'target' => 5], ['value' => 1, 'target' => 6]]],
+				'extraSettings' => ['goTo' => [['value' => 1, 'target' => self::q(5)], ['value' => 1, 'target' => self::q(6)]]],
 				'questionType' => Constants::ANSWER_TYPE_LINEARSCALE,
 				'expected' => false,
 			],
 			'jump: goTo not offered on checkboxes' => [
-				'extraSettings' => ['goTo' => [['optionId' => 11, 'target' => 5]]],
+				'extraSettings' => ['goTo' => [['option' => self::o(11), 'target' => self::q(5)]]],
 				'questionType' => Constants::ANSWER_TYPE_MULTIPLE,
 				'expected' => false,
 			],
 			'jump: goTo as object' => [
-				'extraSettings' => ['goTo' => ['a' => ['optionId' => 11, 'target' => 5]]],
+				'extraSettings' => ['goTo' => ['a' => ['option' => self::o(11), 'target' => self::q(5)]]],
 				'questionType' => Constants::ANSWER_TYPE_MULTIPLEUNIQUE,
 				'expected' => false,
 			],
 			'jump: goTo entry without target' => [
-				'extraSettings' => ['goTo' => [['optionId' => 11]]],
+				'extraSettings' => ['goTo' => [['option' => self::o(11)]]],
 				'questionType' => Constants::ANSWER_TYPE_MULTIPLEUNIQUE,
 				'expected' => false,
 			],
 			'jump: goTo entry with an extra key' => [
-				'extraSettings' => ['goTo' => [['optionId' => 11, 'target' => 5, 'foo' => 1]]],
+				'extraSettings' => ['goTo' => [['option' => self::o(11), 'target' => self::q(5), 'foo' => 1]]],
 				'questionType' => Constants::ANSWER_TYPE_MULTIPLEUNIQUE,
 				'expected' => false,
 			],
 			'jump: goTo entry with option id as string' => [
-				'extraSettings' => ['goTo' => [['optionId' => '11', 'target' => 5]]],
+				'extraSettings' => ['goTo' => [['option' => '11', 'target' => self::q(5)]]],
 				'questionType' => Constants::ANSWER_TYPE_MULTIPLEUNIQUE,
 				'expected' => false,
 			],
 			'jump: goTo entry with other false' => [
-				'extraSettings' => ['goTo' => [['other' => false, 'target' => 5]]],
+				'extraSettings' => ['goTo' => [['other' => false, 'target' => self::q(5)]]],
 				'questionType' => Constants::ANSWER_TYPE_MULTIPLEUNIQUE,
 				'expected' => false,
 			],
@@ -2530,12 +2532,12 @@ class FormsServiceTest extends TestCase {
 				'expected' => false,
 			],
 			'jump: two jumps for one option' => [
-				'extraSettings' => ['goTo' => [['optionId' => 11, 'target' => 5], ['optionId' => 11, 'target' => 6]]],
+				'extraSettings' => ['goTo' => [['option' => self::o(11), 'target' => self::q(5)], ['option' => self::o(11), 'target' => self::q(6)]]],
 				'questionType' => Constants::ANSWER_TYPE_MULTIPLEUNIQUE,
 				'expected' => false,
 			],
 			'jump: two jumps for Other' => [
-				'extraSettings' => ['goTo' => [['other' => true, 'target' => 5], ['other' => true, 'target' => 6]]],
+				'extraSettings' => ['goTo' => [['other' => true, 'target' => self::q(5)], ['other' => true, 'target' => self::q(6)]]],
 				'questionType' => Constants::ANSWER_TYPE_MULTIPLEUNIQUE,
 				'expected' => false,
 			],
@@ -3522,10 +3524,11 @@ class FormsServiceTest extends TestCase {
 
 	public static function dataAreJumpsOfForm(): array {
 		return [
-			'targets of the form, a deleted one included' => [['next' => 2], true],
+			'targets of the form, a deleted one included' => [['next' => self::q(2)], true],
 			'the end of the form' => [['goTo' => [['other' => true, 'target' => 'submit']]], true],
-			'a question of another form' => [['next' => 9], false],
-			'a goTo target of another form' => [['goTo' => [['optionId' => 11, 'target' => 9]]], false],
+			'a question of another form' => [['next' => self::q(9)], false],
+			'a goTo target of another form' => [['goTo' => [['option' => self::o(11), 'target' => self::q(9)]]], false],
+			'a database id of a question of the form' => [['next' => 2], false],
 		];
 	}
 
@@ -3535,6 +3538,7 @@ class FormsServiceTest extends TestCase {
 		foreach ([[1, 1], [2, 0], [3, 2]] as [$id, $order]) {
 			$question = new Question();
 			$question->setId($id);
+			$question->setCorrelationId(self::q($id));
 			$question->setOrder($order);
 			$questions[] = $question;
 		}
@@ -3544,13 +3548,13 @@ class FormsServiceTest extends TestCase {
 
 	public static function dataRemoveJumpsOfMissingOptions(): array {
 		return [
-			'options of the question' => [['goTo' => [['optionId' => 11, 'target' => 3], ['other' => true, 'target' => 'submit']]], null],
-			'no jumps per option' => [['next' => 3], null],
+			'options of the question' => [['goTo' => [['option' => self::o(11), 'target' => self::q(3)], ['other' => true, 'target' => 'submit']]], null],
+			'no jumps per option' => [['next' => self::q(3)], null],
 			'an option that no longer exists' => [
-				['allowOtherAnswer' => true, 'goTo' => [['optionId' => 13, 'target' => 3], ['optionId' => 11, 'target' => 'submit'], ['other' => true, 'target' => 3]]],
-				['allowOtherAnswer' => true, 'goTo' => [['optionId' => 11, 'target' => 'submit'], ['other' => true, 'target' => 3]]],
+				['allowOtherAnswer' => true, 'goTo' => [['option' => self::o(13), 'target' => self::q(3)], ['option' => self::o(11), 'target' => 'submit'], ['other' => true, 'target' => self::q(3)]]],
+				['allowOtherAnswer' => true, 'goTo' => [['option' => self::o(11), 'target' => 'submit'], ['other' => true, 'target' => self::q(3)]]],
 			],
-			'an option of another question' => [['goTo' => [['optionId' => 12, 'target' => 3]]], ['goTo' => []]],
+			'an option of another question' => [['goTo' => [['option' => self::o(12), 'target' => self::q(3)]]], ['goTo' => []]],
 		];
 	}
 
@@ -3561,6 +3565,7 @@ class FormsServiceTest extends TestCase {
 		$question->setExtraSettings($extraSettings);
 		$option = new Option();
 		$option->setId(11);
+		$option->setCorrelationId(self::o(11));
 		$this->optionMapper->method('findByQuestion')->with(1)->willReturn([$option]);
 
 		$this->assertSame($expected !== null, $this->formsService->removeJumpsOfMissingOptions($question));

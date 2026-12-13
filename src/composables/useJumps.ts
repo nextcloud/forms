@@ -17,6 +17,7 @@ import { computed, inject, reactive, ref, watch } from 'vue'
 import {
 	canDecideByAnswer,
 	getJumps,
+	getPositions,
 	isJumpOf,
 	JUMP_TARGET_SUBMIT,
 	jumpsPastFollowingQuestion,
@@ -163,7 +164,7 @@ export function useJumps(
 					const number = numbers.value.get(question.id) ?? ''
 					const title = question.text?.trim()
 					return {
-						id: question.id,
+						id: question.correlationId,
 						label:
 							question.type === QUESTION_TYPE_SECTION
 								? t(
@@ -342,12 +343,7 @@ export function useJumps(
 				goTo.value,
 				!!props.extraSettings?.allowOtherAnswer,
 				position.value,
-				new Map(
-					formQuestions.value.map((question, index) => [
-						question.id,
-						index,
-					]),
-				),
+				getPositions(formQuestions.value),
 				formQuestions.value.length,
 			)
 			? t(

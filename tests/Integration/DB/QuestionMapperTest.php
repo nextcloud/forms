@@ -14,6 +14,7 @@ use OCA\Forms\Db\OptionMapper;
 use OCA\Forms\Db\Question;
 use OCA\Forms\Db\QuestionMapper;
 use OCA\Forms\Migration\Version060000Date20261212000000;
+use OCA\Forms\Migration\Version060000Date20261213000000;
 use OCA\Forms\Tests\Integration\IntegrationBase;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\DB\QueryBuilder\IQueryBuilder;
@@ -176,6 +177,30 @@ class QuestionMapperTest extends IntegrationBase {
 			$this->assertMatchesRegularExpression(self::UUID_V7, (string)$correlationId);
 		}
 		$this->assertCount(1002, array_unique($correlationIds));
+	}
+
+	public function testMigrationConvertsJumpsToCorrelationIds(): void {
+		$questions = $this->testForms[0]['questions'];
+		$db = \OCP\Server::get(IDBConnection::class);
+		$qb = $db->getQueryBuilder();
+		$qb->update('forms_v2_questions')
+			->set('extra_settings_json', $qb->createNamedParameter(json_encode([
+				'goTo' => [['optionId' => (int)$questions[0]['options'][0]['id'], 'target' => (int)$questions[1]['id']]],
+				'next' => 2147483647,
+			])))
+			->where($qb->expr()->eq('id', $qb->createNamedParameter((int)$questions[0]['id'], IQueryBuilder::PARAM_INT)))
+			->executeStatement();
+
+		(new Version060000Date20261212000000($db))->postSchemaChange($this->createMock(IOutput::class), static fn () => null, []);
+		(new Version060000Date20261213000000($db))->postSchemaChange($this->createMock(IOutput::class), static fn () => null, []);
+
+		$this->assertSame(
+			['goTo' => [[
+				'option' => $this->readCorrelationId('forms_v2_options', $questions[0]['options'][0]['id']),
+				'target' => $this->readCorrelationId('forms_v2_questions', $questions[1]['id']),
+			]]],
+			$this->questionMapper->findById((int)$questions[0]['id'])->getExtraSettings(),
+		);
 	}
 
 	private function readCorrelationId(string $table, int|string $id): ?string {
