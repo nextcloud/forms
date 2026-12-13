@@ -18,12 +18,21 @@ use OCA\Forms\Service\FormsService;
  */
 final class JumpHelper {
 	/**
-	 * Whether the value is a jump target: the id of a question or the end of the form
+	 * Whether the value is a correlation ID: a UUID in canonical lowercase form
+	 *
+	 * @param mixed $value the value
+	 */
+	public static function isCorrelationId(mixed $value): bool {
+		return is_string($value) && preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/D', $value) === 1;
+	}
+
+	/**
+	 * Whether the value is a jump target: the correlation ID of a question or the end of the form
 	 *
 	 * @param mixed $target the value
 	 */
 	public static function isJumpTarget(mixed $target): bool {
-		return (is_int($target) && $target > 0) || $target === Constants::JUMP_TARGET_SUBMIT;
+		return $target === Constants::JUMP_TARGET_SUBMIT || self::isCorrelationId($target);
 	}
 
 	/**
@@ -50,7 +59,7 @@ final class JumpHelper {
 	}
 
 	/**
-	 * The answer of a jump per answer with one answer key and a target: `value:<value>` for a value from 0 to 10 of a linear scale, `option:<id>` for an option, `other` for the answer "Other" of a radio question
+	 * The answer of a jump per answer with one answer key and a target: `value:<value>` for a value from 0 to 10 of a linear scale, `option:<correlation ID>` for an option, `other` for the answer "Other" of a radio question
 	 *
 	 * @param mixed $jump the jump
 	 * @param string $questionType the question type
@@ -63,8 +72,8 @@ final class JumpHelper {
 		if ($questionType === Constants::ANSWER_TYPE_LINEARSCALE) {
 			return is_int($jump['value'] ?? null) && $jump['value'] >= 0 && $jump['value'] <= 10 ? 'value:' . $jump['value'] : null;
 		}
-		if (is_int($jump['optionId'] ?? null) && $jump['optionId'] > 0) {
-			return 'option:' . $jump['optionId'];
+		if (self::isCorrelationId($jump['option'] ?? null)) {
+			return 'option:' . $jump['option'];
 		}
 		if (($jump['other'] ?? null) === true && $questionType === Constants::ANSWER_TYPE_MULTIPLEUNIQUE) {
 			return 'other';
@@ -73,97 +82,92 @@ final class JumpHelper {
 	}
 
 	/**
-	 * The extra settings of a copied question, with its jumps pointing at the copied questions and options.
-	 * Jumps whose target or option has no copy are removed.
+	 * The extra settings of a copied question, with its jumps per option pointing at the copied options and its targets kept.
+	 * Jumps whose option has no copy are removed.
 	 *
 	 * @param array $extraSettings the extra settings of the original question
-	 * @param ?array<int, int> $questionIdMap the ids of the copied questions by original id, `null` keeps the targets
-	 * @param array<int, int> $optionIdMap the ids of the copied options by original id
+	 * @param array<string, string> $optionMap the correlation IDs of the copied options by correlation ID of the original option
 	 * @return array the extra settings of the copy
 	 */
-	public static function mapJumps(array $extraSettings, ?array $questionIdMap, array $optionIdMap): array {
-		$mapTarget = static function (mixed $target) use ($questionIdMap): string|int|null {
-			if (!is_int($target)) {
-				return $target === Constants::JUMP_TARGET_SUBMIT ? $target : null;
-			}
-			return $questionIdMap === null ? $target : ($questionIdMap[$target] ?? null);
-		};
-
-		if (array_key_exists('next', $extraSettings)) {
-			$next = $mapTarget($extraSettings['next']);
-			if ($next === null) {
-				unset($extraSettings['next']);
-			} else {
-				$extraSettings['next'] = $next;
-			}
+	public static function mapJumps(array $extraSettings, array $optionMap): array {
+		if (!is_array($extraSettings['goTo'] ?? null)) {
+			return $extraSettings;
 		}
 
-		if (array_key_exists('goTo', $extraSettings)) {
-			$goTo = [];
-			foreach (is_array($extraSettings['goTo']) ? $extraSettings['goTo'] : [] as $jump) {
-				if (!is_array($jump)) {
+		$goTo = [];
+		foreach ($extraSettings['goTo'] as $jump) {
+			if (!is_array($jump)) {
+				continue;
+			}
+			if (array_key_exists('option', $jump)) {
+				$jump['option'] = is_string($jump['option']) ? ($optionMap[$jump['option']] ?? null) : null;
+				if ($jump['option'] === null) {
 					continue;
 				}
-				$jump['target'] = $mapTarget($jump['target'] ?? null);
-				if (array_key_exists('optionId', $jump)) {
-					$jump['optionId'] = is_int($jump['optionId']) ? ($optionIdMap[$jump['optionId']] ?? null) : null;
-					if ($jump['optionId'] === null) {
-						continue;
-					}
-				}
-				if ($jump['target'] !== null) {
-					$goTo[] = $jump;
-				}
 			}
-			$extraSettings['goTo'] = $goTo;
+			$goTo[] = $jump;
 		}
+		$extraSettings['goTo'] = $goTo;
 
 		return $extraSettings;
 	}
 
 	/**
-	 * Point the jumps of copied questions at the copied questions and options, and remove the jumps that go to the question itself, to an earlier question or into the middle of another section, jumps per answer with an invalid structure or for an answer with a jump already, and `goTo` or `next` on question types without it
+	 * Remove from copied or imported questions the jumps to questions that are not in the form, for options that are not options of the question,
+	 * jumps per answer with an invalid structure or for an answer with a jump already, `goTo` or `next` on question types without it,
+	 * jumps outside the scale and the jumps that removeDisallowedJumps() removes
 	 *
-	 * @param list<Question> $questions the copied questions
-	 * @param array<int, int> $questionIdMap the ids of the copied questions by original id
-	 * @param array<int, array<int, int>> $optionIdMaps the ids of the copied options by original id, per id of the copied question
-	 * @return list<Question> the copied questions with jumps, with their new extra settings set
+	 * @param list<Question> $questions the copied or imported questions of the form
+	 * @param list<list<string>> $optionCorrelationIds the correlation IDs of the options of each question, in the order of `$questions`
+	 * @return list<Question> the questions whose jumps were removed, with their new extra settings set
 	 */
-	public static function mapJumpsOfCopies(array $questions, array $questionIdMap, array $optionIdMaps): array {
-		$copiesWithJumps = [];
-		foreach ($questions as $question) {
+	public static function removeInvalidJumpsOfCopies(array $questions, array $optionCorrelationIds): array {
+		$originalSettings = array_map(static fn (Question $question): array => $question->getExtraSettings(), $questions);
+		$questionCorrelationIds = array_map(static fn (Question $question): ?string => $question->getCorrelationId(), $questions);
+		$isTargetOfForm = static fn (mixed $target): bool => $target === Constants::JUMP_TARGET_SUBMIT
+			|| (self::isCorrelationId($target) && in_array($target, $questionCorrelationIds, true));
+
+		$questionsWithJumps = [];
+		foreach ($questions as $index => $question) {
 			$extraSettings = $question->getExtraSettings();
-			if (array_key_exists('goTo', $extraSettings) || array_key_exists('next', $extraSettings)) {
-				$allowed = FormsService::getAllowedExtraSettings($question->getType());
-				if (!isset($allowed['goTo'])) {
-					unset($extraSettings['goTo']);
-				}
-				if (!isset($allowed['next'])) {
-					unset($extraSettings['next']);
-				}
-				$extraSettings = self::mapJumps($extraSettings, $questionIdMap, $optionIdMaps[$question->getId()] ?? []);
-				if (array_key_exists('goTo', $extraSettings)) {
-					$goTo = [];
-					foreach ($extraSettings['goTo'] as $jump) {
-						$answer = self::getJumpAnswer($jump, $question->getType());
-						if ($answer !== null && !isset($goTo[$answer])) {
-							$goTo[$answer] = $jump;
-						}
-					}
-					$extraSettings['goTo'] = array_values($goTo);
-				}
-				$question->setExtraSettings($extraSettings);
-				self::removeJumpsOutsideScale($question);
-				$copiesWithJumps[] = $question;
+			if (!array_key_exists('goTo', $extraSettings) && !array_key_exists('next', $extraSettings)) {
+				continue;
 			}
+
+			$allowed = FormsService::getAllowedExtraSettings($question->getType());
+			if (!isset($allowed['next']) || !$isTargetOfForm($extraSettings['next'] ?? null)) {
+				unset($extraSettings['next']);
+			}
+			if (isset($allowed['goTo']) && is_array($extraSettings['goTo'] ?? null)) {
+				$options = $optionCorrelationIds[$index] ?? [];
+				$goTo = [];
+				foreach ($extraSettings['goTo'] as $jump) {
+					$answer = self::getJumpAnswer($jump, $question->getType());
+					if ($answer === null || isset($goTo[$answer]) || !$isTargetOfForm($jump['target'])
+						|| (isset($jump['option']) && !in_array($jump['option'], $options, true))) {
+						continue;
+					}
+					$goTo[$answer] = $jump;
+				}
+				$extraSettings['goTo'] = array_values($goTo);
+			} else {
+				unset($extraSettings['goTo']);
+			}
+
+			$question->setExtraSettings($extraSettings);
+			self::removeJumpsOutsideScale($question);
+			$questionsWithJumps[] = $question;
 		}
 
-		if ($copiesWithJumps !== []) {
-			usort($questions, static fn (Question $a, Question $b): int => $a->getOrder() <=> $b->getOrder());
-			self::removeDisallowedJumps($questions);
+		if ($questionsWithJumps === []) {
+			return [];
 		}
 
-		return $copiesWithJumps;
+		$ordered = $questions;
+		usort($ordered, static fn (Question $a, Question $b): int => $a->getOrder() <=> $b->getOrder());
+		self::removeDisallowedJumps($ordered);
+
+		return array_values(array_filter($questions, static fn (Question $question, int $index): bool => $question->getExtraSettings() !== $originalSettings[$index], ARRAY_FILTER_USE_BOTH));
 	}
 
 	/**
@@ -173,7 +177,7 @@ final class JumpHelper {
 	 * @return list<Question> the questions whose jumps were removed, with their new extra settings set
 	 */
 	public static function removeDisallowedJumps(array $questions): array {
-		$positions = array_flip(array_map(static fn (Question $question): int => $question->getId(), $questions));
+		$positions = array_flip(array_map(static fn (Question $question): string => (string)$question->getCorrelationId(), $questions));
 		$sections = [];
 		$section = 0;
 		foreach ($questions as $position => $question) {
@@ -185,7 +189,7 @@ final class JumpHelper {
 		$changed = [];
 
 		foreach ($questions as $position => $question) {
-			$isDisallowed = static fn (mixed $target): bool => is_int($target) && isset($positions[$target])
+			$isDisallowed = static fn (mixed $target): bool => self::isCorrelationId($target) && isset($positions[$target])
 				&& ($positions[$target] <= $position
 					|| ($questions[$positions[$target]]->getType() !== Constants::ANSWER_TYPE_SECTION
 						&& ($question->getType() === Constants::ANSWER_TYPE_SECTION || $sections[$positions[$target]] !== $sections[$position])));

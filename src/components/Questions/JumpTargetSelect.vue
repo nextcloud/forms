@@ -47,7 +47,7 @@ export default defineComponent({
 		 * The target, `null` for the next question
 		 */
 		modelValue: {
-			type: [Number, String] as PropType<FormsJumpTarget | null>,
+			type: String as PropType<FormsJumpTarget | null>,
 			default: null,
 		},
 

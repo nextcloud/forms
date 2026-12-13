@@ -421,7 +421,9 @@ test.describe('Content blocks', () => {
 			`/forms/${created.id}/questions/${tour.id}`,
 			{
 				keyValuePairs: {
-					extraSettings: { goTo: [{ optionId: no.id, target: 'submit' }] },
+					extraSettings: {
+						goTo: [{ option: no.correlationId, target: 'submit' }],
+					},
 				},
 			},
 		)
