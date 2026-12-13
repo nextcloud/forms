@@ -5,6 +5,40 @@
 
 # Changelog
 
+## v5.5.0 - 2026-12-13
+
+[Full Changelog](https://github.com/nextcloud/forms/compare/v5.4.6...v5.5.0)
+
+### Enhancements
+
+- [stable5.5] feature: Add a date poll question by @AndyScherzinger in [\#4210](https://github.com/nextcloud/forms/pull/4210)
+- [stable5.5] feat: tell editors and respondents about answers no longer offered by @AndyScherzinger in [\#4209](https://github.com/nextcloud/forms/pull/4209)
+- [stable5.5] feat(results): average, median, range and a promoter score sub type for scale questions by @AndyScherzinger in [\#4208](https://github.com/nextcloud/forms/pull/4208)
+- [stable5.5] feat(linearscale): rating sub type with stars, hearts or thumbs by @AndyScherzinger in [\#4207](https://github.com/nextcloud/forms/pull/4207)
+- [stable5.5] feat: allow to specify opening date by @AndyScherzinger in [\#4206](https://github.com/nextcloud/forms/pull/4206)
+- [stable5.5] feat: Improve date-related fields formatting by @AndyScherzinger in [\#4205](https://github.com/nextcloud/forms/pull/4205)
+- [stable5.5] feat(navigation): filter the forms list and create forms from its heading by @AndyScherzinger in [\#4203](https://github.com/nextcloud/forms/pull/4203)
+- [stable5.5] feat: fill active tab and view icons and harmonize icons by @AndyScherzinger in [\#4202](https://github.com/nextcloud/forms/pull/4202)
+
+### Fixed
+
+- [stable5.5] fix(results): keep the responses and their pagination while a page loads by @backportbot[bot] in [\#4261](https://github.com/nextcloud/forms/pull/4261)
+- [stable5.5] fix(sidebar): keep the sidebar inside the content area on phones by @backportbot[bot] in [\#4254](https://github.com/nextcloud/forms/pull/4254)
+- [stable5.5] fix(a11y): describe the date poll votes by the question's error by @backportbot[bot] in [\#4245](https://github.com/nextcloud/forms/pull/4245)
+- [stable5.5] fix(submission): accept a linear scale answer only as its plain number by @AndyScherzinger in [\#4214](https://github.com/nextcloud/forms/pull/4214)
+- [stable5.5] fix(datepoll): call the date poll entries options instead of slots by @AndyScherzinger in [\#4212](https://github.com/nextcloud/forms/pull/4212)
+- [stable5.5] fix(l10n): Use plain quotes in the date poll vote limit labels by @AndyScherzinger in [\#4211](https://github.com/nextcloud/forms/pull/4211)
+- [stable5.5] fix(submissions): enforce the response limit for parallel submissions by @backportbot[bot] in [\#4200](https://github.com/nextcloud/forms/pull/4200)
+- [stable5.5] fix(submissions): reject numbers too large to be finite by @backportbot[bot] in [\#4198](https://github.com/nextcloud/forms/pull/4198)
+- [stable5.5] fix(date): store date and time answers with latin digits by @backportbot[bot] in [\#4197](https://github.com/nextcloud/forms/pull/4197)
+- [stable5.5] fix(sharing): clean up shares and responses of deleted users and groups by @AndyScherzinger in [\#4187](https://github.com/nextcloud/forms/pull/4187)
+- [stable5.5] fix(sharing): share uploaded files when results access is granted on creation by @AndyScherzinger in [\#4185](https://github.com/nextcloud/forms/pull/4185)
+- [stable5.5] fix(submissions): pass on database errors when loading submissions by @backportbot[bot] in [\#4174](https://github.com/nextcloud/forms/pull/4174)
+
+### Merged
+
+- [stable5.5] docs: not all question types listed in DataStructure.md by @AndyScherzinger in [\#4213](https://github.com/nextcloud/forms/pull/4213)
+
 ## v5.4.6 - 2026-12-09
 
 [Full Changelog](https://github.com/nextcloud/forms/compare/v5.4.5...v5.4.6)

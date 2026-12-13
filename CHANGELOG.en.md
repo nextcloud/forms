@@ -5,6 +5,36 @@
 
 # Changelog
 
+## v5.5.0 - 2026-12-13
+
+- **Date polls**
+
+    Ask respondents which proposed dates or times work for them, and review their votes in the results.
+
+- **Schedule when a form opens**
+
+    Set an opening date so respondents can access your form only when it is ready.
+
+- **More flexible linear scale questions**
+
+    Create visual ratings with stars, hearts, or thumbs, or use a promoter score scale. Results now include averages, medians, ranges, and promoter scores where applicable.
+
+- **Know when question changes affect existing answers**
+
+    Editors and respondents are informed when a change to a question makes existing answers unavailable.
+
+- **Improved spreadsheet exports**
+
+    Date, time, timestamp, and number answers are exported as formatted values in XLSX and ODS files.
+
+- **Filter your forms**
+
+    Search your forms and forms shared with you.
+
+- **Clearer navigation**
+
+    Active views and sidebar tabs are easier to identify with updated icons.
+
 ## v5.4.0 - 2026-09-15
 
 - **Custom share tokens**
