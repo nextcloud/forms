@@ -289,7 +289,7 @@ class SubmissionMapper extends QBMapper {
 			return;
 		}
 
-		$folderNames = array_flip(array_map('strval', $submissionIds));
+		$folderNames = array_flip(array_map(strval(...), $submissionIds));
 		try {
 			foreach ($this->filePathHelper->getAllFormFoldersById($form->getId(), $form->getOwnerId()) as $formFolder) {
 				foreach ($formFolder->getDirectoryListing() as $node) {
