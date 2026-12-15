@@ -18,7 +18,8 @@
 		<PublicTopBar
 			v-if="publicView && summaryUrl"
 			active="form"
-			:summaryUrl="summaryUrl" />
+			:summaryUrl="summaryUrl"
+			:showsResponses="showsResponses" />
 
 		<!-- Form is loading -->
 		<NcEmptyContent
@@ -514,6 +515,11 @@ export default defineComponent({
 		sidebarOpened: {
 			type: Boolean,
 			required: true,
+		},
+
+		showsResponses: {
+			type: Boolean,
+			default: false,
 		},
 
 		summaryUrl: {

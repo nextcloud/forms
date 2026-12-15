@@ -195,9 +195,10 @@ class PageControllerTest extends TestCase {
 				$initialStates[$key] = $value;
 			});
 
-		TestCase::invokePrivate($this->pageController, 'createPublicSubmitView', [$form, 'hash', '/s/hash/summary']);
+		TestCase::invokePrivate($this->pageController, 'createPublicSubmitView', [$form, 'hash', '/s/hash/summary', true]);
 
 		$this->assertSame('/s/hash/summary', $initialStates['summaryUrl']);
+		$this->assertTrue($initialStates['showsResponses']);
 	}
 
 	public static function dataPublicSummaryViewNotFound(): array {
@@ -312,5 +313,6 @@ class PageControllerTest extends TestCase {
 		$this->assertSame('abcdefghijklmnop', $initialStates['shareHash']);
 		$this->assertTrue($initialStates['isSummary']);
 		$this->assertSame('/apps/forms/s/abcdefghijklmnop', $initialStates['formUrl']);
+		$this->assertFalse($initialStates['showsResponses']);
 	}
 }

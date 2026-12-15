@@ -164,7 +164,8 @@ class PageController extends Controller {
 		$summaryUrl = in_array(Constants::PERMISSION_RESULTS_SUMMARY, $share->getPermissions(), true)
 			? $this->urlGenerator->linkToRoute('forms.page.publicSummaryView', ['hash' => $hash])
 			: '';
-		return $this->createPublicSubmitView($form, $hash, $summaryUrl);
+		$showsResponses = in_array(Constants::PERMISSION_RESULTS_RESPONSES, $share->getPermissions(), true);
+		return $this->createPublicSubmitView($form, $hash, $summaryUrl, $showsResponses);
 	}
 
 	/**
@@ -200,6 +201,7 @@ class PageController extends Controller {
 		$this->initialState->provideInitialState('shareHash', $hash);
 		$this->initialState->provideInitialState('isSummary', true);
 		$this->initialState->provideInitialState('formUrl', $this->urlGenerator->linkToRoute('forms.page.publicLinkView', ['hash' => $hash]));
+		$this->initialState->provideInitialState('showsResponses', in_array(Constants::PERMISSION_RESULTS_RESPONSES, $share->getPermissions(), true));
 		$response = $this->provideTemplate(self::TEMPLATE_MAIN, $form, ['id-app-navigation' => null]);
 		$response->setContentSecurityPolicy($this->createPolicy());
 
@@ -243,8 +245,9 @@ class PageController extends Controller {
 	 * This sets all needed headers, initial state, loads scripts and styles
 	 *
 	 * @param string $summaryUrl The link to the summary of the results, empty for none
+	 * @param bool $showsResponses Whether the public share also shows the individual responses
 	 */
-	protected function createPublicSubmitView(Form $form, string $hash, string $summaryUrl = ''): TemplateResponse {
+	protected function createPublicSubmitView(Form $form, string $hash, string $summaryUrl = '', bool $showsResponses = false): TemplateResponse {
 		// Has form expired
 		if ($this->formsService->hasFormExpired($form)) {
 			if ($summaryUrl !== '') {
@@ -269,6 +272,7 @@ class PageController extends Controller {
 		$this->initialState->provideInitialState('isLoggedIn', $this->userSession->isLoggedIn());
 		$this->initialState->provideInitialState('shareHash', $hash);
 		$this->initialState->provideInitialState('maxStringLengths', Constants::MAX_STRING_LENGTHS);
+		$this->initialState->provideInitialState('showsResponses', $showsResponses);
 		$this->initialState->provideInitialState('summaryUrl', $summaryUrl);
 		$response = $this->provideTemplate(self::TEMPLATE_MAIN, $form, ['id-app-navigation' => null]);
 		$response->setContentSecurityPolicy($this->createPolicy());
