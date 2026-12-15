@@ -17,11 +17,40 @@
 			<NcIconSvgWrapper v-else :svg="IconPlus" />
 		</template>
 
-		<template v-if="!activeQuestionType">
-			<template v-for="group in groups" :key="group.name">
-				<NcActionCaption :name="group.name" />
+		<template v-if="!activeQuestionType && !activeCategory">
+			<NcActionCaption :name="questionLabel" />
+			<NcActionButton
+				v-for="category in categories"
+				:key="category.key"
+				:closeAfterClick="false"
+				:disabled="isLoadingQuestions"
+				isMenu
+				class="question-menu__question"
+				@click="activeCategory = category.key">
+				<template #icon>
+					<NcIconSvgWrapper :svg="category.icon" />
+				</template>
+				{{ category.name }}
+			</NcActionButton>
+
+			<NcActionButton
+				v-for="[type, answer] in directAnswerTypes"
+				:key="answer.label"
+				:closeAfterClick="!hasSubtypes(answer)"
+				:disabled="isLoadingQuestions"
+				:isMenu="hasSubtypes(answer)"
+				class="question-menu__question"
+				@click="onPrimaryClick(answer, type, position)">
+				<template #icon>
+					<NcIconSvgWrapper :svg="answer.icon" />
+				</template>
+				{{ answer.label }}
+			</NcActionButton>
+
+			<template v-if="layoutAnswerTypes.length">
+				<NcActionCaption :name="layoutLabel" />
 				<NcActionButton
-					v-for="(answer, type) in group.answerTypes"
+					v-for="[type, answer] in layoutAnswerTypes"
 					:key="answer.label"
 					:closeAfterClick="!hasSubtypes(answer)"
 					:disabled="isLoadingQuestions"
@@ -36,7 +65,34 @@
 			</template>
 		</template>
 
-		<template v-else>
+		<template v-else-if="activeCategory">
+			<NcActionButton
+				:aria-label="categoryBackLabel(activeCategory)"
+				:disabled="isLoadingQuestions"
+				class="question-menu__question"
+				@click="activeCategory = null">
+				<template #icon>
+					<NcIconSvgWrapper :svg="IconChevronLeft" />
+				</template>
+				{{ activeCategoryName }}
+			</NcActionButton>
+			<NcActionSeparator />
+
+			<NcActionButton
+				v-for="[type, answer] in activeCategoryAnswerTypes"
+				:key="answer.label"
+				closeAfterClick
+				:disabled="isLoadingQuestions"
+				class="question-menu__question"
+				@click="onPrimaryClick(answer, type, position)">
+				<template #icon>
+					<NcIconSvgWrapper :svg="answer.icon" />
+				</template>
+				{{ answer.label }}
+			</NcActionButton>
+		</template>
+
+		<template v-else-if="activeQuestionType">
 			<NcActionButton
 				:aria-label="backLabel(activeQuestionType)"
 				:disabled="isLoadingQuestions"
@@ -85,6 +141,10 @@ import NcActions from '@nextcloud/vue/components/NcActions'
 import NcActionSeparator from '@nextcloud/vue/components/NcActionSeparator'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
+import {
+	directQuestionTypes,
+	questionMenuCategories,
+} from './addQuestionMenuConfig.ts'
 
 export default defineComponent({
 	name: 'AddQuestionMenu',
@@ -123,7 +183,17 @@ export default defineComponent({
 	emits: ['update:open', 'addQuestion'],
 
 	setup(props, { emit }) {
+		type MenuCategoryKey = (typeof questionMenuCategories)[number]['key']
+
+		interface MenuCategory {
+			key: MenuCategoryKey
+			name: string
+			icon: string
+			answerTypes: [string, AnswerTypeConfig][]
+		}
+
 		const activeQuestionType = ref<string | null>(null)
+		const activeCategory = ref<MenuCategoryKey | null>(null)
 		const openLocal = ref<boolean>(props.open)
 
 		watch(
@@ -137,26 +207,59 @@ export default defineComponent({
 			emit('update:open', value)
 			if (!value) {
 				activeQuestionType.value = null
+				activeCategory.value = null
 			}
 		})
 
-		const groups = computed(() => {
+		const categories = computed<MenuCategory[]>(() => {
 			const entries = Object.entries(props.answerTypesFilter)
-			return [
-				{
-					name: t('forms', 'Questions'),
-					answerTypes: Object.fromEntries(
-						entries.filter(([, answer]) => !answer.layout),
-					),
-				},
-				{
-					name: t('forms', 'Layout'),
-					answerTypes: Object.fromEntries(
-						entries.filter(([, answer]) => answer.layout),
-					),
-				},
-			].filter((group) => Object.keys(group.answerTypes).length > 0)
+			return questionMenuCategories.flatMap((category) => {
+				const answerTypes = entries.filter(([type]) =>
+					category.types.some((item) => item === type),
+				)
+				const firstAnswer = answerTypes[0]?.[1]
+				return firstAnswer
+					? [
+							{
+								key: category.key,
+								name: category.name,
+								icon: firstAnswer.icon,
+								answerTypes,
+							},
+						]
+					: []
+			})
 		})
+
+		const directAnswerTypes = computed<[string, AnswerTypeConfig][]>(() =>
+			directQuestionTypes.flatMap((type) => {
+				const answer = props.answerTypesFilter[type]
+				return answer ? [[type, answer]] : []
+			}),
+		)
+
+		const layoutAnswerTypes = computed<[string, AnswerTypeConfig][]>(() =>
+			Object.entries(props.answerTypesFilter).filter(
+				([, answer]) => answer.layout,
+			),
+		)
+
+		const activeCategoryAnswerTypes = computed<[string, AnswerTypeConfig][]>(
+			() =>
+				categories.value.find(
+					(category) => category.key === activeCategory.value,
+				)?.answerTypes ?? [],
+		)
+
+		const activeCategoryName = computed(
+			() =>
+				categories.value.find(
+					(category) => category.key === activeCategory.value,
+				)?.name ?? '',
+		)
+
+		const questionLabel = t('forms', 'Questions')
+		const layoutLabel = t('forms', 'Layout')
 
 		const onPrimaryClick = (
 			answer: AnswerTypeConfig,
@@ -196,9 +299,29 @@ export default defineComponent({
 			)
 		}
 
+		const categoryBackLabel = (category: MenuCategoryKey): string =>
+			t(
+				'forms',
+				'{category}, back to all question types',
+				{
+					category:
+						categories.value.find((item) => item.key === category)?.name
+						?? '',
+				},
+				{ escape: false, sanitize: false },
+			)
+
 		return {
+			activeCategory,
+			activeCategoryAnswerTypes,
+			activeCategoryName,
 			activeQuestionType,
-			groups,
+			categories,
+			categoryBackLabel,
+			directAnswerTypes,
+			layoutAnswerTypes,
+			questionLabel,
+			layoutLabel,
 			openLocal,
 			onPrimaryClick,
 			onSubtypeClick,

@@ -1227,6 +1227,11 @@ test.describe('Sections', () => {
 		const insert = async (item: string, button: string, type: string) => {
 			await page.getByRole('listitem', { name: item }).hover()
 			await page.getByRole('button', { name: button }).click()
+			if (type === 'Long text' || type === 'Short answer') {
+				await page
+					.getByRole('menuitem', { name: 'Text', exact: true })
+					.click()
+			}
 			await page.getByRole('menuitem', { name: type }).click()
 		}
 
@@ -1302,13 +1307,14 @@ test.describe('Sections', () => {
 		await page.getByRole('menuitem', { name: 'Delete section' }).click()
 
 		await page.getByRole('button', { name: 'Add a question' }).click()
+		await expect(page.getByRole('menuitem', { name: 'Section' })).toBeVisible()
+		await page.getByRole('menuitem', { name: 'Text', exact: true }).click()
 		await expect(
 			page.getByRole('menuitem', { name: 'Short answer' }),
 		).toBeVisible()
-		await expect(page.getByRole('menuitem', { name: 'Section' })).toBeVisible()
 	})
 
-	test('The add menu groups the question types under "Questions" and Section under "Layout"', async ({
+	test('The add menu groups question types into categories under "Questions" and Section under "Layout"', async ({
 		page,
 	}) => {
 		const form = await api(page.request, 'POST', '/forms')
@@ -1318,6 +1324,18 @@ test.describe('Sections', () => {
 		await page.keyboard.press('Enter')
 		const menu = page.getByRole('menu')
 		const items = menu.getByRole('menuitem')
+		await expect(items).toHaveText([
+			'Text',
+			'Choice',
+			'Date/Time',
+			'Linear scale',
+			'Grid',
+			'Ranking',
+			'Color',
+			'File',
+			'Content',
+			'Section',
+		])
 		await expect(menu.getByText('Questions', { exact: true })).toBeVisible()
 		await expect(menu.getByText('Layout', { exact: true })).toBeVisible()
 		await expect(items.last()).toHaveAccessibleName('Section')
@@ -1327,6 +1345,51 @@ test.describe('Sections', () => {
 		await expect(items.last()).toBeFocused()
 		await page.keyboard.press('ArrowUp')
 		await expect(items.nth(-2)).toBeFocused()
+	})
+
+	test('The add menu navigates categories and resets when closed', async ({
+		page,
+	}) => {
+		const form = await api(page.request, 'POST', '/forms')
+		await page.goto(`apps/forms/${form.hash}/edit`)
+
+		const addButton = page.getByRole('button', { name: 'Add a question' })
+		await addButton.click()
+		const menu = page.getByRole('menu')
+		const items = menu.getByRole('menuitem')
+		for (const [category, answers] of [
+			['Text', ['Short answer', 'Long text']],
+			['Choice', ['Checkboxes', 'Radio buttons', 'Dropdown']],
+			['Date/Time', ['Date', 'Time', 'Date poll']],
+		] as const) {
+			await menu.getByRole('menuitem', { name: category, exact: true }).click()
+			await expect(menu.getByText('Questions', { exact: true })).toHaveCount(0)
+			await expect(items).toHaveText([category, ...answers])
+			const back = items.first()
+			await expect(back).toHaveAccessibleName(
+				`${category}, back to all question types`,
+			)
+			await back.click()
+		}
+
+		await menu.getByRole('menuitem', { name: 'Text', exact: true }).click()
+		await page.keyboard.press('Escape')
+		await addButton.click()
+		await expect(menu.getByText('Questions', { exact: true })).toBeVisible()
+		await expect(menu.getByRole('menuitem', { name: 'Choice' })).toBeVisible()
+		await menu.getByRole('menuitem', { name: 'Grid', exact: true }).click()
+		await expect(menu.getByText('Questions', { exact: true })).toHaveCount(0)
+		await expect(items).toHaveText([
+			'Grid',
+			'Radio buttons',
+			'Checkboxes',
+			'Number',
+		])
+		await expect(items.first()).toHaveAccessibleName(
+			'Grid, back to all question types',
+		)
+		await items.first().click()
+		await expect(menu.getByRole('menuitem', { name: 'Text' })).toBeVisible()
 	})
 
 	test('The add menu fits a 320 px wide screen', async ({ page }) => {

@@ -88,10 +88,18 @@ test.describe('Content blocks', () => {
 			)
 
 		expect(entries.indexOf('Questions')).toBe(0)
+		expect(entries.indexOf('Text')).toBe(1)
+		expect(entries.indexOf('Choice')).toBeGreaterThan(entries.indexOf('Text'))
+		expect(entries.indexOf('Date/Time')).toBeGreaterThan(
+			entries.indexOf('Choice'),
+		)
 		expect(entries.indexOf('Layout')).toBeGreaterThan(
-			entries.indexOf('Short answer'),
+			entries.indexOf('Date/Time'),
 		)
 		expect(entries.indexOf('Content')).toBe(entries.indexOf('Layout') + 1)
+		await expect(menu.getByRole('menuitem', { name: 'Questions' })).toHaveCount(
+			0,
+		)
 		await expect(menu.getByRole('menuitem', { name: 'Layout' })).toHaveCount(0)
 	})
 
