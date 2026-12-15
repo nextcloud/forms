@@ -1049,6 +1049,57 @@ file2.txt"
 		$this->assertEquals($expected, TestCase::invokePrivate($this->submissionService, 'answerExportValue', [$question, $answer]));
 	}
 
+	public function testGetExistingCellValueDoesNotCreateCells(): void {
+		$worksheet = (new Spreadsheet())->getSheet(0);
+		$worksheet->setCellValue([1, 3], 'value');
+
+		$this->assertSame('value', TestCase::invokePrivate($this->submissionService, 'getExistingCellValue', [$worksheet, 1, 3]));
+		$this->assertNull(TestCase::invokePrivate($this->submissionService, 'getExistingCellValue', [$worksheet, 1, 4]));
+		$this->assertFalse($worksheet->cellExists([1, 4]));
+	}
+
+	public function testGetSubmissionsDataUpdatesLinkedFile(): void {
+		$this->setUpCsvTest(
+			[['id' => 1, 'type' => 'short', 'text' => 'Question']],
+			[[
+				'id' => 1,
+				'userId' => 'user1',
+				'timestamp' => 123456789,
+				'answers' => [['questionId' => 1, 'text' => 'New answer']],
+			]],
+			'',
+			'Some nice Form Title',
+		);
+		$form = $this->formMapper->findByHash('abcdefg');
+
+		$linked = new Spreadsheet();
+		$linked->getSheet(0)->fromArray([
+			['Submission ID', 'User ID', 'User display name', 'Timestamp', 'Question'],
+			['submission_id', 'user_id', 'user_display_name', 'timestamp', 'question-id-1'],
+			[1, 'user1', 'User 1', '', 'Old answer'],
+		]);
+		$linked->getSheet(0)->setCellValue([10, 50], 'stray');
+		$linkedFile = tempnam(sys_get_temp_dir(), 'forms-test') . '.xlsx';
+		IOFactory::createWriter($linked, 'Xlsx')->save($linkedFile);
+		$file = $this->createMock(File::class);
+		$file->method('getContent')->willReturn(file_get_contents($linkedFile));
+
+		$exportFile = tempnam(sys_get_temp_dir(), 'forms-test') . '.xlsx';
+		$this->tempManager->expects($this->exactly(2))
+			->method('getTemporaryFile')
+			->willReturnOnConsecutiveCalls($linkedFile, $exportFile);
+
+		$this->submissionService->getSubmissionsData($form, 'xlsx', $file);
+
+		$worksheet = IOFactory::load($exportFile)->getSheet(0);
+		unlink($linkedFile);
+		unlink($exportFile);
+
+		$this->assertSame('New answer', $worksheet->getCell([5, 3])->getValue());
+		$this->assertSame('stray', $worksheet->getCell([10, 50])->getValue());
+		$this->assertSame(50, $worksheet->getHighestRow());
+	}
+
 	public function testGetSubmissionsDataXlsxTypedCells(): void {
 		$this->setUpCsvTest(
 			[
