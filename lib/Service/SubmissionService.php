@@ -465,6 +465,8 @@ class SubmissionService {
 			$writer->setUseBOM(true);
 		}
 		$writer->save($exportedFile);
+		$spreadsheet->disconnectWorksheets();
+		unset($writer, $spreadsheet, $activeWorksheet);
 
 		return file_get_contents($exportedFile);
 	}
