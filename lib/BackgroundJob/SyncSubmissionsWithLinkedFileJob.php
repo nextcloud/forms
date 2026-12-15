@@ -22,6 +22,10 @@ use Throwable;
 class SyncSubmissionsWithLinkedFileJob extends QueuedJob {
 	public const MAX_ATTEMPTS = 10;
 
+	private static ?int $runningFormId = null;
+	private static ?string $reservedMemory = null;
+	private static bool $shutdownFunctionRegistered = false;
+
 	public function __construct(
 		ITimeFactory $time,
 		private readonly FormMapper $formMapper,
@@ -43,6 +47,7 @@ class SyncSubmissionsWithLinkedFileJob extends QueuedJob {
 		$oldUser = $this->userSession->getUser();
 		$formId = $argument['form_id'];
 		$attempt = $argument['attempt'] ?? 1;
+		$this->watchForFatalError($formId);
 
 		try {
 			$form = $this->formMapper->findById($formId);
@@ -78,8 +83,45 @@ class SyncSubmissionsWithLinkedFileJob extends QueuedJob {
 				);
 			}
 		} finally {
+			self::$runningFormId = null;
+			self::$reservedMemory = null;
 			$this->userSession->setUser($oldUser);
 		}
+	}
+
+	/**
+	 * Logs the id of the form being synchronized when a fatal error, such as
+	 * an exhausted memory limit, ends the process during the synchronization.
+	 */
+	private function watchForFatalError(int $formId): void {
+		self::$runningFormId = $formId;
+		self::$reservedMemory = str_repeat(' ', 1024 * 1024);
+		if (self::$shutdownFunctionRegistered) {
+			return;
+		}
+		self::$shutdownFunctionRegistered = true;
+		register_shutdown_function($this->onShutdown(...));
+	}
+
+	/**
+	 * Releases the reserved memory and logs a fatal error that ended a running synchronization.
+	 */
+	private function onShutdown(): void {
+		self::$reservedMemory = null;
+		$this->logFatalError(error_get_last());
+	}
+
+	/**
+	 * @param array{type: int, message: string, file: string, line: int}|null $error The last error, as error_get_last() returns it
+	 */
+	private function logFatalError(?array $error): void {
+		if (self::$runningFormId === null || $error === null || $error['type'] !== E_ERROR) {
+			return;
+		}
+		$this->logger->error('Synchronizing form {formId} with its linked file aborted with a fatal error: {message}', [
+			'formId' => self::$runningFormId,
+			'message' => $error['message'],
+		]);
 	}
 
 	/**
