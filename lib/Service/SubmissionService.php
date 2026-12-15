@@ -721,7 +721,7 @@ class SubmissionService {
 		$highestColumn = $activeWorksheet->getHighestColumn();
 		$highestColumnIndex = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::columnIndexFromString($highestColumn);
 		for ($col = 1; $col <= $highestColumnIndex; $col++) {
-			$id = $activeWorksheet->getCell([$col, 2])->getValue();
+			$id = self::getExistingCellValue($activeWorksheet, $col, 2);
 			if ($id) {
 				$existingHeaderIds[$id] = $col;
 			}
@@ -759,7 +759,7 @@ class SubmissionService {
 
 		if ($submissionIdCol) {
 			for ($row = 3; $row <= $highestRow; $row++) {
-				$submissionId = $activeWorksheet->getCell([$submissionIdCol, $row])->getValue();
+				$submissionId = self::getExistingCellValue($activeWorksheet, $submissionIdCol, $row);
 				if ($submissionId) {
 					$existingSubmissionIds[(string)$submissionId] = $row;
 				}
@@ -785,7 +785,7 @@ class SubmissionService {
 		$highestRow = $activeWorksheet->getHighestRow();
 		if ($submissionIdCol) {
 			for ($row = 3; $row <= $highestRow; $row++) {
-				$submissionId = $activeWorksheet->getCell([$submissionIdCol, $row])->getValue();
+				$submissionId = self::getExistingCellValue($activeWorksheet, $submissionIdCol, $row);
 				if ($submissionId) {
 					$existingSubmissionIds[(string)$submissionId] = $row;
 				}
@@ -832,12 +832,21 @@ class SubmissionService {
 			$writer->setUseBOM(true);
 		}
 		$writer->save($exportedFile);
+		$spreadsheet->disconnectWorksheets();
+		unset($writer, $spreadsheet, $activeWorksheet);
 
 		$content = file_get_contents($exportedFile);
 		if ($content === false) {
 			throw new \RuntimeException('Could not read exported file');
 		}
 		return $content;
+	}
+
+	/**
+	 * Read a cell value without creating the cell if it does not exist.
+	 */
+	private static function getExistingCellValue(Worksheet $worksheet, int $column, int $row): mixed {
+		return $worksheet->cellExists([$column, $row]) ? $worksheet->getCell([$column, $row])->getValue() : null;
 	}
 
 	/**
