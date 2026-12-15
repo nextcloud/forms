@@ -349,6 +349,7 @@ import {
 	GridCellType,
 	LinearScaleType,
 	OptionType,
+	QUESTION_EXTRASETTINGS_OTHER_PREFIX,
 } from '../../models/Constants.ts'
 import { getRatingIcon } from '../../models/RatingIcons.ts'
 import {
@@ -600,7 +601,10 @@ export default defineComponent({
 						questionOptionsStats.push({
 							local: false,
 							id: -1 - questionOptionsStats.length,
-							text,
+							text:
+								text === QUESTION_EXTRASETTINGS_OTHER_PREFIX
+									? t('forms', 'Other')
+									: text,
 							order: 0,
 							questionId: props.question.id,
 							optionType: '',

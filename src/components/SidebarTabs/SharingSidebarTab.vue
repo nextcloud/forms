@@ -123,6 +123,13 @@
 						<!-- TRANSLATORS: This means the link can be embedded into external websites -->
 						{{ t('forms', 'Convert to embeddable link') }}
 					</NcActionButton>
+					<NcActionCheckbox
+						:modelValue="isSummaryShown(share)"
+						:disabled="locked || !isCurrentUserOwner"
+						@update:modelValue="setSummaryShown(share, $event)">
+						<!-- TRANSLATORS: Anyone with this public link can see the summary of all responses -->
+						{{ t('forms', 'Show summary') }}
+					</NcActionCheckbox>
 					<NcActionButton
 						:disabled="locked || !isCurrentUserOwner"
 						@click="removeShare(share)">
@@ -256,6 +263,7 @@ import { generateOcsUrl } from '@nextcloud/router'
 import debounce from 'debounce'
 import { computed, defineComponent, ref, watch } from 'vue'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
+import NcActionCheckbox from '@nextcloud/vue/components/NcActionCheckbox'
 import NcActionLink from '@nextcloud/vue/components/NcActionLink'
 import NcActions from '@nextcloud/vue/components/NcActions'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
@@ -297,6 +305,7 @@ export default defineComponent({
 		NcIconSvgWrapper,
 		NcActions,
 		NcActionButton,
+		NcActionCheckbox,
 		NcActionLink,
 		NcCheckboxRadioSwitch,
 		NcInputField,
@@ -519,6 +528,36 @@ export default defineComponent({
 		}
 
 		/**
+		 * Whether a public link share shows the summary of the responses
+		 *
+		 * @param share The public link share
+		 */
+		function isSummaryShown(share: ShareLike): boolean {
+			return share.permissions.includes(
+				PERMISSION_TYPES.PERMISSION_RESULTS_SUMMARY,
+			)
+		}
+
+		/**
+		 * Show or hide the summary of the responses on a public link share
+		 *
+		 * @param share The public link share
+		 * @param shown Whether the share shows the summary
+		 */
+		function setSummaryShown(share: ShareLike, shown: boolean): void {
+			const permissions = share.permissions.filter(
+				(permission) =>
+					permission !== PERMISSION_TYPES.PERMISSION_RESULTS_SUMMARY,
+			)
+			updateShare({
+				...share,
+				permissions: shown
+					? [...permissions, PERMISSION_TYPES.PERMISSION_RESULTS_SUMMARY]
+					: permissions,
+			})
+		}
+
+		/**
 		 * Remove share
 		 *
 		 * @param share the share to delete
@@ -685,6 +724,8 @@ export default defineComponent({
 			addShare,
 			addPublicLink,
 			makeEmbeddable,
+			isSummaryShown,
+			setSummaryShown,
 			updateShare,
 			removeShare,
 			sortByTypeAndDisplayname,

@@ -5,7 +5,7 @@
 
 <template>
 	<NcAppContent
-		:class="{ 'app-content--public': publicView }"
+		:class="{ 'app-content--public': publicView && !summaryUrl }"
 		:pageHeading="t('forms', 'Submit form')">
 		<TopBar
 			v-if="!publicView"
@@ -15,6 +15,10 @@
 			:sidebarOpened="sidebarOpened"
 			:submissionCount="form?.submissionCount"
 			@shareForm="onShareForm" />
+		<PublicTopBar
+			v-if="publicView && summaryUrl"
+			active="form"
+			:summaryUrl="summaryUrl" />
 
 		<!-- Form is loading -->
 		<NcEmptyContent
@@ -108,6 +112,9 @@
 				<template #icon>
 					<NcIconSvgWrapper :svg="IconCheckSvg" :size="64" />
 				</template>
+				<template v-if="summaryUrl" #action>
+					<SeeResultsButton :href="summaryUrl" />
+				</template>
 			</NcEmptyContent>
 			<NcEmptyContent
 				v-else-if="isExpired"
@@ -122,6 +129,9 @@
 				<template #icon>
 					<NcIconSvgWrapper :svg="IconCheckSvg" :size="64" />
 				</template>
+				<template v-if="summaryUrl" #action>
+					<SeeResultsButton :href="summaryUrl" />
+				</template>
 			</NcEmptyContent>
 			<NcEmptyContent
 				v-else-if="isClosed || isArchived"
@@ -135,6 +145,9 @@
 				">
 				<template #icon>
 					<NcIconSvgWrapper :svg="IconCheckSvg" :size="64" />
+				</template>
+				<template v-if="summaryUrl" #action>
+					<SeeResultsButton :href="summaryUrl" />
 				</template>
 			</NcEmptyContent>
 			<NcEmptyContent
@@ -342,10 +355,12 @@ import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcRichText from '@nextcloud/vue/components/NcRichText'
+import PublicTopBar from '../components/PublicTopBar.vue'
 import Question from '../components/Questions/Question.vue'
 import QuestionLong from '../components/Questions/QuestionLong.vue'
 import QuestionMultiple from '../components/Questions/QuestionMultiple.vue'
 import QuestionShort from '../components/Questions/QuestionShort.vue'
+import SeeResultsButton from '../components/SeeResultsButton.vue'
 import TopBar from '../components/TopBar.vue'
 import { useViewForm } from '../composables/useViewForm.ts'
 import answerTypes from '../models/AnswerTypes.ts'
@@ -455,6 +470,8 @@ export default defineComponent({
 		NcIconSvgWrapper,
 		NcNoteCard,
 		NcRichText,
+		PublicTopBar,
+		SeeResultsButton,
 		Question,
 		QuestionLong,
 		QuestionShort,
@@ -497,6 +514,11 @@ export default defineComponent({
 		sidebarOpened: {
 			type: Boolean,
 			required: true,
+		},
+
+		summaryUrl: {
+			type: String,
+			default: '',
 		},
 	},
 

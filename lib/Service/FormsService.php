@@ -435,6 +435,33 @@ class FormsService {
 	}
 
 	/**
+	 * Get the form of a public link share that may show the summary of its results, also after the form has closed
+	 *
+	 * @param int $formId The form ID
+	 * @param string $shareHash The token of the public link share
+	 * @throws NoSuchFormException If the form has no public link share with this token or the share has no `results_summary` permission
+	 * @throws OCSForbiddenException If the form is not yet open
+	 */
+	public function getFormForPublicSummary(int $formId, string $shareHash): Form {
+		try {
+			$share = $this->shareMapper->findPublicShareByHash($shareHash);
+			$form = $this->formMapper->findById($formId);
+		} catch (IMapperException) {
+			throw new NoSuchFormException('Could not find form');
+		}
+
+		if ($share->getFormId() !== $formId || !in_array(Constants::PERMISSION_RESULTS_SUMMARY, $share->getPermissions(), true)) {
+			throw new NoSuchFormException('Could not find form');
+		}
+
+		if (!$this->hasFormOpened($form)) {
+			throw new OCSForbiddenException('This form is not yet taking answers');
+		}
+
+		return $form;
+	}
+
+	/**
 	 * Locks the given form for the current user for a duration of 15 minutes.
 	 *
 	 * @param Form $form The form instance to lock.

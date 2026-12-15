@@ -161,7 +161,49 @@ class PageController extends Controller {
 			return $this->provideEmptyContent(Constants::EMPTY_NOTFOUND);
 		}
 
-		return $this->createPublicSubmitView($form, $hash);
+		$summaryUrl = in_array(Constants::PERMISSION_RESULTS_SUMMARY, $share->getPermissions(), true)
+			? $this->urlGenerator->linkToRoute('forms.page.publicSummaryView', ['hash' => $hash])
+			: '';
+		return $this->createPublicSubmitView($form, $hash, $summaryUrl);
+	}
+
+	/**
+	 * @param string $hash Public sharing hash.
+	 * @return Response Summary of the results, if the public share shows it.
+	 */
+	#[NoAdminRequired()]
+	#[NoCSRFRequired()]
+	#[PublicPage()]
+	#[BruteForceProtection(action: 'share')]
+	#[FrontpageRoute(verb: 'GET', url: '/s/{hash}/summary', requirements: ['hash' => Constants::PUBLIC_SHARE_HASH_REQUIREMENT])]
+	public function publicSummaryView(string $hash): Response {
+		try {
+			$share = $this->shareMapper->findPublicShareByHash($hash);
+			if (!in_array(Constants::PERMISSION_RESULTS_SUMMARY, $share->getPermissions(), true)) {
+				throw new DoesNotExistException('Shared form does not show the results summary');
+			}
+			$form = $this->formMapper->findById($share->getFormId());
+		} catch (DoesNotExistException) {
+			return $this->provideEmptyContent(Constants::EMPTY_NOTFOUND);
+		}
+
+		if (!$this->formsService->hasFormOpened($form)) {
+			$this->initialState->provideInitialState('opens', $form->getOpens());
+			return $this->provideEmptyContent(Constants::EMPTY_NOTYETOPEN, $form);
+		}
+
+		Util::addStyle($this->appName, 'forms');
+		Util::addScript($this->appName, 'forms-submit');
+
+		$this->initialState->provideInitialState('form', $this->formsService->getPublicForm($form));
+		$this->initialState->provideInitialState('isLoggedIn', $this->userSession->isLoggedIn());
+		$this->initialState->provideInitialState('shareHash', $hash);
+		$this->initialState->provideInitialState('isSummary', true);
+		$this->initialState->provideInitialState('formUrl', $this->urlGenerator->linkToRoute('forms.page.publicLinkView', ['hash' => $hash]));
+		$response = $this->provideTemplate(self::TEMPLATE_MAIN, $form, ['id-app-navigation' => null]);
+		$response->setContentSecurityPolicy($this->createPolicy());
+
+		return $response;
 	}
 
 	/**
@@ -199,10 +241,15 @@ class PageController extends Controller {
 	/**
 	 * Create a TemplateResponse for a given public form
 	 * This sets all needed headers, initial state, loads scripts and styles
+	 *
+	 * @param string $summaryUrl The link to the summary of the results, empty for none
 	 */
-	protected function createPublicSubmitView(Form $form, string $hash): TemplateResponse {
+	protected function createPublicSubmitView(Form $form, string $hash, string $summaryUrl = ''): TemplateResponse {
 		// Has form expired
 		if ($this->formsService->hasFormExpired($form)) {
+			if ($summaryUrl !== '') {
+				$this->initialState->provideInitialState('summaryUrl', $summaryUrl);
+			}
 			return $this->provideEmptyContent(Constants::EMPTY_EXPIRED, $form);
 		}
 
@@ -222,6 +269,7 @@ class PageController extends Controller {
 		$this->initialState->provideInitialState('isLoggedIn', $this->userSession->isLoggedIn());
 		$this->initialState->provideInitialState('shareHash', $hash);
 		$this->initialState->provideInitialState('maxStringLengths', Constants::MAX_STRING_LENGTHS);
+		$this->initialState->provideInitialState('summaryUrl', $summaryUrl);
 		$response = $this->provideTemplate(self::TEMPLATE_MAIN, $form, ['id-app-navigation' => null]);
 		$response->setContentSecurityPolicy($this->createPolicy());
 

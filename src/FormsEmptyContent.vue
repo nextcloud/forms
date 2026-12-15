@@ -12,6 +12,9 @@
 				<template #icon>
 					<NcIconSvgWrapper :svg="currentModel.icon" :size="64" />
 				</template>
+				<template v-if="summaryUrl" #action>
+					<SeeResultsButton :href="summaryUrl" />
+				</template>
 			</NcEmptyContent>
 		</NcAppContent>
 	</NcContent>
@@ -27,6 +30,7 @@ import NcAppContent from '@nextcloud/vue/components/NcAppContent'
 import NcContent from '@nextcloud/vue/components/NcContent'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
+import SeeResultsButton from './components/SeeResultsButton.vue'
 import FormsIcon from '../img/forms-dark.svg?raw'
 
 const formsAppName = 'forms'
@@ -69,10 +73,12 @@ export default defineComponent({
 		NcContent,
 		NcEmptyContent,
 		NcIconSvgWrapper,
+		SeeResultsButton,
 	},
 
 	setup() {
 		const renderAs = loadState(formsAppName, 'renderAs') as string
+		const summaryUrl = loadState(formsAppName, 'summaryUrl', '') as string
 		const currentModel = computed(() => {
 			if (renderAs === 'notyetopen') {
 				const opens = loadState(formsAppName, 'opens', 0) as number
@@ -95,6 +101,8 @@ export default defineComponent({
 
 		return {
 			currentModel,
+			summaryUrl,
+			t,
 		}
 	},
 })
