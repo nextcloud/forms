@@ -5,16 +5,11 @@
 
 <template>
 	<div>
-		<NcButton
-			class="transfer-button"
-			alignment="start"
-			variant="tertiary"
-			wide
-			:disabled="locked || !isOwner"
-			@click="openModal">
-			<span class="transfer-button__text">{{
-				t('forms', 'Transfer ownership')
-			}}</span>
+		<NcButton variant="error" :disabled="locked || !isOwner" @click="openModal">
+			<template #icon>
+				<NcIconSvgWrapper :svg="IconSwapHoriz" />
+			</template>
+			{{ t('forms', 'Transfer ownership') }}
 		</NcButton>
 
 		<NcDialog
@@ -95,6 +90,7 @@
 import type { PropType } from 'vue'
 import type { FormsForm } from '../../types/Entities.d.ts'
 
+import IconSwapHoriz from '@material-symbols/svg-400/outlined/swap_horiz.svg?raw'
 import axios from '@nextcloud/axios'
 import { showError, showSuccess } from '@nextcloud/dialogs'
 import { emit } from '@nextcloud/event-bus'
@@ -103,6 +99,7 @@ import { generateOcsUrl } from '@nextcloud/router'
 import { computed, defineComponent, ref } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
+import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcSelectUsers from '@nextcloud/vue/components/NcSelectUsers'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import { useUserSearch } from '../../composables/useUserSearch.ts'
@@ -118,6 +115,7 @@ export default defineComponent({
 	components: {
 		NcButton,
 		NcDialog,
+		NcIconSvgWrapper,
 		NcTextField,
 		NcSelectUsers,
 	},
@@ -216,6 +214,7 @@ export default defineComponent({
 		return {
 			...userSearch,
 			SHARE_TYPES,
+			IconSwapHoriz,
 			selected,
 			showModal,
 			confirmationInput,
@@ -241,9 +240,5 @@ export default defineComponent({
 	display: flex;
 	flex-direction: column;
 	gap: 8px;
-}
-
-.transfer-button__text {
-	color: var(--color-error-text);
 }
 </style>
