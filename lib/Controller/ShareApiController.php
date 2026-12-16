@@ -419,7 +419,7 @@ class ShareApiController extends OCSController {
 	 * @throws OCSBadRequestException If invalid permission was given
 	 */
 	private function validatePermissions(array $permissions, int $shareType): bool {
-		if (count($permissions) === 0) {
+		if (count($permissions) === 0 || !array_is_list($permissions)) {
 			return false;
 		}
 
