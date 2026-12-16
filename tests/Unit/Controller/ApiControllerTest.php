@@ -4061,6 +4061,60 @@ class ApiControllerTest extends TestCase {
 		$this->assertSame($lockedUntil, $form->getLockedUntil());
 	}
 
+	public static function dataUpdateFormAccessChangeNeedsOwner(): array {
+		return [
+			'permit all users' => [Constants::FORM_ACCESS_NOPUBLICSHARE, ['permitAllUsers' => true, 'showToAllUsers' => false]],
+			'show to all users' => [Constants::FORM_ACCESS_NOPUBLICSHARE, ['permitAllUsers' => true, 'showToAllUsers' => true]],
+			'stop showing to all users' => [Constants::FORM_ACCESS_SHOWTOALLUSERS, ['permitAllUsers' => true, 'showToAllUsers' => false]],
+			'stop permitting all users' => [Constants::FORM_ACCESS_PERMITALLUSERS, ['permitAllUsers' => false, 'showToAllUsers' => false]],
+			'remove legacy link' => [Constants::FORM_ACCESS_LEGACYLINK, ['permitAllUsers' => false, 'showToAllUsers' => false]],
+		];
+	}
+
+	/**
+	 * @dataProvider dataUpdateFormAccessChangeNeedsOwner
+	 */
+	public function testUpdateFormAccessChangeNeedsOwner(int $accessEnum, array $access): void {
+		$form = $this->createUpdatableForm();
+		$form->setOwnerId('otherUser');
+		$form->setAccessEnum($accessEnum);
+		$this->configService->method('getAllowPermitAll')->willReturn(true);
+		$this->configService->method('getAllowShowToAll')->willReturn(true);
+		$this->formMapper->expects($this->never())->method('update');
+		$this->expectNoAuditLog();
+
+		try {
+			$this->apiController->updateForm(1, ['access' => $access]);
+			$this->fail('A user who is not the owner changed the access of the form');
+		} catch (OCSForbiddenException) {
+		}
+		$this->assertSame($accessEnum, $form->getAccessEnum());
+	}
+
+	public static function dataUpdateFormUnchangedAccessByEditor(): array {
+		return [
+			'not shared' => [Constants::FORM_ACCESS_NOPUBLICSHARE, ['permitAllUsers' => false, 'showToAllUsers' => false]],
+			'show without permit' => [Constants::FORM_ACCESS_NOPUBLICSHARE, ['permitAllUsers' => false, 'showToAllUsers' => true]],
+			'shown to all users' => [Constants::FORM_ACCESS_SHOWTOALLUSERS, ['permitAllUsers' => true, 'showToAllUsers' => true]],
+		];
+	}
+
+	/**
+	 * @dataProvider dataUpdateFormUnchangedAccessByEditor
+	 */
+	public function testUpdateFormUnchangedAccessByEditor(int $accessEnum, array $access): void {
+		$form = $this->createUpdatableForm();
+		$form->setOwnerId('otherUser');
+		$form->setAccessEnum($accessEnum);
+		$this->configService->method('getAllowPermitAll')->willReturn(true);
+		$this->configService->method('getAllowShowToAll')->willReturn(true);
+		$this->formMapper->expects($this->once())->method('update')->with($form);
+
+		$this->assertEquals(new DataResponse(1), $this->apiController->updateForm(1, ['access' => $access, 'title' => 'New title']));
+		$this->assertSame($accessEnum, $form->getAccessEnum());
+		$this->assertSame('New title', $form->getTitle());
+	}
+
 	public function testUpdateFormLogsStateChange(): void {
 		$this->createUpdatableForm();
 		$this->formsService->method('isFormArchived')->willReturn(false);
