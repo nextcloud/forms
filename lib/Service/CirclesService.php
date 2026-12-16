@@ -53,6 +53,30 @@ class CirclesService {
 		return null;
 	}
 
+	/**
+	 * Get a team as the current user sees it
+	 *
+	 * @param string $circleId the single ID of the team
+	 * @return ?Circle the team, or null if it does not exist, the current user cannot see it or the Teams app is disabled
+	 */
+	public function getVisibleCircle(string $circleId): ?Circle {
+		if (!$this->circlesEnabled) {
+			return null;
+		}
+
+		try {
+			$circlesManager = $this->container->get(CirclesManager::class);
+			$circlesManager->startSession();
+			try {
+				return $circlesManager->getCircle($circleId);
+			} finally {
+				$circlesManager->stopSession();
+			}
+		} catch (Throwable) {
+		}
+		return null;
+	}
+
 	public function isUserInCircle(string $circleId, string $userId): bool {
 		if (!$this->circlesEnabled) {
 			return false;
