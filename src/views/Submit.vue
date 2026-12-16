@@ -279,6 +279,7 @@ import IconCheck from '@material-symbols/svg-400/outlined/check.svg?raw'
 import IconRefresh from '@material-symbols/svg-400/outlined/refresh.svg?raw'
 import IconSchedule from '@material-symbols/svg-400/outlined/schedule.svg?raw'
 import IconSend from '@material-symbols/svg-400/outlined/send.svg?raw'
+import { getCurrentUser } from '@nextcloud/auth'
 import axios from '@nextcloud/axios'
 import { showError } from '@nextcloud/dialogs'
 import { emit as emitEvent } from '@nextcloud/event-bus'
@@ -659,14 +660,25 @@ export default defineComponent({
 		})
 
 		/**
+		 * LocalStorage key of the current user's answer draft, or null without a logged-in user
+		 */
+		const draftStorageKey = computed<string | null>(() => {
+			const uid = getCurrentUser()?.uid
+			return uid
+				? `nextcloud_forms_${uid}_${props.publicView ? props.shareHash : props.hash}`
+				: null
+		})
+
+		/**
 		 * Load saved values for current form from LocalStorage
 		 *
 		 * @return
 		 */
 		function getFormValuesFromLocalStorage(): StoredAnswersMap | null {
-			const fromLocalStorage = localStorage.getItem(
-				`nextcloud_forms_${props.publicView ? props.shareHash : props.hash}`,
-			)
+			if (!draftStorageKey.value) {
+				return null
+			}
+			const fromLocalStorage = localStorage.getItem(draftStorageKey.value)
 			if (fromLocalStorage) {
 				return JSON.parse(fromLocalStorage)
 			}
@@ -858,7 +870,7 @@ export default defineComponent({
 		 * @param question Question to update
 		 */
 		function addFormFieldToLocalStorage(question: SubmitQuestion): void {
-			if (!props.isLoggedIn) {
+			if (!draftStorageKey.value) {
 				return
 			}
 			// We make sure the values are updated by the `values.sync` handler
@@ -870,17 +882,14 @@ export default defineComponent({
 				},
 			}
 			const stringified = JSON.stringify(state)
-			localStorage.setItem(
-				`nextcloud_forms_${props.publicView ? props.shareHash : props.hash}`,
-				stringified,
-			)
+			localStorage.setItem(draftStorageKey.value, stringified)
 		}
 
 		/**
 		 * Replace the stored draft with all current answers (e.g. after loading a submission)
 		 */
 		function saveAllAnswersToLocalStorage(): void {
-			if (!props.isLoggedIn) {
+			if (!draftStorageKey.value) {
 				return
 			}
 			const state: StoredAnswersMap = {}
@@ -899,22 +908,17 @@ export default defineComponent({
 					type: answerTypes[question.type].component.name ?? '',
 				}
 			}
-			localStorage.setItem(
-				`nextcloud_forms_${props.publicView ? props.shareHash : props.hash}`,
-				JSON.stringify(state),
-			)
+			localStorage.setItem(draftStorageKey.value, JSON.stringify(state))
 		}
 
 		/**
 		 * Deletes a non-existing field from local storage
 		 */
 		function deleteFormFieldFromLocalStorage(): void {
-			if (!props.isLoggedIn) {
+			if (!draftStorageKey.value) {
 				return
 			}
-			localStorage.removeItem(
-				`nextcloud_forms_${props.publicView ? props.shareHash : props.hash}`,
-			)
+			localStorage.removeItem(draftStorageKey.value)
 		}
 
 		/**
