@@ -112,11 +112,13 @@ class ConfigService {
 	}
 
 	/**
-	 * Check if currentUser is allowed to create Forms
-	 * @return bool
+	 * Check if a user is allowed to create Forms
+	 *
+	 * @param IUser|null $user the user to check, defaults to the current user
 	 */
-	public function canCreateForms(): bool {
-		if ($this->currentUser === null) {
+	public function canCreateForms(?IUser $user = null): bool {
+		$user ??= $this->currentUser;
+		if ($user === null) {
 			return false;
 		}
 
@@ -125,7 +127,7 @@ class ConfigService {
 			return true;
 		}
 
-		$userGroups = $this->groupManager->getUserGroupIds($this->currentUser);
+		$userGroups = $this->groupManager->getUserGroupIds($user);
 		// If array intersection is not empty, user is member of any allowed group.
 		if (count(array_intersect($userGroups, $this->getUnformattedCreationAllowedGroups()))) {
 			return true;
