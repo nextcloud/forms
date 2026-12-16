@@ -645,7 +645,7 @@ Update a single or all properties of an option-object
   |--------------|----------|-------------|
   | _shareType_ | String | NC-shareType, out of the used shareTypes. |
   | _shareWith_ | String | User/Group for the share. Not used for link-shares. |
-  | _permissions_ | String[] | Permissions of the sharees, see [DataStructure](DataStructure.md#Permissions). |
+  | _permissions_ | String[] | Permissions of the sharees as a list, see [DataStructure](DataStructure.md#Permissions). |
 - Response: **Status-Code OK**, as well as the new share object.
 
 ```
@@ -678,6 +678,7 @@ Update a single or all properties of an option-object
   - _token_ can only be updated on link shares.
   - _token_ must be unique among link shares and only contain alphanumeric characters.
   - _token_ length must be between 8 and 256 characters.
+  - _permissions_ must be a list (a JSON array, not an object).
 - Response: **Status-Code OK**, as well as the id of the share object.
 
 ```
