@@ -144,11 +144,14 @@
 				:index="index"
 				:maxIndex="options.length - 1"
 				optionType="choice"
+				:defaultVote="defaultVoteFor(answer)"
 				:showOffset="showSlotOffset"
 				:timeZone="shownTimeZone"
+				:votes="defaultVoteChoices"
 				@createAnswer="onCreateSlot"
+				@defaultVote="(vote) => setDefaultVote(answer.id, vote)"
 				@update:answer="onUpdateSlot"
-				@delete="deleteOption"
+				@delete="deleteSlot"
 				@focusNext="focusNextInput"
 				@tabbedOut="checkValidOption" />
 		</ul>
@@ -164,6 +167,7 @@ import type { DatePollVote, FormsOption } from '../../types/Entities.d.ts'
 
 import IconArrowDown from '@material-symbols/svg-400/outlined/keyboard_arrow_down.svg?raw'
 import IconTimeZone from '@material-symbols/svg-400/outlined/public.svg?raw'
+import { showError } from '@nextcloud/dialogs'
 import { n, t } from '@nextcloud/l10n'
 import { computed, defineComponent, nextTick, ref, watch } from 'vue'
 import NcActionCheckbox from '@nextcloud/vue/components/NcActionCheckbox'
@@ -198,6 +202,7 @@ import {
 
 type DatePollExtraSettings = {
 	allowMaybe?: boolean
+	defaultVotes?: Partial<Record<string, DatePollVote>>
 	yesLimitPerPerson?: number | null
 	yesLimitPerSlot?: number | null
 	timeZone?: string
@@ -287,9 +292,146 @@ export default defineComponent({
 			}
 		}
 
-		const onCreateSlot = (index: number, answer: FormsOption): void => {
+		const allowedVotes = computed<DatePollVote[]>(() => {
+			return DATEPOLL_VOTES.filter(
+				(vote) => vote !== 'maybe' || !!extraSettings.value.allowMaybe,
+			)
+		})
+
+		/**
+		 * Votes a slot can have as its default. A "yes" default is not offered with a per-slot
+		 * limit, as it would make every submission fail once the slot is full.
+		 */
+		const defaultVoteChoices = computed<DatePollVote[]>(() =>
+			allowedVotes.value.filter(
+				(vote) =>
+					vote !== 'yes'
+					|| typeof extraSettings.value.yesLimitPerSlot !== 'number',
+			),
+		)
+
+		const defaultVotes = computed(() => extraSettings.value.defaultVotes ?? {})
+
+		/**
+		 * The default votes to store. Without any, the setting is left out.
+		 *
+		 * @param defaults The default votes per slot id
+		 */
+		const storedDefaults = (
+			defaults: Partial<Record<string, DatePollVote>>,
+		): Partial<Record<string, DatePollVote>> | undefined =>
+			Object.keys(defaults).length > 0 ? defaults : undefined
+
+		/**
+		 * Default votes without the given vote.
+		 *
+		 * @param removed The vote to remove from every slot
+		 */
+		const defaultsWithout = (
+			removed: DatePollVote,
+		): Partial<Record<string, DatePollVote>> | undefined => {
+			const defaults = { ...defaultVotes.value }
+			for (const [slotId, vote] of Object.entries(defaults)) {
+				if (vote === removed) {
+					delete defaults[slotId]
+				}
+			}
+			return storedDefaults(defaults)
+		}
+
+		/**
+		 * Default votes with the later "yes" votes removed once a per-person limit is reached.
+		 *
+		 * @param limit The maximum number of default "yes" votes to keep
+		 */
+		const dropExtraYesDefaults = (
+			limit: number,
+		): Partial<Record<string, DatePollVote>> | undefined => {
+			const defaults = { ...defaultVotes.value }
+			const yesIds = savedSlots.value
+				.map((slot) => String(slot.id))
+				.filter((slotId) => defaults[slotId] === 'yes')
+			for (const slotId of yesIds.slice(limit)) {
+				delete defaults[slotId]
+			}
+			return storedDefaults(defaults)
+		}
+
+		/**
+		 * Store one slot's default vote. No vote clears it. A vote the slot does not offer
+		 * as a default, or a "yes" past the per-person limit, is refused.
+		 *
+		 * @param optionId The slot
+		 * @param vote The default vote, or null to clear it
+		 */
+		const setDefaultVote = (
+			optionId: number,
+			vote: DatePollVote | null,
+		): void => {
+			const defaults: Partial<Record<string, DatePollVote>> = {
+				...defaultVotes.value,
+			}
+			const id = String(optionId)
+			if (vote === null) {
+				delete defaults[id]
+			} else if (!defaultVoteChoices.value.includes(vote)) {
+				return
+			} else {
+				defaults[id] = vote
+			}
+			const limit = extraSettings.value.yesLimitPerPerson
+			if (vote === 'yes' && typeof limit === 'number') {
+				const yesCount = Object.values(defaults).filter(
+					(stored) => stored === 'yes',
+				).length
+				if (yesCount > limit) {
+					showError(
+						n(
+							'forms',
+							'You can choose at most one "yes"',
+							'You can choose at most %n "yes"',
+							limit,
+						),
+					)
+					return
+				}
+			}
+			question.onExtraSettingsChange({
+				defaultVotes: storedDefaults(defaults),
+			})
+		}
+
+		const defaultVoteFor = (answer: FormsOption): DatePollVote | null => {
+			if (answer.local) {
+				return null
+			}
+			return defaultVotes.value[String(answer.id)] ?? null
+		}
+
+		const onCreateSlot = async (
+			index: number,
+			answer: FormsOption,
+			defaultVote?: DatePollVote | null,
+		): Promise<void> => {
 			keepPollTimeZone()
 			questionMultiple.onCreateAnswer(index, answer)
+			if (defaultVote && answer.id) {
+				// The default vote is a second update of the question: wait until the form has the new slot
+				await nextTick()
+				setDefaultVote(answer.id, defaultVote)
+			}
+		}
+
+		const deleteSlot = (option: FormsOption): void => {
+			questionMultiple.deleteOption(option)
+			if (!option.id || !defaultVotes.value[String(option.id)]) {
+				return
+			}
+			const defaults = { ...defaultVotes.value }
+			delete defaults[String(option.id)]
+			question.onExtraSettingsChange({
+				defaultVotes: storedDefaults(defaults),
+			})
 		}
 
 		const onUpdateSlot = (index: number, answer: FormsOption): void => {
@@ -383,12 +525,6 @@ export default defineComponent({
 			void closeTimeZonePicker()
 		}
 
-		const allowedVotes = computed<DatePollVote[]>(() => {
-			return DATEPOLL_VOTES.filter(
-				(vote) => vote !== 'maybe' || !!extraSettings.value.allowMaybe,
-			)
-		})
-
 		const storedVotes = computed<Record<string, DatePollVote>>(() => {
 			const value = props.values
 			if (!value || Array.isArray(value)) {
@@ -398,14 +534,16 @@ export default defineComponent({
 		})
 
 		/**
-		 * Votes the person has chosen. A slot without a vote has no answer selected.
+		 * Votes the person has chosen. A slot they have not voted on shows its default vote.
 		 */
 		const answeredVotes = computed<Record<string, DatePollVote>>(() => {
 			const result: Record<string, DatePollVote> = {}
 			for (const slot of savedSlots.value) {
-				const stored = storedVotes.value[String(slot.id)]
-				if (stored && allowedVotes.value.includes(stored)) {
-					result[String(slot.id)] = stored
+				const slotId = String(slot.id)
+				const stored = storedVotes.value[slotId]
+				const vote = stored ?? defaultVotes.value[slotId]
+				if (vote && allowedVotes.value.includes(vote)) {
+					result[slotId] = vote
 				}
 			}
 			return result
@@ -414,7 +552,7 @@ export default defineComponent({
 		watch(
 			answeredVotes,
 			(validVotes) => {
-				if (!props.readOnly || Object.keys(storedVotes.value).length === 0) {
+				if (!props.readOnly) {
 					return
 				}
 				const stored = storedVotes.value
@@ -525,7 +663,14 @@ export default defineComponent({
 		}
 
 		const onAllowMaybeChange = (allowMaybe: boolean): void => {
-			question.onExtraSettingsChange({ allowMaybe })
+			if (allowMaybe) {
+				question.onExtraSettingsChange({ allowMaybe })
+				return
+			}
+			question.onExtraSettingsChange({
+				allowMaybe,
+				defaultVotes: defaultsWithout('maybe'),
+			})
 		}
 
 		/**
@@ -543,9 +688,20 @@ export default defineComponent({
 				return
 			}
 			const parsed = Number.parseInt(value.toString(), 10)
-			if (parsed >= 1) {
-				question.onExtraSettingsChange({ [key]: parsed })
+			if (parsed < 1) {
+				return
 			}
+			if (key === 'yesLimitPerPerson') {
+				question.onExtraSettingsChange({
+					yesLimitPerPerson: parsed,
+					defaultVotes: dropExtraYesDefaults(parsed),
+				})
+				return
+			}
+			question.onExtraSettingsChange({
+				yesLimitPerSlot: parsed,
+				defaultVotes: defaultsWithout('yes'),
+			})
 		}
 
 		return {
@@ -568,6 +724,9 @@ export default defineComponent({
 			IconArrowDown,
 			IconTimeZone,
 			closeTimeZonePicker,
+			defaultVoteChoices,
+			defaultVoteFor,
+			deleteSlot,
 			onCreateSlot,
 			onTimeZone,
 			onTimeZoneFocusOut,
@@ -582,6 +741,7 @@ export default defineComponent({
 			timeZonePickerOpen,
 			onVote,
 			savedSlots,
+			setDefaultVote,
 			t,
 			validate,
 			answeredVotes,

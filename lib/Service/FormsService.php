@@ -1237,7 +1237,84 @@ class FormsService {
 			if (isset($extraSettings['timeZone']) && !self::isDatePollTimeZone($extraSettings['timeZone'])) {
 				return false;
 			}
+			if (!self::areDatePollDefaultVotesValid($extraSettings)) {
+				return false;
+			}
 		}
+		return true;
+	}
+
+	/**
+	 * Each default vote names an option and is yes, no, or maybe.
+	 * Maybe requires allowMaybe. The yes votes cannot pass yesLimitPerPerson,
+	 * and yes is not allowed with yesLimitPerSlot, as a full slot would refuse it.
+	 *
+	 * @param array<string, mixed> $extraSettings the extra settings of a date poll
+	 */
+	private static function areDatePollDefaultVotesValid(array $extraSettings): bool {
+		if (!array_key_exists('defaultVotes', $extraSettings)) {
+			return true;
+		}
+
+		$defaults = $extraSettings['defaultVotes'];
+		if (!is_array($defaults) || ($defaults !== [] && array_is_list($defaults))) {
+			return false;
+		}
+
+		$allowMaybe = !empty($extraSettings['allowMaybe']);
+		$allowYes = !is_int($extraSettings['yesLimitPerSlot'] ?? null);
+		$yesCount = 0;
+		foreach ($defaults as $optionId => $vote) {
+			$optionKey = is_int($optionId) ? (string)$optionId : $optionId;
+			if (!is_string($optionKey) || !ctype_digit($optionKey)
+				|| !is_string($vote) || !in_array($vote, Constants::DATEPOLL_VOTES, true)
+				|| ($vote === Constants::DATEPOLL_VOTE_MAYBE && !$allowMaybe)
+				|| ($vote === Constants::DATEPOLL_VOTE_YES && !$allowYes)) {
+				return false;
+			}
+			if ($vote === Constants::DATEPOLL_VOTE_YES) {
+				$yesCount++;
+			}
+		}
+
+		$limit = $extraSettings['yesLimitPerPerson'] ?? null;
+		return !is_int($limit) || $yesCount <= $limit;
+	}
+
+	/**
+	 * Drop default votes for options the question no longer has.
+	 *
+	 * @param Question $question the question, with extra settings of a valid structure
+	 * @return bool whether default votes were removed, with the new extra settings set
+	 */
+	public function removeDatePollDefaultsOfMissingOptions(Question $question): bool {
+		if ($question->getType() !== Constants::ANSWER_TYPE_DATEPOLL) {
+			return false;
+		}
+
+		$extraSettings = $question->getExtraSettings();
+		$defaults = $extraSettings['defaultVotes'] ?? null;
+		if (!is_array($defaults) || $defaults === []) {
+			return false;
+		}
+
+		$optionIds = array_map(static fn (Option $option): int => $option->getId(), $this->optionMapper->findByQuestion($question->getId()));
+		$kept = [];
+		foreach ($defaults as $optionId => $vote) {
+			if (is_numeric($optionId) && in_array((int)$optionId, $optionIds, true)) {
+				$kept[(string)(int)$optionId] = $vote;
+			}
+		}
+		if (count($kept) === count($defaults)) {
+			return false;
+		}
+
+		if ($kept === []) {
+			unset($extraSettings['defaultVotes']);
+		} else {
+			$extraSettings['defaultVotes'] = $kept;
+		}
+		$question->setExtraSettings($extraSettings);
 		return true;
 	}
 

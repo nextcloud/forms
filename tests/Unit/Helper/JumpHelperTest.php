@@ -39,6 +39,40 @@ class JumpHelperTest extends TestCase {
 		], JumpHelper::mapJumps($extraSettings, [2 => 20, 3 => 30], [11 => 110, 12 => 120]));
 	}
 
+	public function testMapDefaultVotes(): void {
+		$this->assertSame(
+			['allowMaybe' => true, 'defaultVotes' => ['110' => 'yes', '120' => 'no']],
+			JumpHelper::mapDefaultVotes(['allowMaybe' => true, 'defaultVotes' => ['11' => 'yes', '12' => 'no', '13' => 'maybe']], [11 => 110, 12 => 120]),
+		);
+	}
+
+	public function testMapDefaultVotesWithoutCopiedOptions(): void {
+		$this->assertSame(
+			['allowMaybe' => true],
+			JumpHelper::mapDefaultVotes(['allowMaybe' => true, 'defaultVotes' => ['13' => 'maybe']], [11 => 110]),
+		);
+	}
+
+	public function testMapJumpsKeepsDefaultVotes(): void {
+		$this->assertSame(
+			['defaultVotes' => ['11' => 'yes']],
+			JumpHelper::mapJumps(['defaultVotes' => ['11' => 'yes']], [2 => 20], [11 => 110]),
+		);
+	}
+
+	public function testMapJumpsOfCopiesRemapsDefaultVotes(): void {
+		$question = new Question();
+		$question->setId(10);
+		$question->setOrder(1);
+		$question->setType(Constants::ANSWER_TYPE_DATEPOLL);
+		$question->setExtraSettings(['defaultVotes' => ['7' => 'yes', '8' => 'no']]);
+
+		$changed = JumpHelper::mapJumpsOfCopies([$question], [], [10 => [7 => 70]]);
+
+		$this->assertSame([$question], $changed);
+		$this->assertSame(['defaultVotes' => ['70' => 'yes']], $question->getExtraSettings());
+	}
+
 	public function testMapJumpsKeepsScaleValues(): void {
 		$this->assertSame(
 			['optionsHighest' => 7, 'goTo' => [['value' => 7, 'target' => 20], ['value' => 1, 'target' => 'submit']]],
