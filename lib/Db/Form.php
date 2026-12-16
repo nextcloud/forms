@@ -49,6 +49,8 @@ use OCP\AppFramework\Db\Entity;
  * @psalm-method 0|1|2 getState()
  * @method void setState(int|null $value)
  * @psalm-method void setState(0|1|2|null $value)
+ * @method int getAccessEnum()
+ * @method void setAccessEnum(int $value)
  * @method string getLockedBy()
  * @method void setLockedBy(string|null $value)
  * @method int getLockedUntil()

@@ -5,12 +5,6 @@
       <code><![CDATA[method_exists($this->mimeTypeDetector, 'getAllMappings')]]></code>
     </RedundantCondition>
   </file>
-  <file src="lib/Db/Form.php">
-    <UndefinedMagicMethod>
-      <code><![CDATA[getAccessEnum]]></code>
-      <code><![CDATA[setAccessEnum]]></code>
-    </UndefinedMagicMethod>
-  </file>
   <file src="lib/Db/Question.php">
     <UndefinedMagicMethod>
       <code><![CDATA[getExtraSettingsJson]]></code>
