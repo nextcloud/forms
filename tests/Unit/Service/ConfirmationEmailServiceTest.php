@@ -25,6 +25,7 @@ use OCP\ICacheFactory;
 use OCP\IL10N;
 use OCP\IMemcache;
 use OCP\Mail\IEmailValidator;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 use Test\TestCase;
@@ -235,7 +236,10 @@ class ConfirmationEmailServiceTest extends TestCase {
 		]);
 		$this->emailValidator->method('isValid')->with('user@example.com')->willReturn(true);
 
-		$this->cache->method('add')->willReturn(true);
+		$this->cache->expects($this->once())
+			->method('add')
+			->with($this->anything(), 1, 3600)
+			->willReturn(true);
 
 		$this->jobList->expects($this->once())
 			->method('add')
@@ -339,6 +343,87 @@ class ConfirmationEmailServiceTest extends TestCase {
 		$this->jobList->expects($this->never())->method('add');
 
 		$this->service->send($form, $submission);
+	}
+
+	public static function dataRateLimitSharedRecipients(): array {
+		return [
+			'same address' => [1, 'user@example.com'],
+			'other form' => [2, 'user@example.com'],
+			'upper case' => [1, 'User@Example.COM'],
+			'subaddress' => [1, 'user+1@example.com'],
+			'subaddress on other form' => [3, 'USER+news+2@example.com'],
+		];
+	}
+
+	#[DataProvider('dataRateLimitSharedRecipients')]
+	public function testRateLimitCountsPerRecipientMailbox(int $formId, string $email): void {
+		$cacheKeys = [];
+		$this->cache->method('add')->willReturnCallback(function (string $key) use (&$cacheKeys): bool {
+			$cacheKeys[] = $key;
+			return true;
+		});
+
+		$this->configService->method('getAllowConfirmationEmail')->willReturn(true);
+		$this->configService->method('getConfirmationEmailRateLimit')->willReturn(3);
+		$this->questionMapper->method('findByForm')->willReturn([
+			$this->createQuestionEntity([
+				'id' => 5,
+				'type' => Constants::ANSWER_TYPE_SHORT,
+				'extraSettings' => ['validationType' => 'email'],
+			]),
+		]);
+		$this->answerMapper->method('findBySubmission')->willReturnCallback(
+			fn (int $submissionId) => [$this->makeEmailAnswer($submissionId, 5, $submissionId === 10 ? 'user@example.com' : $email)]
+		);
+		$this->emailValidator->method('isValid')->willReturn(true);
+
+		foreach ([[1, 10], [$formId, 11]] as [$id, $submissionId]) {
+			$submission = new Submission();
+			$submission->setId($submissionId);
+			$this->service->send(Form::fromParams([
+				'id' => $id,
+				'confirmationEmailEnabled' => true,
+				'confirmationEmailQuestionId' => 5,
+			]), $submission);
+		}
+
+		$this->assertCount(2, $cacheKeys);
+		$this->assertSame($cacheKeys[0], $cacheKeys[1]);
+	}
+
+	public function testRateLimitKeepsDistinctMailboxesApart(): void {
+		$cacheKeys = [];
+		$this->cache->method('add')->willReturnCallback(function (string $key) use (&$cacheKeys): bool {
+			$cacheKeys[] = $key;
+			return true;
+		});
+
+		$this->configService->method('getAllowConfirmationEmail')->willReturn(true);
+		$this->configService->method('getConfirmationEmailRateLimit')->willReturn(3);
+		$this->questionMapper->method('findByForm')->willReturn([
+			$this->createQuestionEntity([
+				'id' => 5,
+				'type' => Constants::ANSWER_TYPE_SHORT,
+				'extraSettings' => ['validationType' => 'email'],
+			]),
+		]);
+		$this->answerMapper->method('findBySubmission')->willReturnCallback(
+			fn (int $submissionId) => [$this->makeEmailAnswer($submissionId, 5, $submissionId === 10 ? 'user@example.com' : 'user@example.org')]
+		);
+		$this->emailValidator->method('isValid')->willReturn(true);
+
+		foreach ([10, 11] as $submissionId) {
+			$submission = new Submission();
+			$submission->setId($submissionId);
+			$this->service->send(Form::fromParams([
+				'id' => 1,
+				'confirmationEmailEnabled' => true,
+				'confirmationEmailQuestionId' => 5,
+			]), $submission);
+		}
+
+		$this->assertCount(2, $cacheKeys);
+		$this->assertNotSame($cacheKeys[0], $cacheKeys[1]);
 	}
 
 	public function testSendSkipsRateLimitWhenCacheIsNotIMemcache(): void {

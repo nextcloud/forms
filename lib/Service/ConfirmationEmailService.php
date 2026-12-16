@@ -24,7 +24,7 @@ use OCP\Mail\IEmailValidator;
 use Psr\Log\LoggerInterface;
 
 class ConfirmationEmailService {
-	private const RATE_LIMIT_TTL = 86400; // 24 hours
+	private const RATE_LIMIT_TTL = 3600;
 
 	private readonly ICache $rateLimitCache;
 
@@ -223,8 +223,14 @@ class ConfirmationEmailService {
 		return null;
 	}
 
+	/**
+	 * Counts confirmation emails per recipient mailbox across all forms.
+	 * The mailbox is the lowercased address without a `+` subaddress tag.
+	 */
 	private function checkRateLimit(string $email, int $formId, int $submissionId): bool {
-		$cacheKey = 'email_rl_' . hash('sha256', $formId . ':' . strtolower($email));
+		$atPos = (int)strrpos($email, '@');
+		$mailbox = strtolower(explode('+', substr($email, 0, $atPos), 2)[0] . substr($email, $atPos));
+		$cacheKey = 'email_rl_' . hash('sha256', $mailbox);
 
 		if (!$this->rateLimitCache instanceof IMemcache) {
 			// Atomic increment requires IMemcache; without it we cannot safely count.
