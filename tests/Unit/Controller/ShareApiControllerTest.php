@@ -296,7 +296,14 @@ class ShareApiControllerTest extends TestCase {
 				'permissions' => [Constants::PERMISSION_SUBMIT, Constants::PERMISSION_RESULTS],
 				'exception' => '\OCP\AppFramework\OCS\OCSBadRequestException',
 				'expected' => []
-			]
+			],
+			'keyed-permissions' => [
+				'shareType' => IShare::TYPE_LINK,
+				'shareWith' => '',
+				'permissions' => [1 => Constants::PERMISSION_SUBMIT],
+				'exception' => OCSBadRequestException::class,
+				'expected' => []
+			],
 		];
 	}
 	/**
@@ -837,6 +844,21 @@ class ShareApiControllerTest extends TestCase {
 				'formOwner' => 'currentUser',
 				'keyValuePairs' => [
 					'permissions' => [Constants::PERMISSION_SUBMIT, Constants::PERMISSION_RESULTS_RESPONSES]
+				],
+				'expected' => null,
+				'exception' => OCSBadRequestException::class,
+			],
+			'rejects-keyed-permissions' => [
+				'share' => [
+					'id' => 1,
+					'formId' => 5,
+					'shareType' => IShare::TYPE_LINK,
+					'shareWith' => 'somehash',
+					'permissions' => [Constants::PERMISSION_SUBMIT]
+				],
+				'formOwner' => 'currentUser',
+				'keyValuePairs' => [
+					'permissions' => [1 => Constants::PERMISSION_SUBMIT]
 				],
 				'expected' => null,
 				'exception' => OCSBadRequestException::class,
