@@ -143,6 +143,7 @@ class RespectAdminSettingsTest extends IntegrationBase {
 					'embed',
 					'results',
 					'results_delete',
+					'results_responses',
 					'results_summary',
 					'submit',
 				],

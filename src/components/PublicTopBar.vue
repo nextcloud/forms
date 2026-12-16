@@ -11,7 +11,8 @@
 			:href="view.href"
 			:aria-current="view.id === active ? 'page' : undefined"
 			:aria-label="isMobile ? view.ariaLabel : undefined"
-			:variant="view.id === active ? 'primary' : 'tertiary'">
+			:variant="view.id === active ? 'primary' : 'tertiary'"
+			@click="onClick($event, view.id)">
 			<template #icon>
 				<NcIconSvgWrapper
 					:svg="view.id === active ? view.iconActive : view.icon" />
@@ -28,6 +29,8 @@ import type { PropType } from 'vue'
 
 import IconInsertChartFill from '@material-symbols/svg-400/outlined/insert_chart-fill.svg?raw'
 import IconInsertChart from '@material-symbols/svg-400/outlined/insert_chart.svg?raw'
+import IconListAltFill from '@material-symbols/svg-400/outlined/list_alt-fill.svg?raw'
+import IconListAlt from '@material-symbols/svg-400/outlined/list_alt.svg?raw'
 import IconVisibilityFill from '@material-symbols/svg-400/outlined/visibility-fill.svg?raw'
 import IconVisibility from '@material-symbols/svg-400/outlined/visibility.svg?raw'
 import { t } from '@nextcloud/l10n'
@@ -36,7 +39,7 @@ import { computed, defineComponent } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 
-type PublicViewId = 'form' | 'summary'
+type PublicViewId = 'form' | 'summary' | 'responses'
 
 export default defineComponent({
 	name: 'PublicTopBar',
@@ -70,9 +73,19 @@ export default defineComponent({
 			type: String,
 			default: '',
 		},
+
+		/**
+		 * Whether the link shows the individual responses
+		 */
+		showsResponses: {
+			type: Boolean,
+			default: false,
+		},
 	},
 
-	setup(props) {
+	emits: ['update:active'],
+
+	setup(props, { emit }) {
 		const isMobile = useIsSmallMobile()
 
 		const views = computed(() => {
@@ -80,7 +93,7 @@ export default defineComponent({
 				props.active === 'form'
 					? props.summaryUrl
 					: window.location.pathname + window.location.search
-			return [
+			const options = [
 				{
 					ariaLabel: t('forms', 'View form'),
 					href: props.formUrl || window.location.href,
@@ -98,10 +111,41 @@ export default defineComponent({
 					id: 'summary' as PublicViewId,
 				},
 			]
+			if (props.showsResponses) {
+				options.push({
+					ariaLabel: t('forms', 'Show responses'),
+					href: summaryUrl + '#responses',
+					icon: IconListAlt,
+					iconActive: IconListAltFill,
+					title: t('forms', 'Responses'),
+					id: 'responses',
+				})
+			}
+			return options
 		})
+
+		/**
+		 * Switch between the summary and the responses without loading the page again
+		 *
+		 * @param event The click event of the link
+		 * @param id The view of the link
+		 */
+		const onClick = (event: MouseEvent, id: PublicViewId): void => {
+			if (
+				props.active !== 'form'
+				&& id !== 'form'
+				&& !event.ctrlKey
+				&& !event.metaKey
+				&& !event.shiftKey
+			) {
+				event.preventDefault()
+				emit('update:active', id)
+			}
+		}
 
 		return {
 			isMobile,
+			onClick,
 			t,
 			views,
 		}

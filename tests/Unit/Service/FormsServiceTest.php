@@ -1455,7 +1455,7 @@ class FormsServiceTest extends TestCase {
 		$this->assertSame($form, $this->formsService->loadFormForSubmission(42, ''));
 	}
 
-	public static function dataGetFormForPublicSummary(): array {
+	public static function dataGetPublicResultsShare(): array {
 		return [
 			'summary permission' => [42, [Constants::PERMISSION_SUBMIT, Constants::PERMISSION_RESULTS_SUMMARY], 0, null],
 			'expired form keeps its summary' => [42, [Constants::PERMISSION_SUBMIT, Constants::PERMISSION_RESULTS_SUMMARY], 0, null, time() - 60],
@@ -1465,8 +1465,8 @@ class FormsServiceTest extends TestCase {
 		];
 	}
 
-	#[DataProvider('dataGetFormForPublicSummary')]
-	public function testGetFormForPublicSummary(int $shareFormId, array $permissions, int $opens, ?string $exception, int $expires = 0): void {
+	#[DataProvider('dataGetPublicResultsShare')]
+	public function testGetPublicResultsShare(int $shareFormId, array $permissions, int $opens, ?string $exception, int $expires = 0): void {
 		$share = new Share();
 		$share->setFormId($shareFormId);
 		$share->setShareType(IShare::TYPE_LINK);
@@ -1489,16 +1489,16 @@ class FormsServiceTest extends TestCase {
 			$this->expectException($exception);
 		}
 
-		$this->assertSame($form, $this->formsService->getFormForPublicSummary(42, 'abcdefghijklmnop'));
+		$this->assertSame($share, $this->formsService->getPublicResultsShare(42, 'abcdefghijklmnop'));
 	}
 
-	public function testGetFormForPublicSummaryUnknownToken(): void {
+	public function testGetPublicResultsShareUnknownToken(): void {
 		$this->shareMapper->expects($this->once())
 			->method('findPublicShareByHash')
 			->willThrowException(new DoesNotExistException('not found'));
 
 		$this->expectException(NoSuchFormException::class);
-		$this->formsService->getFormForPublicSummary(42, 'abcdefghijklmnop');
+		$this->formsService->getPublicResultsShare(42, 'abcdefghijklmnop');
 	}
 
 	public static function dataCanSeeQuestions() {
