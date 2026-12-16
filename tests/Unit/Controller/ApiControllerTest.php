@@ -2735,6 +2735,55 @@ class ApiControllerTest extends TestCase {
 		$this->assertTrue($form->getAllowComments());
 	}
 
+	public static function dataUpdateFormUnlocksForm(): array {
+		return [
+			'owner removes the permanent lock' => ['currentUser', 'currentUser', 0],
+			'owner removes the temporary lock of another user' => ['currentUser', 'otherUser', 2000000000],
+			'lock holder removes the own temporary lock' => ['owner', 'currentUser', 2000000000],
+		];
+	}
+
+	/**
+	 * @dataProvider dataUpdateFormUnlocksForm
+	 */
+	public function testUpdateFormUnlocksForm(string $ownerId, string $lockedBy, int $lockedUntil): void {
+		$form = $this->createUpdatableForm();
+		$form->setOwnerId($ownerId);
+		$form->setLockedBy($lockedBy);
+		$form->setLockedUntil($lockedUntil);
+		$this->formMapper->expects($this->once())->method('update')->with($form);
+
+		$this->assertEquals(new DataResponse(1), $this->apiController->updateForm(1, ['lockedUntil' => null]));
+		$this->assertNull($form->getLockedBy());
+		$this->assertNull($form->getLockedUntil());
+	}
+
+	public static function dataUpdateFormDoesNotUnlockForm(): array {
+		return [
+			'permanent lock of the owner' => ['owner', 'owner', 0],
+			'temporary lock of another user' => ['owner', 'otherUser', 2000000000],
+		];
+	}
+
+	/**
+	 * @dataProvider dataUpdateFormDoesNotUnlockForm
+	 */
+	public function testUpdateFormDoesNotUnlockForm(string $ownerId, string $lockedBy, int $lockedUntil): void {
+		$form = $this->createUpdatableForm();
+		$form->setOwnerId($ownerId);
+		$form->setLockedBy($lockedBy);
+		$form->setLockedUntil($lockedUntil);
+		$this->formMapper->expects($this->never())->method('update');
+
+		try {
+			$this->apiController->updateForm(1, ['lockedUntil' => null]);
+			$this->fail('A user who is neither the owner nor the lock holder removed the lock');
+		} catch (OCSForbiddenException) {
+		}
+		$this->assertSame($lockedBy, $form->getLockedBy());
+		$this->assertSame($lockedUntil, $form->getLockedUntil());
+	}
+
 	public function testGetSubmission_invalidForm() {
 		$exception = $this->createMock(NoSuchFormException::class);
 		$this->formsService->expects($this->once())
