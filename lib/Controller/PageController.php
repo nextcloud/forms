@@ -10,7 +10,6 @@ namespace OCA\Forms\Controller;
 use OCA\Forms\Constants;
 use OCA\Forms\Db\Form;
 use OCA\Forms\Db\FormMapper;
-use OCA\Forms\Db\ShareMapper;
 use OCA\Forms\Service\ConfigService;
 use OCA\Forms\Service\FormsService;
 use OCP\Accounts\IAccountManager;
@@ -45,7 +44,6 @@ class PageController extends Controller {
 		string $appName,
 		IRequest $request,
 		private readonly FormMapper $formMapper,
-		private readonly ShareMapper $shareMapper,
 		private readonly ConfigService $configService,
 		private readonly FormsService $formsService,
 		private readonly IAccountManager $accountManager,
@@ -155,7 +153,7 @@ class PageController extends Controller {
 	#[FrontpageRoute(verb: 'GET', url: '/s/{hash}', requirements: ['hash' => Constants::PUBLIC_SHARE_HASH_REQUIREMENT])]
 	public function publicLinkView(string $hash): Response {
 		try {
-			$share = $this->shareMapper->findPublicShareByHash($hash);
+			$share = $this->formsService->getPublicShare($hash);
 			$form = $this->formMapper->findById($share->getFormId());
 		} catch (DoesNotExistException) {
 			return $this->provideEmptyContent(Constants::EMPTY_NOTFOUND);
@@ -205,7 +203,7 @@ class PageController extends Controller {
 	#[FrontpageRoute(verb: 'GET', url: '/embed/{hash}', requirements: ['hash' => Constants::PUBLIC_SHARE_HASH_REQUIREMENT])]
 	public function embeddedFormView(string $hash): Response {
 		try {
-			$share = $this->shareMapper->findPublicShareByHash($hash);
+			$share = $this->formsService->getPublicShare($hash);
 			// Check if the form is allwed to be embedded
 			if (!in_array(Constants::PERMISSION_EMBED, $share->getPermissions())) {
 				throw new DoesNotExistException('Shared form not allowed to be embedded');
@@ -239,7 +237,7 @@ class PageController extends Controller {
 	 */
 	protected function createPublicSummaryView(string $hash, bool $isEmbedded): TemplateResponse {
 		try {
-			$share = $this->shareMapper->findPublicShareByHash($hash);
+			$share = $this->formsService->getPublicShare($hash);
 			if (!in_array(Constants::PERMISSION_RESULTS_SUMMARY, $share->getPermissions(), true)
 				|| ($isEmbedded && !in_array(Constants::PERMISSION_EMBED, $share->getPermissions(), true))) {
 				throw new DoesNotExistException('Shared form does not show the results summary');
