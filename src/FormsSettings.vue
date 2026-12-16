@@ -52,11 +52,11 @@
 			<NcInputField
 				v-if="appConfig.allowConfirmationEmail"
 				v-model="confirmationEmailRateLimitInput"
-				:label="t('forms', 'Rate limit (emails per recipient per 24 hours)')"
+				:label="t('forms', 'Rate limit (emails per recipient per hour)')"
 				:helperText="
 					t(
 						'forms',
-						'Maximum number of confirmation emails sent to the same address per 24 hours.',
+						'Maximum number of confirmation emails sent to the same address per hour.',
 					)
 				"
 				type="number"
