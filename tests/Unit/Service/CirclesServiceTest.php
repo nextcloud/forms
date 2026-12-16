@@ -109,6 +109,59 @@ class CirclesServiceTest extends TestCase {
 		$this->assertEquals($circlesService->getCircle('circle'), $expected);
 	}
 
+	public static function dataGetVisibleCircle(): array {
+		return [
+			'visible' => [false],
+			'not visible or not found' => [true],
+		];
+	}
+
+	#[DataProvider('dataGetVisibleCircle')]
+	public function testGetVisibleCircle(bool $throws): void {
+		$this->appManager->method('isEnabledForUser')
+			->with('circles')
+			->willReturn(true);
+		$circlesManager = $this->createMock(CirclesManager::class);
+		$this->container->method('get')
+			->with(CirclesManager::class)
+			->willReturn($circlesManager);
+		$openSessions = 0;
+		$circlesManager->expects($this->never())
+			->method('startSuperSession');
+		$circlesManager->expects($this->once())
+			->method('startSession')
+			->with(null)
+			->willReturnCallback(function () use (&$openSessions): void {
+				$openSessions++;
+			});
+		$circlesManager->method('stopSession')
+			->willReturnCallback(function () use (&$openSessions): void {
+				$openSessions--;
+			});
+		$circle = $this->createMock(Circle::class);
+		$getCircle = $circlesManager->method('getCircle')->with('team');
+		if ($throws) {
+			$getCircle->willThrowException(new \RuntimeException());
+		} else {
+			$getCircle->willReturn($circle);
+		}
+
+		$circlesService = new CirclesService($this->appManager, $this->container, $this->logger);
+		$this->assertSame($throws ? null : $circle, $circlesService->getVisibleCircle('team'));
+		$this->assertSame(0, $openSessions);
+	}
+
+	public function testGetVisibleCircleCirclesDisabled(): void {
+		$this->appManager->method('isEnabledForUser')
+			->with('circles')
+			->willReturn(false);
+		$this->container->expects($this->never())
+			->method('get');
+
+		$circlesService = new CirclesService($this->appManager, $this->container, $this->logger);
+		$this->assertNull($circlesService->getVisibleCircle('team'));
+	}
+
 	public static function dataIsUserInCircle(): array {
 		return [
 			'member' => [1, false, true],
