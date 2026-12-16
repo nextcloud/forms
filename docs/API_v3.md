@@ -290,6 +290,7 @@ Update a single or multiple properties of a form-object. Concerns **only** the F
     - An archived form only accepts a new `state` from its owner, `ownerId`, `lockedUntil`, and linking or unlinking its file for submissions.
     - `allowComments` can only be set to `true` while the administrator allows comments on forms.
     - `lockedUntil` as the only key locks the form permanently with `0` (owner only) or removes the lock with `null`. Only the owner can remove a permanent lock; a temporary lock can be removed by the owner or the user who holds it.
+    - Only the owner can change `access`; other users may only send it unchanged.
     - `opens` and `expires` must be non-negative unix timestamps, `0` means not set
     - If both `opens` and `expires` are set (not `0`), `opens` must be before `expires`
 - Response: **Status-Code OK**, as well as the id of the updated form.
