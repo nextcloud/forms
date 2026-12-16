@@ -216,9 +216,8 @@ class SubmissionMapper extends QBMapper {
 		$qb = $this->db->getQueryBuilder();
 
 		// First delete corresponding answers.
-		$submissionEntities = $this->findByForm($formId);
-		foreach ($submissionEntities as $submissionEntity) {
-			$this->answerMapper->deleteBySubmission($submissionEntity->id);
+		foreach ($this->findIdsByForm($formId) as $submissionId) {
+			$this->answerMapper->deleteBySubmission($submissionId);
 		}
 
 		//Delete Submissions
@@ -228,5 +227,24 @@ class SubmissionMapper extends QBMapper {
 			);
 
 		$qb->executeStatement();
+	}
+
+	/**
+	 * @param int $formId The form id
+	 * @return list<int> The ids of all submissions of the form
+	 */
+	private function findIdsByForm(int $formId): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('id')
+			->from($this->getTableName())
+			->where($qb->expr()->eq('form_id', $qb->createNamedParameter($formId, IQueryBuilder::PARAM_INT)));
+
+		$result = $qb->executeQuery();
+		$submissionIds = [];
+		while (($id = $result->fetchOne()) !== false) {
+			$submissionIds[] = (int)$id;
+		}
+		$result->closeCursor();
+		return $submissionIds;
 	}
 }
