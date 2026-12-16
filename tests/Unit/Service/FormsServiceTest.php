@@ -52,6 +52,9 @@ use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\OCS\OCSBadRequestException;
 use OCP\AppFramework\OCS\OCSForbiddenException;
 use OCP\EventDispatcher\IEventDispatcher;
+use OCP\Files\Config\ICachedMountFileInfo;
+use OCP\Files\Config\IUserMountCache;
+use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\Files\IFilenameValidator;
 use OCP\Files\IRootFolder;
@@ -86,6 +89,7 @@ class FormsServiceTest extends TestCase {
 	private CirclesService|MockObject $circlesService;
 	private FilePathHelper|MockObject $filePathHelper;
 	private IRootFolder|MockObject $rootFolder;
+	private IUserMountCache|MockObject $userMountCache;
 	private IFilenameValidator|MockObject $filenameValidator;
 	private IL10N|MockObject $l10n;
 	private LoggerInterface|MockObject $logger;
@@ -119,6 +123,7 @@ class FormsServiceTest extends TestCase {
 			->willReturn($user);
 
 		$this->rootFolder = $this->createMock(IRootFolder::class);
+		$this->userMountCache = $this->createMock(IUserMountCache::class);
 		$this->filenameValidator = $this->createMock(IFilenameValidator::class);
 		$this->filenameValidator->method('sanitizeFilename')
 			->willReturnCallback(static fn (string $fileName, string $replacement): string => str_replace(['/', '\\', "\n"], $replacement, trim($fileName)));
@@ -148,6 +153,7 @@ class FormsServiceTest extends TestCase {
 			$this->logger,
 			\OCP\Server::get(IEventDispatcher::class),
 			$this->confirmationEmailService,
+			$this->userMountCache,
 		);
 	}
 
@@ -173,6 +179,7 @@ class FormsServiceTest extends TestCase {
 				$this->logger,
 				$eventDispatcher,
 				$this->confirmationEmailService,
+				$this->userMountCache,
 			])
 			->getMock();
 	}
@@ -667,6 +674,7 @@ class FormsServiceTest extends TestCase {
 			$this->logger,
 			\OCP\Server::get(IEventDispatcher::class),
 			$this->confirmationEmailService,
+			$this->userMountCache,
 		);
 
 		$form = new Form();
@@ -978,6 +986,7 @@ class FormsServiceTest extends TestCase {
 			$this->logger,
 			\OCP\Server::get(IEventDispatcher::class),
 			$this->confirmationEmailService,
+			$this->userMountCache,
 		);
 
 		$this->assertEquals(true, $formsService->canSubmit($form));
@@ -1023,6 +1032,7 @@ class FormsServiceTest extends TestCase {
 			$this->logger,
 			\OCP\Server::get(IEventDispatcher::class),
 			$this->confirmationEmailService,
+			$this->userMountCache,
 		);
 
 		$this->assertFalse($formsService->canSubmit($form));
@@ -1132,6 +1142,7 @@ class FormsServiceTest extends TestCase {
 			$this->logger,
 			\OCP\Server::get(IEventDispatcher::class),
 			$this->confirmationEmailService,
+			$this->userMountCache,
 		);
 
 		$form = new Form();
@@ -1565,6 +1576,7 @@ class FormsServiceTest extends TestCase {
 				$this->logger,
 				$eventDispatcher,
 				$this->confirmationEmailService,
+				$this->userMountCache,
 			])
 			->getMock();
 
@@ -2157,6 +2169,95 @@ class FormsServiceTest extends TestCase {
 
 		$this->expectException(NotFoundException::class);
 		$this->formsService->getFilePath($form);
+	}
+
+	public static function dataUnlinkFileOfRevokedShare(): array {
+		return [
+			'user share of file owner' => [IShare::TYPE_USER, 'collaborator', 'collaborator', [], true],
+			'group share containing file owner' => [IShare::TYPE_GROUP, 'group1', 'collaborator', [], true],
+			'team share containing file owner' => [IShare::TYPE_CIRCLE, 'team1', 'collaborator', [], true],
+			'file owned by form owner' => [IShare::TYPE_USER, 'collaborator', 'owner', [], false],
+			'file owner not covered by share' => [IShare::TYPE_USER, 'collaborator', 'other', [], false],
+			'file owner keeps results through other share' => [IShare::TYPE_USER, 'collaborator', 'collaborator', [Constants::PERMISSION_SUBMIT, Constants::PERMISSION_RESULTS], false],
+			'file owner keeps other share without results' => [IShare::TYPE_USER, 'collaborator', 'collaborator', [Constants::PERMISSION_SUBMIT, Constants::PERMISSION_EDIT], true],
+		];
+	}
+
+	#[DataProvider('dataUnlinkFileOfRevokedShare')]
+	public function testUnlinkFileOfRevokedShare(int $shareType, string $shareWith, string $fileOwnerId, array $remainingGroupSharePermissions, bool $unlinked): void {
+		$form = new Form();
+		$form->setId(5);
+		$form->setOwnerId('owner');
+		$form->setFileId(100);
+		$form->setFileFormat('csv');
+
+		$share = new Share();
+		$share->setFormId(5);
+		$share->setShareType($shareType);
+		$share->setShareWith($shareWith);
+		$share->setPermissions([Constants::PERMISSION_SUBMIT]);
+
+		$fileOwner = $this->createMock(IUser::class);
+		$fileOwner->method('getUID')->willReturn($fileOwnerId);
+		$node = $this->createMock(File::class);
+		$node->method('getOwner')->willReturn($fileOwner);
+		$mountUser = $this->createMock(IUser::class);
+		$mountUser->method('getUID')->willReturn('recipient');
+		$mount = $this->createMock(ICachedMountFileInfo::class);
+		$mount->method('getUser')->willReturn($mountUser);
+		$this->userMountCache->expects($this->once())
+			->method('getMountsForFileId')
+			->with(100)
+			->willReturn([$mount]);
+		$userFolder = $this->createUserFolderMock();
+		$userFolder->expects($this->once())
+			->method('getFirstNodeById')
+			->with(100)
+			->willReturn($node);
+		$this->rootFolder->expects($this->once())
+			->method('getUserFolder')
+			->with('recipient')
+			->willReturn($userFolder);
+
+		$this->groupManager->method('isInGroup')
+			->willReturnCallback(fn (string $userId, string $groupId) => $userId === 'collaborator' && in_array($groupId, ['group1', 'group2'], true));
+		$this->circlesService->method('isUserInCircle')
+			->willReturnCallback(fn (string $circleId, string $userId) => $circleId === 'team1' && $userId === 'collaborator');
+
+		$remainingShares = [];
+		if ($remainingGroupSharePermissions !== []) {
+			$remainingShare = new Share();
+			$remainingShare->setFormId(5);
+			$remainingShare->setShareType(IShare::TYPE_GROUP);
+			$remainingShare->setShareWith('group2');
+			$remainingShare->setPermissions($remainingGroupSharePermissions);
+			$remainingShares[] = $remainingShare;
+		}
+		$this->shareMapper->method('findByForm')
+			->with(5)
+			->willReturn($remainingShares);
+
+		$this->formsService->unlinkFileOfRevokedShare($form, $share);
+
+		$this->assertSame($unlinked ? null : 100, $form->getFileId());
+		$this->assertSame($unlinked ? null : 'csv', $form->getFileFormat());
+	}
+
+	public function testUnlinkFileOfRevokedShareWithoutLinkedFile(): void {
+		$form = new Form();
+		$form->setId(5);
+		$form->setOwnerId('owner');
+
+		$share = new Share();
+		$share->setFormId(5);
+		$share->setShareType(IShare::TYPE_USER);
+		$share->setShareWith('collaborator');
+
+		$this->userMountCache->expects($this->never())->method('getMountsForFileId');
+
+		$this->formsService->unlinkFileOfRevokedShare($form, $share);
+
+		$this->assertNull($form->getFileId());
 	}
 
 	public function testGetFileNameThrowsAnExceptionForInvalidFormat() {

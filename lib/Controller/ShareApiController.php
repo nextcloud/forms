@@ -319,6 +319,7 @@ class ShareApiController extends OCSController {
 				$this->uploadedFilesShareService->addForCollaborator($form, $formShare);
 			} else {
 				$this->uploadedFilesShareService->removeForCollaborator($form, $formShare);
+				$this->formsService->unlinkFileOfRevokedShare($form, $formShare);
 			}
 		}
 
@@ -379,6 +380,7 @@ class ShareApiController extends OCSController {
 		}
 
 		$this->shareMapper->delete($share);
+		$this->formsService->unlinkFileOfRevokedShare($form, $share);
 		$this->formMapper->update($form);
 
 		return new DataResponse($shareId);
