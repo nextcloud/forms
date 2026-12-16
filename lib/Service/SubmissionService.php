@@ -607,7 +607,7 @@ class SubmissionService {
 
 				if (is_array($value) && isset($value['label'])) { // file question type
 					$activeWorksheet->getCell([$columnIndex, $row])
-						->setValueExplicit($value['label'])
+						->setValueExplicit($fileFormat === 'csv' ? $this->escapeCSV($value['label']) : $value['label'], DataType::TYPE_STRING)
 						->getHyperlink()
 						->setUrl($value['url']);
 					$activeWorksheet->getStyle([$columnIndex, $row])
