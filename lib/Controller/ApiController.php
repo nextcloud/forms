@@ -1886,23 +1886,26 @@ class ApiController extends OCSController {
 			throw new OCSForbiddenException('Maximum number of submissions reached');
 		}
 
-		// Process Answers
-		foreach ($answers as $questionId => $answerArray) {
-			// Search corresponding Question, skip processing if not found
-			$questionIndex = array_search($questionId, array_column($questions, 'id'));
-			if ($questionIndex === false) {
-				continue;
+		try {
+			// Process Answers
+			foreach ($answers as $questionId => $answerArray) {
+				// Search corresponding Question, skip processing if not found
+				$questionIndex = array_search($questionId, array_column($questions, 'id'));
+				if ($questionIndex === false) {
+					continue;
+				}
+
+				$this->storeAnswersForQuestion($form, $submission->getId(), $questions[$questionIndex], $answerArray);
 			}
 
-			$this->storeAnswersForQuestion($form, $submission->getId(), $questions[$questionIndex], $answerArray);
-		}
-
-		// Two people can both pass the earlier check and take the last yes. Count again and drop this submission if a slot is over its limit.
-		try {
+			// Two people can both pass the earlier check and take the last yes. Count again and drop this submission if a slot is over its limit.
 			$this->submissionService->enforceDatePollSlotLimit($questions, $submission->getId());
 		} catch (\InvalidArgumentException $e) {
 			$this->submissionMapper->deleteById($form, $submission->getId());
 			throw new OCSBadRequestException($e->getMessage());
+		} catch (\Throwable $e) {
+			$this->submissionMapper->deleteById($form, $submission->getId());
+			throw $e;
 		}
 
 		$this->formMapper->update($form);
@@ -1982,35 +1985,28 @@ class ApiController extends OCSController {
 		// Delete current answers
 		$this->answerMapper->deleteBySubmission($submissionId);
 
-		// Process Answers
-		foreach ($answers as $questionId => $answerArray) {
-			// Search corresponding Question, skip processing if not found
-			$questionIndex = array_search($questionId, array_column($questions, 'id'));
-			if ($questionIndex === false) {
-				continue;
+		try {
+			// Process Answers
+			foreach ($answers as $questionId => $answerArray) {
+				// Search corresponding Question, skip processing if not found
+				$questionIndex = array_search($questionId, array_column($questions, 'id'));
+				if ($questionIndex === false) {
+					continue;
+				}
+
+				$question = $questions[$questionIndex];
+
+				$this->storeAnswersForQuestion($form, $submission->getId(), $question, $answerArray);
 			}
 
-			$question = $questions[$questionIndex];
-
-			$this->storeAnswersForQuestion($form, $submission->getId(), $question, $answerArray);
-		}
-
-		// The same second count applies when a submission is edited. Put the previous answers back if a slot is over its limit.
-		try {
+			// The same second count applies when a submission is edited. Put the previous answers back if a slot is over its limit.
 			$this->submissionService->enforceDatePollSlotLimit($questions, $submission->getId());
 		} catch (\InvalidArgumentException $e) {
-			$this->answerMapper->deleteBySubmission($submissionId);
-			foreach ($previousAnswers as $previous) {
-				$answer = new Answer();
-				$answer->setSubmissionId($submissionId);
-				$answer->setQuestionId($previous->getQuestionId());
-				$answer->setFileId($previous->getFileId());
-				$answer->setText($previous->getText());
-				$this->answerMapper->insert($answer);
-			}
-			$submission->setTimestamp($previousTimestamp);
-			$this->submissionMapper->update($submission);
+			$this->restoreAnswers($submission, $previousAnswers, $previousTimestamp);
 			throw new OCSBadRequestException($e->getMessage());
+		} catch (\Throwable $e) {
+			$this->restoreAnswers($submission, $previousAnswers, $previousTimestamp);
+			throw $e;
 		}
 
 		$this->auditLogger->log(Operation::SubmissionUpdated, 'Submission %s of form %s by "%s" was updated', [
@@ -2296,6 +2292,27 @@ class ApiController extends OCSController {
 			'X-Forms-Adjusted' => count($questionIds) > 100 ? 'removed-jumps' : 'removed-jumps=(' . implode(' ', $questionIds) . ')',
 			'Access-Control-Expose-Headers' => 'X-Forms-Adjusted',
 		];
+	}
+
+	/**
+	 * Replace the answers of a submission with the given previous answers and reset its timestamp
+	 *
+	 * @param Submission $submission the submission
+	 * @param Answer[] $previousAnswers the answers to put back
+	 * @param int $previousTimestamp the timestamp to put back
+	 */
+	private function restoreAnswers(Submission $submission, array $previousAnswers, int $previousTimestamp): void {
+		$this->answerMapper->deleteBySubmission($submission->getId());
+		foreach ($previousAnswers as $previous) {
+			$answer = new Answer();
+			$answer->setSubmissionId($submission->getId());
+			$answer->setQuestionId($previous->getQuestionId());
+			$answer->setFileId($previous->getFileId());
+			$answer->setText($previous->getText());
+			$this->answerMapper->insert($answer);
+		}
+		$submission->setTimestamp($previousTimestamp);
+		$this->submissionMapper->update($submission);
 	}
 
 	/**
