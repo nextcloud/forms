@@ -21,6 +21,7 @@ use OCA\Forms\Db\QuestionMapper;
 use OCA\Forms\Db\Submission;
 use OCA\Forms\Db\SubmissionMapper;
 use OCA\Forms\Helper\JumpHelper;
+use OCA\Forms\Service\ConfigService;
 use OCA\Forms\Service\FormsService;
 use OCA\Forms\Service\MediaService;
 use OCA\Forms\Service\SubmissionService;
@@ -52,6 +53,7 @@ class FormsMigrator implements IMigrator {
 		private SubmissionService $submissionService,
 		private IL10N $l10n,
 		private IUserManager $userManager,
+		private ConfigService $configService,
 	) {
 	}
 
@@ -133,6 +135,11 @@ class FormsMigrator implements IMigrator {
 	public function import(IUser $user, IImportSource $importSource, OutputInterface $output): void {
 		if ($importSource->getMigratorVersion($this->getId()) === null) {
 			$output->writeln('No version for ' . static::class . ', skipping import…');
+			return;
+		}
+
+		if (!$this->configService->canCreateForms($user)) {
+			$output->writeln('User is not allowed to create forms, skipping import…');
 			return;
 		}
 
