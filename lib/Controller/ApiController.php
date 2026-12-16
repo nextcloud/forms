@@ -1948,14 +1948,6 @@ class ApiController extends OCSController {
 			throw new OCSForbiddenException('You\'re not allowed to edit this submission');
 		}
 
-		$questions = $this->formsService->getQuestions($formId);
-		try {
-			// Is the submission valid. Exclude this submission so its current yes votes are not counted twice.
-			$answers = $this->submissionService->validateSubmission($questions, $answers, $form->getOwnerId(), $formId, $submissionId);
-		} catch (\InvalidArgumentException $e) {
-			throw new OCSBadRequestException($e->getMessage());
-		}
-
 		try {
 			$submission = $this->submissionMapper->findById($submissionId);
 		} catch (DoesNotExistException) {
@@ -1971,6 +1963,14 @@ class ApiController extends OCSController {
 			&& $this->currentUser->getUID() !== $submission->getUserId()
 		) {
 			throw new OCSForbiddenException('You can only update your own submission!');
+		}
+
+		$questions = $this->formsService->getQuestions($formId);
+		try {
+			// Is the submission valid. Exclude this submission so its current yes votes are not counted twice.
+			$answers = $this->submissionService->validateSubmission($questions, $answers, $form->getOwnerId(), $formId, $submissionId);
+		} catch (\InvalidArgumentException $e) {
+			throw new OCSBadRequestException($e->getMessage());
 		}
 
 		$previousAnswers = $this->answerMapper->findBySubmission($submissionId);
