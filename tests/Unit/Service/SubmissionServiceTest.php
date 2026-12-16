@@ -1058,6 +1058,22 @@ file2.txt"
 		$this->assertFalse($worksheet->cellExists([1, 4]));
 	}
 
+	public function testExportDataEscapesFileNamesInCsv(): void {
+		$exportFile = tempnam(sys_get_temp_dir(), 'forms-test') . '.csv';
+		$this->tempManager->expects($this->once())
+			->method('getTemporaryFile')
+			->willReturn($exportFile);
+
+		$csv = TestCase::invokePrivate($this->submissionService, 'exportData', [
+			[['id' => 'submission_id', 'title' => 'Submission ID'], ['id' => 'question-id-1', 'title' => 'File']],
+			[[1, ['label' => '=SUM(1+2)*cmd.txt', 'url' => 'https://example.com/f/1']]],
+			'csv',
+		]);
+		unlink($exportFile);
+
+		$this->assertStringContainsString('"1","\'=SUM(1+2)*cmd.txt"', $csv);
+	}
+
 	public function testGetSubmissionsDataUpdatesLinkedFile(): void {
 		$this->setUpCsvTest(
 			[['id' => 1, 'type' => 'short', 'text' => 'Question']],
