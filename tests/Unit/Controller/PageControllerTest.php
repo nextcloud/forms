@@ -13,7 +13,6 @@ use OCA\Forms\Controller\PageController;
 use OCA\Forms\Db\Form;
 use OCA\Forms\Db\FormMapper;
 use OCA\Forms\Db\Share;
-use OCA\Forms\Db\ShareMapper;
 use OCA\Forms\Service\ConfigService;
 use OCA\Forms\Service\FormsService;
 use OCP\Accounts\IAccountManager;
@@ -36,7 +35,6 @@ class PageControllerTest extends TestCase {
 	private PageController $pageController;
 	private IRequest|MockObject $request;
 	private FormMapper|MockObject $formMapper;
-	private ShareMapper|MockObject $shareMapper;
 	private ConfigService|MockObject $configService;
 	private FormsService|MockObject $formsService;
 	private IAccountManager|MockObject $accountManager;
@@ -52,7 +50,6 @@ class PageControllerTest extends TestCase {
 
 		$this->request = $this->createMock(IRequest::class);
 		$this->formMapper = $this->createMock(FormMapper::class);
-		$this->shareMapper = $this->createMock(ShareMapper::class);
 		$this->configService = $this->createMock(ConfigService::class);
 		$this->formsService = $this->createMock(FormsService::class);
 		$this->accountManager = $this->createMock(IAccountManager::class);
@@ -67,7 +64,6 @@ class PageControllerTest extends TestCase {
 			'forms',
 			$this->request,
 			$this->formMapper,
-			$this->shareMapper,
 			$this->configService,
 			$this->formsService,
 			$this->accountManager,
@@ -211,12 +207,12 @@ class PageControllerTest extends TestCase {
 	#[DataProvider('dataPublicSummaryViewNotFound')]
 	public function testPublicSummaryViewNotFound(?array $permissions) {
 		if ($permissions === null) {
-			$this->shareMapper->method('findPublicShareByHash')->willThrowException(new DoesNotExistException('not found'));
+			$this->formsService->method('getPublicShare')->willThrowException(new DoesNotExistException('not found'));
 		} else {
 			$share = new Share();
 			$share->setFormId(5);
 			$share->setPermissions($permissions);
-			$this->shareMapper->method('findPublicShareByHash')->willReturn($share);
+			$this->formsService->method('getPublicShare')->willReturn($share);
 		}
 		$this->formsService->expects($this->never())->method('getPublicForm');
 		$this->userSession->method('isLoggedIn')->willReturn(true);
@@ -240,7 +236,7 @@ class PageControllerTest extends TestCase {
 		$share->setPermissions($permissions);
 		$form = new Form();
 		$form->setId(5);
-		$this->shareMapper->method('findPublicShareByHash')->with('abcdefghijklmnop')->willReturn($share);
+		$this->formsService->method('getPublicShare')->with('abcdefghijklmnop')->willReturn($share);
 		$this->formMapper->method('findById')->with(5)->willReturn($form);
 		$this->formsService->method('hasFormExpired')->willReturn(false);
 		$this->formsService->method('hasFormOpened')->willReturn(true);
@@ -267,7 +263,7 @@ class PageControllerTest extends TestCase {
 		$form = new Form();
 		$form->setId(5);
 		$form->setOpens(1700000000);
-		$this->shareMapper->method('findPublicShareByHash')->with('abcdefghijklmnop')->willReturn($share);
+		$this->formsService->method('getPublicShare')->with('abcdefghijklmnop')->willReturn($share);
 		$this->formMapper->method('findById')->with(5)->willReturn($form);
 		$this->formsService->method('hasFormOpened')->with($form)->willReturn(false);
 		$this->formsService->expects($this->never())->method('getPublicForm');
@@ -292,7 +288,7 @@ class PageControllerTest extends TestCase {
 		$share->setPermissions([Constants::PERMISSION_SUBMIT, Constants::PERMISSION_RESULTS_SUMMARY]);
 		$form = new Form();
 		$form->setId(5);
-		$this->shareMapper->method('findPublicShareByHash')->with('abcdefghijklmnop')->willReturn($share);
+		$this->formsService->method('getPublicShare')->with('abcdefghijklmnop')->willReturn($share);
 		$this->formMapper->method('findById')->with(5)->willReturn($form);
 		$this->formsService->method('hasFormOpened')->with($form)->willReturn(true);
 		$this->formsService->expects($this->once())->method('getPublicForm')->with($form)->willReturn(['id' => 5]);
@@ -321,7 +317,7 @@ class PageControllerTest extends TestCase {
 		$share = new Share();
 		$share->setFormId(5);
 		$share->setPermissions([Constants::PERMISSION_SUBMIT, Constants::PERMISSION_RESULTS_SUMMARY]);
-		$this->shareMapper->method('findPublicShareByHash')->willReturn($share);
+		$this->formsService->method('getPublicShare')->willReturn($share);
 		$this->formsService->expects($this->never())->method('getPublicForm');
 		$this->userSession->method('isLoggedIn')->willReturn(true);
 
@@ -337,7 +333,7 @@ class PageControllerTest extends TestCase {
 		$share->setPermissions([Constants::PERMISSION_SUBMIT, Constants::PERMISSION_EMBED, Constants::PERMISSION_RESULTS_SUMMARY, Constants::PERMISSION_RESULTS_RESPONSES]);
 		$form = new Form();
 		$form->setId(5);
-		$this->shareMapper->method('findPublicShareByHash')->with('abcdefghijklmnop')->willReturn($share);
+		$this->formsService->method('getPublicShare')->with('abcdefghijklmnop')->willReturn($share);
 		$this->formMapper->method('findById')->with(5)->willReturn($form);
 		$this->formsService->method('hasFormOpened')->with($form)->willReturn(true);
 		$this->formsService->method('getPublicForm')->willReturn(['id' => 5]);
@@ -375,7 +371,7 @@ class PageControllerTest extends TestCase {
 		$share->setPermissions($permissions);
 		$form = new Form();
 		$form->setId(5);
-		$this->shareMapper->method('findPublicShareByHash')->willReturn($share);
+		$this->formsService->method('getPublicShare')->willReturn($share);
 		$this->formMapper->method('findById')->with(5)->willReturn($form);
 		$this->formsService->method('hasFormExpired')->willReturn(false);
 		$this->formsService->method('hasFormOpened')->willReturn(true);
@@ -395,5 +391,27 @@ class PageControllerTest extends TestCase {
 
 		$this->assertSame($summaryUrl, $initialStates['summaryUrl']);
 		$this->assertFalse($initialStates['showsResponses']);
+	}
+
+	public static function dataPublicViewsLinkSharingDisabled(): array {
+		return [
+			'link' => ['publicLinkView'],
+			'summary' => ['publicSummaryView'],
+			'embedded summary' => ['embeddedSummaryView'],
+			'embed' => ['embeddedFormView'],
+		];
+	}
+
+	#[DataProvider('dataPublicViewsLinkSharingDisabled')]
+	public function testPublicViewsLinkSharingDisabled(string $view) {
+		$form = new Form();
+		$form->setId(5);
+		$this->formsService->method('getPublicShare')->willThrowException(new DoesNotExistException('Sharing by link is disabled'));
+		$this->formMapper->method('findById')->willReturn($form);
+		$this->formsService->expects($this->never())->method('getPublicForm');
+
+		$response = $this->pageController->$view('abcdefghijklmnop');
+
+		$this->assertTrue($response->isThrottled());
 	}
 }

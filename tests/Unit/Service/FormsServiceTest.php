@@ -1124,6 +1124,7 @@ class FormsServiceTest extends TestCase {
 
 		$share = new Share;
 		$share->setShareType(IShare::TYPE_LINK);
+		$this->configService->method('getAllowPublicLink')->willReturn(true);
 		$this->shareMapper->expects($this->once())
 			->method('findByForm')
 			->with(42)
@@ -1170,6 +1171,7 @@ class FormsServiceTest extends TestCase {
 		$form->setId(42);
 		$form->setOwnerId('formOwner');
 
+		$this->configService->method('getAllowPublicLink')->willReturn(true);
 		$this->shareMapper->expects($this->once())
 			->method('findByForm')
 			->with(42)
@@ -1477,6 +1479,7 @@ class FormsServiceTest extends TestCase {
 		$form->setOpens($opens);
 		$form->setExpires($expires);
 
+		$this->configService->method('getAllowPublicLink')->willReturn(true);
 		$this->shareMapper->expects($this->once())
 			->method('findPublicShareByHash')
 			->with('abcdefghijklmnop')
@@ -1493,12 +1496,58 @@ class FormsServiceTest extends TestCase {
 	}
 
 	public function testGetPublicResultsShareUnknownToken(): void {
+		$this->configService->method('getAllowPublicLink')->willReturn(true);
 		$this->shareMapper->expects($this->once())
 			->method('findPublicShareByHash')
 			->willThrowException(new DoesNotExistException('not found'));
 
 		$this->expectException(NoSuchFormException::class);
 		$this->formsService->getPublicResultsShare(42, 'abcdefghijklmnop');
+	}
+
+	public function testGetPublicResultsShareLinkSharingDisabled(): void {
+		$share = new Share();
+		$share->setFormId(42);
+		$share->setShareType(IShare::TYPE_LINK);
+		$share->setPermissions([Constants::PERMISSION_SUBMIT, Constants::PERMISSION_RESULTS_SUMMARY]);
+		$this->shareMapper->method('findPublicShareByHash')->willReturn($share);
+		$this->formMapper->method('findById')->willReturn(new Form());
+		$this->configService->method('getAllowPublicLink')->willReturn(false);
+
+		$this->expectException(NoSuchFormException::class);
+		$this->formsService->getPublicResultsShare(42, 'abcdefghijklmnop');
+	}
+
+	public function testLoadFormForSubmissionLinkSharingDisabled(): void {
+		$form = new Form();
+		$form->setId(42);
+		$form->setOwnerId('someOtherUser');
+		$form->setAccess(['permitAllUsers' => false, 'showToAllUsers' => false]);
+		$form->setState(Constants::FORM_STATE_ACTIVE);
+		$form->setExpires(0);
+		$share = new Share();
+		$share->setFormId(42);
+		$share->setShareType(IShare::TYPE_LINK);
+		$this->formMapper->method('findById')->with(42)->willReturn($form);
+		$this->shareMapper->method('findPublicShareByHash')->with('abcdefghijklmnop')->willReturn($share);
+		$this->configService->method('getAllowPublicLink')->willReturn(false);
+
+		$this->expectException(NoSuchFormException::class);
+		$this->formsService->loadFormForSubmission(42, 'abcdefghijklmnop');
+	}
+
+	public function testCanSubmitLinkSharingDisabled(): void {
+		$form = new Form();
+		$form->setId(42);
+		$form->setOwnerId('someOtherUser');
+		$form->setAccess(['permitAllUsers' => false, 'showToAllUsers' => false]);
+		$form->setSubmitMultiple(false);
+		$share = new Share();
+		$share->setShareType(IShare::TYPE_LINK);
+		$this->configService->method('getAllowPublicLink')->willReturn(false);
+		$this->submissionMapper->method('hasFormSubmissionsByUser')->willReturn(true);
+
+		$this->assertFalse($this->formsService->canSubmit($form, [$share]));
 	}
 
 	public static function dataCanSeeQuestions() {

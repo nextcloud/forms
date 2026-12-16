@@ -42,7 +42,7 @@
 				</NcActionButton>
 			</NcActions>
 		</div>
-		<TransitionGroup v-else tag="div">
+		<TransitionGroup v-else-if="appConfig.allowPublicLink" tag="div">
 			<div
 				v-for="share in publicLinkShares"
 				:key="'share-' + share.id"
@@ -156,7 +156,6 @@
 						{{ t('forms', 'Remove link') }}
 					</NcActionButton>
 					<NcActionButton
-						v-if="appConfig.allowPublicLink"
 						closeAfterClick
 						:disabled="locked || !isCurrentUserOwner"
 						@click="addPublicLink">
@@ -168,6 +167,15 @@
 				</NcActions>
 			</div>
 		</TransitionGroup>
+		<NcNoteCard
+			v-else-if="hasPublicLink"
+			type="warning"
+			:text="
+				t(
+					'forms',
+					'Sharing by link is disabled by the administrator. The links of this form do not open until it is enabled again.',
+				)
+			" />
 
 		<QRDialog
 			:title="
