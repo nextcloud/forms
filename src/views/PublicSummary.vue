@@ -16,93 +16,95 @@
 			:formUrl="formUrl"
 			:showsResponses="showsResponses"
 			@update:active="onViewChange" />
-		<header>
-			<h2 class="form-title" dir="auto">
-				{{ form.title || t('forms', 'Form') }}
-			</h2>
-			<p v-if="!loading && !error" class="info-message">
-				{{
-					n(
-						'forms',
-						'{count} response',
-						'{count} responses',
-						submissionsCount,
-						{
-							count: submissionsCount,
-						},
-					)
-				}}
-			</p>
-		</header>
+		<div class="public-summary">
+			<header>
+				<h2 class="form-title" dir="auto">
+					{{ form.title || t('forms', 'Form') }}
+				</h2>
+				<p v-if="!loading && !error" class="info-message">
+					{{
+						n(
+							'forms',
+							'{count} response',
+							'{count} responses',
+							submissionsCount,
+							{
+								count: submissionsCount,
+							},
+						)
+					}}
+				</p>
+			</header>
 
-		<NcEmptyContent
-			v-if="loading"
-			class="forms-emptycontent"
-			:name="t('forms', 'Loading responses …')">
-			<template #icon>
-				<NcLoadingIcon :size="64" />
-			</template>
-		</NcEmptyContent>
+			<NcEmptyContent
+				v-if="loading"
+				class="forms-emptycontent"
+				:name="t('forms', 'Loading responses …')">
+				<template #icon>
+					<NcLoadingIcon :size="64" />
+				</template>
+			</NcEmptyContent>
 
-		<NcEmptyContent
-			v-else-if="error"
-			class="forms-emptycontent"
-			:name="t('forms', 'An error occurred while loading responses')">
-			<template #icon>
-				<NcIconSvgWrapper :svg="IconInsertChartFill" :size="64" />
-			</template>
-		</NcEmptyContent>
+			<NcEmptyContent
+				v-else-if="error"
+				class="forms-emptycontent"
+				:name="t('forms', 'An error occurred while loading responses')">
+				<template #icon>
+					<NcIconSvgWrapper :svg="IconInsertChartFill" :size="64" />
+				</template>
+			</NcEmptyContent>
 
-		<NcEmptyContent
-			v-else-if="submissionsCount === 0"
-			class="forms-emptycontent"
-			:name="t('forms', 'No responses yet')">
-			<template #icon>
-				<NcIconSvgWrapper :svg="IconInsertChartFill" :size="64" />
-			</template>
-		</NcEmptyContent>
+			<NcEmptyContent
+				v-else-if="submissionsCount === 0"
+				class="forms-emptycontent"
+				:name="t('forms', 'No responses yet')">
+				<template #icon>
+					<NcIconSvgWrapper :svg="IconInsertChartFill" :size="64" />
+				</template>
+			</NcEmptyContent>
 
-		<section v-else-if="activeView === 'summary'">
-			<ResultsSummaryList
-				:formQuestions="form.questions"
-				:questions="summarizedQuestions"
-				:summaries="summaries"
-				:submissionsCount="submissionsCount" />
-		</section>
+			<section v-else-if="activeView === 'summary'">
+				<ResultsSummaryList
+					:formQuestions="form.questions"
+					:questions="summarizedQuestions"
+					:summaries="summaries"
+					:submissionsCount="submissionsCount" />
+			</section>
 
-		<NcEmptyContent
-			v-else-if="loadingResponses && responses.length === 0"
-			class="forms-emptycontent"
-			:name="t('forms', 'Loading responses …')">
-			<template #icon>
-				<NcLoadingIcon :size="64" />
-			</template>
-		</NcEmptyContent>
+			<NcEmptyContent
+				v-else-if="loadingResponses && responses.length === 0"
+				class="forms-emptycontent"
+				:name="t('forms', 'Loading responses …')">
+				<template #icon>
+					<NcLoadingIcon :size="64" />
+				</template>
+			</NcEmptyContent>
 
-		<NcEmptyContent
-			v-else-if="responsesError"
-			class="forms-emptycontent"
-			:name="t('forms', 'An error occurred while loading responses')">
-			<template #icon>
-				<NcIconSvgWrapper :svg="IconInsertChartFill" :size="64" />
-			</template>
-		</NcEmptyContent>
+			<NcEmptyContent
+				v-else-if="responsesError"
+				class="forms-emptycontent"
+				:name="t('forms', 'An error occurred while loading responses')">
+				<template #icon>
+					<NcIconSvgWrapper :svg="IconInsertChartFill" :size="64" />
+				</template>
+			</NcEmptyContent>
 
-		<section v-else>
-			<Submission
-				v-for="submission in responses"
-				:key="submission.id"
-				:formHash="form.hash"
-				:submission="submission"
-				:questions="questions"
-				:canDeleteSubmission="false"
-				:canEditSubmission="false" />
+			<section v-else>
+				<Submission
+					v-for="submission in responses"
+					:key="submission.id"
+					:formHash="form.hash"
+					:submission="submission"
+					:questions="questions"
+					:canDeleteSubmission="false"
+					:canEditSubmission="false" />
 
-			<PaginationToolbar
-				v-model:offset="offset"
-				:limit="RESPONSES_PER_PAGE"
-				:totalItemsCount="submissionsCount" />
-		</section>
+				<PaginationToolbar
+					v-model:offset="offset"
+					:limit="RESPONSES_PER_PAGE"
+					:totalItemsCount="submissionsCount" />
+			</section>
+		</div>
 	</NcAppContent>
 </template>
 
@@ -311,14 +313,18 @@ export default defineComponent({
 </script>
 
 <style lang="scss" scoped>
-.forms-emptycontent {
-	height: 100%;
-}
-
-.app-content {
+.public-summary {
 	display: flex;
 	align-items: center;
 	flex-direction: column;
+
+	&:not(.app-forms-embedded *) {
+		min-height: 100%;
+	}
+
+	.forms-emptycontent {
+		flex: 1;
+	}
 
 	header,
 	section {

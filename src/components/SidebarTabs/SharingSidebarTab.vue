@@ -123,6 +123,14 @@
 						<!-- TRANSLATORS: This means the link can be embedded into external websites -->
 						{{ t('forms', 'Convert to embeddable link') }}
 					</NcActionButton>
+					<NcActionButton
+						v-if="isEmbeddingAllowed(share) && isSummaryShown(share)"
+						@click="copyEmbeddingCode($event, share, '/summary')">
+						<template #icon>
+							<NcIconSvgWrapper :svg="IconCodeBrackets" />
+						</template>
+						{{ t('forms', 'Copy results embedding code') }}
+					</NcActionButton>
 					<NcActionCheckbox
 						:modelValue="isSummaryShown(share)"
 						:disabled="locked || !isCurrentUserOwner"

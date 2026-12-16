@@ -28,7 +28,7 @@ export interface UseShareLinkResult {
 	getPublicShareLink: (share: Share) => string
 	isEmbeddingAllowed: (share: Share) => boolean
 	copyLink: (event: Event, link: string) => Promise<void>
-	copyEmbeddingCode: (event: Event, share: Share) => Promise<void>
+	copyEmbeddingCode: (event: Event, share: Share, path?: string) => Promise<void>
 }
 
 /**
@@ -76,8 +76,12 @@ export function useShareLink(
 		;(event.target as HTMLElement).focus()
 	}
 
-	const copyEmbeddingCode = async (event: Event, share: Share): Promise<void> => {
-		const code = `<iframe src="${getPublicShareLink(share)}" width="750" height="900"></iframe>`
+	const copyEmbeddingCode = async (
+		event: Event,
+		share: Share,
+		path = '',
+	): Promise<void> => {
+		const code = `<iframe src="${getPublicShareLink(share)}${path}" width="750" height="900"></iframe>`
 
 		try {
 			await navigator.clipboard.writeText(code)
