@@ -2681,6 +2681,60 @@ class ApiControllerTest extends TestCase {
 		$this->assertEquals('newOwner', $form->getOwnerId());
 	}
 
+	private function createUpdatableForm(): Form {
+		$form = new Form();
+		$form->setId(1);
+		$form->setHash('hash');
+		$form->setOwnerId('currentUser');
+		$form->setState(Constants::FORM_STATE_ACTIVE);
+		$form->setAccess(['permitAllUsers' => false, 'showToAllUsers' => false]);
+		$form->setIsAnonymous(false);
+		$form->setSubmitMultiple(false);
+		$form->setAllowEditSubmissions(false);
+		$form->setExpires(0);
+		$form->setOpens(0);
+
+		$this->formsService
+			->method('getFormIfAllowed')
+			->with(1, Constants::PERMISSION_EDIT)
+			->willReturn($form);
+
+		return $form;
+	}
+
+	public function testUpdateFormRejectsAllowCommentsIfDisabled(): void {
+		$form = $this->createUpdatableForm();
+		$form->setAllowComments(false);
+		$this->configService->method('getAllowComments')->willReturn(false);
+		$this->formMapper->expects($this->never())->method('update');
+
+		try {
+			$this->apiController->updateForm(1, ['allowComments' => true]);
+			$this->fail('Comments were enabled on a form although the admin disabled comments');
+		} catch (OCSForbiddenException) {
+		}
+		$this->assertFalse($form->getAllowComments());
+	}
+
+	public function testUpdateFormDisablesCommentsIfDisabled(): void {
+		$form = $this->createUpdatableForm();
+		$form->setAllowComments(true);
+		$this->configService->method('getAllowComments')->willReturn(false);
+		$this->formMapper->expects($this->once())->method('update')->with($form);
+
+		$this->apiController->updateForm(1, ['allowComments' => false]);
+		$this->assertFalse($form->getAllowComments());
+	}
+
+	public function testUpdateFormEnablesCommentsIfAllowed(): void {
+		$form = $this->createUpdatableForm();
+		$this->configService->method('getAllowComments')->willReturn(true);
+		$this->formMapper->expects($this->once())->method('update')->with($form);
+
+		$this->apiController->updateForm(1, ['allowComments' => true]);
+		$this->assertTrue($form->getAllowComments());
+	}
+
 	public function testGetSubmission_invalidForm() {
 		$exception = $this->createMock(NoSuchFormException::class);
 		$this->formsService->expects($this->once())
