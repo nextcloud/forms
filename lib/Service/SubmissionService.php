@@ -748,7 +748,7 @@ class SubmissionService {
 		// Write header
 		foreach ($header as $columnIndex => $headerItem) {
 			$activeWorksheet->setCellValue([$columnIndex + 1, 2], $headerItem['id']);
-			$activeWorksheet->setCellValue([$columnIndex + 1, 1], $headerItem['title']);
+			$this->setCellValue($activeWorksheet, $columnIndex + 1, 1, $headerItem['title'], $fileFormat);
 		}
 
 		// Get existing submissions
