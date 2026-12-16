@@ -492,14 +492,9 @@ class FormsServiceTest extends TestCase {
 				],
 				'submissionMessage' => null,
 				'allowEditSubmissions' => false,
-				'lockedBy' => null,
-				'lockedUntil' => null,
 				'maxSubmissions' => null,
 				'isMaxSubmissionsReached' => false,
 				'confirmationEmailEnabled' => false,
-				'confirmationEmailSubject' => null,
-				'confirmationEmailBody' => null,
-				'confirmationEmailQuestionId' => null,
 				'allowComments' => false,
 			]]
 		];
@@ -526,6 +521,11 @@ class FormsServiceTest extends TestCase {
 		$form->setIsAnonymous(false);
 		$form->setSubmitMultiple(true);
 		$form->setShowExpiration(false);
+		$form->setLockedBy('someUser');
+		$form->setLockedUntil(123456789);
+		$form->setConfirmationEmailSubject('Subject');
+		$form->setConfirmationEmailBody('Body');
+		$form->setConfirmationEmailQuestionId(7);
 
 		$this->userManager->expects($this->never())->method('get');
 
