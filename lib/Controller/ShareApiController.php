@@ -25,6 +25,7 @@ use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\IMapperException;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\ApiRoute;
+use OCP\AppFramework\Http\Attribute\BruteForceProtection;
 use OCP\AppFramework\Http\Attribute\CORS;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\DataResponse;
@@ -226,6 +227,7 @@ class ShareApiController extends OCSController {
 	 */
 	#[CORS()]
 	#[NoAdminRequired()]
+	#[BruteForceProtection(action: 'share')]
 	#[ApiRoute(verb: 'PATCH', url: '/api/v3/forms/{formId}/shares/{shareId}')]
 	public function updateShare(int $formId, int $shareId, array $keyValuePairs): DataResponse {
 		$this->logger->debug('Updating share: {shareId} of form {formId}, values: {keyValuePairs}', [
@@ -325,11 +327,16 @@ class ShareApiController extends OCSController {
 		}
 
 		$this->formMapper->update($form);
+		$tokenChanged = $formShare->getShareType() === IShare::TYPE_LINK && $formShare->getShareWith() !== $previousShareWith;
 		$this->auditLogger->logShare(Operation::ShareUpdated, 'Share %s of form %s was updated', $formShare, [
-			'tokenChanged' => $formShare->getShareType() === IShare::TYPE_LINK && $formShare->getShareWith() !== $previousShareWith,
+			'tokenChanged' => $tokenChanged,
 		]);
 
-		return new DataResponse($formShare->getId());
+		$response = new DataResponse($formShare->getId());
+		if ($tokenChanged) {
+			$response->throttle();
+		}
+		return $response;
 	}
 
 	/**
