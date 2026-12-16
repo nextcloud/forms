@@ -25,6 +25,7 @@ use OCA\Forms\Helper\FilePathHelper;
 use OCA\Forms\ResponseDefinitions;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\IMapperException;
+use OCP\AppFramework\Db\MultipleObjectsReturnedException;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\OCS\OCSForbiddenException;
 use OCP\EventDispatcher\IEventDispatcher;
@@ -360,6 +361,20 @@ class FormsService {
 		return $form;
 	}
 
+	/**
+	 * Get the public link share with the given token
+	 *
+	 * @param string $hash The token of the public link share
+	 * @throws DoesNotExistException If there is no public link share with this token or sharing by link is disabled
+	 * @throws MultipleObjectsReturnedException If more than one public link share has this token
+	 */
+	public function getPublicShare(string $hash): Share {
+		if (!$this->configService->getAllowPublicLink()) {
+			throw new DoesNotExistException('Sharing by link is disabled');
+		}
+		return $this->shareMapper->findPublicShareByHash($hash);
+	}
+
 	public function loadFormForSubmission(int $formId, string $shareHash): Form {
 		try {
 			$form = $this->formMapper->findById($formId);
@@ -375,7 +390,7 @@ class FormsService {
 			// If hash given, find the corresponding share & check if hash corresponds to given formId.
 			if ($shareHash !== '') {
 				// Public link share
-				$share = $this->shareMapper->findPublicShareByHash($shareHash);
+				$share = $this->getPublicShare($shareHash);
 				if ($share->getFormId() === $formId) {
 					$isPublicShare = true;
 				}
@@ -560,6 +575,9 @@ class FormsService {
 	 * @return boolean
 	 */
 	private function hasPublicLink(Form $form): bool {
+		if (!$this->configService->getAllowPublicLink()) {
+			return false;
+		}
 		$shareEntities = $this->shareMapper->findByForm($form->getId());
 		foreach ($shareEntities as $shareEntity) {
 			if ($shareEntity->getShareType() === IShare::TYPE_LINK) {
