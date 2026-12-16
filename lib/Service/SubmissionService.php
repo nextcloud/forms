@@ -680,6 +680,7 @@ class SubmissionService {
 	/**
 	 * Validate all answers against the questions
 	 * Required questions the submit view does not show to respondents need no answer
+	 * A checkbox question takes each option and the answer "Other" at most once
 	 *
 	 * @param array $questions Array of the questions of the form
 	 * @param array $answers Array of the submitted answers
@@ -738,6 +739,12 @@ class SubmissionService {
 					throw new \InvalidArgumentException(sprintf('Question "%s" requires at least %d answers.', $question['text'], $minOptions));
 				} elseif ($maxOptions > 0 && $answersCount > $maxOptions) {
 					throw new \InvalidArgumentException(sprintf('Question "%s" requires at most %d answers.', $question['text'], $maxOptions));
+				}
+				$answerKeys = array_map(fn ($answer) => self::isOtherAnswer($question, $answer)
+					? Constants::QUESTION_EXTRASETTINGS_OTHER_PREFIX
+					: ($this->normalizeNumericOptionId($answer) ?? $answer), $answers[$questionId]);
+				if (count(array_unique($answerKeys, SORT_REGULAR)) !== $answersCount) {
+					throw new \InvalidArgumentException(sprintf('Question "%s" can only have each answer once.', $question['text']));
 				}
 			} elseif ($answersCount != 2 && $question['type'] === Constants::ANSWER_TYPE_DATE && isset($question['extraSettings']['dateRange'])) {
 				// Check if date range questions have exactly two answers

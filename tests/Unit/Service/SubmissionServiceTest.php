@@ -1778,6 +1778,29 @@ file2.txt"
 				['1' => ['1e999']],
 				'Invalid input for question "q1".',
 			],
+			'invalid-multiple-duplicate-answers' => [
+				[['id' => 1, 'type' => 'multiple', 'text' => 'q1', 'isRequired' => false, 'options' => [
+					['id' => 3],
+					['id' => 5],
+				]]],
+				['1' => [3, '5', '3']],
+				'Question "q1" can only have each answer once.',
+			],
+			'invalid-multiple-duplicate-answers-within-limit' => [
+				[['id' => 1, 'type' => 'multiple', 'text' => 'q1', 'isRequired' => false, 'extraSettings' => ['optionsLimitMax' => 2], 'options' => [
+					['id' => 3],
+					['id' => 5],
+				]]],
+				['1' => ['3', '3']],
+				'Question "q1" can only have each answer once.',
+			],
+			'invalid-multiple-two-other-answers' => [
+				[['id' => 1, 'type' => 'multiple', 'text' => 'q1', 'isRequired' => false, 'extraSettings' => ['allowOtherAnswer' => true], 'options' => [
+					['id' => 3],
+				]]],
+				['1' => [Constants::QUESTION_EXTRASETTINGS_OTHER_PREFIX . 'a', Constants::QUESTION_EXTRASETTINGS_OTHER_PREFIX . 'b']],
+				'Question "q1" can only have each answer once.',
+			],
 			'invalid-date-question' => [
 				// Questions
 				[
