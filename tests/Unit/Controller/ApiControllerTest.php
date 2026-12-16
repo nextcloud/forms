@@ -4567,9 +4567,22 @@ class ApiControllerTest extends TestCase {
 			->with($formId)
 			->willReturn([['id' => 'q1', 'type' => Constants::ANSWER_TYPE_SHORT, 'options' => []]]);
 
+		$submission = new Submission();
+		$submission->setId($submissionId);
+		$submission->setFormId($formId);
+		$submission->setUserId('currentUser');
+
+		$this->submissionMapper->expects($this->once())
+			->method('findById')
+			->with($submissionId)
+			->willReturn($submission);
+
 		$this->submissionService->expects($this->once())
 			->method('validateSubmission')
 			->willThrowException(new \InvalidArgumentException('Invalid answers'));
+
+		$this->submissionMapper->expects($this->never())
+			->method('update');
 
 		$this->expectNoAuditLog();
 		$this->expectException(OCSBadRequestException::class);
@@ -4598,15 +4611,8 @@ class ApiControllerTest extends TestCase {
 			->with($form)
 			->willReturn(true);
 
-		$this->formsService->expects($this->once())
-			->method('getQuestions')
-			->with($formId)
-			->willReturn([['id' => 'q1', 'type' => Constants::ANSWER_TYPE_SHORT, 'options' => []]]);
-
-		$this->submissionService->expects($this->once())
-			->method('validateSubmission')
-			->with($this->anything(), $answers, 'formOwner')
-			->willReturnArgument(1);
+		$this->submissionService->expects($this->never())
+			->method('validateSubmission');
 
 		$this->submissionMapper->expects($this->once())
 			->method('findById')
@@ -4644,15 +4650,8 @@ class ApiControllerTest extends TestCase {
 			->with($form)
 			->willReturn(true);
 
-		$this->formsService->expects($this->once())
-			->method('getQuestions')
-			->with($formId)
-			->willReturn([['id' => 'q1', 'type' => Constants::ANSWER_TYPE_SHORT, 'options' => []]]);
-
-		$this->submissionService->expects($this->once())
-			->method('validateSubmission')
-			->with($this->anything(), $answers, 'formOwner')
-			->willReturnArgument(1);
+		$this->submissionService->expects($this->never())
+			->method('validateSubmission');
 
 		$this->submissionMapper->expects($this->once())
 			->method('findById')
@@ -4966,14 +4965,8 @@ class ApiControllerTest extends TestCase {
 			->with($form)
 			->willReturn([Constants::PERMISSION_SUBMIT]);
 
-		$this->formsService->expects($this->once())
-			->method('getQuestions')
-			->with($formId)
-			->willReturn([['id' => 'q1', 'type' => Constants::ANSWER_TYPE_SHORT, 'options' => []]]);
-
-		$this->submissionService->expects($this->once())
-			->method('validateSubmission')
-			->willReturnArgument(1);
+		$this->submissionService->expects($this->never())
+			->method('validateSubmission');
 
 		$this->submissionMapper->expects($this->once())
 			->method('findById')
