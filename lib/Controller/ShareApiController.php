@@ -166,7 +166,7 @@ class ShareApiController extends OCSController {
 					$this->logger->debug('Teams app is disabled, sharing to teams not possible.');
 					throw new OCSBadRequestException('Teams app is disabled.');
 				}
-				$circle = $this->circlesService->getCircle($shareWith);
+				$circle = $this->circlesService->getVisibleCircle($shareWith);
 				if (is_null($circle)) {
 					$this->logger->debug('Invalid team to share with.');
 					throw new OCSBadRequestException('Invalid team to share with.');
