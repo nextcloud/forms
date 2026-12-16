@@ -3941,6 +3941,39 @@ class ApiControllerTest extends TestCase {
 		$this->apiController->updateForm(1, ['access' => ['permitAllUsers' => true, 'showToAllUsers' => true]]);
 	}
 
+	public function testUpdateFormRejectsAllowCommentsIfDisabled(): void {
+		$form = $this->createUpdatableForm();
+		$form->setAllowComments(false);
+		$this->configService->method('getAllowComments')->willReturn(false);
+		$this->formMapper->expects($this->never())->method('update');
+
+		try {
+			$this->apiController->updateForm(1, ['allowComments' => true]);
+			$this->fail('Comments were enabled on a form although the admin disabled comments');
+		} catch (OCSForbiddenException) {
+		}
+		$this->assertFalse($form->getAllowComments());
+	}
+
+	public function testUpdateFormDisablesCommentsIfDisabled(): void {
+		$form = $this->createUpdatableForm();
+		$form->setAllowComments(true);
+		$this->configService->method('getAllowComments')->willReturn(false);
+		$this->formMapper->expects($this->once())->method('update')->with($form);
+
+		$this->apiController->updateForm(1, ['allowComments' => false]);
+		$this->assertFalse($form->getAllowComments());
+	}
+
+	public function testUpdateFormEnablesCommentsIfAllowed(): void {
+		$form = $this->createUpdatableForm();
+		$this->configService->method('getAllowComments')->willReturn(true);
+		$this->formMapper->expects($this->once())->method('update')->with($form);
+
+		$this->apiController->updateForm(1, ['allowComments' => true]);
+		$this->assertTrue($form->getAllowComments());
+	}
+
 	public function testUpdateFormLogsStateChange(): void {
 		$this->createUpdatableForm();
 		$this->formsService->method('isFormArchived')->willReturn(false);
