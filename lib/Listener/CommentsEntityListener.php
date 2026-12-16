@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OCA\Forms\Listener;
 
 use OCA\Forms\Db\FormMapper;
+use OCA\Forms\Service\ConfigService;
 use OCA\Forms\Service\FormsService;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\Comments\CommentsEntityEvent;
@@ -22,6 +23,7 @@ class CommentsEntityListener implements IEventListener {
 	public function __construct(
 		protected FormMapper $formMapper,
 		protected FormsService $formService,
+		protected ConfigService $configService,
 	) {
 	}
 
@@ -34,6 +36,9 @@ class CommentsEntityListener implements IEventListener {
 		// Register the 'forms' entity collection so the Comments app can
 		// check whether a given form id allows comments.
 		$event->addEntityCollection('forms', function ($formId) {
+			if (!$this->configService->getAllowComments()) {
+				return false;
+			}
 			try {
 				$form = $this->formMapper->findById((int)$formId);
 			} catch (DoesNotExistException) {
