@@ -364,8 +364,8 @@ class ApiController extends OCSController {
 		// Don't allow to change fileId
 		$this->checkFileIdUpdate($keyValuePairs);
 
-		// Do not allow changing showToAllUsers or permitAllUsers if disabled
-		$this->checkAccessUpdate($keyValuePairs);
+		// Do not allow changing showToAllUsers or permitAllUsers if disabled or not the owner
+		$this->checkAccessUpdate($form, $currentUserId, $keyValuePairs);
 
 		if (!empty($keyValuePairs['allowComments']) && !$this->configService->getAllowComments()) {
 			$this->logger->info('Not allowed to enable comments');
@@ -2483,11 +2483,21 @@ class ApiController extends OCSController {
 
 	/**
 	 * Throws if access keys are being updated when not allowed
+	 *
+	 * Only the owner can change the access of a form; other users may only send it unchanged.
 	 */
-	private function checkAccessUpdate(array $keyValuePairs): void {
+	private function checkAccessUpdate(Form $form, string $currentUserId, array $keyValuePairs): void {
 		if (isset($keyValuePairs['access'])) {
 			$showAll = $keyValuePairs['access']['showToAllUsers'] ?? false;
 			$permitAll = $keyValuePairs['access']['permitAllUsers'] ?? false;
+			if ($currentUserId !== $form->getOwnerId()) {
+				$requested = clone $form;
+				$requested->setAccess(['permitAllUsers' => (bool)$permitAll, 'showToAllUsers' => (bool)$showAll]);
+				if ($requested->getAccessEnum() !== (int)$form->getAccessEnum()) {
+					$this->logger->info('Only the form owner can change the access of the form');
+					throw new OCSForbiddenException('Only the form owner can change the access of the form');
+				}
+			}
 			if (($showAll && !$this->configService->getAllowShowToAll())
 				|| ($permitAll && !$this->configService->getAllowPermitAll())) {
 				$this->logger->info('Not allowed to update showToAllUsers or permitAllUsers');
