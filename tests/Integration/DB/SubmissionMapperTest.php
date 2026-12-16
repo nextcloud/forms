@@ -11,6 +11,7 @@ namespace OCA\Forms\Tests\Integration\DB;
 
 use OCA\Forms\Constants;
 use OCA\Forms\Db\Form;
+use OCA\Forms\Db\Submission;
 use OCA\Forms\Db\SubmissionMapper;
 use OCA\Forms\Tests\Integration\IntegrationBase;
 use OCP\Files\IRootFolder;
@@ -203,6 +204,28 @@ class SubmissionMapperTest extends IntegrationBase {
 		$submissions = $this->submissionMapper->findByForm($this->testForms[0]['id'], null, null, null, 1);
 
 		$this->assertCount(2, $submissions);
+	}
+
+	public function testFindByFormPagesSubmissionsOfTheSameSecondOnce(): void {
+		$formId = $this->testForms[1]['id'];
+		$submissionIds = [];
+		for ($i = 0; $i < 45; $i++) {
+			$submission = new Submission();
+			$submission->setFormId($formId);
+			$submission->setUserId('user' . $i);
+			$submission->setTimestamp(200000);
+			$submissionIds[] = $this->submissionMapper->insert($submission)->getId();
+		}
+
+		$pagedIds = [];
+		foreach ([0, 20, 40] as $offset) {
+			foreach ($this->submissionMapper->findByForm($formId, null, null, 20, $offset) as $submission) {
+				$pagedIds[] = $submission->getId();
+			}
+		}
+
+		rsort($submissionIds);
+		$this->assertSame($submissionIds, $pagedIds);
 	}
 
 	public function testCountSubmissionsUpTo(): void {
