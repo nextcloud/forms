@@ -194,9 +194,13 @@ test('A restored draft leaves out values the questions no longer offer', async (
 		await createOfferedValuesForm(page.request)
 	await page.goto(`apps/forms/${form.hash}/submit`)
 	await page.evaluate(
-		([key, draft]) => localStorage.setItem(key, draft),
+		([hash, draft]) =>
+			localStorage.setItem(
+				`nextcloud_forms_${document.head.dataset.user}_${hash}`,
+				draft,
+			),
 		[
-			`nextcloud_forms_${form.hash}`,
+			form.hash,
 			JSON.stringify({
 				[scale.id]: { value: ['8'], type: 'QuestionLinearScale' },
 				[ranking.id]: {
@@ -260,9 +264,13 @@ test('A restored draft sends a linear scale answer as its plain number', async (
 	const { form, scale } = await createOfferedValuesForm(page.request)
 	await page.goto(`apps/forms/${form.hash}/submit`)
 	await page.evaluate(
-		([key, draft]) => localStorage.setItem(key, draft),
+		([hash, draft]) =>
+			localStorage.setItem(
+				`nextcloud_forms_${document.head.dataset.user}_${hash}`,
+				draft,
+			),
 		[
-			`nextcloud_forms_${form.hash}`,
+			form.hash,
 			JSON.stringify({
 				[scale.id]: { value: ['05'], type: 'QuestionLinearScale' },
 			}),
@@ -275,6 +283,32 @@ test('A restored draft sends a linear scale answer as its plain number', async (
 	const response = await submitView.submit()
 	expect(response.status()).toBe(201)
 	expect(response.request().postDataJSON().answers[scale.id]).toEqual(['5'])
+})
+
+test('A draft stored for another account is not restored', async ({
+	page,
+	submitView,
+}) => {
+	const { form, scale } = await createOfferedValuesForm(page.request)
+	await page.goto(`apps/forms/${form.hash}/submit`)
+	await page.evaluate(
+		([hash, draft]) => {
+			localStorage.setItem(`nextcloud_forms_${hash}`, draft)
+			localStorage.setItem(`nextcloud_forms_someone-else_${hash}`, draft)
+		},
+		[
+			form.hash,
+			JSON.stringify({
+				[scale.id]: { value: ['5'], type: 'QuestionLinearScale' },
+			}),
+		],
+	)
+	await page.reload()
+	await expect(submitView.getQuestion('Rating')).toBeVisible()
+	await expect(
+		submitView.getQuestion('Rating').getByRole('radio', { name: '5' }),
+	).not.toBeChecked()
+	await expect(submitView.clearFormButton).toBeDisabled()
 })
 
 test('An edited submission leaves out values the questions no longer offer', async ({
