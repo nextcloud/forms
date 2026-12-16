@@ -41,6 +41,7 @@ use OCA\Forms\Db\Share;
 use OCA\Forms\Db\ShareMapper;
 use OCA\Forms\Db\Submission;
 use OCA\Forms\Db\SubmissionMapper;
+use OCA\Forms\Exception\NoSuchFormException;
 use OCA\Forms\Helper\FilePathHelper;
 use OCA\Forms\Service\CirclesService;
 use OCA\Forms\Service\ConfigService;
@@ -542,6 +543,7 @@ class FormsServiceTest extends TestCase {
 		$share->setShareType(0);
 		$share->setShareWith('currentUser');
 
+		$this->configService->method('getAllowPublicLink')->willReturn(true);
 		$this->shareMapper->expects($this->exactly(2))
 			->method('findByForm')
 			->with(42)
@@ -940,6 +942,7 @@ class FormsServiceTest extends TestCase {
 
 		$share = new Share;
 		$share->setShareType(IShare::TYPE_LINK);
+		$this->configService->method('getAllowPublicLink')->willReturn(true);
 		$this->shareMapper->expects($this->once())
 			->method('findByForm')
 			->with(42)
@@ -986,6 +989,7 @@ class FormsServiceTest extends TestCase {
 		$form->setId(42);
 		$form->setOwnerId('formOwner');
 
+		$this->configService->method('getAllowPublicLink')->willReturn(true);
 		$this->shareMapper->expects($this->once())
 			->method('findByForm')
 			->with(42)
@@ -1242,6 +1246,39 @@ class FormsServiceTest extends TestCase {
 		}
 
 		$this->assertSame($form, $this->formsService->loadFormForSubmission(42, ''));
+	}
+
+	public function testLoadFormForSubmissionLinkSharingDisabled(): void {
+		$form = new Form();
+		$form->setId(42);
+		$form->setOwnerId('someOtherUser');
+		$form->setAccess(['permitAllUsers' => false, 'showToAllUsers' => false]);
+		$form->setState(Constants::FORM_STATE_ACTIVE);
+		$form->setExpires(0);
+		$share = new Share();
+		$share->setFormId(42);
+		$share->setShareType(IShare::TYPE_LINK);
+		$this->formMapper->method('findById')->with(42)->willReturn($form);
+		$this->shareMapper->method('findPublicShareByHash')->with('abcdefghijklmnop')->willReturn($share);
+		$this->configService->method('getAllowPublicLink')->willReturn(false);
+
+		$this->expectException(NoSuchFormException::class);
+		$this->formsService->loadFormForSubmission(42, 'abcdefghijklmnop');
+	}
+
+	public function testCanSubmitLinkSharingDisabled(): void {
+		$form = new Form();
+		$form->setId(42);
+		$form->setOwnerId('someOtherUser');
+		$form->setAccess(['permitAllUsers' => false, 'showToAllUsers' => false]);
+		$form->setSubmitMultiple(false);
+		$share = new Share();
+		$share->setShareType(IShare::TYPE_LINK);
+		$this->shareMapper->method('findByForm')->with(42)->willReturn([$share]);
+		$this->configService->method('getAllowPublicLink')->willReturn(false);
+		$this->submissionMapper->method('hasFormSubmissionsByUser')->willReturn(true);
+
+		$this->assertFalse($this->formsService->canSubmit($form));
 	}
 
 	public static function dataCanSeeQuestions() {
