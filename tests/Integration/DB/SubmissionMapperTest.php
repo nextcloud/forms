@@ -10,7 +10,9 @@ declare(strict_types=1);
 namespace OCA\Forms\Tests\Integration\DB;
 
 use OCA\Forms\Constants;
+use OCA\Forms\Db\AnswerMapper;
 use OCA\Forms\Db\Form;
+use OCA\Forms\Db\Submission;
 use OCA\Forms\Db\SubmissionMapper;
 use OCA\Forms\Tests\Integration\IntegrationBase;
 use OCP\Files\IRootFolder;
@@ -312,5 +314,62 @@ class SubmissionMapperTest extends IntegrationBase {
 
 		$this->assertCount(0, $this->submissionMapper->findByForm($this->testForms[1]['id']));
 		$this->assertCount(3, $this->submissionMapper->findByForm($this->testForms[0]['id']));
+	}
+
+	/**
+	 * @param callable(int): void $deleteAnswers runs in place of AnswerMapper::deleteBySubmission()
+	 */
+	private function createSubmissionMapperWithAnswerDelete(callable $deleteAnswers): SubmissionMapper {
+		$answerMapper = $this->createMock(AnswerMapper::class);
+		$answerMapper->method('deleteBySubmission')->willReturnCallback($deleteAnswers);
+		return new SubmissionMapper(
+			\OCP\Server::get(IDBConnection::class),
+			$answerMapper,
+			\OCP\Server::get(\OCA\Forms\Db\QuestionMapper::class),
+			\OCP\Server::get(\OCA\Forms\Helper\FilePathHelper::class),
+			\OCP\Server::get(\Psr\Log\LoggerInterface::class),
+		);
+	}
+
+	public function testDeleteByFormRollsBackDeletedAnswersOnFailure(): void {
+		$formId = $this->testForms[0]['id'];
+		$answerMapper = \OCP\Server::get(AnswerMapper::class);
+		$submissionIds = array_map(fn ($submission) => $submission->getId(), $this->submissionMapper->findByForm($formId));
+		$mapper = $this->createSubmissionMapperWithAnswerDelete(function (int $submissionId) use ($answerMapper): void {
+			$answerMapper->deleteBySubmission($submissionId);
+			throw new \RuntimeException('Simulated database failure');
+		});
+
+		try {
+			$mapper->deleteByForm(Form::fromParams(['id' => $formId, 'ownerId' => 'test']));
+			$this->fail('The simulated failure was not passed on');
+		} catch (\RuntimeException $e) {
+			$this->assertSame('Simulated database failure', $e->getMessage());
+		}
+
+		$this->assertCount(3, $this->submissionMapper->findByForm($formId));
+		$this->assertCount(4, array_merge(...array_map(fn (int $id) => $answerMapper->findBySubmission($id), $submissionIds)));
+	}
+
+	public function testDeleteByFormKeepsSubmissionsCreatedWhileDeleting(): void {
+		$formId = $this->testForms[0]['id'];
+		$answerMapper = \OCP\Server::get(AnswerMapper::class);
+		$newSubmission = null;
+		$mapper = $this->createSubmissionMapperWithAnswerDelete(function (int $submissionId) use ($answerMapper, $formId, &$newSubmission): void {
+			if ($newSubmission === null) {
+				$submission = new Submission();
+				$submission->setFormId($formId);
+				$submission->setUserId('user2');
+				$submission->setTimestamp(100003);
+				$newSubmission = $this->submissionMapper->insert($submission);
+			}
+			$answerMapper->deleteBySubmission($submissionId);
+		});
+
+		$mapper->deleteByForm(Form::fromParams(['id' => $formId, 'ownerId' => 'test']));
+
+		$remaining = $this->submissionMapper->findByForm($formId);
+		$this->assertCount(1, $remaining);
+		$this->assertSame($newSubmission->getId(), $remaining[0]->getId());
 	}
 }
