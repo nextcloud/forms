@@ -186,7 +186,7 @@ class ShareApiControllerTest extends TestCase {
 			->method('isCirclesEnabled')
 			->willReturn(true);
 		$this->circlesService->expects($shareType === IShare::TYPE_CIRCLE ? $this->once() : $this->never())
-			->method('getCircle')
+			->method('getVisibleCircle')
 			->with($shareWith)
 			->willReturn($this->createMock(Circle::class));
 
@@ -442,10 +442,14 @@ class ShareApiControllerTest extends TestCase {
 		$this->circlesService->expects($this->once())
 			->method('isCirclesEnabled')
 			->willReturn(true);
+		$this->circlesService->expects($this->never())
+			->method('getCircle');
 		$this->circlesService->expects($this->once())
-			->method('getCircle')
+			->method('getVisibleCircle')
 			->with('noCircle')
 			->willReturn(null);
+		$this->shareMapper->expects($this->never())
+			->method('insert');
 
 		$this->expectException(OCSBadRequestException::class);
 
