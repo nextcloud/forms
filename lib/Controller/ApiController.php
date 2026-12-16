@@ -1921,6 +1921,7 @@ class ApiController extends OCSController {
 				}
 			}
 
+			$this->formsService->releaseFormsFolderName($userFolder);
 			if ($userFolder->nodeExists($path)) {
 				$folder = $userFolder->get($path);
 			} else {
@@ -2026,6 +2027,7 @@ class ApiController extends OCSController {
 				$userFolder = $this->rootFolder->getUserFolder($form->getOwnerId());
 				$path = $this->formsService->getUploadedFilePath($form, $submissionId, $question['id'], $question['name'], $question['text']);
 
+				$this->formsService->releaseFormsFolderName($userFolder);
 				if ($userFolder->nodeExists($path)) {
 					$folder = $userFolder->get($path);
 				} else {

@@ -752,6 +752,10 @@ class ApiControllerTest extends TestCase {
 			->with('currentUser')
 			->willReturn($userFolder);
 
+		$this->formsService->expects($this->once())
+			->method('releaseFormsFolderName')
+			->with($userFolder);
+
 		$this->apiController->uploadFiles(1, 10, '');
 	}
 
@@ -927,6 +931,10 @@ class ApiControllerTest extends TestCase {
 			->method('getUserFolder')
 			->with('admin')
 			->willReturn($userFolder);
+
+		$this->formsService->expects($this->once())
+			->method('releaseFormsFolderName')
+			->with($userFolder);
 
 		$this->apiController->newSubmission(1, $answers, '');
 	}
