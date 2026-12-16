@@ -1098,6 +1098,44 @@ class ApiControllerTest extends TestCase {
 		$this->apiController->newSubmission(1, $answers, '');
 	}
 
+	public function testNewSubmission_failedAnswerInsertDeletesSubmission(): void {
+		$form = new Form();
+		$form->setId(1);
+		$form->setHash('hash');
+		$form->setOwnerId('admin');
+
+		$questions = [['id' => 7, 'type' => Constants::ANSWER_TYPE_SHORT, 'text' => 'Name', 'options' => []]];
+
+		$this->formsService->method('loadFormForSubmission')->willReturn($form);
+		$this->formsService->method('getQuestions')->willReturn($questions);
+		$this->submissionService->method('validateSubmission')->willReturnArgument(1);
+		$this->formAccess();
+
+		$this->submissionMapper->expects($this->once())
+			->method('insert')
+			->with($this->callback(function ($submission) {
+				$submission->setId(12);
+				return true;
+			}));
+		$exception = new \RuntimeException('Insert failed');
+		$this->answerMapper->expects($this->once())
+			->method('insert')
+			->willThrowException($exception);
+
+		$this->submissionMapper->expects($this->once())
+			->method('deleteById')
+			->with($form, 12);
+		$this->formsService->expects($this->never())
+			->method('notifyNewSubmission');
+
+		try {
+			$this->apiController->newSubmission(1, [7 => ['Jane']], '');
+			$this->fail('Expected the insert exception');
+		} catch (\RuntimeException $e) {
+			$this->assertSame($exception, $e);
+		}
+	}
+
 	public function testDeleteSubmissionNotFound() {
 		$exception = $this->createMock(MapperException::class);
 
@@ -2976,6 +3014,70 @@ class ApiControllerTest extends TestCase {
 		}
 
 		$this->assertSame(['{"10":"yes"}', '{"10":"no"}'], $inserted);
+		$this->assertSame(123, end($timestamps));
+	}
+
+	public function testUpdateSubmission_failedAnswerInsertRestoresPreviousAnswers(): void {
+		$formId = 1;
+		$submissionId = 42;
+
+		$form = new Form();
+		$form->setId($formId);
+		$form->setOwnerId('formOwner');
+		$form->setAllowEditSubmissions(true);
+
+		$submission = new Submission();
+		$submission->setId($submissionId);
+		$submission->setFormId($formId);
+		$submission->setUserId('currentUser');
+		$submission->setTimestamp(123);
+
+		$previousAnswer = new Answer();
+		$previousAnswer->setSubmissionId($submissionId);
+		$previousAnswer->setQuestionId(7);
+		$previousAnswer->setText('Jane');
+
+		$this->formsService->method('loadFormForSubmission')->willReturn($form);
+		$this->formsService->method('canDeleteResults')->willReturn(true);
+		$this->formsService->method('getPermissions')->willReturn([]);
+		$this->formsService->method('getQuestions')->willReturn([['id' => 7, 'type' => Constants::ANSWER_TYPE_SHORT, 'text' => 'Name', 'options' => []]]);
+		$this->submissionMapper->method('findById')->with($submissionId)->willReturn($submission);
+		$this->submissionService->method('validateSubmission')->willReturnArgument(1);
+		$this->answerMapper->method('findBySubmission')->with($submissionId)->willReturn([$previousAnswer]);
+
+		$timestamps = [];
+		$this->submissionMapper->expects($this->exactly(2))
+			->method('update')
+			->with($this->callback(function (Submission $updated) use (&$timestamps) {
+				$timestamps[] = $updated->getTimestamp();
+				return true;
+			}));
+		$this->answerMapper->expects($this->exactly(2))
+			->method('deleteBySubmission')
+			->with($submissionId);
+
+		$exception = new \RuntimeException('Insert failed');
+		$inserted = [];
+		$this->answerMapper->expects($this->exactly(2))
+			->method('insert')
+			->willReturnCallback(function (Answer $answer) use (&$inserted, $exception) {
+				if ($answer->getText() === 'John') {
+					throw $exception;
+				}
+				$inserted[] = $answer->getText();
+				return $answer;
+			});
+
+		$this->formsService->expects($this->never())->method('notifyNewSubmission');
+
+		try {
+			$this->apiController->updateSubmission($formId, $submissionId, [7 => ['John']]);
+			$this->fail('Expected the insert exception');
+		} catch (\RuntimeException $e) {
+			$this->assertSame($exception, $e);
+		}
+
+		$this->assertSame(['Jane'], $inserted);
 		$this->assertSame(123, end($timestamps));
 	}
 
