@@ -74,6 +74,62 @@ class SyncSubmissionsWithLinkedFileJobTest extends TestCase {
 		);
 	}
 
+	protected function tearDown(): void {
+		$this->setRunningFormId(null);
+		parent::tearDown();
+	}
+
+	public function testLogFatalErrorNamesTheRunningForm(): void {
+		$this->setRunningFormId(7);
+
+		$this->logger->expects($this->once())
+			->method('error')
+			->with($this->anything(), [
+				'formId' => 7,
+				'message' => 'Allowed memory size exhausted',
+			]);
+
+		self::invokePrivate($this->job, 'logFatalError', [['type' => E_ERROR, 'message' => 'Allowed memory size exhausted', 'file' => 'Worksheet.php', 'line' => 1]]);
+	}
+
+	public function testLogFatalErrorIgnoresOtherErrors(): void {
+		$this->setRunningFormId(7);
+
+		$this->logger->expects($this->never())
+			->method('error');
+
+		self::invokePrivate($this->job, 'logFatalError', [['type' => E_WARNING, 'message' => 'warning', 'file' => 'Worksheet.php', 'line' => 1]]);
+		self::invokePrivate($this->job, 'logFatalError', [null]);
+	}
+
+	public function testLogFatalErrorIgnoresFinishedSync(): void {
+		$this->formMapper->method('findById')
+			->willThrowException(new NotFoundException());
+
+		$this->logger->expects($this->never())
+			->method('error');
+
+		$this->job->run(['form_id' => 7]);
+		self::invokePrivate($this->job, 'logFatalError', [['type' => E_ERROR, 'message' => 'Allowed memory size exhausted', 'file' => 'Worksheet.php', 'line' => 1]]);
+	}
+
+	public function testOnShutdownReleasesReservedMemory(): void {
+		$reservedMemory = new \ReflectionProperty(SyncSubmissionsWithLinkedFileJob::class, 'reservedMemory');
+		$reservedMemory->setValue(null, 'reserve');
+		error_clear_last();
+
+		$this->logger->expects($this->never())
+			->method('error');
+
+		self::invokePrivate($this->job, 'onShutdown');
+
+		$this->assertNull($reservedMemory->getValue());
+	}
+
+	private function setRunningFormId(?int $formId): void {
+		(new \ReflectionProperty(SyncSubmissionsWithLinkedFileJob::class, 'runningFormId'))->setValue(null, $formId);
+	}
+
 	public function testRunSuccessfulSync(): void {
 		$formId = 1;
 		$argument = ['form_id' => $formId, 'attempt' => 1];
