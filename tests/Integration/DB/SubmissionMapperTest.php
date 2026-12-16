@@ -164,6 +164,13 @@ class SubmissionMapperTest extends IntegrationBase {
 		}
 	}
 
+	public function testFindByFormWithUserIdZero(): void {
+		$formId = $this->testForms[0]['id'];
+
+		$this->assertSame([], $this->submissionMapper->findByForm($formId, '0'));
+		$this->assertSame(0, $this->submissionMapper->countSubmissions($formId, '0'));
+	}
+
 	public function testAnonymizeByUser(): void {
 		$this->submissionMapper->anonymizeByUser('user1');
 

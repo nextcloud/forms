@@ -63,7 +63,7 @@ class SubmissionMapper extends QBMapper {
 		$filters = [
 			$qb->expr()->eq('submissions.form_id', $qb->createNamedParameter($formId, IQueryBuilder::PARAM_INT)),
 		];
-		if ($userId) {
+		if ($userId !== null) {
 			$filters[] = $qb->expr()->eq('submissions.user_id', $qb->createNamedParameter($userId));
 		}
 

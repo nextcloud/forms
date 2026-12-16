@@ -589,6 +589,23 @@ class SubmissionServiceTest extends TestCase {
 		$this->submissionService->writeFileToCloud($form, $path, 'csv');
 	}
 
+	public function testWriteFileToCloudUsesOwnerIdZero(): void {
+		$userFolder = $this->createUserFolderMock();
+		$userFolder->expects($this->once())
+			->method('get')
+			->with('export')
+			->willThrowException(new NotFoundException());
+		$this->storage->expects($this->once())
+			->method('getUserFolder')
+			->with('0')
+			->willReturn($userFolder);
+
+		$form = $this->formMapper->findByHash('abcdefg');
+
+		$this->expectException(NotFoundException::class);
+		$this->submissionService->writeFileToCloud($form, 'export', 'csv', '0');
+	}
+
 	public function testWriteFileToCloudThrowsExceptionOnInvalidFormat() {
 		$form = $this->formMapper->findByHash('abcdefg');
 
