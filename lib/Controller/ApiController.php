@@ -2587,7 +2587,7 @@ class ApiController extends OCSController {
 	 * @return DataResponse<Http::STATUS_OK, int, array{}>
 	 */
 	private function handleFormUnlocking(Form $form, string $currentUserId): DataResponse {
-		if ($currentUserId !== $form->getOwnerId() && $currentUserId !== $form->getLockedBy() && $form->getLockedUntil() !== 0) {
+		if ($currentUserId !== $form->getOwnerId() && ($currentUserId !== $form->getLockedBy() || $form->getLockedUntil() === 0)) {
 			$this->logger->debug('Only the form owner or the user who obtained the lock can unlock the form');
 			throw new OCSForbiddenException('Only the form owner or the user who obtained the lock can unlock the form');
 		}
