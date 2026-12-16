@@ -73,6 +73,7 @@ class SubmissionMapper extends QBMapper {
 			->where(...$filters)
 			// Newest submissions first
 			->orderBy('submissions.timestamp', 'DESC')
+			->addOrderBy('submissions.id', 'DESC')
 			->setFirstResult($offset)
 			->setMaxResults($limit);
 
