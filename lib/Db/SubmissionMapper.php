@@ -9,6 +9,7 @@ namespace OCA\Forms\Db;
 
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\QBMapper;
+use OCP\AppFramework\Db\TTransactional;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IDBConnection;
 
@@ -16,6 +17,8 @@ use OCP\IDBConnection;
  * @extends QBMapper<Submission>
  */
 class SubmissionMapper extends QBMapper {
+	use TTransactional;
+
 	/**
 	 * SubmissionMapper constructor.
 	 * @param IDBConnection $db
@@ -210,23 +213,46 @@ class SubmissionMapper extends QBMapper {
 
 	/**
 	 * Delete all Submissions corresponding to form, including answers.
+	 * Submissions and answers are deleted in one transaction.
+	 * Submissions created after their ids were read have higher ids and are kept.
 	 * @param int $formId
 	 */
 	public function deleteByForm(int $formId): void {
-		$qb = $this->db->getQueryBuilder();
+		$submissionIds = $this->findIdsByForm($formId);
 
-		// First delete corresponding answers.
-		$submissionEntities = $this->findByForm($formId);
-		foreach ($submissionEntities as $submissionEntity) {
-			$this->answerMapper->deleteBySubmission($submissionEntity->id);
+		if ($submissionIds === []) {
+			return;
 		}
 
-		//Delete Submissions
-		$qb->delete($this->getTableName())
-			->where(
-				$qb->expr()->eq('form_id', $qb->createNamedParameter($formId, IQueryBuilder::PARAM_INT))
-			);
+		$this->atomic(function () use ($formId, $submissionIds): void {
+			foreach ($submissionIds as $submissionId) {
+				$this->answerMapper->deleteBySubmission($submissionId);
+			}
 
-		$qb->executeStatement();
+			$qb = $this->db->getQueryBuilder();
+			$qb->delete($this->getTableName())
+				->where($qb->expr()->eq('form_id', $qb->createNamedParameter($formId, IQueryBuilder::PARAM_INT)))
+				->andWhere($qb->expr()->lte('id', $qb->createNamedParameter(max($submissionIds), IQueryBuilder::PARAM_INT)));
+			$qb->executeStatement();
+		}, $this->db);
+	}
+
+	/**
+	 * @param int $formId The form id
+	 * @return list<int> The ids of all submissions of the form
+	 */
+	private function findIdsByForm(int $formId): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('id')
+			->from($this->getTableName())
+			->where($qb->expr()->eq('form_id', $qb->createNamedParameter($formId, IQueryBuilder::PARAM_INT)));
+
+		$result = $qb->executeQuery();
+		$submissionIds = [];
+		while (($id = $result->fetchOne()) !== false) {
+			$submissionIds[] = (int)$id;
+		}
+		$result->closeCursor();
+		return $submissionIds;
 	}
 }
