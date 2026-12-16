@@ -28,6 +28,7 @@ use OCA\Forms\Tests\Unit\UserFolderMockTrait;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\IMapperException;
 use OCP\AppFramework\Http;
+use OCP\AppFramework\Http\Attribute\BruteForceProtection;
 use OCP\AppFramework\Http\DataResponse;
 use OCP\AppFramework\OCS\OCSBadRequestException;
 use OCP\AppFramework\OCS\OCSForbiddenException;
@@ -1166,7 +1167,9 @@ class ShareApiControllerTest extends TestCase {
 				return $updatedShare;
 			});
 
-		$this->assertEquals(new DataResponse(8), $this->shareApiController->updateShare(5, 8, ['token' => 'tokenabcd']));
+		$response = $this->shareApiController->updateShare(5, 8, ['token' => 'tokenabcd']);
+		$this->assertSame(8, $response->getData());
+		$this->assertTrue($response->isThrottled());
 		$this->assertAuditLogged([
 			[Operation::ShareUpdated, 'Share %s of form %s was updated', [
 				'shareId' => 8,
@@ -1177,6 +1180,13 @@ class ShareApiControllerTest extends TestCase {
 				'tokenChanged' => true,
 			]],
 		]);
+	}
+
+	public function testUpdateShareIsBruteForceProtected(): void {
+		$attributes = (new \ReflectionMethod(ShareApiController::class, 'updateShare'))->getAttributes(BruteForceProtection::class);
+
+		$this->assertCount(1, $attributes);
+		$this->assertSame('share', $attributes[0]->newInstance()->getAction());
 	}
 
 	public function testUpdateShareToken_CustomTokensDisabled() {
