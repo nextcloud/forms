@@ -1018,6 +1018,50 @@ file2.txt"
 		$this->assertTrue(ExcelDate::isDateTimeFormatCode($cell->getStyle()->getNumberFormat()->getFormatCode()));
 	}
 
+	public function testExportDataEscapesHeaderTitlesInCsv(): void {
+		$exportFile = tempnam(sys_get_temp_dir(), 'forms-test') . '.csv';
+		$this->tempManager->expects($this->once())
+			->method('getTemporaryFile')
+			->willReturn($exportFile);
+
+		$csv = TestCase::invokePrivate($this->submissionService, 'exportData', [
+			[['id' => 'submission_id', 'title' => '=1+1'], ['id' => 'question-id-1', 'title' => '@SUM(1,2)']],
+			[[1, 'answer']],
+			'csv',
+		]);
+		unlink($exportFile);
+
+		$this->assertStringContainsString('"\'=1+1","\'@SUM(1,2)"', $csv);
+	}
+
+	public static function dataExportDataWritesHeaderTitlesAsText(): array {
+		return [
+			'xlsx' => ['xlsx'],
+			'ods' => ['ods'],
+		];
+	}
+
+	/**
+	 * @dataProvider dataExportDataWritesHeaderTitlesAsText
+	 */
+	public function testExportDataWritesHeaderTitlesAsText(string $fileFormat): void {
+		$exportFile = tempnam(sys_get_temp_dir(), 'forms-test') . '.' . $fileFormat;
+		$this->tempManager->expects($this->once())
+			->method('getTemporaryFile')
+			->willReturn($exportFile);
+
+		TestCase::invokePrivate($this->submissionService, 'exportData', [
+			[['id' => 'submission_id', 'title' => 'Submission ID'], ['id' => 'question-id-1', 'title' => '=1+1']],
+			[[1, 'answer']],
+			$fileFormat,
+		]);
+		$cell = IOFactory::load($exportFile)->getSheet(0)->getCell([2, 1]);
+		unlink($exportFile);
+
+		$this->assertSame(DataType::TYPE_STRING, $cell->getDataType());
+		$this->assertSame('=1+1', $cell->getValue());
+	}
+
 	public static function dataAnswerExportValue(): array {
 		return [
 			// A short answer with number validation becomes a numeric cell, even for
