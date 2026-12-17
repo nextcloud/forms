@@ -133,6 +133,41 @@ export function parseDatePollTimestamp(text: string): number | null {
 }
 
 /**
+ * Whether a stored slot is a day of a poll of whole days, `YYYY-MM-DD`.
+ *
+ * @param text The stored slot
+ */
+export function isDatePollDay(text: string): boolean {
+	const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text)
+	if (!match) {
+		return false
+	}
+	const [year, month, day] = match.slice(1).map(Number) as [number, number, number]
+	const date = new Date(Date.UTC(year, month - 1, day))
+	return (
+		year >= 1970
+		&& date.getUTCFullYear() === year
+		&& date.getUTCMonth() === month - 1
+		&& date.getUTCDate() === day
+	)
+}
+
+/**
+ * Oldest slot first, the same time or day by option id.
+ * Timestamps are compared as numbers, days as text.
+ *
+ * @param left The one slot
+ * @param right The other slot
+ */
+export function compareDatePollSlots(left: FormsOption, right: FormsOption): number {
+	const byTime =
+		isDatePollDay(left.text) || isDatePollDay(right.text)
+			? left.text.localeCompare(right.text)
+			: Number(left.text) - Number(right.text)
+	return byTime || left.id - right.id
+}
+
+/**
  * Whether this browser knows a timezone.
  *
  * @param timeZone The timezone, e.g. "Europe/Berlin"
@@ -235,6 +270,7 @@ export function datePollTimestampToInput(
 /**
  * Show a stored slot as a date and time in the Nextcloud language.
  * The timezone and its UTC offset are included unless the caller is showing many slots side by side.
+ * A day is shown with its weekday and without a timezone.
  *
  * @param text The stored slot, a Unix timestamp in seconds
  * @param withTimeZone Whether to append the timezone name and offset
@@ -245,6 +281,15 @@ export function formatDatePollSlot(
 	withTimeZone = true,
 	timeZone = datePollBrowserTimeZone(),
 ): string {
+	if (isDatePollDay(text)) {
+		return new Intl.DateTimeFormat(getCanonicalLocale(), {
+			weekday: 'short',
+			year: 'numeric',
+			month: 'short',
+			day: 'numeric',
+			timeZone: 'UTC',
+		}).format(new Date(`${text}T00:00:00Z`))
+	}
 	const timestamp = parseDatePollTimestamp(text)
 	if (timestamp === null) {
 		return text
@@ -265,16 +310,19 @@ export function formatDatePollSlot(
 }
 
 /**
- * Replace the slot timestamp in an "Option "…" already has" error with the date and time on this computer.
+ * Replace the stored slot in an "Option "…" already has" error with the date and time on this computer.
  * Other quoted numbers, such as a numeric question title, are left as they are.
  *
  * @param message The message returned by the server
  */
 export function formatDatePollError(message: string): string {
-	return message.replace(/\bOption "([0-9]+)"/g, (quoted, timestamp: string) => {
-		const formatted = formatDatePollSlot(timestamp)
-		return formatted === timestamp ? quoted : `Option "${formatted}"`
-	})
+	return message.replace(
+		/\bOption "([0-9]+|\d{4}-\d{2}-\d{2})"/g,
+		(quoted, slot: string) => {
+			const formatted = formatDatePollSlot(slot)
+			return formatted === slot ? quoted : `Option "${formatted}"`
+		},
+	)
 }
 
 /**

@@ -484,6 +484,7 @@ Update a single or multiple properties of a question-object.
     - Allowed keys are _isRequired, text, name, description, extraSettings_; any other key is rejected with **Status-Code FORBIDDEN**.
     - It is **not allowed** to update one of the following key-value pairs: _id, formId, order, type_. Use [Reorder questions](#reorder-questions) to change the order.
     - The sub type `extraSettings.questionType` is fixed when the question is created. An `extraSettings` value that adds, removes or changes `questionType` is rejected with **403 Forbidden**, so send the stored `questionType` with every `extraSettings` update.
+    - `extraSettings.allDay` of a `datepoll` question can only change while the question has no options, otherwise the update is rejected with **403 Forbidden**. Send the stored `allDay` with every `extraSettings` update.
     - A promoter score question (`questionType` `promoter`) keeps `optionsLowest` at `0` and `optionsHighest` at `10`; send both with every `extraSettings` update, or it is rejected with **400 Bad Request**.
     - Restrictions in `extraSettings` (`lengthMin`, `lengthMax`, `numberMin`, `numberMax`, `numberExclude`, `numberInteger`, `textContains`, `textNotContains`) that do not fit the question or each other are rejected with **400 Bad Request**: a length on a short answer with a `validationType`, a required text on a long answer or on a short answer with a `validationType`, a number setting without `validationType` `number`, a minimum above its maximum, a required text longer than `lengthMax` or containing `textNotContains`, and a range without a whole number while `numberInteger` is set. The allowed values are listed in [Extra Settings](DataStructure.md#extra-settings).
 - Response: **Status-Code OK**, as well as the id of the updated question. Jumps in `extraSettings` that go to the question itself, to an earlier question or into the middle of another section, and jumps of a linear scale for values outside its bounds, are removed before saving (see [Jumps](DataStructure.md#jumps)), and the response header `X-Forms-Adjusted` then holds `removed-jumps=(<question id>)` (see [Adjustments by the server](#adjustments-by-the-server)). Jumps with an invalid structure, `goTo` or `next` on a question type without it, and ids of questions of other forms are rejected with **Status-Code Bad Request** "Invalid extraSettings, will not update." Jumps for options that are not options of the question are removed before saving, with the same header. The server sets `extraSettings.media.type` from `extraSettings.media.url` (see [Media](DataStructure.md#media)); when it differs from the type sent, the header holds `media-type=(<question id>)`.
@@ -578,7 +579,7 @@ Contains only manipulative question-endpoints. To retrieve options, request the 
   |-----------|---------|----------|-------------|
   | _optionTexts_ | Array | | Array of strings containing the new options |
   | _optionType_ | [Option Types](DataStructure.md#Option-Types) | yes | The option-type to assign to the new options (e.g. `row`). Defaults to `choice`. |
-- Restrictions: Options can only be added to `dropdown`, `multiple`, `multiple_unique`, `ranking` and `datepoll` questions, with option type `choice`, and to `grid` questions, with option type `row` or `column`. For `datepoll`, each text must be a unique Unix timestamp in seconds. Any other question type or option type is rejected with **400 Bad Request**.
+- Restrictions: Options can only be added to `dropdown`, `multiple`, `multiple_unique`, `ranking` and `datepoll` questions, with option type `choice`, and to `grid` questions, with option type `row` or `column`. For `datepoll`, each text must be a unique Unix timestamp in seconds, or a unique date `YYYY-MM-DD` when the question's `extraSettings.allDay` is `true`. Any other question type or option type is rejected with **400 Bad Request**.
 - Response: The new array of option objects
 
 ```
@@ -610,7 +611,7 @@ Update a single or all properties of an option-object
   |-----------|---------|-------------|
   | _keyValuePairs_ | Array | Array of key-value pairs to update |
 - Restrictions: Allowed keys are _text, order, optionType_; any other key is rejected with **Status-Code FORBIDDEN**.
-  For a `datepoll` question, a new `text` must be a Unix timestamp in seconds that is not already a slot of the question, otherwise `400` is returned. The slots are ordered by time again after the update.
+  For a `datepoll` question, a new `text` must be a Unix timestamp in seconds, or a date `YYYY-MM-DD` when `extraSettings.allDay` is `true`, that is not already a slot of the question, otherwise `400` is returned. The slots are ordered by time again after the update.
 - Response: **Status-Code OK**, as well as the id of the updated option.
 
 ```
@@ -1078,7 +1079,7 @@ Store Submission to Database
     - An **array** of values as value --> Even for short Text Answers, wrapped into Array.
     - For Question-Types with pre-defined answers (`multiple`, `multiple_unique`, `dropdown`), the array contains the corresponding option-IDs, each as a number or as a string of exactly its digits, e.g. `12` or `"12"`, but not `"012"` or `" 12"`. A `multiple` answer that contains an option or the answer "Other" more than once is rejected with **400 Bad Request**.
     - For linear scale questions (`linearscale`), the array contains one value between `optionsLowest` and `optionsHighest`, as a number or as a string of exactly its digits, e.g. `4` or `"4"`, but not `"04"` or `4.0`.
-    - For `datepoll`, the value is an object of slot id to `yes`, `no`, or `maybe`, not an array. `maybe` is valid only when the question allows it. Each slot is stored as a Unix timestamp in seconds.
+    - For `datepoll`, the value is an object of slot id to `yes`, `no`, or `maybe`, not an array. `maybe` is valid only when the question allows it. Each slot is stored as a Unix timestamp in seconds, or as a date `YYYY-MM-DD` when the question's `extraSettings.allDay` is `true`.
     - For File-Uploads, the array contains objects with `uploadedFileId` and `uploadToken` (both from the [Upload a file] endpoint for the same `questionId`).
     - Answers to questions that the [jumps](DataStructure.md#jumps) of the answers skip are ignored, and a skipped required question needs no answer. The path ends at a question that has no answer and a jump per answer past the following question, so the questions after an optional one left empty need no answer either.
     - An answer "Other" is `system-other-answer:` followed by its text. The text must not be empty where the question has a jump for the answer "Other", as the answer decides the path there. Where the question restricts the answer length (`lengthMin`/`lengthMax` in its extra settings), a non-empty text outside the limits is rejected with **400 Bad Request**.

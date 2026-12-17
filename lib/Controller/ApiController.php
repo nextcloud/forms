@@ -762,6 +762,7 @@ class ApiController extends OCSController {
 	 * @throws OCSForbiddenException Not allowed to update the given keys. Use reorderQuestions() to change order
 	 * @throws OCSForbiddenException Not allowed to update `id`, `formId` or `type`
 	 * @throws OCSForbiddenException Not allowed to update `extraSettings.questionType`
+	 * @throws OCSForbiddenException Not allowed to update `extraSettings.allDay` of a date poll with options
 	 * @throws OCSForbiddenException Please use reorderQuestions() to change order
 	 * @throws OCSForbiddenException This form is archived and can not be modified
 	 * @throws OCSForbiddenException User has no permissions to get this form
@@ -830,6 +831,14 @@ class ApiController extends OCSController {
 
 		if (array_key_exists('extraSettings', $keyValuePairs) && !$this->formsService->areExtraSettingsValid($keyValuePairs['extraSettings'], $question->getType())) {
 			throw new OCSBadRequestException('Invalid extraSettings, will not update.');
+		}
+
+		if ($question->getType() === Constants::ANSWER_TYPE_DATEPOLL
+			&& array_key_exists('extraSettings', $keyValuePairs)
+			&& (($keyValuePairs['extraSettings']['allDay'] ?? false) === true) !== (($question->getExtraSettings()['allDay'] ?? false) === true)
+			&& $this->optionMapper->findByQuestion($questionId) !== []) {
+			$this->logger->debug('Not allowed to update \'extraSettings.allDay\' of a date poll with options');
+			throw new OCSForbiddenException('Not allowed to update \'extraSettings.allDay\' of a date poll with options');
 		}
 
 		$removedJumps = false;
@@ -1087,8 +1096,9 @@ class ApiController extends OCSController {
 	 * @throws OCSBadRequestException This question is not part ot the given form
 	 * @throws OCSBadRequestException This question type takes no options
 	 * @throws OCSBadRequestException Invalid option type for this question
-	 * @throws OCSBadRequestException A datepoll option must be a Unix timestamp in seconds
+	 * @throws OCSBadRequestException A datepoll option must be a Unix timestamp in seconds, or a date YYYY-MM-DD in a poll of whole days
 	 * @throws OCSBadRequestException This date and time is already an option
+	 * @throws OCSBadRequestException This date is already an option
 	 * @throws OCSForbiddenException This form is archived and can not be modified
 	 * @throws OCSForbiddenException Current user has no permission to edit
 	 * @throws OCSNotFoundException Could not find form
@@ -1143,12 +1153,13 @@ class ApiController extends OCSController {
 		}
 
 		if ($question->getType() === Constants::ANSWER_TYPE_DATEPOLL) {
+			$allDay = ($question->getExtraSettings()['allDay'] ?? false) === true;
 			foreach ($optionTexts as $text) {
-				if (!$this->formsService->isDatePollSlot($text)) {
-					throw new OCSBadRequestException('A datepoll option must be a Unix timestamp in seconds');
+				if (!$this->formsService->isDatePollSlot($text, $allDay)) {
+					throw new OCSBadRequestException('A datepoll option must be a Unix timestamp in seconds, or a date YYYY-MM-DD in a poll of whole days');
 				}
 			}
-			$this->assertDatePollSlotsAreUnique($questionId, $optionTexts);
+			$this->assertDatePollSlotsAreUnique($questionId, $optionTexts, $allDay);
 		}
 
 		// Retrieve all options sorted by 'order'. Takes the order of the last array-element and adds one.
@@ -1201,8 +1212,9 @@ class ApiController extends OCSController {
 	 * @return DataResponse<Http::STATUS_OK, int, array{}> Returns the id of the updated option
 	 * @throws OCSBadRequestException Duplicate key provided
 	 * @throws OCSBadRequestException The given option id doesn't match the question or form
-	 * @throws OCSBadRequestException A datepoll option must be a Unix timestamp in seconds
+	 * @throws OCSBadRequestException A datepoll option must be a Unix timestamp in seconds, or a date YYYY-MM-DD in a poll of whole days
 	 * @throws OCSBadRequestException This date and time is already an option
+	 * @throws OCSBadRequestException This date is already an option
 	 * @throws OCSForbiddenException This form is archived and can not be modified
 	 * @throws OCSForbiddenException Current user has no permission to edit
 	 * @throws OCSForbiddenException Empty keyValuePairs, will not update
@@ -1261,10 +1273,11 @@ class ApiController extends OCSController {
 
 		if ($question->getType() === Constants::ANSWER_TYPE_DATEPOLL
 			&& array_key_exists('text', $keyValuePairs)) {
-			if (!$this->formsService->isDatePollSlot((string)$keyValuePairs['text'])) {
-				throw new OCSBadRequestException('A datepoll option must be a Unix timestamp in seconds');
+			$allDay = ($question->getExtraSettings()['allDay'] ?? false) === true;
+			if (!$this->formsService->isDatePollSlot((string)$keyValuePairs['text'], $allDay)) {
+				throw new OCSBadRequestException('A datepoll option must be a Unix timestamp in seconds, or a date YYYY-MM-DD in a poll of whole days');
 			}
-			$this->assertDatePollSlotsAreUnique($questionId, [(string)$keyValuePairs['text']], $optionId);
+			$this->assertDatePollSlotsAreUnique($questionId, [(string)$keyValuePairs['text']], $allDay, $optionId);
 		}
 
 		// Create OptionEntity with given Params & Id.
@@ -2875,8 +2888,9 @@ class ApiController extends OCSController {
 	/**
 	 * @param list<string> $texts
 	 * @throws OCSBadRequestException This date and time is already an option
+	 * @throws OCSBadRequestException This date is already an option
 	 */
-	private function assertDatePollSlotsAreUnique(int $questionId, array $texts, ?int $exceptOptionId = null): void {
+	private function assertDatePollSlotsAreUnique(int $questionId, array $texts, bool $allDay, ?int $exceptOptionId = null): void {
 		$existing = [];
 		foreach ($this->optionMapper->findByQuestion($questionId) as $option) {
 			if ($exceptOptionId !== null && $option->getId() === $exceptOptionId) {
@@ -2887,7 +2901,7 @@ class ApiController extends OCSController {
 
 		foreach ($texts as $text) {
 			if (isset($existing[$text])) {
-				throw new OCSBadRequestException('This date and time is already an option');
+				throw new OCSBadRequestException($allDay ? 'This date is already an option' : 'This date and time is already an option');
 			}
 			$existing[$text] = true;
 		}

@@ -310,6 +310,7 @@ class Constants {
 		'yesLimitPerPerson' => ['integer', 'NULL'],
 		'yesLimitPerSlot' => ['integer', 'NULL'],
 		'timeZone' => ['string'],
+		'allDay' => ['boolean'],
 		'next' => ['integer', 'string'],
 	];
 

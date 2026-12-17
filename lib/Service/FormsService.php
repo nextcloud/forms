@@ -1015,18 +1015,32 @@ class FormsService {
 	}
 
 	/**
-	 * Oldest slot first. The same time is ordered by option id.
+	 * Oldest slot first. The same time or day is ordered by option id.
+	 * Timestamps are compared as numbers, days (`YYYY-MM-DD`) as text.
 	 */
 	public function compareDatePollSlots(string $leftText, int $leftId, string $rightText, int $rightId): int {
-		$byTime = (int)$leftText <=> (int)$rightText;
+		$byTime = ctype_digit($leftText) && ctype_digit($rightText)
+			? (int)$leftText <=> (int)$rightText
+			: strcmp($leftText, $rightText);
 		return $byTime !== 0 ? $byTime : $leftId <=> $rightId;
 	}
 
 	/**
-	 * A datepoll slot is a Unix timestamp in seconds.
-	 * The timezone is not stored. Each viewer converts the timestamp for their own computer.
+	 * A datepoll slot is a Unix timestamp in seconds, or a day `YYYY-MM-DD` in a poll of whole days.
+	 * The timezone is not stored. Each viewer converts the timestamp for their own computer. A day is the same everywhere.
+	 *
+	 * @param string $text the stored slot
+	 * @param bool $allDay whether the poll asks for whole days
 	 */
-	public function isDatePollSlot(string $text): bool {
+	public function isDatePollSlot(string $text, bool $allDay = false): bool {
+		if ($allDay) {
+			if (preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $text, $matches) !== 1) {
+				return false;
+			}
+			$year = (int)$matches[1];
+			return $year >= 1970 && checkdate((int)$matches[2], (int)$matches[3], $year);
+		}
+
 		if (preg_match('/^(?:0|[1-9]\d{0,11})$/', $text) !== 1) {
 			return false;
 		}
@@ -1038,6 +1052,7 @@ class FormsService {
 
 	/**
 	 * Show a stored slot in the given timezone. The timezone belongs to the person looking at the slot.
+	 * A day is returned as it is stored.
 	 */
 	public function formatDatePollSlot(string $text, string $timeZone): string {
 		if (!$this->isDatePollSlot($text)) {

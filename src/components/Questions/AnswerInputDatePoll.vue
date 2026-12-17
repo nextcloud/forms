@@ -13,7 +13,7 @@
 				:placeholder="label"
 				class="question__input"
 				:aria-describedby="shownOffset ? offsetId : undefined"
-				type="datetime-local"
+				:type="allDay ? 'date' : 'datetime-local'"
 				@input="debounceOnInput"
 				@keydown.enter.prevent="onEnter" />
 			<span v-if="shownOffset" :id="offsetId" class="question__timezone"
@@ -65,6 +65,7 @@ import {
 	datePollInputToTimestamp,
 	datePollSlotOffset,
 	datePollTimestampToInput,
+	isDatePollDay,
 } from '../../utils/DatePoll.ts'
 import logger from '../../utils/Logger.ts'
 import OcsResponse2Data from '../../utils/OcsResponse2Data.ts'
@@ -72,6 +73,7 @@ import OcsResponse2Data from '../../utils/OcsResponse2Data.ts'
 /**
  * Edits one date poll slot. The slot is stored as a Unix timestamp in seconds and edited
  * as a datetime-local value, so the typed hour is the hour in the timezone of the poll.
+ * In a poll of whole days the slot is stored and edited as a date value, `YYYY-MM-DD`.
  */
 export default defineComponent({
 	name: 'AnswerInputDatePoll',
@@ -107,6 +109,11 @@ export default defineComponent({
 			required: true,
 		},
 
+		allDay: {
+			type: Boolean,
+			default: false,
+		},
+
 		showOffset: {
 			type: Boolean,
 			default: false,
@@ -126,26 +133,49 @@ export default defineComponent({
 		const input = ref<HTMLInputElement | null>(null)
 		const offsetId = `datepoll-offset-${useId()}`
 		const answer = computed(() => props.answer)
-		const localText = ref(
-			datePollTimestampToInput(answer.value.text ?? '', props.timeZone),
-		)
+
+		/**
+		 * The stored slot for an input value, or empty for an incomplete one.
+		 *
+		 * @param value The input value
+		 */
+		const toSlot = (value: string): string => {
+			if (props.allDay) {
+				return isDatePollDay(value) ? value : ''
+			}
+			return datePollInputToTimestamp(value, props.timeZone)
+		}
+
+		/**
+		 * The input value for a stored slot.
+		 *
+		 * @param text The stored slot
+		 * @param timeZone The timezone the slot is typed in
+		 */
+		const toInput = (text: string, timeZone = props.timeZone): string => {
+			if (props.allDay) {
+				return isDatePollDay(text) ? text : ''
+			}
+			return datePollTimestampToInput(text, timeZone)
+		}
+
+		const localText = ref(toInput(answer.value.text ?? ''))
 
 		const shownOffset = computed(() =>
 			props.showOffset
-				? datePollSlotOffset(
-						datePollInputToTimestamp(localText.value, props.timeZone),
-						props.timeZone,
-					)
+				? datePollSlotOffset(toSlot(localText.value), props.timeZone)
 				: '',
 		)
 
 		const canCreateLocalAnswer = computed(() => {
-			return !!datePollInputToTimestamp(localText.value, props.timeZone)
+			return !!toSlot(localText.value)
 		})
 
 		const label = computed(() => {
 			if (answer.value.local) {
-				return t('forms', 'Add a date and time')
+				return props.allDay
+					? t('forms', 'Add a date')
+					: t('forms', 'Add a date and time')
 			}
 			return t('forms', 'Option {index}', { index: props.index + 1 })
 		})
@@ -153,10 +183,7 @@ export default defineComponent({
 		watch(
 			() => props.answer,
 			(newVal: FormsOption) => {
-				localText.value = datePollTimestampToInput(
-					newVal?.text ?? '',
-					props.timeZone,
-				)
+				localText.value = toInput(newVal?.text ?? '')
 			},
 			{ deep: true },
 		)
@@ -165,10 +192,7 @@ export default defineComponent({
 			() => props.timeZone,
 			(timeZone) => {
 				if (!answer.value.local) {
-					localText.value = datePollTimestampToInput(
-						answer.value.text ?? '',
-						timeZone,
-					)
+					localText.value = toInput(answer.value.text ?? '', timeZone)
 				}
 			},
 		)
@@ -194,10 +218,7 @@ export default defineComponent({
 				return
 			}
 
-			const stored = datePollInputToTimestamp(
-				input.value.value,
-				props.timeZone,
-			)
+			const stored = toSlot(input.value.value)
 			if (stored === '') {
 				return
 			}
@@ -205,10 +226,7 @@ export default defineComponent({
 			const answerCopy = { ...answer.value, text: stored }
 			await updateAnswer(answerCopy)
 
-			answerCopy.text = datePollInputToTimestamp(
-				input.value.value,
-				props.timeZone,
-			)
+			answerCopy.text = toSlot(input.value.value)
 			if (answerCopy.text !== '') {
 				emit('update:answer', props.index, answerCopy)
 			}
@@ -228,7 +246,7 @@ export default defineComponent({
 		 * Save the typed slot and add it after the other slots of this editing session.
 		 */
 		async function createLocalAnswer(): Promise<void> {
-			const value = datePollInputToTimestamp(localText.value, props.timeZone)
+			const value = toSlot(localText.value)
 			if (!value) {
 				return
 			}
