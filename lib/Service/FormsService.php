@@ -24,8 +24,10 @@ use OCA\Forms\ResponseDefinitions;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\IMapperException;
 use OCP\AppFramework\Http;
+use OCP\AppFramework\OCS\OCSBadRequestException;
 use OCP\AppFramework\OCS\OCSForbiddenException;
 use OCP\EventDispatcher\IEventDispatcher;
+use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
 use OCP\Files\NotFoundException;
 use OCP\IGroup;
@@ -1024,6 +1026,29 @@ class FormsService {
 			Constants::FILES_FOLDER,
 			self::normalizeFileName($form->getId() . ' - ' . $form->getTitle()),
 		]);
+	}
+
+	/**
+	 * Move a share the user received under the forms folder name out of the way of the user's own forms folder,
+	 * so that the forms folder is created in the user's own storage
+	 *
+	 * @throws OCSBadRequestException if another storage is mounted under the forms folder name, so files cannot be stored
+	 */
+	public function releaseFormsFolderName(Folder $userFolder): void {
+		try {
+			$node = $userFolder->get(Constants::FILES_FOLDER);
+		} catch (NotFoundException) {
+			return;
+		}
+
+		if ($node->isShared()) {
+			$node->move($userFolder->getPath() . '/' . $userFolder->getNonExistingName(Constants::FILES_FOLDER));
+		} elseif ($node->isMounted()) {
+			$this->logger->warning('Not storing form files in {path}, another storage is mounted at the forms folder', [
+				'path' => $userFolder->getPath(),
+			]);
+			throw new OCSBadRequestException('Files cannot be stored for this form at the moment.');
+		}
 	}
 
 	public function getUploadedFilePath(Form $form, int $submissionId, int $questionId, ?string $questionName, string $questionText): string {
