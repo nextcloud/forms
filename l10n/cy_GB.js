@@ -14,6 +14,7 @@ OC.L10N.register(
     "Rating" : "Graddio",
     "Other" : "Arall",
     "Save" : "Save",
+    "Open" : "Ar Agor",
     "never" : "byth",
     "Set expiration date" : "Gosod dyddiad dod i ben",
     "Expiration date" : "Dyddiad dod i ben",

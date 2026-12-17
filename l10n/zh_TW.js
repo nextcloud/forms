@@ -39,6 +39,7 @@ OC.L10N.register(
     "Delete results" : "刪除結果",
     "Embed" : "嵌入",
     "Embed the form in external websites" : "在外部網站嵌入表單",
+    "Show responses" : "顯示回應",
     "📝 Simple surveys and questionnaires, self-hosted" : "📝 可自架的簡易調查與問卷系統",
     "**Simple surveys and questionnaires, self-hosted!**\n\n- **📝 Simple design:** No mass of options, only the essentials. Works well on mobile of course.\n- **📊 View & export results:** Results are visualized and can also be exported as CSV in the same format used by Google Forms.\n- **🔒 Data under your control!** Unlike in Google Forms, Typeform, Doodle and others, the survey info and responses are kept private on your instance.\n- **🧑‍💻 Connect to your software:** Easily integrate Forms into your service with our full-fledged [REST-API](https://github.com/nextcloud/forms/blob/main/docs/API_v3.md).\n- **🙋 Get involved!** We have lots of stuff planned like more question types, collaboration on forms, [and much more](https://github.com/nextcloud/forms/milestones)!" : "**可自行搭建的簡易調查與問卷系統！**\n\n- **📝 簡潔設計：** 沒有繁複的設定，只有最基本的元件。當然可以良好相容於行動裝置。\n- **📊 檢視與匯出結果：** 結果可視覺化呈現，也可以使用與 Google 表單相同的CSV格式匯出。\n- **🔒 您的資料，由您掌控！** 不像 Google 表單、Typeform、Doodle 或是其他服務，調查資訊與作答反應會保留在您的站台上不會外洩。\n- **🧑‍💻 連結至您的軟體：** 使用我們成熟的 [REST-API](https://github.com/nextcloud/forms/blob/main/docs/API_v3.md) 輕鬆地將表單整合到您的服務中。\n- **🙋 一起參與！** 我們計畫了很多東西，像是更多的問題類型、表單協作等，[當然還有更多](https://github.com/nextcloud/forms/milestones)！",
     "New form" : "新增表單",
@@ -75,8 +76,6 @@ OC.L10N.register(
     "Allow form owners to send a confirmation email to respondents after submission." : "允許表單擁有者在受訪者遞交表單後，向其寄送確認電子郵件。",
     "Allow confirmation emails to form respondents" : "允許向問卷受訪者寄送確認電子郵件",
     "Mail server is not configured. Please configure it in the basic settings before enabling this feature." : "未設定電子郵件伺服器。請在啟用此功能前在基本設定中設定好。",
-    "Rate limit (emails per recipient per 24 hours)" : "速率限制（每 24 小時每個收件者的電子郵件數量）",
-    "Maximum number of confirmation emails sent to the same address per 24 hours." : "每 24 小時寄送至同一地址的確認電子郵件數量上限。",
     "Form sharing" : "表單分享",
     "Allow sharing by link" : "允許透過連結分享",
     "Allow custom public share tokens" : "允許自訂公開分享權杖",
@@ -114,6 +113,7 @@ OC.L10N.register(
     "Go to next page" : "前往下一頁",
     "Go to last page" : "前往最後一頁",
     "View form" : "檢視表單",
+    "Form" : "表單",
     "Summary" : "摘要",
     "View mode" : "瀏覽模式",
     "QR code representation of {text}" : "{text} 的 QR 碼表示",
@@ -386,7 +386,6 @@ OC.L10N.register(
     "I understand, transfer this form" : "我了解，轉移此表單",
     "View" : "檢視",
     "Edit" : "編輯",
-    "Show responses" : "顯示回應",
     "Share" : "分享",
     "Responses are anonymous." : "回應是匿名的。",
     "Responses are connected to your account." : "作答回應已連結您的帳號。",
@@ -629,7 +628,6 @@ OC.L10N.register(
     "Enter a number" : "輸入數字",
     "Custom regular expression" : "自訂正規表示式",
     "The input does not match the required pattern" : "輸入與所需的模式不相符",
-    "Maybe" : "也許",
-    "Close form" : "關閉表單"
+    "Maybe" : "也許"
 },
 "nplurals=1; plural=0;");

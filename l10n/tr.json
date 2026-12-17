@@ -37,6 +37,7 @@
     "Delete results" : "Sonuçları sil",
     "Embed" : "Göm",
     "Embed the form in external websites" : "Formu dış sitelere yerleştirin",
+    "Show responses" : "Yanıtları görüntüle",
     "📝 Simple surveys and questionnaires, self-hosted" : "📝 Basit anket ve sınavlar, yerel barındırılır",
     "**Simple surveys and questionnaires, self-hosted!**\n\n- **📝 Simple design:** No mass of options, only the essentials. Works well on mobile of course.\n- **📊 View & export results:** Results are visualized and can also be exported as CSV in the same format used by Google Forms.\n- **🔒 Data under your control!** Unlike in Google Forms, Typeform, Doodle and others, the survey info and responses are kept private on your instance.\n- **🧑‍💻 Connect to your software:** Easily integrate Forms into your service with our full-fledged [REST-API](https://github.com/nextcloud/forms/blob/main/docs/API_v3.md).\n- **🙋 Get involved!** We have lots of stuff planned like more question types, collaboration on forms, [and much more](https://github.com/nextcloud/forms/milestones)!" : "**Basit anket ve sınavlar, yerel barındırılır!**\n\n- **📝 Basit tasarım:** Tonla özellik yerine yalnızca gerekli şeyler. Tabi ki mobil aygıtlarda da sorunsuz çalışır.\n- **📊 Sonuçları görüntüleme ve dışa aktarna:** Sonuçlar görselleştirilir ve Google Formlar tarafından da kullanılan CSV biçiminde dışa aktarılabilir.\n- **🔒 Veriler sizin denetiminizde!** Google Forms, Typeform, Doodle ve diğerlerinin aksine, anket bilgileri ve yanıtlar kendi kopyanızda size özel olarak tutulur.\n- **🧑‍💻 Uygulamanıza bağlayın:** Tam özellikli [REST-API](https://github.com/nextcloud/forms/blob/main/docs/API_v3.md) ile Formları uygulamanızla bütünleştirin.\n- **🙋 Katkıda bulunun!** Daha çok soru türü, formlar üzerinde iş birliği [gibi pek çok özellik](https://github.com/nextcloud/forms/milestones) eklemeyi planlıyoruz!",
     "New form" : "Yeni form",
@@ -73,8 +74,6 @@
     "Allow form owners to send a confirmation email to respondents after submission." : "Form sahiplerinin gönderilen formları yanıtlayanlara bir onay e-postası göndermesini sağlar.",
     "Allow confirmation emails to form respondents" : "Yanıtlayanlara onay e-postaları gönderilsin",
     "Mail server is not configured. Please configure it in the basic settings before enabling this feature." : "E-posta sunucusu yapılandırılmamış. Lütfen bu özelliği açmadan önce temel ayarlardan yapılandırın.",
-    "Rate limit (emails per recipient per 24 hours)" : "Hız sınırı (24 saat içinde bir alıcıya gönderilecek e-posta)",
-    "Maximum number of confirmation emails sent to the same address per 24 hours." : "24 saatte aynı adrese gönderilecek en fazla onay e-postası sayısı.",
     "Form sharing" : "Form paylaşımı",
     "Allow sharing by link" : "Bağlantı ile paylaşılabilsin",
     "Allow custom public share tokens" : "Özel herkese açık paylaşım kodları kullanılabilsin",
@@ -385,7 +384,6 @@
     "I understand, transfer this form" : "Anladım. Bu formu aktar",
     "View" : "Görüntüle",
     "Edit" : "Düzenle",
-    "Show responses" : "Yanıtları görüntüle",
     "Share" : "Paylaş",
     "Responses are anonymous." : "Yanıtlar anonim.",
     "Responses are connected to your account." : "Yanıtlar hesabınızla ilişkilendirildi",
@@ -628,7 +626,6 @@
     "Enter a number" : "Bir sayı yazın",
     "Custom regular expression" : "Özel kurallı ifade",
     "The input does not match the required pattern" : "Yazdığınız bilgi istenilen biçimde değil",
-    "Maybe" : "Belki",
-    "Close form" : "Formu kapat"
+    "Maybe" : "Belki"
 },"pluralForm" :"nplurals=2; plural=(n > 1);"
 }

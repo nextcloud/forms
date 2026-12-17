@@ -37,6 +37,7 @@
     "Delete results" : "Poista tulokset",
     "Embed" : "Upota",
     "Embed the form in external websites" : "Upota lomake ulkoisille verkkosivuille",
+    "Show responses" : "Näytä vastaukset",
     "📝 Simple surveys and questionnaires, self-hosted" : "📝 Yksinkertaisia kyselyitä omalla palvelimella",
     "**Simple surveys and questionnaires, self-hosted!**\n\n- **📝 Simple design:** No mass of options, only the essentials. Works well on mobile of course.\n- **📊 View & export results:** Results are visualized and can also be exported as CSV in the same format used by Google Forms.\n- **🔒 Data under your control!** Unlike in Google Forms, Typeform, Doodle and others, the survey info and responses are kept private on your instance.\n- **🧑‍💻 Connect to your software:** Easily integrate Forms into your service with our full-fledged [REST-API](https://github.com/nextcloud/forms/blob/main/docs/API_v3.md).\n- **🙋 Get involved!** We have lots of stuff planned like more question types, collaboration on forms, [and much more](https://github.com/nextcloud/forms/milestones)!" : "**Yksinkertaisia kyselyitä omalla palvelimella!**\n\n- **📝 Yksinkertainen muotoilu:** Ei vaihtoehtojen paljoutta, vain olennainen. Toimii tietenkin hyvin myös mobiililaitteilla.\n- **📊 Näytä ja vie tulokset:** Tulokset esitetään visuaalisesti, ja ne voidaan myös viedä CSV-muodossa samassa muodossa kuin Google Formsissa.\n- **🔒 Tiedot hallinnassasi!** Toisin kuin Google Formsissa, Typeformissa, Doodlessa ja muissa, kyselyn tiedot ja vastaukset pysyvät yksityisinä omalla instanssillasi.\n- **🧑‍💻 Yhdistä ohjelmistoosi:** Integroi Lomakkeet helposti palveluusi täysimittaisen [REST-API:n](https://github.com/nextcloud/forms/blob/main/docs/API_v3.md) avulla.\n- **🙋 Osallistu!** Suunnitelmissa on paljon uutta, kuten lisää kysymystyyppejä, yhteistyötä lomakkeiden parissa [ja paljon muuta](https://github.com/nextcloud/forms/milestones)!",
     "New form" : "Uusi lomake",
@@ -73,8 +74,6 @@
     "Allow form owners to send a confirmation email to respondents after submission." : "Salli lomakkeiden omistajien lähettää vastaajille vahvistussähköposti lähetyksen jälkeen.",
     "Allow confirmation emails to form respondents" : "Salli vahvistussähköpostit lomakkeen vastaajille",
     "Mail server is not configured. Please configure it in the basic settings before enabling this feature." : "Sähköpostipalvelinta ei ole määritetty. Määritä se perusasetuksissa ennen tämän ominaisuuden käyttöönottoa.",
-    "Rate limit (emails per recipient per 24 hours)" : "Lähetysraja (sähköposteja vastaanottajaa kohden 24 tunnissa)",
-    "Maximum number of confirmation emails sent to the same address per 24 hours." : "Samaan osoitteeseen 24 tunnin aikana lähetettävien vahvistussähköpostien enimmäismäärä.",
     "Form sharing" : "Lomakkeen jakaminen",
     "Allow sharing by link" : "Salli jakaminen linkillä",
     "Allow custom public share tokens" : "Salli mukautetut julkisen jaon poletit",
@@ -384,7 +383,6 @@
     "I understand, transfer this form" : "Ymmärrän, siirrä tämä lomake",
     "View" : "Näytä",
     "Edit" : "Muokkaa",
-    "Show responses" : "Näytä vastaukset",
     "Share" : "Jaa",
     "Responses are anonymous." : "Vastaukset ovat nimettömiä",
     "Responses are connected to your account." : "Vastaukset yhdistetään tiliisi.",
@@ -627,7 +625,6 @@
     "Enter a number" : "Kirjoita numero",
     "Custom regular expression" : "Mukautettu säännöllinen lauseke",
     "The input does not match the required pattern" : "Syöte ei vastaa vaadittua kaavaa",
-    "Maybe" : "Ehkä",
-    "Close form" : "Sulje lomake"
+    "Maybe" : "Ehkä"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

@@ -39,6 +39,7 @@ OC.L10N.register(
     "Delete results" : "Forigi rezultojn",
     "Embed" : "Enkorpigi",
     "Embed the form in external websites" : "Enkorpigi la formularon en eksterajn retejojn",
+    "Show responses" : "Montri respondojn",
     "📝 Simple surveys and questionnaires, self-hosted" : "📝 Simplaj enketoj kaj demandaroj, mem-gastigitaj",
     "**Simple surveys and questionnaires, self-hosted!**\n\n- **📝 Simple design:** No mass of options, only the essentials. Works well on mobile of course.\n- **📊 View & export results:** Results are visualized and can also be exported as CSV in the same format used by Google Forms.\n- **🔒 Data under your control!** Unlike in Google Forms, Typeform, Doodle and others, the survey info and responses are kept private on your instance.\n- **🧑‍💻 Connect to your software:** Easily integrate Forms into your service with our full-fledged [REST-API](https://github.com/nextcloud/forms/blob/main/docs/API_v3.md).\n- **🙋 Get involved!** We have lots of stuff planned like more question types, collaboration on forms, [and much more](https://github.com/nextcloud/forms/milestones)!" : "**Simplaj enketoj kaj demandaroj, mem-gastigitaj!**\n\n- **📝 Simpla aspekto:** Neniu amaso da opcioj, nur la esencaĵoj. Kompreneble funkcias bone ankaŭ en poŝaparatoj.\n- **📊 Vidi kaj eksporti rezultojn:** La rezultoj estas bildigitaj kaj ankaŭ eksporteblaj kiel CSV en la sama formato, kiun uzas Google Forms.\n- **🔒 Datumoj sub via regado!** Male al Google Forms, Typeform, Doodle kaj aliaj, la enketaj informoj kaj respondoj restas privataj en via servilo.\n- **🧑‍💻 Konektiĝu al via programaro:** Facile integru Forms en vian servon per nia plenkapabla [REST-API](https://github.com/nextcloud/forms/blob/main/docs/API_v3.md).\n- **🙋 Partoprenu!** Ni planas multon, ekzemple pliajn demandotipojn, kunlaboradon pri formularoj [kaj multe pli](https://github.com/nextcloud/forms/milestones)!",
     "New form" : "Nova formularo",
@@ -75,8 +76,6 @@ OC.L10N.register(
     "Allow form owners to send a confirmation email to respondents after submission." : "Permesi al posedantoj de formularoj sendi konfirman retmesaĝon al respondantoj post la sendo.",
     "Allow confirmation emails to form respondents" : "Permesi konfirmajn retmesaĝojn al respondantoj de formularoj",
     "Mail server is not configured. Please configure it in the basic settings before enabling this feature." : "Retpoŝta servilo ne estas agordita. Bonvolu agordi ĝin en la bazaj agordoj antaŭ ol ebligi tiun funkcion.",
-    "Rate limit (emails per recipient per 24 hours)" : "Limo de sendoj (retmesaĝoj po ricevonto po 24 horoj)",
-    "Maximum number of confirmation emails sent to the same address per 24 hours." : "Maksimuma nombro de konfirmaj retmesaĝoj senditaj al la sama adreso po 24 horoj.",
     "Form sharing" : "Kunhavigo de formularoj",
     "Allow sharing by link" : "Permesi kunhavigon per ligilo",
     "Allow custom public share tokens" : "Permesi proprajn publikajn kunhavigajn ĵetonojn",
@@ -383,7 +382,6 @@ OC.L10N.register(
     "I understand, transfer this form" : "Mi komprenas, transigi tiun formularon",
     "View" : "Vidi",
     "Edit" : "Modifi",
-    "Show responses" : "Montri respondojn",
     "Share" : "Kunhavigi",
     "Responses are anonymous." : "Respondoj estas anonimaj.",
     "Responses are connected to your account." : "Respondoj estas ligitaj al via konto.",
@@ -626,7 +624,6 @@ OC.L10N.register(
     "Enter a number" : "Entajpu nombron",
     "Custom regular expression" : "Propra regula esprimo",
     "The input does not match the required pattern" : "La enigo ne kongruas kun la postulata ŝablono",
-    "Maybe" : "Eble",
-    "Close form" : "Fermi formularon"
+    "Maybe" : "Eble"
 },
 "nplurals=2; plural=(n != 1);");

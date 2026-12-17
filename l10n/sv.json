@@ -37,6 +37,7 @@
     "Delete results" : "Ta bort resultat",
     "Embed" : "Bädda in",
     "Embed the form in external websites" : "Bädda in formuläret på externa webbplatser",
+    "Show responses" : "Visa svar",
     "📝 Simple surveys and questionnaires, self-hosted" : "📝 Enkla enkäter och frågeformulär på din egen server",
     "**Simple surveys and questionnaires, self-hosted!**\n\n- **📝 Simple design:** No mass of options, only the essentials. Works well on mobile of course.\n- **📊 View & export results:** Results are visualized and can also be exported as CSV in the same format used by Google Forms.\n- **🔒 Data under your control!** Unlike in Google Forms, Typeform, Doodle and others, the survey info and responses are kept private on your instance.\n- **🧑‍💻 Connect to your software:** Easily integrate Forms into your service with our full-fledged [REST-API](https://github.com/nextcloud/forms/blob/main/docs/API_v3.md).\n- **🙋 Get involved!** We have lots of stuff planned like more question types, collaboration on forms, [and much more](https://github.com/nextcloud/forms/milestones)!" : "**Enkla undersökningar och frågeformulär på din egen server!**\n\n- **📝 Enkel utformning:** Inga mängder av alternativ, bara det viktigaste. Fungerar självklart bra i mobilen.\n- **📊 Visa och exportera resultat:** Resultaten visualiseras och kan även exporteras som CSV i samma format som Google Formulär använder.\n- **🔒 Du har kontroll över dina data!** Till skillnad från Google Formulär, Typeform, Doodle och andra tjänster hålls undersökningsinformationen och svaren privata på din instans.\n- **🧑‍💻 Anslut till din programvara:** Integrera enkelt Formulär i din tjänst med vårt fullständiga [REST-API](https://github.com/nextcloud/forms/blob/main/docs/API_v3.md).\n- **🙋 Engagera dig!** Vi har mycket planerat, bland annat fler frågetyper, samarbete kring formulär [och mycket mer](https://github.com/nextcloud/forms/milestones)!",
     "New form" : "Nytt formulär",
@@ -73,8 +74,6 @@
     "Allow form owners to send a confirmation email to respondents after submission." : "Tillåt formulärägare att skicka ett bekräftelsemeddelande via e-post till de svarande när formuläret har skickats in.",
     "Allow confirmation emails to form respondents" : "Tillåt bekräftelsemeddelanden till formulärets svarande",
     "Mail server is not configured. Please configure it in the basic settings before enabling this feature." : "E-postservern är inte konfigurerad. Konfigurera den i grundinställningarna innan funktionen aktiveras.",
-    "Rate limit (emails per recipient per 24 hours)" : "Begränsning (e-postmeddelanden per mottagare och 24 timmar)",
-    "Maximum number of confirmation emails sent to the same address per 24 hours." : "Högsta antal bekräftelsemeddelanden som skickas till samma adress under 24 timmar.",
     "Form sharing" : "Formulärdelning",
     "Allow sharing by link" : "Tillåt delning via länk",
     "Allow custom public share tokens" : "Tillåt anpassade länkkoder för offentliga delningar",
@@ -385,7 +384,6 @@
     "I understand, transfer this form" : "Jag förstår, överför formuläret",
     "View" : "Visa",
     "Edit" : "Redigera",
-    "Show responses" : "Visa svar",
     "Share" : "Dela",
     "Responses are anonymous." : "Svaren är anonyma.",
     "Responses are connected to your account." : "Svaren är kopplade till ditt konto.",
@@ -628,7 +626,6 @@
     "Enter a number" : "Fyll i ett tal",
     "Custom regular expression" : "Anpassat reguljärt uttryck",
     "The input does not match the required pattern" : "Inmatningen matchar inte det obligatoriska mönstret",
-    "Maybe" : "Kanske",
-    "Close form" : "Stäng formuläret"
+    "Maybe" : "Kanske"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

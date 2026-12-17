@@ -37,6 +37,7 @@
     "Delete results" : "ລຶບຜົນລັບ",
     "Embed" : "ຝັງ",
     "Embed the form in external websites" : "ຝັງແບບຟອມໃນເວັບໄຊພາຍນອກ",
+    "Show responses" : "ສະແດງຄຳຕອບ",
     "📝 Simple surveys and questionnaires, self-hosted" : "📝 ແບບສຳຫຼວດ ແລະ ແບບສອບຖາມແບບງ່າຍໆ, ໂຮສດ້ວຍຕົນເອງ",
     "**Simple surveys and questionnaires, self-hosted!**\n\n- **📝 Simple design:** No mass of options, only the essentials. Works well on mobile of course.\n- **📊 View & export results:** Results are visualized and can also be exported as CSV in the same format used by Google Forms.\n- **🔒 Data under your control!** Unlike in Google Forms, Typeform, Doodle and others, the survey info and responses are kept private on your instance.\n- **🧑‍💻 Connect to your software:** Easily integrate Forms into your service with our full-fledged [REST-API](https://github.com/nextcloud/forms/blob/main/docs/API_v3.md).\n- **🙋 Get involved!** We have lots of stuff planned like more question types, collaboration on forms, [and much more](https://github.com/nextcloud/forms/milestones)!" : "**ແບບສຳຫຼວດ ແລະ ແບບສອບຖາມແບບງ່າຍໆ, ໂຮສດ້ວຍຕົນເອງ!**\n\n- **📝 ການອອກແບບທີ່ລຽບງ່າຍ:** ບໍ່ມີຕົວເລືອກທີ່ຊັບຊ້ອນ, ມີແຕ່ສິ່ງທີ່ຈຳເປັນ. ແນ່ນອນວ່າສາມາດໃຊ້ງານໄດ້ດີໃນມືຖື.\n- **📊 ເບິ່ງ ແລະ ສົ່ງອອກຜົນລັບ:** ຜົນລັບຈະຖືກສະແດງເປັນພາບ ແລະ ຍັງສາມາດສົ່ງອອກເປັນໄຟລ໌ CSV ໃນຮູບແບບດຽວກັນກັບທີ່ໃຊ້ໂດຍ Google Forms.\n- **🔒 ຂໍ້ມູນຢູ່ພາຍໃຕ້ການຄວບຄຸມຂອງທ່ານ!** ບໍ່ຄືກັບໃນ Google Forms, Typeform, Doodle ແລະ ອື່ນໆ, ຂໍ້ມູນແບບສຳຫຼວດ ແລະ ຄຳຕອບຈະຖືກເກັບເປັນສ່ວນຕົວໃນລະບົບຂອງທ່ານ.\n- **🧑‍💻 ເຊື່ອມຕໍ່ກັບຊອຟແວຂອງທ່ານ:** ຮວມ Forms ເຂົ້າກັບບໍລິການຂອງທ່ານໄດ້ຢ່າງງ່າຍດາຍດ້ວຍ [REST-API](https://github.com/nextcloud/forms/blob/main/docs/API_v3.md) ທີ່ຄົບຊຸດຂອງພວກເຮົາ.\n- **🙋 ເຂົ້າມາຮ່ວມ!** ພວກເຮົາມີຫຼາຍຢ່າງທີ່ວາງແຜນໄວ້ ເຊັ່ນ: ປະເພດຄຳຖາມເພີ່ມເຕີມ, ການຮ່ວມມືກັນໃນແບບຟອມ, [ແລະ ອື່ນໆອີກຫຼາຍຢ່າງ](https://github.com/nextcloud/forms/milestones)!",
     "New form" : "ແບບຟອມໃໝ່",
@@ -73,8 +74,6 @@
     "Allow form owners to send a confirmation email to respondents after submission." : "ອະນຸຍາດໃຫ້ເຈົ້າຂອງແບບຟອມສົ່ງອີເມວຢືນຢັນໄປຫາຜູ້ຕອບຫຼັງຈາກການສົ່ງຄຳຕອບ.",
     "Allow confirmation emails to form respondents" : "ອະນຸຍາດໃຫ້ສົ່ງອີເມວຢືນຢັນໄປຫາຜູ້ຕອບແບບຟອມ",
     "Mail server is not configured. Please configure it in the basic settings before enabling this feature." : "ຍັງບໍ່ໄດ້ຕັ້ງຄ່າເຊີບເວີອີເມວ. ກະລຸນາຕັ້ງຄ່າໃນການຕັ້ງຄ່າພື້ນຖານກ່ອນເປີດໃຊ້ຄຸນສົມບັດນີ້.",
-    "Rate limit (emails per recipient per 24 hours)" : "ຂີດຈຳກັດອັດຕາ (ອີເມວຕໍ່ຜູ້ຮັບຕໍ່ 24 ຊົ່ວໂມງ)",
-    "Maximum number of confirmation emails sent to the same address per 24 hours." : "ຈຳນວນອີເມວຢືນຢັນສູງສຸດທີ່ສົ່ງໄປຫາທີ່ຢູ່ດຽວກັນຕໍ່ 24 ຊົ່ວໂມງ.",
     "Form sharing" : "ການແບ່ງປັນແບບຟອມ",
     "Allow sharing by link" : "ອະນຸຍາດໃຫ້ແບ່ງປັນຜ່ານລິງ",
     "Allow custom public share tokens" : "ອະນຸຍາດໂທເຄັນແບ່ງປັນສາທາລະນະທີ່ກຳນົດເອງ",
@@ -385,7 +384,6 @@
     "I understand, transfer this form" : "ຂ້ອຍເຂົ້າໃຈ, ໂອນແບບຟອມນີ້",
     "View" : "ເບິ່ງ",
     "Edit" : "ແກ້ໄຂ",
-    "Show responses" : "ສະແດງຄຳຕອບ",
     "Share" : "ແບ່ງປັນ",
     "Responses are anonymous." : "ຄຳຕອບເປັນແບບບໍ່ລະບຸຊື່.",
     "Responses are connected to your account." : "ຄຳຕອບຈະເຊື່ອມໂຍງກັບບັນຊີຂອງທ່ານ.",
@@ -628,7 +626,6 @@
     "Enter a number" : "ປ້ອນຕົວເລກ",
     "Custom regular expression" : "Regular expression ທີ່ກຳນົດເອງ",
     "The input does not match the required pattern" : "ຂໍ້ມູນທີ່ປ້ອນບໍ່ກົງກັບຮູບແບບທີ່ກຳນົດ",
-    "Maybe" : "ອາດຈະ",
-    "Close form" : "ປິດແບບຟອມ"
+    "Maybe" : "ອາດຈະ"
 },"pluralForm" :"nplurals=1; plural=0;"
 }

@@ -14,6 +14,7 @@ OC.L10N.register(
     "Text" : "Testenn",
     "Icon" : "Skeudennig",
     "Save" : "Save",
+    "Open" : "Digeriñ",
     "never" : "james",
     "Set expiration date" : "Lakaat un deizat termen",
     "Expiration date" : "Deizat termen",

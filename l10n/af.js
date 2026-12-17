@@ -16,6 +16,7 @@ OC.L10N.register(
     "Icon" : "Ikoon",
     "Other" : "Ander",
     "Save" : "Save",
+    "Open" : "Open",
     "Set expiration date" : "Stel vervaldatum",
     "Expiration date" : "Vervaldatum",
     "Group" : "Groep",

@@ -37,6 +37,7 @@
     "Delete results" : "Slett resultat",
     "Embed" : "Byggje inn",
     "Embed the form in external websites" : "Bygg inn skjemaet på eksterne nettstader",
+    "Show responses" : "Vis svar",
     "📝 Simple surveys and questionnaires, self-hosted" : "📝 Enkle undersøkingar og spørjeskjema, på eigen tenar",
     "**Simple surveys and questionnaires, self-hosted!**\n\n- **📝 Simple design:** No mass of options, only the essentials. Works well on mobile of course.\n- **📊 View & export results:** Results are visualized and can also be exported as CSV in the same format used by Google Forms.\n- **🔒 Data under your control!** Unlike in Google Forms, Typeform, Doodle and others, the survey info and responses are kept private on your instance.\n- **🧑‍💻 Connect to your software:** Easily integrate Forms into your service with our full-fledged [REST-API](https://github.com/nextcloud/forms/blob/main/docs/API_v3.md).\n- **🙋 Get involved!** We have lots of stuff planned like more question types, collaboration on forms, [and much more](https://github.com/nextcloud/forms/milestones)!" : "**Enkle undersøkingar og spørjeskjema, på eigen tenar!**\n\n- **📝 Enkel design:** Ikkje ei mengd alternativ, berre det viktigaste. Fungerer sjølvsagt godt på mobil.\n- **📊 Sjå og eksporter resultat:** Resultata blir visualiserte og kan også eksporterast som CSV i same format som Google Forms brukar.\n- **🔒 Data under di kontroll!** I motsetnad til Google Forms, Typeform, Doodle og andre blir informasjonen og svara i undersøkinga haldne private på din instans.\n- **🧑‍💻 Kople til programvara di:** Integrer Forms enkelt i tenesta di med det fullverdige [REST-API](https://github.com/nextcloud/forms/blob/main/docs/API_v3.md)-et vårt.\n- **🙋 Bli med!** Vi har mykje planlagt, som fleire spørsmålstypar, samarbeid om skjema [og mykje meir](https://github.com/nextcloud/forms/milestones)!",
     "New form" : "Nytt skjema",
@@ -73,8 +74,6 @@
     "Allow form owners to send a confirmation email to respondents after submission." : "Tillat skjemaeigarar å sende ein stadfestings-e-post til respondentar etter innsending.",
     "Allow confirmation emails to form respondents" : "Tillat stadfestings-e-postar til respondentar",
     "Mail server is not configured. Please configure it in the basic settings before enabling this feature." : "E-posttenaren er ikkje konfigurert. Konfigurer han i dei grunnleggjande innstillingane før du aktiverer denne funksjonen.",
-    "Rate limit (emails per recipient per 24 hours)" : "Frekvensgrense (e-postar per mottakar per 24 timar)",
-    "Maximum number of confirmation emails sent to the same address per 24 hours." : "Maksimalt tal på stadfestings-e-postar sende til same adresse per 24 timar.",
     "Form sharing" : "Deling av skjema",
     "Allow sharing by link" : "Tillat deling via lenkje",
     "Allow custom public share tokens" : "Tillat eigendefinerte offentlege delingstoken",
@@ -379,7 +378,6 @@
     "I understand, transfer this form" : "Eg forstår, overfør dette skjemaet",
     "View" : "Vis",
     "Edit" : "Rediger",
-    "Show responses" : "Vis svar",
     "Share" : "Del",
     "Responses are anonymous." : "Svara er anonyme.",
     "Responses are connected to your account." : "Svara er knytte til kontoen din.",
@@ -622,7 +620,6 @@
     "Enter a number" : "Skriv inn eit tal",
     "Custom regular expression" : "Eigendefinert regulært uttrykk",
     "The input does not match the required pattern" : "Inndata samsvarer ikkje med det påkravde mønsteret",
-    "Maybe" : "Kanskje",
-    "Close form" : "Steng skjema"
+    "Maybe" : "Kanskje"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

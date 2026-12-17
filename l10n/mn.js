@@ -39,6 +39,7 @@ OC.L10N.register(
     "Delete results" : "Үр дүнг устгах",
     "Embed" : "Шигтгэх",
     "Embed the form in external websites" : "Маягтыг гадаад вэбсайтад суулгах",
+    "Show responses" : "Хариултуудыг харуулах",
     "📝 Simple surveys and questionnaires, self-hosted" : "📝 Энгийн судалгаа, асуулга, өөрөө хостлогддог",
     "**Simple surveys and questionnaires, self-hosted!**\n\n- **📝 Simple design:** No mass of options, only the essentials. Works well on mobile of course.\n- **📊 View & export results:** Results are visualized and can also be exported as CSV in the same format used by Google Forms.\n- **🔒 Data under your control!** Unlike in Google Forms, Typeform, Doodle and others, the survey info and responses are kept private on your instance.\n- **🧑‍💻 Connect to your software:** Easily integrate Forms into your service with our full-fledged [REST-API](https://github.com/nextcloud/forms/blob/main/docs/API_v3.md).\n- **🙋 Get involved!** We have lots of stuff planned like more question types, collaboration on forms, [and much more](https://github.com/nextcloud/forms/milestones)!" : "**Энгийн судалгаа, асуулга, өөрөө хостлогддог!**\n\n- **📝 Энгийн загвар:** Олон сонголтын овоолго биш, зөвхөн хамгийн чухал нь. Мэдээж гар утсан дээр сайн ажиллана.\n- **📊 Үр дүнг үзэх, экспортлох:** Үр дүнг дүрслэн харуулахаас гадна Google Forms-той ижил форматаар CSV болгон экспортлох боломжтой.\n- **🔒 Таны хяналтан дахь өгөгдөл!** Google Forms, Typeform, Doodle болон бусдаас ялгаатай нь судалгааны мэдээлэл болон хариултууд таны серверт хувийн нууцаар хадгалагдана.\n- **🧑‍💻 Өөрийн программ хангамжтайгаа холбох:** Манай бүрэн хэмжээний [REST-API](https://github.com/nextcloud/forms/blob/main/docs/API_v3.md)-ийн тусламжтайгаар Forms-ийг үйлчилгээндээ хялбар нэгтгээрэй.\n- **🙋 Оролцоорой!** Бид илүү олон төрлийн асуулт, маягт дээр хамтран ажиллах [болон бусад олон зүйлийг](https://github.com/nextcloud/forms/milestones) төлөвлөсөн!",
     "New form" : "Шинэ маягт",
@@ -75,8 +76,6 @@ OC.L10N.register(
     "Allow form owners to send a confirmation email to respondents after submission." : "Маягт эзэмшигчдэд илгээлтийн дараа хариулагчдад баталгаажуулах цахим шуудан илгээхийг зөвшөөрөх.",
     "Allow confirmation emails to form respondents" : "Маягт хариулагчдад баталгаажуулах цахим шуудан илгээхийг зөвшөөрөх",
     "Mail server is not configured. Please configure it in the basic settings before enabling this feature." : "Шуудангийн сервер тохируулагдаагүй байна. Энэ функцийг идэвхжүүлэхийн өмнө үндсэн тохиргоонд тохируулна уу.",
-    "Rate limit (emails per recipient per 24 hours)" : "Хязгаар (24 цагт нэг хүлээн авагчид илгээх цахим шуудангийн тоо)",
-    "Maximum number of confirmation emails sent to the same address per 24 hours." : "24 цагт нэг хаяг руу илгээх баталгаажуулах цахим шуудангийн дээд тоо.",
     "Form sharing" : "Маягт хуваалцах",
     "Allow sharing by link" : "Холбоосоор хуваалцахыг зөвшөөрөх",
     "Allow custom public share tokens" : "Өөрчлөн тохируулсан нийтийн түгээх токенийг зөвшөөрөх",
@@ -386,7 +385,6 @@ OC.L10N.register(
     "I understand, transfer this form" : "Ойлголоо, энэ маягтыг шилжүүлэх",
     "View" : "Харах",
     "Edit" : "засварлах",
-    "Show responses" : "Хариултуудыг харуулах",
     "Share" : "Түгээх",
     "Responses are anonymous." : "Хариултууд нэргүй байна.",
     "Responses are connected to your account." : "Хариултууд таны хаягтай холбоотой.",
@@ -629,7 +627,6 @@ OC.L10N.register(
     "Enter a number" : "Тоо оруулна уу",
     "Custom regular expression" : "Тусгай regular expression",
     "The input does not match the required pattern" : "Оруулсан утга шаардлагатай загварт таарахгүй байна",
-    "Maybe" : "Магадгүй",
-    "Close form" : "Маягт хаах"
+    "Maybe" : "Магадгүй"
 },
 "nplurals=2; plural=(n != 1);");

@@ -37,6 +37,7 @@
     "Delete results" : "حذف نتایج",
     "Embed" : "جاسازی",
     "Embed the form in external websites" : "جاسازی فرم در وب‌سایت‌های خارجی",
+    "Show responses" : "نمایش پاسخ‌ها",
     "📝 Simple surveys and questionnaires, self-hosted" : "📝 پرسش‌نامه و نظرسنجی ساده و خودمیزبان",
     "**Simple surveys and questionnaires, self-hosted!**\n\n- **📝 Simple design:** No mass of options, only the essentials. Works well on mobile of course.\n- **📊 View & export results:** Results are visualized and can also be exported as CSV in the same format used by Google Forms.\n- **🔒 Data under your control!** Unlike in Google Forms, Typeform, Doodle and others, the survey info and responses are kept private on your instance.\n- **🧑‍💻 Connect to your software:** Easily integrate Forms into your service with our full-fledged [REST-API](https://github.com/nextcloud/forms/blob/main/docs/API_v3.md).\n- **🙋 Get involved!** We have lots of stuff planned like more question types, collaboration on forms, [and much more](https://github.com/nextcloud/forms/milestones)!" : "**نظرسنجی‌ها و پرسش‌نامه‌های ساده، با میزبانی شخصی شما!**\n\n- **📝 طراحی ساده:** بدون انبوهی از گزینه‌ها، تنها موارد ضروری. البته روی موبایل هم به‌خوبی کار می‌کند.\n- **📊 مشاهده و برون‌بری نتایج:** نتایج به‌صورت تصویری نمایش داده می‌شوند و می‌توان آن‌ها را در همان قالبی که Google Forms استفاده می‌کند به‌صورت CSV برون‌بری کرد.\n- **🔒 داده‌ها در کنترل شماست!** برخلاف Google Forms، Typeform، Doodle و سایرین، اطلاعات نظرسنجی و پاسخ‌ها به‌صورت خصوصی روی نمونهٔ شما نگه داشته می‌شوند.\n- **🧑‍💻 اتصال به نرم‌افزار شما:** با [REST-API](https://github.com/nextcloud/forms/blob/main/docs/API_v3.md) کامل ما، Forms را به‌آسانی در سرویس خود یکپارچه کنید.\n- **🙋 مشارکت کنید!** ما برنامه‌های زیادی در پیش داریم، مانند انواع پرسش‌های بیشتر، همکاری روی فرم‌ها، [و موارد بسیار بیشتر](https://github.com/nextcloud/forms/milestones)!",
     "New form" : "فرم جدید",
@@ -73,8 +74,6 @@
     "Allow form owners to send a confirmation email to respondents after submission." : "اجازه به صاحبان فرم برای ارسال ایمیل تأیید به پاسخ‌دهندگان پس از ثبت‌نام",
     "Allow confirmation emails to form respondents" : "اجازه ارسال ایمیل‌های تأیید به پاسخ‌دهندگان فرم",
     "Mail server is not configured. Please configure it in the basic settings before enabling this feature." : "سرور ایمیل پیکربندی نشده است. لطفاً قبل از فعال‌سازی این ویژگی، آن را در تنظیمات پایه پیکربندی کنید.",
-    "Rate limit (emails per recipient per 24 hours)" : "محدودیت نرخ (ایمیل به ازای هر گیرنده در هر ۲۴ ساعت)",
-    "Maximum number of confirmation emails sent to the same address per 24 hours." : "حداکثر تعداد ایمیل‌های تأیید ارسال‌شده به یک آدرس در هر ۲۴ ساعت",
     "Form sharing" : "اشتراک‌گذاری فرم",
     "Allow sharing by link" : "اجازه اشتراک‌گذاری از طریق لینک",
     "Allow custom public share tokens" : "اجازه توکن‌های سفارشی برای اشتراک‌گذاری عمومی",
@@ -385,7 +384,6 @@
     "I understand, transfer this form" : "متوجه هستم، این فرم رو انتقال بده",
     "View" : "مشاهده",
     "Edit" : "ویرایش",
-    "Show responses" : "نمایش پاسخ‌ها",
     "Share" : "اشتراک‌گذاری",
     "Responses are anonymous." : "پاسخ‌ها ناشناس هستند.",
     "Responses are connected to your account." : "پاسخ‌ها به حساب شما متصل هستند.",
@@ -628,7 +626,6 @@
     "Enter a number" : "یک عدد وارد کنید",
     "Custom regular expression" : "عبارت منظم سفارشی",
     "The input does not match the required pattern" : "ورودی با الگوی مورد نیاز مطابقت ندارد",
-    "Maybe" : "شاید",
-    "Close form" : "بستن فرم"
+    "Maybe" : "شاید"
 },"pluralForm" :"nplurals=2; plural=(n > 1);"
 }

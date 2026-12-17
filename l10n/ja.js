@@ -261,7 +261,6 @@ OC.L10N.register(
     "Enter an email address" : "メールアドレスを入力",
     "URL" : "URL",
     "Enter a number" : "数値を入力",
-    "Maybe" : "たぶん",
-    "Close form" : "フォームを閉じる"
+    "Maybe" : "たぶん"
 },
 "nplurals=1; plural=0;");

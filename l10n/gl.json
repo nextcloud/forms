@@ -37,6 +37,7 @@
     "Delete results" : "Eliminar os resultados",
     "Embed" : "Integrar",
     "Embed the form in external websites" : "Integrar o formulario en sitios web externos",
+    "Show responses" : "Amosar as respostas",
     "📝 Simple surveys and questionnaires, self-hosted" : "📝 Enquisas e cuestionarios sinxelos, en aloxamento autónomo",
     "**Simple surveys and questionnaires, self-hosted!**\n\n- **📝 Simple design:** No mass of options, only the essentials. Works well on mobile of course.\n- **📊 View & export results:** Results are visualized and can also be exported as CSV in the same format used by Google Forms.\n- **🔒 Data under your control!** Unlike in Google Forms, Typeform, Doodle and others, the survey info and responses are kept private on your instance.\n- **🧑‍💻 Connect to your software:** Easily integrate Forms into your service with our full-fledged [REST-API](https://github.com/nextcloud/forms/blob/main/docs/API_v3.md).\n- **🙋 Get involved!** We have lots of stuff planned like more question types, collaboration on forms, [and much more](https://github.com/nextcloud/forms/milestones)!" : "**Enquisas e cuestionarios sinxelos, en aloxamento autónomo.**\n\n- **📝 Deseño simple:** Sen moitas opcións, só o esencial. Funciona ben no móbil, por suposto.\n- **📊 Ver e exportar resultados:** Os resultados poden verse e tamén se poden exportar como CSV no mesmo formato usado polos formularios de Google.\n- **🔒 Datos baixo o seu control.** A diferenza dos formularios de Google, Typeform, Doodle e outros, a información e as respostas da enquisa mantéñense privadas na súa instancia.\n- **🧑‍💻 Conecte co seu software:** Integre os formularios facilmente co seu servizo coa nosa [REST-API](https://github.com/nextcloud/forms/blob/main/docs/API_v3.md) con funcionalidade completa.\n- **🙋 Implíquese!** Temos moitas cousas previstas como máis tipos de preguntas, colaboración en formularios, [e moito máis](https://github.com/nextcloud/forms/milestones)!",
     "New form" : "Formulario novo",
@@ -73,8 +74,6 @@
     "Allow form owners to send a confirmation email to respondents after submission." : "Permitir que as persoas propietarias dos formularios envíen un correo de confirmación ás persoas que responden após o envío.",
     "Allow confirmation emails to form respondents" : "Permitir correos de confirmación ás persoas que responden o formulario",
     "Mail server is not configured. Please configure it in the basic settings before enabling this feature." : "O servidor de correo non está configurado. Configúreo nos axustes básicos antes de activar esta funcionalidade.",
-    "Rate limit (emails per recipient per 24 hours)" : "Límite de frecuencia (correos por destinatario cada 24 horas)",
-    "Maximum number of confirmation emails sent to the same address per 24 hours." : "Número máximo de correos de confirmación enviados ao mesmo enderezo cada 24 horas.",
     "Form sharing" : "Compartir formularios",
     "Allow sharing by link" : "Permitir compartir mediante unha ligazón",
     "Allow custom public share tokens" : "Permitir testemuños personalizados para compartir publicamente",
@@ -385,7 +384,6 @@
     "I understand, transfer this form" : "Entendo, transferir este formulario",
     "View" : "Ver",
     "Edit" : "Editar",
-    "Show responses" : "Amosar as respostas",
     "Share" : "Compartir",
     "Responses are anonymous." : "As respostas son anónimas.",
     "Responses are connected to your account." : "As respostas están conectadas á súa conta.",
@@ -628,7 +626,6 @@
     "Enter a number" : "Introduza un número",
     "Custom regular expression" : "Expresión regular personalizada",
     "The input does not match the required pattern" : "A entrada non coincide co patrón requirido",
-    "Maybe" : "Quizais",
-    "Close form" : "Pechar o formulario"
+    "Maybe" : "Quizais"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

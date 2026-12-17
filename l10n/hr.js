@@ -39,6 +39,7 @@ OC.L10N.register(
     "Delete results" : "Izbriši rezultate",
     "Embed" : "Ugradi",
     "Embed the form in external websites" : "Ugradi obrazac na vanjske web-stranice",
+    "Show responses" : "Prikaži odgovore",
     "📝 Simple surveys and questionnaires, self-hosted" : "📝 Jednostavne ankete i upitnici, samopostavljeni",
     "**Simple surveys and questionnaires, self-hosted!**\n\n- **📝 Simple design:** No mass of options, only the essentials. Works well on mobile of course.\n- **📊 View & export results:** Results are visualized and can also be exported as CSV in the same format used by Google Forms.\n- **🔒 Data under your control!** Unlike in Google Forms, Typeform, Doodle and others, the survey info and responses are kept private on your instance.\n- **🧑‍💻 Connect to your software:** Easily integrate Forms into your service with our full-fledged [REST-API](https://github.com/nextcloud/forms/blob/main/docs/API_v3.md).\n- **🙋 Get involved!** We have lots of stuff planned like more question types, collaboration on forms, [and much more](https://github.com/nextcloud/forms/milestones)!" : "**Jednostavne ankete i upitnici, na vlastitom poslužitelju!**\n\n- **📝 Jednostavan dizajn:** Bez gomile opcija, samo najvažnije. Naravno, odlično radi i na mobilnim uređajima.\n- **📊 Pregled i izvoz rezultata:** Rezultati su vizualizirani i mogu se izvesti kao CSV u istom formatu koji koristi Google Forms.\n- **🔒 Podaci pod vašom kontrolom!** Za razliku od Google Forms, Typeform, Doodle i drugih, informacije ankete i odgovori ostaju privatni na vašoj instanci.\n- **🧑‍💻 Povežite sa svojim softverom:** Obrasce lako integrirajte u svoju uslugu putem našeg punopravnog [REST API-ja](https://github.com/nextcloud/forms/blob/main/docs/API_v3.md).\n- **🙋 Uključite se!** Planiramo još mnogo toga, poput više vrsta pitanja, suradnje na obrascima [i još puno toga](https://github.com/nextcloud/forms/milestones)!",
     "New form" : "Novi obrazac",
@@ -75,8 +76,6 @@ OC.L10N.register(
     "Allow form owners to send a confirmation email to respondents after submission." : "Dopusti vlasnicima obrazaca da ispitanicima nakon slanja pošalju e-poruku s potvrdom.",
     "Allow confirmation emails to form respondents" : "Dopusti e-poruke s potvrdom ispitanicima obrasca",
     "Mail server is not configured. Please configure it in the basic settings before enabling this feature." : "Poslužitelj e-pošte nije konfiguriran. Konfigurirajte ga u osnovnim postavkama prije omogućavanja ove značajke.",
-    "Rate limit (emails per recipient per 24 hours)" : "Ograničenje učestalosti (e-poruka po primatelju u 24 sata)",
-    "Maximum number of confirmation emails sent to the same address per 24 hours." : "Maksimalan broj e-poruka s potvrdom poslanih na istu adresu u 24 sata.",
     "Form sharing" : "Dijeljenje obrasca",
     "Allow sharing by link" : "Dopusti dijeljenje putem poveznice",
     "Allow custom public share tokens" : "Dopusti prilagođene tokene javnog dijeljenja",
@@ -386,7 +385,6 @@ OC.L10N.register(
     "I understand, transfer this form" : "Razumijem, prenesi ovaj obrazac",
     "View" : "Pregledaj",
     "Edit" : "Uredi",
-    "Show responses" : "Prikaži odgovore",
     "Share" : "Dijeli",
     "Responses are anonymous." : "Odgovori su anonimni.",
     "Responses are connected to your account." : "Odgovori su povezani s vašim računom.",
@@ -629,7 +627,6 @@ OC.L10N.register(
     "Enter a number" : "Unesite broj",
     "Custom regular expression" : "Prilagođeni regularni izraz",
     "The input does not match the required pattern" : "Unos ne odgovara traženom uzorku",
-    "Maybe" : "Možda",
-    "Close form" : "Zatvori obrazac"
+    "Maybe" : "Možda"
 },
 "nplurals=3; plural=n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2;");

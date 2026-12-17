@@ -39,6 +39,7 @@ OC.L10N.register(
     "Delete results" : "Scrios torthaí",
     "Embed" : "Leabaigh",
     "Embed the form in external websites" : "Leabaigh an fhoirm i suíomhanna gréasáin seachtracha",
+    "Show responses" : "Taispeáin freagraí",
     "📝 Simple surveys and questionnaires, self-hosted" : "📝 Suirbhéanna agus ceistneoirí simplí, féin-óstach",
     "**Simple surveys and questionnaires, self-hosted!**\n\n- **📝 Simple design:** No mass of options, only the essentials. Works well on mobile of course.\n- **📊 View & export results:** Results are visualized and can also be exported as CSV in the same format used by Google Forms.\n- **🔒 Data under your control!** Unlike in Google Forms, Typeform, Doodle and others, the survey info and responses are kept private on your instance.\n- **🧑‍💻 Connect to your software:** Easily integrate Forms into your service with our full-fledged [REST-API](https://github.com/nextcloud/forms/blob/main/docs/API_v3.md).\n- **🙋 Get involved!** We have lots of stuff planned like more question types, collaboration on forms, [and much more](https://github.com/nextcloud/forms/milestones)!" : "**Suirbhéanna agus ceistneoirí simplí, féinóstáilte!**\n\n- **📝 Dearadh simplí:** Gan aon mhaise roghanna, na bunghnéithe amháin. Oibríonn go maith ar fhóin phóca ar ndóigh.\n- **📊 Féach & easpórtáil torthaí:** Déantar na torthaí a shamhlú agus is féidir iad a easpórtáil mar CSV san fhormáid chéanna a úsáideann Google Forms.\n- **🔒 Sonraí faoi do smacht!** Murab ionann agus Google Forms, Typeform, Doodle agus cinn eile, coimeádtar an fhaisnéis agus na freagraí suirbhé príobháideach ar do chás féin.\n- **🧑‍💻 Ceangail le do bhogearraí:** Comhtháthaigh Foirmeacha go héasca i do sheirbhís lenár [REST-API] lánfheistithe (https://github.com/nextcloud/forms/blob/main/docs/API_v3.md).\n- **🙋 Bí páirteach!** Tá go leor rudaí beartaithe againn cosúil le níos mó cineálacha ceisteanna, comhoibriú ar fhoirmeacha, [agus i bhfad níos mó] (https://github.com/nextcloud/forms/milestones)!",
     "New form" : "Foirm nua",
@@ -75,8 +76,6 @@ OC.L10N.register(
     "Allow form owners to send a confirmation email to respondents after submission." : "Lig d’úinéirí foirmeacha ríomhphost deimhnithe a sheoladh chuig freagróirí tar éis iad a chur isteach.",
     "Allow confirmation emails to form respondents" : "Ceadaigh ríomhphoist dheimhnithe chun freagróirí a fhoirmiú",
     "Mail server is not configured. Please configure it in the basic settings before enabling this feature." : "Níl an freastalaí ríomhphoist cumraithe. Cumraigh é sna socruithe bunúsacha sula gcumasaíonn tú an ghné seo.",
-    "Rate limit (emails per recipient per 24 hours)" : "Teorainn ráta (ríomhphoist in aghaidh an fhaighteora in aghaidh 24 uair an chloig)",
-    "Maximum number of confirmation emails sent to the same address per 24 hours." : "Uasmhéid na ríomhphoist deimhnithe a sheoltar chuig an seoladh céanna in aghaidh gach 24 uair an chloig.",
     "Form sharing" : "Comhroinnt foirmeacha",
     "Allow sharing by link" : "Ceadaigh roinnt trí nasc",
     "Allow custom public share tokens" : "Ceadaigh comharthaí comhroinnte poiblí saincheaptha",
@@ -387,7 +386,6 @@ OC.L10N.register(
     "I understand, transfer this form" : "Tuigim, aistrigh an fhoirm seo",
     "View" : "Amharc",
     "Edit" : "Cuir in eagar",
-    "Show responses" : "Taispeáin freagraí",
     "Share" : "Comhroinn",
     "Responses are anonymous." : "Tá freagraí gan ainm.",
     "Responses are connected to your account." : "Tá freagraí ceangailte le do chuntas.",
@@ -630,7 +628,6 @@ OC.L10N.register(
     "Enter a number" : "Cuir isteach uimhir",
     "Custom regular expression" : "Sloinneadh rialta saincheaptha",
     "The input does not match the required pattern" : "Ní mheaitseálann an t-ionchur an patrún riachtanach",
-    "Maybe" : "B'fhéidir",
-    "Close form" : "Dún an fhoirm"
+    "Maybe" : "B'fhéidir"
 },
 "nplurals=5; plural=(n==1 ? 0 : n==2 ? 1 : n<7 ? 2 : n<11 ? 3 : 4);");

@@ -37,6 +37,7 @@
     "Delete results" : "Obriši rezultate",
     "Embed" : "Ugradi",
     "Embed the form in external websites" : "Ugradi upitnik u spoljne veb sajtove",
+    "Show responses" : "Prikaži odgovore",
     "📝 Simple surveys and questionnaires, self-hosted" : "Jednostavna istraživanja i upitnici, sami ih hostujete",
     "**Simple surveys and questionnaires, self-hosted!**\n\n- **📝 Simple design:** No mass of options, only the essentials. Works well on mobile of course.\n- **📊 View & export results:** Results are visualized and can also be exported as CSV in the same format used by Google Forms.\n- **🔒 Data under your control!** Unlike in Google Forms, Typeform, Doodle and others, the survey info and responses are kept private on your instance.\n- **🧑‍💻 Connect to your software:** Easily integrate Forms into your service with our full-fledged [REST-API](https://github.com/nextcloud/forms/blob/main/docs/API_v3.md).\n- **🙋 Get involved!** We have lots of stuff planned like more question types, collaboration on forms, [and much more](https://github.com/nextcloud/forms/milestones)!" : "**Jednostavna istraživanja i upitnici, sami ih hostujete!**\n\n- **📝 Jednostavan dizajn:** nema gomile opcija, samo neophodno. Naravno, funkcioniše kako treba i na mobilnom.\n- **📊 Pogledajte i izvezite rezultate:** rezultati se grafički prikazuju, a mogu da se izvezu i kao CSV u istom formatu koji koristi i Google Forms.\n- **🔒 Podaci pod vašom kontrolom!** Za razliku od Google Forms, Typeform, Doodle i ostalih, informacije o istraživanju i odgovori su privatni na vašoj instanci.\n- **🧑‍💻 Povežite sa svojim softverom:** jednostavna integracija Upitnika u vaš servisa pomoću potpuno razvijenog [REST-API](https://github.com/nextcloud/forms/blob/main/docs/API_v3.md).\n- **🙋 Umešajte se!** imamo još puno toga u planu, kao što je još tipova pitanja, saradnja na upitnicima, [i još dosta toga](https://github.com/nextcloud/forms/milestones)!",
     "New form" : "Novi upitnik",
@@ -73,8 +74,6 @@
     "Allow form owners to send a confirmation email to respondents after submission." : "Dozvoli vlasnicima upitnika da nakon podnošenja ispitanicima pošalju i-mejl potvrde.",
     "Allow confirmation emails to form respondents" : "Dozvoli slanje i-mejlova potvrde ispitanicima",
     "Mail server is not configured. Please configure it in the basic settings before enabling this feature." : "Server e-pošte nije podešen. Molimo vas da ga podesite u osnovnim podešavanjima pre uključivanja ove mogućnosti.",
-    "Rate limit (emails per recipient per 24 hours)" : "Ograničenje učestalosti (broj i-mejlova po primaocu u toku 24 sata)",
-    "Maximum number of confirmation emails sent to the same address per 24 hours." : "Maksimalni broj i-mejlova potvrde koji se šalju na istu adresu u toku 24 sata.",
     "Form sharing" : "Deljenje upitnika",
     "Allow sharing by link" : "Dozvoli deljenje linkom",
     "Allow custom public share tokens" : "Dozvoli proizvoljne žetone javnog deljenja",
@@ -379,7 +378,6 @@
     "I understand, transfer this form" : "Shvatam, prenesi ovaj formular",
     "View" : "Pogledaj",
     "Edit" : "Izmeni",
-    "Show responses" : "Prikaži odgovore",
     "Share" : "Podeli",
     "Responses are anonymous." : "Odgovori su anonimni.",
     "Responses are connected to your account." : "Odgovori su vezani za vaš nalog.",
@@ -622,7 +620,6 @@
     "Enter a number" : "Unesite broj",
     "Custom regular expression" : "Proizvoljni regularni izraz",
     "The input does not match the required pattern" : "Unos ne zadovoljava traženi šablon",
-    "Maybe" : "Možda",
-    "Close form" : "Zatvori formular"
+    "Maybe" : "Možda"
 },"pluralForm" :"nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);"
 }

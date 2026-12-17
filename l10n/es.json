@@ -37,6 +37,7 @@
     "Delete results" : "Eliminar resultados",
     "Embed" : "Insertar",
     "Embed the form in external websites" : "Insertar el formulario en sitios web externos",
+    "Show responses" : "Mostrar respuestas",
     "📝 Simple surveys and questionnaires, self-hosted" : "📝 Encuestas y cuestionarios sencillos, auto-hospedados",
     "**Simple surveys and questionnaires, self-hosted!**\n\n- **📝 Simple design:** No mass of options, only the essentials. Works well on mobile of course.\n- **📊 View & export results:** Results are visualized and can also be exported as CSV in the same format used by Google Forms.\n- **🔒 Data under your control!** Unlike in Google Forms, Typeform, Doodle and others, the survey info and responses are kept private on your instance.\n- **🧑‍💻 Connect to your software:** Easily integrate Forms into your service with our full-fledged [REST-API](https://github.com/nextcloud/forms/blob/main/docs/API_v3.md).\n- **🙋 Get involved!** We have lots of stuff planned like more question types, collaboration on forms, [and much more](https://github.com/nextcloud/forms/milestones)!" : "**¡Encuestas y cuestionarios sencillos, auto-hospedados!**\n\n- **📝 Diseño sencillo:** Sin una gran cantidad de opciones, solo lo esencial. Por supuesto, funciona bien en dispositivos móviles.\n- **📊 Ver y exportar resultados:** Los resultados se visualizan y también se pueden exportar como CSV en el mismo formato que usa Google Forms.\n- **🔒 ¡Datos bajo su control!** A diferencia de Google Forms, Typeform, Doodle y otros, la información de la encuesta y las respuestas se mantienen privadas en su instancia.\n- **🧑‍💻 Conecte con su software:** Integre Forms fácilmente en su servicio con nuestra [API REST](https://github.com/nextcloud/forms/blob/main/docs/API_v3.md) completa.\n- **🙋 ¡Participe!** Tenemos muchas cosas planeadas, como más tipos de preguntas, colaboración en formularios, [y mucho más](https://github.com/nextcloud/forms/milestones)!",
     "New form" : "Nuevo formulario",
@@ -73,8 +74,6 @@
     "Allow form owners to send a confirmation email to respondents after submission." : "Permitir que los propietarios de formularios envíen un correo electrónico de confirmación a quienes respondan tras el envío.",
     "Allow confirmation emails to form respondents" : "Permitir correos electrónicos de confirmación a quienes respondan los formularios",
     "Mail server is not configured. Please configure it in the basic settings before enabling this feature." : "El servidor de correo no está configurado. Por favor, configúrelo en los ajustes básicos antes de habilitar esta función.",
-    "Rate limit (emails per recipient per 24 hours)" : "Límite de frecuencia (correos electrónicos por destinatario cada 24 horas)",
-    "Maximum number of confirmation emails sent to the same address per 24 hours." : "Número máximo de correos electrónicos de confirmación enviados a la misma dirección cada 24 horas.",
     "Form sharing" : "Compartir formularios",
     "Allow sharing by link" : "Permitir compartir a través de enlaces",
     "Allow custom public share tokens" : "Permitir tokens personalizados para los enlaces públicos",
@@ -112,6 +111,7 @@
     "Go to next page" : "Ir a la siguiente página",
     "Go to last page" : "Ir a la última página",
     "View form" : "Ver formulario",
+    "Form" : "Formulario",
     "Summary" : "Resumen",
     "View mode" : "Modo de visualización",
     "QR code representation of {text}" : "Representación en código QR de {text}",
@@ -301,6 +301,7 @@
     "This can not be controlled, if the form has a public link or stores responses anonymously." : "Esto no se puede controlar, si el formulario tiene un enlace público o almacena las respuestas anónimamente.",
     "Open" : "Abrir",
     "Closed" : "Cerrado",
+    "Archived" : "Archivada",
     "Hello,\n\nThank you for submitting the form \"{formTitle}\".\n\nBest regards" : "Hola:\n\nGracias por enviar el formulario \"{formTitle}\".\n\nSaludos cordiales",
     "Untitled question" : "Pregunta sin título",
     "Add at least one email field before confirmation emails can be used." : "Añada al menos un campo de correo electrónico antes de poder usar los correos electrónicos de confirmación.",
@@ -383,7 +384,6 @@
     "I understand, transfer this form" : "Yo entiendo, transferir este formulario",
     "View" : "Ver",
     "Edit" : "Editar",
-    "Show responses" : "Mostrar respuestas",
     "Share" : "Compartir",
     "Responses are anonymous." : "Las respuestas son anónimas",
     "Responses are connected to your account." : "Las respuestas están conectadas a su cuenta.",
@@ -626,7 +626,6 @@
     "Enter a number" : "Ingrese un número",
     "Custom regular expression" : "Expresión regular personalizada",
     "The input does not match the required pattern" : "El valor ingresado no coincide con el patrón requerido",
-    "Maybe" : "Quizás",
-    "Close form" : "Cerrar formulario"
+    "Maybe" : "Quizás"
 },"pluralForm" :"nplurals=3; plural=n == 1 ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;"
 }

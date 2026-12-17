@@ -37,6 +37,7 @@
     "Delete results" : "Suprimeix els resultats",
     "Embed" : "Incrusta",
     "Embed the form in external websites" : "Incrusta el formulari en llocs web externs",
+    "Show responses" : "Mostra les respostes",
     "📝 Simple surveys and questionnaires, self-hosted" : "📝 Enquestes i qüestionaris senzills i autoallotjats",
     "**Simple surveys and questionnaires, self-hosted!**\n\n- **📝 Simple design:** No mass of options, only the essentials. Works well on mobile of course.\n- **📊 View & export results:** Results are visualized and can also be exported as CSV in the same format used by Google Forms.\n- **🔒 Data under your control!** Unlike in Google Forms, Typeform, Doodle and others, the survey info and responses are kept private on your instance.\n- **🧑‍💻 Connect to your software:** Easily integrate Forms into your service with our full-fledged [REST-API](https://github.com/nextcloud/forms/blob/main/docs/API_v3.md).\n- **🙋 Get involved!** We have lots of stuff planned like more question types, collaboration on forms, [and much more](https://github.com/nextcloud/forms/milestones)!" : "**Enquestes i qüestionaris senzills i autoallotjats!**\n\n- **📝 Disseny senzill:** Sense un munt d'opcions, només l'essencial. I, és clar, funciona bé en dispositius mòbils.\n- **📊 Visualitzeu i exporteu els resultats:** Els resultats es visualitzen i també es poden exportar en CSV en el mateix format que utilitza Google Forms.\n- **🔒 Les dades sota el vostre control!** A diferència de Google Forms, Typeform, Doodle i altres, la informació de l'enquesta i les respostes es mantenen privades a la vostra instància.\n- **🧑‍💻 Connecteu-ho amb el vostre programari:** Integreu fàcilment Forms al vostre servei amb la nostra [API REST](https://github.com/nextcloud/forms/blob/main/docs/API_v3.md) completa.\n- **🙋 Participeu-hi!** Tenim moltes coses planificades, com ara més tipus de preguntes, col·laboració en formularis [i molt més](https://github.com/nextcloud/forms/milestones)!",
     "New form" : "Formulari nou",
@@ -73,8 +74,6 @@
     "Allow form owners to send a confirmation email to respondents after submission." : "Permet als propietaris del formulari enviar un correu electrònic de confirmació als enquestats després de l'enviament.",
     "Allow confirmation emails to form respondents" : "Permet correus electrònics de confirmació als enquestats del formulari",
     "Mail server is not configured. Please configure it in the basic settings before enabling this feature." : "El servidor de correu no està configurat. Configureu-lo a la configuració bàsica abans d'habilitar aquesta funció.",
-    "Rate limit (emails per recipient per 24 hours)" : "Límit d'enviaments (correus electrònics per destinatari cada 24 hores)",
-    "Maximum number of confirmation emails sent to the same address per 24 hours." : "El nombre màxim de correus electrònics de confirmació enviats a la mateixa adreça és cada 24 hores.",
     "Form sharing" : "Compartir formulari",
     "Allow sharing by link" : "Permet compartir mitjançant un enllaç",
     "Allow custom public share tokens" : "Permetre testimonis personalitzats de comparticions públiques",
@@ -297,7 +296,11 @@
     "(top result)" : "(resultat principal)",
     "Edit this response" : "Edita aquesta resposta",
     "Delete this response" : "Suprimeix aquesta resposta",
+    "See results" : "Veure resultats",
     "This can not be controlled, if the form has a public link or stores responses anonymously." : "Això no es pot controlar, si el formulari té un enllaç públic o emmagatzema les respostes de manera anònima.",
+    "Open" : "Obert",
+    "Closed" : "Tancat",
+    "Archived" : "Arxivat",
     "Hello,\n\nThank you for submitting the form \"{formTitle}\".\n\nBest regards" : "Hola, \n\nGràcies per enviar el formulari \"{formTitle}\". \n\nSalutacions cordials",
     "Untitled question" : "Pregunta sense títol",
     "Add at least one email field before confirmation emails can be used." : "Afegiu com a mínim un camp de correu electrònic abans que s'utilitzin els correus electrònics de confirmació.",
@@ -310,6 +313,7 @@
     "Lock by {lockedBy}, expires: {lockedUntil}" : "Bloquejat per {lockedBy}, expira: {lockedUntil}",
     "never" : "mai",
     "Unlock form" : "Desbloqueja el formulari",
+    "Availability" : "Disponibilitat",
     "Closed forms do not accept new responses." : "Els formularis tancats no accepten noves respostes.",
     "Archived forms do not accept new responses and cannot be modified." : "Els formularis arxivats no accepten noves respostes i no poden ser modificats.",
     "Set opening date" : "Defineix una data d'obertura",
@@ -379,7 +383,6 @@
     "I understand, transfer this form" : "Ho entenc, transferir aquest formulari",
     "View" : "Visualitza",
     "Edit" : "Edició",
-    "Show responses" : "Mostra les respostes",
     "Share" : "Compartir",
     "Responses are anonymous." : "Les respostes són anònimes.",
     "Responses are connected to your account." : "Les respostes estan connectades al vostre compte.",
@@ -622,7 +625,6 @@
     "Enter a number" : "Introduïu un número",
     "Custom regular expression" : "Expresión regular personalizada",
     "The input does not match the required pattern" : "L'entrada no coincideix amb el patró requerit",
-    "Maybe" : "Potser",
-    "Close form" : "Tanca el formulari"
+    "Maybe" : "Potser"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

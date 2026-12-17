@@ -39,6 +39,7 @@ OC.L10N.register(
     "Delete results" : "Elimina risultati",
     "Embed" : "Integra",
     "Embed the form in external websites" : "Incorpora il modulo in siti web esterni",
+    "Show responses" : "Mostra le risposte",
     "📝 Simple surveys and questionnaires, self-hosted" : "📝 Sondaggi e questionari semplici, autonomi",
     "**Simple surveys and questionnaires, self-hosted!**\n\n- **📝 Simple design:** No mass of options, only the essentials. Works well on mobile of course.\n- **📊 View & export results:** Results are visualized and can also be exported as CSV in the same format used by Google Forms.\n- **🔒 Data under your control!** Unlike in Google Forms, Typeform, Doodle and others, the survey info and responses are kept private on your instance.\n- **🧑‍💻 Connect to your software:** Easily integrate Forms into your service with our full-fledged [REST-API](https://github.com/nextcloud/forms/blob/main/docs/API_v3.md).\n- **🙋 Get involved!** We have lots of stuff planned like more question types, collaboration on forms, [and much more](https://github.com/nextcloud/forms/milestones)!" : "*Sondaggi e questionari semplici, auto-gestiti!**\n\n- **📝 Design semplice:** Nessuna massa di opzioni, solo l'essenziale. Funziona bene anche sui dispositivi mobili, ovviamente.\n- **📊 Visualizza ed esporta i risultati:** I risultati vengono visualizzati e possono anche essere esportati in formato CSV nello stesso formato utilizzato da Google Forms.\n- **🔒 Dati sotto il tuo controllo!** A differenza di Google Forms, Typeform, Doodle e altri, le informazioni e le risposte del sondaggio rimangono private sulla tua istanza.\n- **🧑‍💻 Connettiti al tuo software:** Integra facilmente Forms nel tuo servizio con la nostra [REST-API](https://github.com/nextcloud/forms/blob/main/docs/API_v3.md) completa.\n- **🙋 Partecipa!** Abbiamo in programma tante cose, come più tipi di domande, collaborazione sui moduli e molto altro ancora!",
     "New form" : "Nuovo modulo",
@@ -75,8 +76,6 @@ OC.L10N.register(
     "Allow form owners to send a confirmation email to respondents after submission." : "Consenti ai proprietari dei moduli di inviare un'email di conferma ai partecipanti dopo l'invio.",
     "Allow confirmation emails to form respondents" : "Consenti l'invio di email di conferma ai partecipanti al modulo",
     "Mail server is not configured. Please configure it in the basic settings before enabling this feature." : "Il server di posta non è configurato. Configuralo nelle impostazioni di base prima di abilitare questa funzione.",
-    "Rate limit (emails per recipient per 24 hours)" : "Limite di frequenza (email per destinatario ogni 24 ore)",
-    "Maximum number of confirmation emails sent to the same address per 24 hours." : "Numero massimo di email di conferma inviate allo stesso indirizzo nelle 24 ore.",
     "Form sharing" : "Condivisione del modulo",
     "Allow sharing by link" : "Permetti la condivisione tramite collegamento",
     "Allow custom public share tokens" : "Consenti token di condivisione pubblica personalizzati",
@@ -386,7 +385,6 @@ OC.L10N.register(
     "I understand, transfer this form" : "Ho capito, trasferisci questo modulo",
     "View" : "Visualizza",
     "Edit" : "Modifica",
-    "Show responses" : "Mostra le risposte",
     "Share" : "Condividi",
     "Responses are anonymous." : "Le risposte sono anonime.",
     "Responses are connected to your account." : "Le risposte sono collegate al tuo account.",
@@ -629,7 +627,6 @@ OC.L10N.register(
     "Enter a number" : "Inserisci un numero",
     "Custom regular expression" : "Espressione regolare personalizzata",
     "The input does not match the required pattern" : "L'input non corrisponde al modello richiesto",
-    "Maybe" : "Forse",
-    "Close form" : "Chiudi modulo"
+    "Maybe" : "Forse"
 },
 "nplurals=3; plural=n == 1 ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;");

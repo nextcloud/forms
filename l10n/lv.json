@@ -37,6 +37,7 @@
     "Delete results" : "Izdzēst rezultātus",
     "Embed" : "Iestrādāt",
     "Embed the form in external websites" : "Iestrādāt veidlapu ārējās tīmekļvietnēs",
+    "Show responses" : "Rādīt atbildes",
     "📝 Simple surveys and questionnaires, self-hosted" : "📝 Vienkāršas aptaujas un anketas pašu serverī",
     "**Simple surveys and questionnaires, self-hosted!**\n\n- **📝 Simple design:** No mass of options, only the essentials. Works well on mobile of course.\n- **📊 View & export results:** Results are visualized and can also be exported as CSV in the same format used by Google Forms.\n- **🔒 Data under your control!** Unlike in Google Forms, Typeform, Doodle and others, the survey info and responses are kept private on your instance.\n- **🧑‍💻 Connect to your software:** Easily integrate Forms into your service with our full-fledged [REST-API](https://github.com/nextcloud/forms/blob/main/docs/API_v3.md).\n- **🙋 Get involved!** We have lots of stuff planned like more question types, collaboration on forms, [and much more](https://github.com/nextcloud/forms/milestones)!" : "**Vienkāršas aptaujas un anketas pašu serverī!**\n\n- **📝 Vienkāršs dizains:** Nav daudz iespēju, tikai pats būtiskākais. Protams, labi darbojas arī mobilajās ierīcēs.\n- **📊 Rezultātu skatīšana un izgūšana:** Rezultāti tiek attēloti, un tos var arī izgūt kā CSV tādā pašā formātā, kādu izmanto Google Forms.\n- **🔒 Dati Tavā pārziņā!** Atšķirībā no Google Forms, Typeform, Doodle un citiem aptaujas informācija un atbildes tiek glabātas privāti Tavā instancē.\n- **🧑‍💻 Savienojums ar Tavu programmatūru:** Viegli iekļauj Veidlapas savā pakalpojumā ar mūsu pilnvērtīgo [REST-API](https://github.com/nextcloud/forms/blob/main/docs/API_v3.md).\n- **🙋 Iesaisties!** Mums ir ieplānots daudz kas, piemēram, vairāk jautājumu veidu, sadarbība veidlapu veidošanā [un vēl daudz kas cits](https://github.com/nextcloud/forms/milestones)!",
     "New form" : "Jauna veidlapa",
@@ -73,8 +74,6 @@
     "Allow form owners to send a confirmation email to respondents after submission." : "Ļaut veidlapu īpašniekiem pēc iesniegšanas nosūtīt respondentiem apstiprinājuma e-pasta ziņojumu.",
     "Allow confirmation emails to form respondents" : "Atļaut apstiprinājuma e-pasta ziņojumus veidlapu respondentiem",
     "Mail server is not configured. Please configure it in the basic settings before enabling this feature." : "Pasta serveris nav konfigurēts. Lūgums to konfigurēt pamata iestatījumos pirms šīs funkcijas ieslēgšanas.",
-    "Rate limit (emails per recipient per 24 hours)" : "Ierobežojums (e-pasta ziņojumi vienam saņēmējam 24 stundās)",
-    "Maximum number of confirmation emails sent to the same address per 24 hours." : "Lielākais apstiprinājuma e-pasta ziņojumu skaits, ko 24 stundās nosūta uz vienu adresi.",
     "Form sharing" : "Veidlapu koplietošana",
     "Allow sharing by link" : "Atļaut koplietošanu ar saiti",
     "Allow custom public share tokens" : "Atļaut pielāgotas publiskās koplietošanas tekstvienības",
@@ -381,7 +380,6 @@
     "I understand, transfer this form" : "Es saprotu, nodot šo veidlapu",
     "View" : "Skats",
     "Edit" : "Labot",
-    "Show responses" : "Rādīt atbildes",
     "Share" : "Koplietot",
     "Responses are anonymous." : "Atbildes ir anonīmas.",
     "Responses are connected to your account." : "Atbildes ir saistītas ar Tavu kontu.",
@@ -624,7 +622,6 @@
     "Enter a number" : "Ievadīt skaitli",
     "Custom regular expression" : "Pielāgota regulārā izteiksme",
     "The input does not match the required pattern" : "Ievade neatbilst nepieciešamajam paraugam",
-    "Maybe" : "Varbūt",
-    "Close form" : "Aizvērt veidlapu"
+    "Maybe" : "Varbūt"
 },"pluralForm" :"nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n != 0 ? 1 : 2);"
 }

@@ -37,6 +37,7 @@
     "Delete results" : "Ištrinti rezultatus",
     "Embed" : "Įterpti",
     "Embed the form in external websites" : "Įterpkite formą į išorines svetaines",
+    "Show responses" : "Rodyti atsakymus",
     "📝 Simple surveys and questionnaires, self-hosted" : "📝 Paprastos apklausos ir klausimynai, savarankiškai talpinami",
     "**Simple surveys and questionnaires, self-hosted!**\n\n- **📝 Simple design:** No mass of options, only the essentials. Works well on mobile of course.\n- **📊 View & export results:** Results are visualized and can also be exported as CSV in the same format used by Google Forms.\n- **🔒 Data under your control!** Unlike in Google Forms, Typeform, Doodle and others, the survey info and responses are kept private on your instance.\n- **🧑‍💻 Connect to your software:** Easily integrate Forms into your service with our full-fledged [REST-API](https://github.com/nextcloud/forms/blob/main/docs/API_v3.md).\n- **🙋 Get involved!** We have lots of stuff planned like more question types, collaboration on forms, [and much more](https://github.com/nextcloud/forms/milestones)!" : "**Paprastos apklausos ir anketos, kurias galite talpinti savarankiškai!**\n- **📝 Paprastas dizainas:** Nėra gausybės parinkčių, tik tai, kas būtina. Žinoma, puikiai veikia mobiliesiems įrenginiams.\n- **📊 Rezultatų peržiūra ir eksportavimas:** Rezultatai pateikiami vaizdžiai ir juos galima eksportuoti CSV formatu, tokiu pačiu, kokį naudoja „Google Forms“.\n- **🔒 Duomenys jūsų rankose!** Skirtingai nei „Google Forms“, „Typeform“, „Doodle“ ir kitose platformose, apklausos informacija ir atsakymai saugomi jūsų serveryje.\n- **🧑‍💻 Prisijunkite prie savo programinės įrangos:** Lengvai integruokite „Anketos“ savo paslaugom naudodami mūsų visapusišką [REST-API](https://github.com/nextcloud/forms/blob/main/docs/API_v3.md).\n- **🙋 Prisijunkite!** Turime daug planų, pavyzdžiui, daugiau klausimų tipų, bendradarbiavimas kuriant anketas [ir daug daugiau](https://github.com/nextcloud/forms/milestones)!",
     "New form" : "Nauja anketa",
@@ -73,8 +74,6 @@
     "Allow form owners to send a confirmation email to respondents after submission." : "Leisti anketos savininkams išsiųsti patvirtinimo el. laišką respondentams po pateikimo.",
     "Allow confirmation emails to form respondents" : "Leisti patvirtinimo el. laiškus siųsti į respondentų anketą",
     "Mail server is not configured. Please configure it in the basic settings before enabling this feature." : "Pašto serveris nesukonfigūruotas. Prieš įjungdami šią funkciją, sukonfigūruokite jį pagrindiniuose nustatymuose.",
-    "Rate limit (emails per recipient per 24 hours)" : "Skaičiaus apribojimas (el. laiškų skaičius vienam gavėjui per 24 valandas)",
-    "Maximum number of confirmation emails sent to the same address per 24 hours." : "Maksimalus patvirtinimo el. laiškų, siunčiamų tuo pačiu adresu per 24 valandas, skaičius.",
     "Form sharing" : "Anketos bendrinimas",
     "Allow sharing by link" : "Leisti bendrinti pagal nuorodą",
     "Allow custom public share tokens" : "Leisti pasirinktinius viešo bendrinimo žymenis",
@@ -385,7 +384,6 @@
     "I understand, transfer this form" : "Suprantu, perkelti šią anketą",
     "View" : "Rodyti",
     "Edit" : "Redaguoti",
-    "Show responses" : "Rodyti atsakymus",
     "Share" : "Bendrinti",
     "Responses are anonymous." : "Atsakymai yra anoniminiai.",
     "Responses are connected to your account." : "Atsakymai susieti su jūsų paskyra.",
@@ -628,7 +626,6 @@
     "Enter a number" : "Įvesti skaičių",
     "Custom regular expression" : "Pasirinktinė reguliarioji išraiška",
     "The input does not match the required pattern" : "Įvestis neatitinka reikiamo šablono",
-    "Maybe" : "Galbūt",
-    "Close form" : "Uždaryti anketą"
+    "Maybe" : "Galbūt"
 },"pluralForm" :"nplurals=4; plural=(n % 10 == 1 && (n % 100 > 19 || n % 100 < 11) ? 0 : (n % 10 >= 2 && n % 10 <=9) && (n % 100 > 19 || n % 100 < 11) ? 1 : n % 1 != 0 ? 2: 3);"
 }

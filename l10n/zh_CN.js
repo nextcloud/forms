@@ -39,6 +39,7 @@ OC.L10N.register(
     "Delete results" : "删除结果",
     "Embed" : "嵌入",
     "Embed the form in external websites" : "将表单嵌入外部网站",
+    "Show responses" : "显示回应",
     "📝 Simple surveys and questionnaires, self-hosted" : "📝 简单的自托管调查问卷",
     "**Simple surveys and questionnaires, self-hosted!**\n\n- **📝 Simple design:** No mass of options, only the essentials. Works well on mobile of course.\n- **📊 View & export results:** Results are visualized and can also be exported as CSV in the same format used by Google Forms.\n- **🔒 Data under your control!** Unlike in Google Forms, Typeform, Doodle and others, the survey info and responses are kept private on your instance.\n- **🧑‍💻 Connect to your software:** Easily integrate Forms into your service with our full-fledged [REST-API](https://github.com/nextcloud/forms/blob/main/docs/API_v3.md).\n- **🙋 Get involved!** We have lots of stuff planned like more question types, collaboration on forms, [and much more](https://github.com/nextcloud/forms/milestones)!" : "** 自建简易问卷调查！**\n\n- **📝 简约设计：** 没有成堆的选项，只保留核心功能。完美支持移动端。\n- **📊 查看&导出结果：** 结果以可视化图表呈现，并且可以导出为 CSV 文件，格式与 Google Forms 兼容。\n- **🔒 数据尽在掌握！** 与 Google Forms、Typeform、Doodle 等其他服务不同，所有的调查信息和回复都将私密地保存在您自己的实例上。\n- **🧑‍💻 连接你的软件：** 通过我们功能齐全的[REST-API](https://github.com/nextcloud/forms/blob/main/docs/API_v3.md)，轻松将“表单”功能集成到您的服务中。\n- **🙋 一起参与！** 我们还规划了许多内容，例如更多问题类型、表单协作功能，[以及更多](https://github.com/nextcloud/forms/milestones)!",
     "New form" : "新表格",
@@ -75,8 +76,6 @@ OC.L10N.register(
     "Allow form owners to send a confirmation email to respondents after submission." : "允许表单所有者在提交后向答复者发送确认邮件。",
     "Allow confirmation emails to form respondents" : "允许向表单答复者发送确认邮件",
     "Mail server is not configured. Please configure it in the basic settings before enabling this feature." : "尚未配置邮件服务器。请先在基本设置中配置邮件服务器，然后再启用此功能。",
-    "Rate limit (emails per recipient per 24 hours)" : "速率限制（每位收件人每 24 小时的邮件数）",
-    "Maximum number of confirmation emails sent to the same address per 24 hours." : "每位收件人每 24 小时发送的确认邮件数量上限。",
     "Form sharing" : "共享表单",
     "Allow sharing by link" : "允许使用链接共享",
     "Allow custom public share tokens" : "允许自定义公开共享令牌",
@@ -386,7 +385,6 @@ OC.L10N.register(
     "I understand, transfer this form" : "我明白，请转发此表格",
     "View" : "查看",
     "Edit" : "编辑",
-    "Show responses" : "显示回应",
     "Share" : "共享",
     "Responses are anonymous." : "所有回应均为匿名",
     "Responses are connected to your account." : "回应已连接到你的帐户。",
@@ -629,7 +627,6 @@ OC.L10N.register(
     "Enter a number" : "输入一个数字",
     "Custom regular expression" : "自定义正则表达式",
     "The input does not match the required pattern" : "输入的内容与所需的模式不匹配",
-    "Maybe" : "可能",
-    "Close form" : "关闭表格"
+    "Maybe" : "可能"
 },
 "nplurals=1; plural=0;");

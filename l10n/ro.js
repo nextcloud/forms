@@ -39,6 +39,7 @@ OC.L10N.register(
     "Delete results" : "Șterge rezultatele",
     "Embed" : "Încorporează",
     "Embed the form in external websites" : "Încorporează formularul în site-uri externe",
+    "Show responses" : "Afișează răspunsurile",
     "📝 Simple surveys and questionnaires, self-hosted" : "📝 Sondaje și chestionare simple, găzduite pe propriul server",
     "**Simple surveys and questionnaires, self-hosted!**\n\n- **📝 Simple design:** No mass of options, only the essentials. Works well on mobile of course.\n- **📊 View & export results:** Results are visualized and can also be exported as CSV in the same format used by Google Forms.\n- **🔒 Data under your control!** Unlike in Google Forms, Typeform, Doodle and others, the survey info and responses are kept private on your instance.\n- **🧑‍💻 Connect to your software:** Easily integrate Forms into your service with our full-fledged [REST-API](https://github.com/nextcloud/forms/blob/main/docs/API_v3.md).\n- **🙋 Get involved!** We have lots of stuff planned like more question types, collaboration on forms, [and much more](https://github.com/nextcloud/forms/milestones)!" : "**Sondaje și chestionare simple, găzduite pe propriul server!**\n\n- **📝 Design simplu:** fără o mulțime de opțiuni, doar strictul necesar. Funcționează bine și pe mobil, desigur.\n- **📊 Vezi și exportă rezultatele:** rezultatele sunt afișate vizual și pot fi exportate și în format CSV, în același format folosit de Google Forms.\n- **🔒 Datele rămân sub controlul tău!** Spre deosebire de Google Forms, Typeform, Doodle și altele, informațiile despre sondaj și răspunsurile rămân private, pe instanța ta.\n- **🧑‍💻 Conectează-l la software-ul tău:** integrează ușor Formulare în serviciul tău cu [API-ul REST](https://github.com/nextcloud/forms/blob/main/docs/API_v3.md) complet.\n- **🙋 Implică-te!** Avem multe planuri, cum ar fi mai multe tipuri de întrebări, colaborare la formulare [și multe altele](https://github.com/nextcloud/forms/milestones)!",
     "New form" : "Formular nou",
@@ -75,8 +76,6 @@ OC.L10N.register(
     "Allow form owners to send a confirmation email to respondents after submission." : "Permite proprietarilor formularelor să trimită un e-mail de confirmare respondenților după trimitere.",
     "Allow confirmation emails to form respondents" : "Permite e-mailuri de confirmare către respondenții formularelor",
     "Mail server is not configured. Please configure it in the basic settings before enabling this feature." : "Serverul de e-mail nu este configurat. Configurează-l în setările de bază înainte de a activa această funcție.",
-    "Rate limit (emails per recipient per 24 hours)" : "Limită de trimitere (e-mailuri per destinatar la 24 de ore)",
-    "Maximum number of confirmation emails sent to the same address per 24 hours." : "Numărul maxim de e-mailuri de confirmare trimise la aceeași adresă în 24 de ore.",
     "Form sharing" : "Partajare formulare",
     "Allow sharing by link" : "Permite partajarea prin link",
     "Allow custom public share tokens" : "Permite tokenuri personalizate pentru partajarea publică",
@@ -387,7 +386,6 @@ OC.L10N.register(
     "I understand, transfer this form" : "Am înțeles, transferă formularul",
     "View" : "Vizualizare",
     "Edit" : "Editează",
-    "Show responses" : "Afișează răspunsurile",
     "Share" : "Partajează",
     "Responses are anonymous." : "Răspunsurile sunt anonime.",
     "Responses are connected to your account." : "Răspunsurile sunt asociate contului tău.",
@@ -630,7 +628,6 @@ OC.L10N.register(
     "Enter a number" : "Introdu un număr",
     "Custom regular expression" : "Expresie regulată personalizată",
     "The input does not match the required pattern" : "Textul introdus nu corespunde modelului necesar",
-    "Maybe" : "Poate",
-    "Close form" : "Închide formularul"
+    "Maybe" : "Poate"
 },
 "nplurals=3; plural=(n==1?0:(((n%100>19)||((n%100==0)&&(n!=0)))?2:1));");
