@@ -2249,4 +2249,76 @@ class FormsServiceTest extends TestCase {
 		return $questionEntity;
 	}
 
+	public static function dataGetPublicShareOfDisabledOwner(): array {
+		return [
+			'owner enabled' => [true, true, false],
+			'owner disabled' => [true, false, true],
+			'owner disabled, shares of disabled accounts not hidden' => [false, false, false],
+			'owner not found' => [true, null, false],
+		];
+	}
+
+	#[DataProvider('dataGetPublicShareOfDisabledOwner')]
+	public function testGetPublicShareOfDisabledOwner(bool $hideDisabledUserShares, ?bool $ownerEnabled, bool $hidden): void {
+		$form = new Form();
+		$form->setOwnerId('owner');
+		$share = new Share();
+		$share->setFormId(42);
+
+		$this->configService->method('getAllowPublicLink')->willReturn(true);
+		$this->configService->method('getHideDisabledUserShares')->willReturn($hideDisabledUserShares);
+		$this->shareMapper->method('findPublicShareByHash')->with('publicHash')->willReturn($share);
+		$this->formMapper->method('findById')->with(42)->willReturn($form);
+		$owner = null;
+		if ($ownerEnabled !== null) {
+			$owner = $this->createMock(IUser::class);
+			$owner->method('isEnabled')->willReturn($ownerEnabled);
+		}
+		$this->userManager->method('get')->with('owner')->willReturn($owner);
+
+		if ($hidden) {
+			$this->expectException(DoesNotExistException::class);
+		}
+
+		$this->assertSame($share, $this->formsService->getPublicShare('publicHash'));
+	}
+
+	public static function dataLoadFormForSubmissionWithPublicLink(): array {
+		return [
+			'owner enabled' => [true],
+			'owner disabled' => [false],
+		];
+	}
+
+	#[DataProvider('dataLoadFormForSubmissionWithPublicLink')]
+	public function testLoadFormForSubmissionWithPublicLink(bool $ownerEnabled): void {
+		$form = new Form();
+		$form->setId(42);
+		$form->setOwnerId('owner');
+		$form->setAccess(['permitAllUsers' => false, 'showToAllUsers' => false]);
+		$form->setState(Constants::FORM_STATE_ACTIVE);
+		$form->setExpires(0);
+		$form->setOpens(0);
+		$this->formMapper->method('findById')->with(42)->willReturn($form);
+
+		$share = new Share();
+		$share->setFormId(42);
+		$share->setShareType(IShare::TYPE_LINK);
+		$share->setShareWith('publicHash');
+		$share->setPermissions([Constants::PERMISSION_SUBMIT]);
+		$this->shareMapper->method('findPublicShareByHash')->with('publicHash')->willReturn($share);
+		$this->shareMapper->method('findByForm')->with(42)->willReturn([$share]);
+
+		$this->configService->method('getAllowPublicLink')->willReturn(true);
+		$this->configService->method('getHideDisabledUserShares')->willReturn(true);
+		$owner = $this->createMock(IUser::class);
+		$owner->method('isEnabled')->willReturn($ownerEnabled);
+		$this->userManager->method('get')->with('owner')->willReturn($owner);
+
+		if (!$ownerEnabled) {
+			$this->expectException(NoSuchFormException::class);
+		}
+
+		$this->assertSame($form, $this->formsService->loadFormForSubmission(42, 'publicHash'));
+	}
 }
