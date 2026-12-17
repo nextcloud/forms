@@ -202,4 +202,21 @@ class ConfigServiceTest extends TestCase {
 
 		$this->assertEquals($expected, $this->configService->canCreateForms());
 	}
+
+	public function testCanCreateFormsForGivenUser(): void {
+		$this->config->method('getAppValue')
+			->willReturnCallback(fn ($appName, $configKey, $defaultVal) => match ($configKey) {
+				'restrictCreation' => 'true',
+				'creationAllowedGroups' => '["allowedGroup"]',
+				default => $defaultVal,
+			});
+
+		$otherUser = $this->createMock(IUser::class);
+		$this->groupManager->method('getUserGroupIds')
+			->willReturnCallback(fn (IUser $user) => $user === $otherUser ? ['allowedGroup'] : ['usersGroup']);
+
+		$this->assertFalse($this->configService->canCreateForms());
+		$this->assertTrue($this->configService->canCreateForms($otherUser));
+		$this->assertFalse($this->configService->canCreateForms($this->currentUser));
+	}
 }
