@@ -332,6 +332,11 @@ class ApiController extends OCSController {
 		// Do not allow changing showToAllUsers or permitAllUsers if disabled
 		$this->checkAccessUpdate($keyValuePairs);
 
+		if (!empty($keyValuePairs['allowComments']) && !$this->configService->getAllowComments()) {
+			$this->logger->info('Not allowed to enable comments');
+			throw new OCSForbiddenException('Comments are disabled by the administrator');
+		}
+
 		// Process file linking
 		if (isset($keyValuePairs['path']) && isset($keyValuePairs['fileFormat'])) {
 			$file = $this->submissionService->writeFileToCloud($form, $keyValuePairs['path'], $keyValuePairs['fileFormat']);
