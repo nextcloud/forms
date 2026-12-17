@@ -1385,6 +1385,58 @@ class ApiControllerTest extends TestCase {
 		$this->assertNull($form->getFileId());
 	}
 
+	private function createUpdatableForm(): Form {
+		$form = new Form();
+		$form->setId(1);
+		$form->setHash('hash');
+		$form->setOwnerId('currentUser');
+		$form->setState(Constants::FORM_STATE_ACTIVE);
+		$form->setAccess(['permitAllUsers' => false, 'showToAllUsers' => false]);
+		$form->setIsAnonymous(false);
+		$form->setSubmitMultiple(false);
+		$form->setAllowEditSubmissions(false);
+		$form->setExpires(0);
+
+		$this->formsService
+			->method('getFormIfAllowed')
+			->with(1, Constants::PERMISSION_EDIT)
+			->willReturn($form);
+
+		return $form;
+	}
+
+	public function testUpdateFormLinksResultsFileWithResultsPermission(): void {
+		$form = $this->createUpdatableForm();
+		$this->formsService->method('getPermissions')
+			->with($form)
+			->willReturn([Constants::PERMISSION_SUBMIT, Constants::PERMISSION_EDIT, Constants::PERMISSION_RESULTS]);
+		$file = $this->createMock(File::class);
+		$file->method('getId')->willReturn(42);
+		$this->submissionService->expects($this->once())
+			->method('writeFileToCloud')
+			->with($form, '/', 'csv')
+			->willReturn($file);
+
+		$this->apiController->updateForm(1, ['path' => '/', 'fileFormat' => 'csv']);
+		$this->assertSame(42, $form->getFileId());
+	}
+
+	public function testUpdateFormRejectsLinkingResultsFileWithoutResultsPermission(): void {
+		$form = $this->createUpdatableForm();
+		$form->setOwnerId('someoneElse');
+		$this->formsService->method('getPermissions')
+			->with($form)
+			->willReturn([Constants::PERMISSION_SUBMIT, Constants::PERMISSION_EDIT]);
+
+		$this->submissionService->expects($this->never())
+			->method('writeFileToCloud');
+		$this->formMapper->expects($this->never())
+			->method('update');
+
+		$this->expectException(OCSForbiddenException::class);
+		$this->apiController->updateForm(1, ['path' => '/', 'fileFormat' => 'csv']);
+	}
+
 	public function testGetDeletedQuestion(): void {
 		$form = new Form();
 		$form->setId(1);
