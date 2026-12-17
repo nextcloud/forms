@@ -79,6 +79,8 @@ class ShareApiControllerTest extends TestCase {
 	private array $dispatchedEvents = [];
 
 	public function setUp(): void {
+		parent::setUp();
+
 		$this->formMapper = $this->createMock(FormMapper::class);
 		$this->shareMapper = $this->createMock(ShareMapper::class);
 		$this->configService = $this->createMock(ConfigService::class);

@@ -108,6 +108,8 @@ class ApiControllerTest extends TestCase {
 	private array $dispatchedEvents = [];
 
 	public function setUp(): void {
+		parent::setUp();
+
 		$this->answerMapper = $this->createMock(AnswerMapper::class);
 		$this->formMapper = $this->createMock(FormMapper::class);
 		$this->optionMapper = $this->createMock(OptionMapper::class);
