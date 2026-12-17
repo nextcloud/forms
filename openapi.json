@@ -594,6 +594,17 @@
                     "dateRange": {
                         "type": "boolean"
                     },
+                    "defaultVotes": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "string",
+                            "enum": [
+                                "yes",
+                                "no",
+                                "maybe"
+                            ]
+                        }
+                    },
                     "goTo": {
                         "type": "array",
                         "items": {

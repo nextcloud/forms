@@ -22,6 +22,16 @@
 		</div>
 
 		<div class="option__actions">
+			<select
+				class="question__default"
+				:aria-label="t('forms', 'Default vote')"
+				:value="shownDefault"
+				@change="onDefaultChange">
+				<option value="">{{ t('forms', 'No default') }}</option>
+				<option v-for="vote in votes" :key="vote" :value="vote">
+					{{ datePollVoteLabel(vote) }}
+				</option>
+			</select>
 			<NcButton
 				v-if="!answer.local"
 				:aria-label="t('forms', 'Delete answer')"
@@ -47,7 +57,7 @@
 
 <script lang="ts">
 import type { PropType } from 'vue'
-import type { FormsOption } from '../../types/Entities.d.ts'
+import type { DatePollVote, FormsOption } from '../../types/Entities.d.ts'
 
 import IconPlus from '@material-symbols/svg-400/outlined/add.svg?raw'
 import IconDelete from '@material-symbols/svg-400/outlined/delete.svg?raw'
@@ -60,11 +70,12 @@ import PQueue from 'p-queue'
 import { computed, defineComponent, markRaw, ref, useId, watch } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
-import { INPUT_DEBOUNCE_MS } from '../../models/Constants.ts'
+import { DATEPOLL_VOTES, INPUT_DEBOUNCE_MS } from '../../models/Constants.ts'
 import {
 	datePollInputToTimestamp,
 	datePollSlotOffset,
 	datePollTimestampToInput,
+	datePollVoteLabel,
 } from '../../utils/DatePoll.ts'
 import logger from '../../utils/Logger.ts'
 import OcsResponse2Data from '../../utils/OcsResponse2Data.ts'
@@ -116,9 +127,29 @@ export default defineComponent({
 			type: String,
 			required: true,
 		},
+
+		/**
+		 * The default vote of a saved slot. A new slot keeps its own until it is saved.
+		 */
+		defaultVote: {
+			type: String as PropType<DatePollVote | null>,
+			default: null,
+		},
+
+		votes: {
+			type: Array as PropType<DatePollVote[]>,
+			required: true,
+		},
 	},
 
-	emits: ['tabbedOut', 'createAnswer', 'update:answer', 'focusNext', 'delete'],
+	emits: [
+		'tabbedOut',
+		'createAnswer',
+		'update:answer',
+		'focusNext',
+		'delete',
+		'defaultVote',
+	],
 
 	setup(props, { emit }) {
 		// markRaw: PQueue relies on private class fields, which break when Vue wraps it in a reactive proxy
@@ -129,6 +160,38 @@ export default defineComponent({
 		const localText = ref(
 			datePollTimestampToInput(answer.value.text ?? '', props.timeZone),
 		)
+		const chosenDefault = ref<DatePollVote | ''>('')
+		const shownDefault = computed(() =>
+			answer.value.local ? chosenDefault.value : (props.defaultVote ?? ''),
+		)
+
+		watch(
+			() => props.votes,
+			(votes) => {
+				if (chosenDefault.value && !votes.includes(chosenDefault.value)) {
+					chosenDefault.value = ''
+				}
+			},
+		)
+
+		/**
+		 * Remember the default of a new slot, and store it for a saved slot.
+		 *
+		 * @param event The change of the default vote
+		 */
+		const onDefaultChange = (event: Event): void => {
+			const select = event.target as HTMLSelectElement
+			const vote = (DATEPOLL_VOTES as readonly string[]).includes(select.value)
+				? (select.value as DatePollVote)
+				: null
+			if (answer.value.local) {
+				chosenDefault.value = vote ?? ''
+				return
+			}
+			emit('defaultVote', vote)
+			// A refused vote, such as one more "yes" than the limit, leaves the stored default unchanged.
+			select.value = shownDefault.value
+		}
 
 		const shownOffset = computed(() =>
 			props.showOffset
@@ -178,7 +241,20 @@ export default defineComponent({
 			void queue.value.add(() => onInput())
 		}, INPUT_DEBOUNCE_MS)
 
-		const handleTabbing = (): void => {
+		/**
+		 * Moving to the default vote or the add and delete buttons stays inside this slot.
+		 *
+		 * @param event The focus change
+		 */
+		const handleTabbing = (event: FocusEvent): void => {
+			const next = event.relatedTarget
+			if (
+				next instanceof Node
+				&& event.currentTarget instanceof Node
+				&& event.currentTarget.contains(next)
+			) {
+				return
+			}
 			emit('tabbedOut', props.optionType)
 		}
 
@@ -244,8 +320,10 @@ export default defineComponent({
 				if (newAnswer.id) {
 					newAnswer.order = Date.now()
 				}
+				const defaultVote = chosenDefault.value || null
 				localText.value = ''
-				emit('createAnswer', props.index, newAnswer)
+				chosenDefault.value = ''
+				emit('createAnswer', props.index, newAnswer, defaultVote)
 			} finally {
 				// Clear pending update tasks (stale PATCHes) before resuming processing
 				queue.value.clear()
@@ -341,15 +419,18 @@ export default defineComponent({
 			IconPlus,
 			canCreateLocalAnswer,
 			createLocalAnswer,
+			datePollVoteLabel,
 			debounceOnInput,
 			deleteEntry,
 			focus,
+			onDefaultChange,
 			handleTabbing,
 			input,
 			label,
 			localText,
 			offsetId,
 			onEnter,
+			shownDefault,
 			shownOffset,
 			t,
 		}
@@ -378,9 +459,14 @@ export default defineComponent({
 
 	.question__field {
 		position: relative;
-		width: calc(100% - var(--default-clickable-area));
+		width: calc(100% - 9.5rem - var(--default-clickable-area));
 		inset-inline-start: -12px;
 		container-type: inline-size;
+	}
+
+	.question__default {
+		max-width: 9rem;
+		margin: 0;
 	}
 
 	.question__input {

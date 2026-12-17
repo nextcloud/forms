@@ -2676,6 +2676,43 @@ class ApiControllerTest extends TestCase {
 		$this->assertSame('X-Forms-Adjusted', $response->getHeaders()['Access-Control-Expose-Headers']);
 	}
 
+	public function testDeleteOptionRemovesItsDefaultVote(): void {
+		$form = new Form();
+		$form->setId(1);
+		$form->setOwnerId('currentUser');
+
+		$question = new Question();
+		$question->setId(7);
+		$question->setFormId(1);
+		$question->setType(Constants::ANSWER_TYPE_DATEPOLL);
+		$question->setExtraSettings(['defaultVotes' => ['3' => 'yes', '4' => 'no']]);
+
+		$option = new Option();
+		$option->setId(3);
+		$option->setQuestionId(7);
+
+		$this->formsService->method('getFormIfAllowed')->with(1, Constants::PERMISSION_EDIT)->willReturn($form);
+		$this->formsService->method('isFormArchived')->with($form)->willReturn(false);
+		$this->optionMapper->method('findById')->with(3)->willReturn($option);
+		$this->optionMapper->method('findByQuestion')->with(7)->willReturn([]);
+		$this->formsService->method('removeJumpsOfMissingOptions')->with($question)->willReturn(false);
+		$this->formsService->expects($this->once())
+			->method('removeDatePollDefaultsOfMissingOptions')
+			->with($question)
+			->willReturnCallback(function (Question $question): bool {
+				$question->setExtraSettings(['defaultVotes' => ['4' => 'no']]);
+				return true;
+			});
+		$this->questionMapper->method('findById')->with(7)->willReturn($question);
+		$this->questionMapper->expects($this->once())
+			->method('update')
+			->with($this->callback(fn (Question $updatedQuestion): bool => $updatedQuestion->getExtraSettings() === ['defaultVotes' => ['4' => 'no']]));
+
+		$response = $this->apiController->deleteOption(1, 7, 3);
+
+		$this->assertArrayNotHasKey('X-Forms-Adjusted', $response->getHeaders());
+	}
+
 	public function testDeleteOptionWithoutJumpsKeepsTheQuestion(): void {
 		$form = new Form();
 		$form->setId(1);
@@ -3824,6 +3861,45 @@ class ApiControllerTest extends TestCase {
 
 		$this->assertSame(['goTo' => [['optionId' => 80, 'target' => 9]]], $response->getData()['extraSettings']);
 		$this->assertArrayNotHasKey('X-Forms-Adjusted', $response->getHeaders());
+	}
+
+	public function testCloneQuestionMapsOptionIdsOfDefaultVotes(): void {
+		$form = new Form();
+		$form->setId(1);
+		$form->setOwnerId('currentUser');
+
+		$question = new Question();
+		$question->setId(7);
+		$question->setFormId(1);
+		$question->setOrder(1);
+		$question->setType(Constants::ANSWER_TYPE_DATEPOLL);
+		$question->setExtraSettings(['defaultVotes' => ['70' => 'yes', '71' => 'no']]);
+
+		$this->formsService->method('getFormIfAllowed')->with(1, Constants::PERMISSION_EDIT)->willReturn($form);
+		$this->formsService->method('isFormArchived')->with($form)->willReturn(false);
+		$this->questionMapper->method('findById')->with(7)->willReturn($question);
+		$this->questionMapper->method('findByForm')->with(1)->willReturn([$question]);
+		$this->optionMapper->method('findByQuestion')->with(7)->willReturn([
+			Option::fromParams(['id' => 70, 'questionId' => 7, 'text' => '1800000000']),
+			Option::fromParams(['id' => 71, 'questionId' => 7, 'text' => '1800003600']),
+		]);
+		$this->questionMapper->method('insert')->willReturnCallback(function (Question $question) {
+			$question->setId(8);
+			return $question;
+		});
+		$this->optionMapper->method('insert')->willReturnCallback(function (Option $option) {
+			$option->setId($option->getText() === '1800000000' ? 80 : 81);
+			return $option;
+		});
+
+		$this->questionMapper->expects($this->once())
+			->method('update')
+			->with($this->callback(fn (Question $question) => $question->getId() === 8
+				&& $question->getExtraSettings() === ['defaultVotes' => ['80' => 'yes', '81' => 'no']]));
+
+		$response = $this->apiController->newQuestion(1, null, null, '', 7);
+
+		$this->assertSame(['defaultVotes' => ['80' => 'yes', '81' => 'no']], $response->getData()['extraSettings']);
 	}
 
 	public function testTransferOwnerNotOwner() {

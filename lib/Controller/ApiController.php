@@ -710,17 +710,19 @@ class ApiController extends OCSController {
 			}
 
 			$extraSettings = $newQuestion->getExtraSettings();
+			$mappedExtraSettings = JumpHelper::mapDefaultVotes($extraSettings, $optionIdMap);
+			$newQuestion->setExtraSettings($mappedExtraSettings);
 			if (array_key_exists('goTo', $extraSettings) || array_key_exists('next', $extraSettings)) {
-				$newQuestion->setExtraSettings(JumpHelper::mapJumps($extraSettings, null, $optionIdMap));
+				$newQuestion->setExtraSettings(JumpHelper::mapJumps($mappedExtraSettings, null, $optionIdMap));
 				$formQuestions = [...$allQuestions, $newQuestion];
 				usort($formQuestions, static fn (Question $a, Question $b): int => $a->getOrder() <=> $b->getOrder());
 				if (in_array($newQuestion, JumpHelper::removeDisallowedJumps($formQuestions), true)) {
 					$removedJumpIds[] = $newQuestion->getId();
 				}
-				if ($newQuestion->getExtraSettings() !== $extraSettings) {
-					$this->questionMapper->update($newQuestion);
-					$response['extraSettings'] = $newQuestion->getExtraSettings();
-				}
+			}
+			if ($newQuestion->getExtraSettings() !== $extraSettings) {
+				$this->questionMapper->update($newQuestion);
+				$response['extraSettings'] = $newQuestion->getExtraSettings();
 			}
 		}
 
@@ -854,6 +856,14 @@ class ApiController extends OCSController {
 			$sentType = $keyValuePairs['extraSettings']['media']['type'] ?? null;
 			$keyValuePairs['extraSettings'] = $this->mediaService->withDetectedType($keyValuePairs['extraSettings'], $question->getExtraSettings());
 			$mediaTypeChanged = $keyValuePairs['extraSettings']['media']['type'] !== $sentType;
+		}
+
+		if ($question->getType() === Constants::ANSWER_TYPE_DATEPOLL
+			&& is_array($keyValuePairs['extraSettings']['defaultVotes'] ?? null)) {
+			$updatedQuestion = clone $question;
+			$updatedQuestion->setExtraSettings($keyValuePairs['extraSettings']);
+			$this->formsService->removeDatePollDefaultsOfMissingOptions($updatedQuestion);
+			$keyValuePairs['extraSettings'] = $updatedQuestion->getExtraSettings();
 		}
 
 		if ($form->getConfirmationEmailQuestionId() === $question->getId()
@@ -1330,9 +1340,11 @@ class ApiController extends OCSController {
 		$this->optionMapper->delete($option);
 
 		$headers = [];
-		if ($this->formsService->removeJumpsOfMissingOptions($question)) {
+		$removedJumps = $this->formsService->removeJumpsOfMissingOptions($question);
+		$removedDefaults = $this->formsService->removeDatePollDefaultsOfMissingOptions($question);
+		if ($removedJumps || $removedDefaults) {
 			$this->questionMapper->update($question);
-			$headers = self::getRemovedJumpsHeaders([$questionId]);
+			$headers = $removedJumps ? self::getRemovedJumpsHeaders([$questionId]) : [];
 		}
 
 		if ($question->getType() === Constants::ANSWER_TYPE_DATEPOLL) {
