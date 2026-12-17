@@ -221,6 +221,7 @@ The actual answers of users on submission.
 | ------------ | ------- | ------------- | ---------------------------------------------------- |
 | id           | Integer | unique        | An instance-wide unique id of the submission         |
 | submissionId | Integer |               | The id of the submission, the answer belongs to      |
+| fileId       | Integer |               | The id of the uploaded file, `null` without a file   |
 | questionId   | Integer |               | The id of the question, the answer belongs to        |
 | questionName | String  |               | The technical name that was assigned to the question |
 | questionCorrelationId | String | read-only | The correlation ID of the question |
@@ -231,6 +232,7 @@ The actual answers of users on submission.
 {
 	"id": 5,
 	"submissionId": 5,
+	"fileId": null,
 	"questionId": 1,
 	"questionName": "preference",
 	"questionCorrelationId": "0193b8e2-4c1a-7d2e-9f3b-6a2c41d0e1f6",
