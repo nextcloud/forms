@@ -5,6 +5,23 @@
 
 # Changelog
 
+## v5.3.10 - 2026-12-17
+
+[Full Changelog](https://github.com/nextcloud/forms/compare/v5.3.9...v5.3.10)
+
+### Fixed
+
+- [stable5.3] fix: remove submissionId from initial state to fix stale ids in the frontend after editing a submission by @AndyScherzinger in [\#4313](https://github.com/nextcloud/forms/pull/4313)
+- [stable5.3] fix(submissions): delete all responses atomically and keep responses submitted meanwhile by @AndyScherzinger in [\#4311](https://github.com/nextcloud/forms/pull/4311)
+- [stable5.3] fix(submissions): keep the order of responses stable across pages by @AndyScherzinger in [\#4309](https://github.com/nextcloud/forms/pull/4309)
+- [stable5.3] fix(export): reduce memory use of the linked file sync by @AndyScherzinger in [\#4266](https://github.com/nextcloud/forms/pull/4266)
+- [stable5.3] fix(submissions): enforce the response limit for parallel submissions by @backportbot[bot] in [\#4199](https://github.com/nextcloud/forms/pull/4199)
+- [stable5.3] fix(sharing): clean up shares and responses of deleted users and groups by @AndyScherzinger in [\#4188](https://github.com/nextcloud/forms/pull/4188)
+- [stable5.3] fix(sharing): share uploaded files when results access is granted on creation by @AndyScherzinger in [\#4186](https://github.com/nextcloud/forms/pull/4186)
+- [stable5.3] fix(date): store date and time answers with latin digits by @AndyScherzinger in [\#4195](https://github.com/nextcloud/forms/pull/4195)
+- fix(submit): validate short answers per question and stop after unmount by @AndyScherzinger in [\#4180](https://github.com/nextcloud/forms/pull/4180)
+- Updated npm dependencies in [\#4258](https://github.com/nextcloud/forms/pull/4258), [\#4238](https://github.com/nextcloud/forms/pull/4238), [\#4177](https://github.com/nextcloud/forms/pull/4177)
+
 ## v5.3.9 - 2026-12-09
 
 [Full Changelog](https://github.com/nextcloud/forms/compare/v5.3.8...v5.3.9)
