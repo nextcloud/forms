@@ -4,15 +4,22 @@
  */
 
 import type { Locator, Page } from '@playwright/test'
-import type {
-	GridSubtype,
-	LinearScaleSubtype,
-	QuestionType,
-} from './QuestionType.ts'
+import type { GridSubtype, LinearScaleSubtype } from './QuestionType.ts'
 
 import { expect } from '@playwright/test'
 import { waitForApiResponse } from '../helpers.ts'
 import { QuestionSection } from './QuestionSection.ts'
+import { QuestionType } from './QuestionType.ts'
+
+const questionCategories: Partial<Record<QuestionType, string>> = {
+	[QuestionType.Checkboxes]: 'Choice',
+	[QuestionType.Date]: 'Date/Time',
+	[QuestionType.DatePoll]: 'Date/Time',
+	[QuestionType.Dropdown]: 'Choice',
+	[QuestionType.LongAnswer]: 'Text',
+	[QuestionType.RadioButtons]: 'Choice',
+	[QuestionType.ShortAnswer]: 'Text',
+}
 
 export class FormSection {
 	public readonly mainContent: Locator
@@ -57,6 +64,12 @@ export class FormSection {
 		const count = await this.questionItems.count()
 		const created = waitForApiResponse(this.page, 'POST')
 		await this.newQuestionButton.click()
+		const category = questionCategories[type]
+		if (category) {
+			await this.page
+				.getByRole('menuitem', { name: category, exact: true })
+				.click()
+		}
 		await this.page.getByRole('menuitem', { name: type, exact: true }).click()
 		if (subtype !== undefined) {
 			await this.page.getByRole('menuitem', { name: subtype }).click()
