@@ -2316,7 +2316,7 @@ class ApiController extends OCSController {
 			$this->logger->debug('Could not find new form owner');
 			throw new OCSBadRequestException('Could not find new form owner');
 		}
-		$form->setOwnerId($keyValuePairs['ownerId']);
+		$form->setOwnerId($user->getUID());
 		$form->setLockedBy(null);
 		$form->setLockedUntil(null);
 		$this->formMapper->update($form);
