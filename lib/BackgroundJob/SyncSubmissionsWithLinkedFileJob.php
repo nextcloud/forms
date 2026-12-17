@@ -8,11 +8,12 @@
 namespace OCA\Forms\BackgroundJob;
 
 use OCA\Forms\Db\FormMapper;
-use OCA\Forms\Service\FormsService;
 use OCA\Forms\Service\SubmissionService;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\IJobList;
 use OCP\BackgroundJob\QueuedJob;
+use OCP\Files\File;
+use OCP\Files\IRootFolder;
 use OCP\Files\NotFoundException;
 use OCP\IUserManager;
 use OCP\IUserSession;
@@ -29,7 +30,7 @@ class SyncSubmissionsWithLinkedFileJob extends QueuedJob {
 	public function __construct(
 		ITimeFactory $time,
 		private readonly FormMapper $formMapper,
-		private readonly FormsService $formsService,
+		private readonly IRootFolder $rootFolder,
 		private readonly SubmissionService $submissionService,
 		private readonly LoggerInterface $logger,
 		private readonly IUserManager $userManager,
@@ -57,9 +58,18 @@ class SyncSubmissionsWithLinkedFileJob extends QueuedJob {
 			$this->userSession->setUser($user);
 
 			$fileFormat = $form->getFileFormat();
-			$filePath = $this->formsService->getFilePath($form);
+			$file = $this->rootFolder->getUserFolder($ownerId)->getFirstNodeById($form->getFileId())
+				?? throw new NotFoundException('File not found');
 
-			$this->submissionService->writeFileToCloud($form, $filePath, $fileFormat, $ownerId);
+			if (!$file instanceof File || $file->getExtension() !== $fileFormat) {
+				$this->logger->notice('Form {formId} is linked to a node that is not a {fileFormat} file anymore, skipping synchronization', [
+					'formId' => $formId,
+					'fileFormat' => $fileFormat,
+				]);
+				return;
+			}
+
+			$file->putContent($this->submissionService->getSubmissionsData($form, $fileFormat, $file));
 		} catch (NotFoundException) {
 			$this->logger->notice('Form {formId} linked to a file that doesn\'t exist anymore', [
 				'formId' => $formId
