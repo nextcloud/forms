@@ -881,12 +881,16 @@ class SubmissionService {
 	}
 
 	/**
-	 * Whether the values of an answer hold anything: a non-empty text, an uploaded file with its token, or a grid row with a value
+	 * Whether the values of an answer hold anything: a non-empty text, an uploaded file with its token, a kept file, or a grid row with a value
 	 *
 	 * @param array $values the values of the answer
 	 */
 	private static function hasValues(array $values): bool {
 		return array_filter($values, static function (mixed $value): bool {
+			if ($value instanceof Answer) {
+				return true;
+			}
+
 			if (is_array($value)) {
 				if (isset($value['uploadedFileId'])) {
 					return !empty($value['uploadedFileId']) && !empty($value['uploadToken']);
@@ -906,17 +910,28 @@ class SubmissionService {
 	 * An answer "Other" needs a text where the question has a jump for the answer "Other",
 	 * and its text must fit the length limits of the question
 	 * A checkbox question takes each option and the answer "Other" at most once
+	 * A file answer lists new uploads (`uploadedFileId`, `uploadToken`) and stored files to keep (`fileId`).
+	 * When editing, a file question left out keeps its stored files that still exist
 	 *
 	 * @param array $questions Array of the questions of the form
 	 * @param array $answers Array of the submitted answers
 	 * @param string $formOwnerId Owner of the form
 	 * @param int $formId Id of the form being submitted
 	 * @param ?int $submissionId Submission being edited, so its saved votes are not counted again
-	 * @return array the answers by question id, without the answers to skipped questions
+	 * @param Answer[] $storedAnswers the stored answers of the submission being edited
+	 * @return array the answers by question id, without the answers to skipped questions; kept files are their stored Answer
 	 * @throw \InvalidArgumentException if validation failed
 	 */
-	public function validateSubmission(array $questions, array $answers, string $formOwnerId, int $formId, ?int $submissionId = null): array {
+	public function validateSubmission(array $questions, array $answers, string $formOwnerId, int $formId, ?int $submissionId = null, array $storedAnswers = []): array {
 		$visibleQuestions = self::getQuestionsOnPath($questions, $answers);
+
+		$storedFiles = [];
+		foreach ($storedAnswers as $answer) {
+			$fileId = $answer->getFileId();
+			if ($fileId !== null && $this->rootFolder->getUserFolder($formOwnerId)->getById($fileId) !== []) {
+				$storedFiles[$answer->getQuestionId()][$fileId] = $answer;
+			}
+		}
 
 		// Check by questions
 		foreach ($visibleQuestions as $question) {
@@ -925,6 +940,16 @@ class SubmissionService {
 
 			if ($questionAnswered && !self::isListOfValues($question['type'], $answers[$questionId])) {
 				throw new \InvalidArgumentException(sprintf('Invalid answer for question "%s".', $question['text']));
+			}
+
+			if ($question['type'] === Constants::ANSWER_TYPE_FILE) {
+				$questionFiles = $storedFiles[$questionId] ?? [];
+				if (array_key_exists($questionId, $answers)) {
+					$answers[$questionId] = $this->resolveFileAnswers($question, $answers[$questionId], $questionFiles, $formOwnerId, $formId);
+				} elseif ($questionFiles !== []) {
+					$answers[$questionId] = array_values($questionFiles);
+				}
+				$questionAnswered = ($answers[$questionId] ?? []) !== [];
 			}
 
 			if (in_array($question['type'], Constants::ANSWER_TYPES_DISPLAY_ONLY, true)) {
@@ -1076,24 +1101,6 @@ class SubmissionService {
 				if ($maxAllowedFilesCount > 0 && count($answers[$questionId]) > $maxAllowedFilesCount) {
 					throw new \InvalidArgumentException(sprintf('Too many files uploaded for question "%s". Maximum allowed: %d', $question['text'], $maxAllowedFilesCount));
 				}
-
-				foreach ($answers[$questionId] as $answer) {
-					try {
-						$uploadedFile = $this->uploadedFileMapper->getForSubmission(
-							(int)$answer['uploadedFileId'],
-							$formId,
-							$questionId,
-							$answer['uploadToken'] ?? '',
-						);
-					} catch (DoesNotExistException) {
-						throw new \InvalidArgumentException(sprintf('File "%s" for question "%s" not exists anymore. Please delete and re-upload the file.', $answer['fileName'] ?? $answer['uploadedFileId'], $question['text']));
-					}
-
-					$nodes = $this->rootFolder->getUserFolder($formOwnerId)->getById($uploadedFile->getFileId());
-					if (empty($nodes)) {
-						throw new \InvalidArgumentException(sprintf('File "%s" for question "%s" not exists anymore. Please delete and re-upload the file.', $answer['fileName'] ?? $answer['uploadedFileId'], $question['text']));
-					}
-				}
 			}
 		}
 
@@ -1155,6 +1162,58 @@ class SubmissionService {
 		}
 
 		return $visibleQuestions;
+	}
+
+	/**
+	 * Validate the files of a file answer: uploads must belong to the question, kept files must be its stored files
+	 *
+	 * @param array $question the file question
+	 * @param list<array> $values the files of the answer
+	 * @param array<int, Answer> $storedFiles the stored answers to the question by file id
+	 * @param string $formOwnerId the owner of the form
+	 * @param int $formId the form id
+	 * @return list<array|Answer> the uploads as given, and the stored Answer of each kept file
+	 * @throws \InvalidArgumentException if a file is invalid or does not exist anymore
+	 */
+	private function resolveFileAnswers(array $question, array $values, array $storedFiles, string $formOwnerId, int $formId): array {
+		$resolved = [];
+		$keptFileIds = [];
+		foreach ($values as $value) {
+			if (isset($value['uploadedFileId'])) {
+				try {
+					$uploadedFile = $this->uploadedFileMapper->getForSubmission(
+						(int)$value['uploadedFileId'],
+						$formId,
+						$question['id'],
+						$value['uploadToken'] ?? '',
+					);
+				} catch (DoesNotExistException) {
+					throw self::missingFileError($value['fileName'] ?? $value['uploadedFileId'], $question);
+				}
+				if ($this->rootFolder->getUserFolder($formOwnerId)->getById($uploadedFile->getFileId()) === []) {
+					throw self::missingFileError($value['fileName'] ?? $value['uploadedFileId'], $question);
+				}
+				$resolved[] = $value;
+			} elseif (isset($value['fileId'])) {
+				$fileId = $this->normalizeNumericOptionId($value['fileId']);
+				$stored = $fileId === null ? null : ($storedFiles[$fileId] ?? null);
+				if ($stored === null) {
+					throw self::missingFileError($value['fileName'] ?? $value['fileId'], $question);
+				}
+				if (isset($keptFileIds[$fileId])) {
+					throw new \InvalidArgumentException(sprintf('Question "%s" can only have each file once.', $question['text']));
+				}
+				$keptFileIds[$fileId] = true;
+				$resolved[] = $stored;
+			} else {
+				throw new \InvalidArgumentException(sprintf('Invalid answer for question "%s".', $question['text']));
+			}
+		}
+		return $resolved;
+	}
+
+	private static function missingFileError(mixed $fileName, array $question): \InvalidArgumentException {
+		return new \InvalidArgumentException(sprintf('File "%s" for question "%s" not exists anymore. Please delete and re-upload the file.', $fileName, $question['text']));
 	}
 
 	/**

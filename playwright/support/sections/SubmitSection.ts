@@ -175,6 +175,51 @@ export class SubmitSection {
 		await dialog.getByRole('button', { name: 'Clear' }).click()
 	}
 
+	/**
+	 * Upload a file to a file question and wait for the upload to finish.
+	 *
+	 * @param questionName the title of the question
+	 * @param fileName the name of the file
+	 * @param content the content of the file
+	 */
+	public async uploadFile(
+		questionName: string | RegExp,
+		fileName: string,
+		content: string,
+	): Promise<void> {
+		const uploaded = this.page.waitForResponse(
+			(resp) =>
+				resp.request().method() === 'POST'
+				&& resp.request().url().includes('/submissions/files/'),
+		)
+		await this.getQuestion(questionName)
+			.locator('input[type="file"]')
+			.setInputFiles({
+				name: fileName,
+				mimeType: 'text/plain',
+				buffer: Buffer.from(content),
+			})
+		await uploaded
+		await this.getQuestion(questionName).getByText(fileName).waitFor()
+	}
+
+	/**
+	 * Delete a file from a file question. Its delete button only shows on hover.
+	 *
+	 * @param questionName the title of the question
+	 * @param fileName the name of the file
+	 */
+	public async deleteFile(
+		questionName: string | RegExp,
+		fileName: string,
+	): Promise<void> {
+		const question = this.getQuestion(questionName)
+		const file = question.getByRole('listitem').filter({ hasText: fileName })
+		await file.hover()
+		await file.getByRole('button', { name: 'Delete' }).click()
+		await question.getByText(fileName).waitFor({ state: 'detached' })
+	}
+
 	/** Click submit and wait for the API response. */
 	public async submit(): Promise<Response> {
 		const response = this.page.waitForResponse(

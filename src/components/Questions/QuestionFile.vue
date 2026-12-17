@@ -86,7 +86,7 @@
 			<ul>
 				<NcListItem
 					v-for="uploadedFile of uploadedFiles"
-					:key="uploadedFile.uploadedFileId"
+					:key="getFileKey(uploadedFile)"
 					:name="uploadedFile.fileName"
 					compact>
 					<template #icon>
@@ -94,10 +94,7 @@
 					</template>
 
 					<template #actions>
-						<NcActionButton
-							@click="
-								onDeleteUploadedFile(uploadedFile.uploadedFileId)
-							">
+						<NcActionButton @click="onDeleteUploadedFile(uploadedFile)">
 							<template #icon>
 								<NcIconSvgWrapper :svg="IconDelete" />
 							</template>
@@ -159,6 +156,8 @@
 </template>
 
 <script lang="ts">
+import type { FileAnswerValue } from '../../types/Entities.d.ts'
+
 import IconChevronLeft from '@material-symbols/svg-400/outlined/chevron_left.svg?raw'
 import IconDelete from '@material-symbols/svg-400/outlined/delete.svg?raw'
 import IconFile from '@material-symbols/svg-400/outlined/draft.svg?raw'
@@ -210,11 +209,6 @@ const FILE_SIZE_UNITS = {
 
 type FileSizeUnit = keyof typeof FILE_SIZE_UNITS
 
-type UploadedFileValue = {
-	fileName: string
-	uploadedFileId: number | string
-}
-
 type QuestionFileExtraSettings = {
 	allowedFileExtensions?: string[]
 	allowedFileTypes?: string[]
@@ -242,8 +236,8 @@ export default defineComponent({
 	setup(props, { emit }) {
 		const rootElement = ref<{ $el?: HTMLElement } | null>(null)
 		const question = useQuestion(props, { emit, rootElement })
-		const values = computed<UploadedFileValue[]>(() => {
-			return props.values as UploadedFileValue[]
+		const values = computed<FileAnswerValue[]>(() => {
+			return props.values as FileAnswerValue[]
 		})
 		const extraSettings = computed<QuestionFileExtraSettings>(() => {
 			return (
@@ -262,7 +256,7 @@ export default defineComponent({
 			return Object.keys(FILE_SIZE_UNITS) as FileSizeUnit[]
 		})
 
-		const uploadedFiles = computed<UploadedFileValue[]>(() => {
+		const uploadedFiles = computed<FileAnswerValue[]>(() => {
 			return values.value
 		})
 
@@ -426,7 +420,7 @@ export default defineComponent({
 
 			emit('update:values', [
 				...values.value,
-				...(OcsResponse2Data(response) as UploadedFileValue[]),
+				...(OcsResponse2Data(response) as FileAnswerValue[]),
 			])
 		}
 
@@ -501,12 +495,19 @@ export default defineComponent({
 			})
 		}
 
-		const onDeleteUploadedFile = (uploadedFileId: number | string): void => {
-			const remainingValues = values.value.filter(
-				(value) => value.uploadedFileId !== uploadedFileId,
-			)
+		const getFileKey = (file: FileAnswerValue): string => {
+			return 'fileId' in file
+				? `stored-${file.fileId}`
+				: `uploaded-${file.uploadedFileId}`
+		}
 
-			emit('update:values', remainingValues)
+		const onDeleteUploadedFile = (file: FileAnswerValue): void => {
+			emit(
+				'update:values',
+				values.value.filter(
+					(value) => getFileKey(value) !== getFileKey(file),
+				),
+			)
 		}
 
 		const validate = async (): Promise<boolean> => {
@@ -562,6 +563,7 @@ export default defineComponent({
 			onAllowedFileTypesChange,
 			onAllowedFileExtensionsAdded,
 			onAllowedFileExtensionsDeleted,
+			getFileKey,
 			onDeleteUploadedFile,
 			validate,
 		}
