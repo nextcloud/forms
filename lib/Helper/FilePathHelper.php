@@ -145,12 +145,34 @@ class FilePathHelper {
 	}
 
 	/**
-	 * Make sure the forms folder name refers to the user's own storage: a share the user received
-	 * under that name is moved to the next free name, so that the forms folder is created in the user's own storage
+	 * Get the folder at the given path below the user's forms folder, creating it if needed,
+	 * so that files are only stored in the user's own storage: a share the user received under
+	 * the forms folder name is moved to the next free name first
 	 *
+	 * @param string $path path relative to the user folder, starting with the forms folder
+	 * @throws NotPermittedException if another storage is mounted under the forms folder name,
+	 *                               or the path is not a folder or cannot be created
+	 */
+	public function getUploadFolder(Folder $userFolder, string $path): Folder {
+		$this->releaseFormsFolderName($userFolder);
+
+		try {
+			$node = $userFolder->get($path);
+		} catch (NotFoundException) {
+			return $userFolder->newFolder($path);
+		}
+
+		if (!$node instanceof Folder) {
+			throw new NotPermittedException('The upload path is not a folder');
+		}
+
+		return $node;
+	}
+
+	/**
 	 * @throws NotPermittedException if another storage is mounted under the forms folder name
 	 */
-	public function releaseFormsFolderName(Folder $userFolder): void {
+	private function releaseFormsFolderName(Folder $userFolder): void {
 		try {
 			$node = $userFolder->get(Constants::FILES_FOLDER);
 		} catch (NotFoundException) {

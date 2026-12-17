@@ -14,9 +14,7 @@ use OCA\Forms\Db\Form;
 use OCA\Forms\Db\Share;
 use OCA\Forms\Db\ShareMapper;
 use OCA\Forms\Helper\FilePathHelper;
-use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
-use OCP\Files\NotFoundException;
 use OCP\Share\IManager;
 use OCP\Share\IShare;
 use Psr\Log\LoggerInterface;
@@ -55,13 +53,7 @@ class UploadedFilesShareService {
 		try {
 			$userFolder = $this->rootFolder->getUserFolder($form->getOwnerId());
 			$uploadedFilesFolderPath = $this->filePathHelper->getFormUploadedFilesFolderPath($form);
-			$this->filePathHelper->releaseFormsFolderName($userFolder);
-			try {
-				/** @var Folder $folder */
-				$folder = $userFolder->get($uploadedFilesFolderPath);
-			} catch (NotFoundException) {
-				$folder = $userFolder->newFolder($uploadedFilesFolderPath);
-			}
+			$folder = $this->filePathHelper->getUploadFolder($userFolder, $uploadedFilesFolderPath);
 
 			$folderShare = $this->shareManager->newShare();
 			$folderShare->setShareType($formShare->getShareType());
