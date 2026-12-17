@@ -2222,6 +2222,8 @@ class ApiController extends OCSController {
 			throw $e;
 		}
 
+		$this->deleteRemovedFiles($form, $submissionId, $questions, $previousAnswers, $answers);
+
 		$this->auditLogger->log(Operation::SubmissionUpdated, 'Submission %s of form %s by "%s" was updated', [
 			'submissionId' => $submissionId,
 			'formId' => $form->getId(),
@@ -2550,6 +2552,68 @@ class ApiController extends OCSController {
 		$answer->setText($previous->getText());
 		$answer->setOptionId($previous->getOptionId());
 		$this->answerMapper->insert($answer);
+	}
+
+	/**
+	 * Move the files an update dropped to the trash. Only the submission's own folder is touched;
+	 * files of deleted questions go with their question folders.
+	 *
+	 * @param Form $form the form
+	 * @param int $submissionId the submission id
+	 * @param array $questions the questions of the form
+	 * @param Answer[] $previousAnswers the answers before the update
+	 * @param array $answers the stored answers by question id; kept files are their stored Answer
+	 */
+	private function deleteRemovedFiles(Form $form, int $submissionId, array $questions, array $previousAnswers, array $answers): void {
+		$keptFileIds = [];
+		foreach ($answers as $answerArray) {
+			foreach ($answerArray as $answer) {
+				if ($answer instanceof Answer) {
+					$keptFileIds[$answer->getFileId()] = true;
+				}
+			}
+		}
+
+		$questionIds = array_flip(array_column($questions, 'id'));
+		$removedFileIds = [];
+		foreach ($previousAnswers as $previous) {
+			$fileId = $previous->getFileId();
+			if ($fileId !== null && !isset($keptFileIds[$fileId]) && isset($questionIds[$previous->getQuestionId()])) {
+				$removedFileIds[] = $fileId;
+			}
+		}
+		if ($removedFileIds === []) {
+			return;
+		}
+
+		try {
+			$submissionFolder = $this->filePathHelper->getSubmissionFolder($form, $submissionId);
+		} catch (\Throwable $e) {
+			$this->logger->warning('Failed to delete removed files of submission: {error}', [
+				'error' => $e->getMessage(),
+				'submissionId' => $submissionId,
+				'formId' => $form->getId(),
+			]);
+			return;
+		}
+		if ($submissionFolder === null) {
+			return;
+		}
+
+		foreach ($removedFileIds as $fileId) {
+			try {
+				foreach ($submissionFolder->getById($fileId) as $node) {
+					$node->delete();
+				}
+			} catch (\Throwable $e) {
+				$this->logger->warning('Failed to delete removed file {fileId} of submission: {error}', [
+					'error' => $e->getMessage(),
+					'fileId' => $fileId,
+					'submissionId' => $submissionId,
+					'formId' => $form->getId(),
+				]);
+			}
+		}
 	}
 
 	/**
