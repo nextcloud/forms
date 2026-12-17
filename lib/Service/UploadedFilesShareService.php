@@ -55,6 +55,7 @@ class UploadedFilesShareService {
 		try {
 			$userFolder = $this->rootFolder->getUserFolder($form->getOwnerId());
 			$uploadedFilesFolderPath = $this->filePathHelper->getFormUploadedFilesFolderPath($form);
+			$this->filePathHelper->releaseFormsFolderName($userFolder);
 			try {
 				/** @var Folder $folder */
 				$folder = $userFolder->get($uploadedFilesFolderPath);
