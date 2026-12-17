@@ -15,6 +15,7 @@ use OCA\Forms\Db\OptionMapper;
 use OCA\Forms\Db\QuestionMapper;
 use OCA\Forms\Db\SubmissionMapper;
 use OCA\Forms\FormsMigrator;
+use OCA\Forms\Service\ConfigService;
 use OCA\Forms\Service\FormsService;
 use OCA\Forms\Service\SubmissionService;
 use OCP\IL10N;
@@ -39,6 +40,7 @@ class FormsMigratorTest extends TestCase {
 	private SubmissionService|MockObject $submissionService;
 	private IL10N|MockObject $l10n;
 	private IUserManager|MockObject $userManager;
+	private ConfigService|MockObject $configService;
 
 	public function setUp(): void {
 		parent::setUp();
@@ -52,6 +54,8 @@ class FormsMigratorTest extends TestCase {
 		$this->submissionService = $this->createMock(SubmissionService::class);
 		$this->l10n = $this->createMock(IL10N::class);
 		$this->userManager = $this->createMock(IUserManager::class);
+		$this->configService = $this->createMock(ConfigService::class);
+		$this->configService->method('canCreateForms')->willReturn(true);
 
 		$this->formsMigrator = new FormsMigrator(
 			$this->answerMapper,
@@ -62,7 +66,8 @@ class FormsMigratorTest extends TestCase {
 			$this->formsService,
 			$this->submissionService,
 			$this->l10n,
-			$this->userManager
+			$this->userManager,
+			$this->configService,
 		);
 	}
 
@@ -288,6 +293,34 @@ JSON
 		$this->answerMapper->expects($this->once())->method('insert');
 
 		$this->formsMigrator->import($user, $importSource, $output);
+	}
+
+	public function testImportSkipsFormsWhenUserMayNotCreateForms(): void {
+		$user = $this->createMock(IUser::class);
+		$importSource = $this->createMock(IImportSource::class);
+		$importSource->method('getMigratorVersion')->willReturn(1);
+		$importSource->expects($this->never())->method('getFileContents');
+
+		$configService = $this->createMock(ConfigService::class);
+		$configService->expects($this->once())
+			->method('canCreateForms')
+			->with($user)
+			->willReturn(false);
+		$this->formMapper->expects($this->never())->method('insert');
+
+		$migrator = new FormsMigrator(
+			$this->answerMapper,
+			$this->formMapper,
+			$this->optionMapper,
+			$this->questionMapper,
+			$this->submissionMapper,
+			$this->formsService,
+			$this->submissionService,
+			$this->l10n,
+			$this->userManager,
+			$configService,
+		);
+		$migrator->import($user, $importSource, $this->createMock(OutputInterface::class));
 	}
 
 	public function testImport_NoVersion() {
