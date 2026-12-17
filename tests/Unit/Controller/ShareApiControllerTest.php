@@ -597,6 +597,9 @@ class ShareApiControllerTest extends TestCase {
 		$this->shareMapper->expects($this->once())
 			->method('delete')
 			->with($share);
+		$this->formsService->expects($this->once())
+			->method('unlinkFileOfRevokedShare')
+			->with($form, $share);
 
 		$response = new DataResponse(8);
 		$this->assertEquals($response, $this->shareApiController->deleteShare(5, 8));
@@ -774,6 +777,22 @@ class ShareApiControllerTest extends TestCase {
 				],
 				'expected' => 1,
 				'exception' => null
+			],
+			'revoke-results' => [
+				'share' => [
+					'id' => 1,
+					'formId' => 5,
+					'shareType' => 0,
+					'shareWith' => 'user1',
+					'permissions' => [Constants::PERMISSION_SUBMIT, Constants::PERMISSION_RESULTS]
+				],
+				'formOwner' => 'currentUser',
+				'keyValuePairs' => [
+					'permissions' => [Constants::PERMISSION_SUBMIT]
+				],
+				'expected' => 1,
+				'exception' => null,
+				'unlinksFile' => true,
 			],
 			'link-share-allows-embed' => [
 				'share' => [
@@ -1032,7 +1051,7 @@ class ShareApiControllerTest extends TestCase {
 	 * Test update a share
 	 * @dataProvider dataUpdateShare
 	 */
-	public function testUpdateShare(array $share, string $formOwner, array $keyValuePairs, ?int $expected, ?string $exception) {
+	public function testUpdateShare(array $share, string $formOwner, array $keyValuePairs, ?int $expected, ?string $exception, bool $unlinksFile = false) {
 		$form = new Form();
 		$form->setId($share['formId']);
 		$form->setOwnerId($formOwner);
@@ -1098,6 +1117,10 @@ class ShareApiControllerTest extends TestCase {
 			->method('update')
 			->with($shareEntity)
 			->willReturnCallback(fn ($arg) => $arg);
+
+		$this->formsService->expects($unlinksFile ? $this->once() : $this->never())
+			->method('unlinkFileOfRevokedShare')
+			->with($form, $shareEntity);
 
 		if ($exception === null) {
 			$expectedResponse = new DataResponse($expected);

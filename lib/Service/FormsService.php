@@ -31,6 +31,7 @@ use OCP\AppFramework\Http;
 use OCP\AppFramework\OCS\OCSBadRequestException;
 use OCP\AppFramework\OCS\OCSForbiddenException;
 use OCP\EventDispatcher\IEventDispatcher;
+use OCP\Files\Config\IUserMountCache;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
 use OCP\Files\NotFoundException;
@@ -76,6 +77,7 @@ class FormsService {
 		private readonly LoggerInterface $logger,
 		private readonly IEventDispatcher $eventDispatcher,
 		private readonly ConfirmationEmailService $confirmationEmailService,
+		private readonly IUserMountCache $userMountCache,
 	) {
 		$this->currentUser = $userSession->getUser();
 	}
@@ -1490,6 +1492,39 @@ class FormsService {
 		$internalPath = array_shift($nodes)->getPath();
 
 		return $folder->getRelativePath($internalPath);
+	}
+
+	/**
+	 * Unlink the form's results file if it is stored by a user other than the form owner
+	 * who is covered by the given share and holds the results permission through no share of the form.
+	 *
+	 * @param Form $form the form, modified in place; the caller persists it
+	 * @param Share $share the share that was removed or whose permissions were reduced
+	 */
+	public function unlinkFileOfRevokedShare(Form $form, Share $share): void {
+		$fileId = $form->getFileId();
+		if ($fileId === null) {
+			return;
+		}
+
+		$mount = current($this->userMountCache->getMountsForFileId($fileId));
+		$fileOwnerId = $mount === false
+			? null
+			: $this->rootFolder->getUserFolder($mount->getUser()->getUID())->getFirstNodeById($fileId)?->getOwner()?->getUID();
+		if ($fileOwnerId === null
+			|| $fileOwnerId === $form->getOwnerId()
+			|| $this->getSharesWithUser($form->getId(), $fileOwnerId, [$share]) === []) {
+			return;
+		}
+
+		foreach ($this->getSharesWithUser($form->getId(), $fileOwnerId) as $remainingShare) {
+			if (in_array(Constants::PERMISSION_RESULTS, $remainingShare->getPermissions(), true)) {
+				return;
+			}
+		}
+
+		$form->setFileId(null);
+		$form->setFileFormat(null);
 	}
 
 	public function getFileName(Form $form, string $fileFormat): string {
