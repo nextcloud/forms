@@ -1456,6 +1456,38 @@ class ApiControllerTest extends TestCase {
 		$this->assertNull($form->getFileId());
 	}
 
+	public function testUpdateFormLinksResultsFileWithResultsPermission(): void {
+		$form = $this->createUpdatableForm();
+		$this->formsService->method('getPermissions')
+			->with($form)
+			->willReturn([Constants::PERMISSION_SUBMIT, Constants::PERMISSION_EDIT, Constants::PERMISSION_RESULTS]);
+		$file = $this->createMock(File::class);
+		$file->method('getId')->willReturn(42);
+		$this->submissionService->expects($this->once())
+			->method('writeFileToCloud')
+			->with($form, '/', 'csv')
+			->willReturn($file);
+
+		$this->apiController->updateForm(1, ['path' => '/', 'fileFormat' => 'csv']);
+		$this->assertSame(42, $form->getFileId());
+	}
+
+	public function testUpdateFormRejectsLinkingResultsFileWithoutResultsPermission(): void {
+		$form = $this->createUpdatableForm();
+		$form->setOwnerId('someoneElse');
+		$this->formsService->method('getPermissions')
+			->with($form)
+			->willReturn([Constants::PERMISSION_SUBMIT, Constants::PERMISSION_EDIT]);
+
+		$this->submissionService->expects($this->never())
+			->method('writeFileToCloud');
+		$this->formMapper->expects($this->never())
+			->method('update');
+
+		$this->expectException(OCSForbiddenException::class);
+		$this->apiController->updateForm(1, ['path' => '/', 'fileFormat' => 'csv']);
+	}
+
 	public static function dataUpdateFormRejectsInvalidConfirmationEmailQuestionId(): array {
 		return [
 			'invalid-question-id' => ['Invalid question ID'],
