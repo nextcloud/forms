@@ -5,6 +5,19 @@
 
 # Changelog
 
+## v5.2.13 - 2026-12-17
+
+[Full Changelog](https://github.com/nextcloud/forms/compare/v5.2.12...v5.2.13)
+
+### Fixed
+
+- [stable5.2] fix(submissions): delete all responses atomically and keep responses submitted meanwhile by @AndyScherzinger in [\#4312](https://github.com/nextcloud/forms/pull/4312)
+- [stable5.2] fix: remove submissionId from initial state to fix stale ids in the frontend after editing a submission by @AndyScherzinger in [\#4314](https://github.com/nextcloud/forms/pull/4314)
+- [stable5.2] fix(submissions): keep the order of responses stable across pages by @AndyScherzinger in [\#4307](https://github.com/nextcloud/forms/pull/4307)
+- [stable5.2] fix(export): reduce memory use of the linked file sync by @AndyScherzinger in [\#4267](https://github.com/nextcloud/forms/pull/4267)
+- [stable5.2] fix(date): store date and time answers with latin digits by @AndyScherzinger in [\#4196](https://github.com/nextcloud/forms/pull/4196)
+- Updated npm dependencies in [\#4241](https://github.com/nextcloud/forms/pull/4241), [\#4179](https://github.com/nextcloud/forms/pull/4179)
+
 ## v5.2.12 - 2026-12-09
 
 [Full Changelog](https://github.com/nextcloud/forms/compare/v5.2.11...v5.2.12)
