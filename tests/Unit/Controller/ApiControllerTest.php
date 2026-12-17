@@ -3948,4 +3948,92 @@ class ApiControllerTest extends TestCase {
 		$response = $this->apiController->updateSubmission($formId, $submissionId, $answers);
 		$this->assertEquals(new DataResponse($submissionId), $response);
 	}
+
+	private function createSharedForm(int $state = Constants::FORM_STATE_ACTIVE): Form {
+		$form = new Form();
+		$form->setId(1);
+		$form->setHash('hash');
+		$form->setOwnerId('otherUser');
+		$form->setState($state);
+		$form->setAccess(['permitAllUsers' => false, 'showToAllUsers' => false]);
+		$form->setExpires(0);
+
+		$this->formsService
+			->method('getFormIfAllowed')
+			->with(1, Constants::PERMISSION_EDIT)
+			->willReturn($form);
+		$this->formsService
+			->method('isFormArchived')
+			->willReturn($state === Constants::FORM_STATE_ARCHIVED);
+
+		return $form;
+	}
+
+	public static function dataStateChangeByEditor(): array {
+		return [
+			'archive, numeric string' => [Constants::FORM_STATE_ACTIVE, '2'],
+			'reopen archived form' => [Constants::FORM_STATE_ARCHIVED, Constants::FORM_STATE_ACTIVE],
+			'reopen archived form, numeric string' => [Constants::FORM_STATE_ARCHIVED, '1'],
+			'reopen archived form, bool' => [Constants::FORM_STATE_ARCHIVED, true],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('dataStateChangeByEditor')]
+	public function testUpdateFormStateChangeNeedsOwner(int $currentState, mixed $state): void {
+		$form = $this->createSharedForm($currentState);
+		$this->formMapper->expects($this->never())->method('update');
+
+		try {
+			$this->apiController->updateForm(1, ['state' => $state]);
+			$this->fail('State change by a non-owner was accepted');
+		} catch (OCSForbiddenException|OCSBadRequestException) {
+		}
+		$this->assertSame($currentState, $form->getState());
+	}
+
+	public function testUpdateFormArchivedFormIsReadOnly(): void {
+		$form = $this->createUpdatableForm();
+		$form->setState(Constants::FORM_STATE_ARCHIVED);
+		$this->formsService->method('isFormArchived')->willReturn(true);
+		$this->formMapper->expects($this->never())->method('update');
+
+		try {
+			$this->apiController->updateForm(1, ['title' => 'Changed']);
+			$this->fail('Archived form was changed');
+		} catch (OCSForbiddenException|OCSBadRequestException) {
+		}
+	}
+
+	public function testTransferOwnerStoresCanonicalUserId(): void {
+		$form = $this->createUpdatableForm();
+		$newOwner = $this->createMock(IUser::class);
+		$newOwner->method('getUID')->willReturn('newOwner');
+		$this->userManager->method('get')->with('NewOwner')->willReturn($newOwner);
+
+		$this->apiController->updateForm(1, ['ownerId' => 'NewOwner']);
+		$this->assertSame('newOwner', $form->getOwnerId());
+	}
+
+	public function testUploadFilesOnlyForFileQuestions(): void {
+		$form = new Form();
+		$form->setId(1);
+		$form->setHash('hash');
+		$form->setOwnerId('currentUser');
+		$question = Question::fromParams(['formId' => 1, 'type' => Constants::ANSWER_TYPE_SHORT, 'order' => 1]);
+
+		$this->formsService->method('loadFormForSubmission')->willReturn($form);
+		$this->formsService->method('canSubmit')->willReturn(true);
+		$this->questionMapper->method('findById')->with(10)->willReturn($question);
+		$this->request->method('getUploadedFile')->with('files')->willReturn([
+			'size' => [100],
+			'tmp_name' => [tempnam('/tmp', 'test')],
+			'name' => ['file.txt'],
+			'error' => [0],
+		]);
+		\OCA\Forms\Controller\is_uploaded_file(true);
+		$this->storage->expects($this->never())->method('getUserFolder');
+
+		$this->expectException(OCSBadRequestException::class);
+		$this->apiController->uploadFiles(1, 10, '');
+	}
 }

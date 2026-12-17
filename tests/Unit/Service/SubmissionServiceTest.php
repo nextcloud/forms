@@ -2701,4 +2701,22 @@ file2.txt"
 
 		return $answers;
 	}
+
+	public static function dataValidateSubmissionAnswerKeys(): array {
+		$choice = ['id' => 7, 'type' => 'multiple_unique', 'text' => 'q7', 'isRequired' => false, 'extraSettings' => [], 'options' => [['id' => 46], ['id' => 47]]];
+		$checkbox = ['id' => 7, 'type' => 'multiple', 'text' => 'q7', 'isRequired' => false, 'extraSettings' => [], 'options' => [['id' => 46], ['id' => 47]]];
+		$short = ['id' => 7, 'type' => 'short', 'text' => 'q7', 'isRequired' => false, 'extraSettings' => []];
+		return [
+			'leading zero key' => [[$choice], ['7' => ['46'], '07' => ['46']]],
+			'decimal key' => [[$choice], ['7' => ['46'], '7.0' => ['47']]],
+			'padded key' => [[$short], [' 7' => ['text']]],
+			'same option twice' => [[$checkbox], ['7' => ['46', '46']]],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('dataValidateSubmissionAnswerKeys')]
+	public function testValidateSubmissionRejectsAmbiguousAnswers(array $questions, array $answers): void {
+		$this->expectException(\InvalidArgumentException::class);
+		$this->submissionService->validateSubmission($questions, $answers, 'admin', 1);
+	}
 };
