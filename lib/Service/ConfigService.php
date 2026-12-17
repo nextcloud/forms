@@ -50,6 +50,13 @@ class ConfigService {
 	}
 
 	/**
+	 * Whether shares of disabled accounts are hidden, a sharing setting of Nextcloud that is enabled by default
+	 */
+	public function getHideDisabledUserShares(): bool {
+		return $this->config->getAppValue('files_sharing', 'hide_disabled_user_shares', 'yes') === 'yes';
+	}
+
+	/**
 	 * Provide the full AppConfig
 	 */
 	public function getAppConfig(): array {
