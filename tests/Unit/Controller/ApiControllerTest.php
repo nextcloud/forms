@@ -2289,7 +2289,7 @@ class ApiControllerTest extends TestCase {
 	/**
 	 * @param list<Option> $stored
 	 */
-	private function datePollOptionSetup(array &$stored): void {
+	private function datePollOptionSetup(array &$stored, array $extraSettings = []): void {
 		$form = new Form();
 		$form->setId(1);
 		$form->setOwnerId('currentUser');
@@ -2298,10 +2298,13 @@ class ApiControllerTest extends TestCase {
 		$question->setId(7);
 		$question->setFormId(1);
 		$question->setType(Constants::ANSWER_TYPE_DATEPOLL);
+		$question->setExtraSettings($extraSettings);
 
 		$this->formsService->method('getFormIfAllowed')->with(1, Constants::PERMISSION_EDIT)->willReturn($form);
 		$this->formsService->method('isFormArchived')->with($form)->willReturn(false);
-		$this->formsService->method('isDatePollSlot')->willReturnCallback(fn (string $text): bool => ctype_digit($text));
+		$this->formsService->method('isDatePollSlot')->willReturnCallback(
+			fn (string $text, bool $allDay = false): bool => $allDay ? preg_match('/^\d{4}-\d{2}-\d{2}$/', $text) === 1 : ctype_digit($text)
+		);
 		$this->formsService->method('compareDatePollSlots')
 			->willReturnCallback(fn (string $leftText, int $leftId, string $rightText, int $rightId): int => [(int)$leftText, $leftId] <=> [(int)$rightText, $rightId]);
 		$this->questionMapper->method('findById')->with(7)->willReturn($question);
@@ -2348,6 +2351,41 @@ class ApiControllerTest extends TestCase {
 		$this->expectExceptionMessage($message);
 
 		$this->apiController->newOption(1, 7, $texts);
+	}
+
+	public static function dataNewOptionInAPollOfWholeDays(): array {
+		return [
+			'a timestamp' => [['1800000000'], 'A datepoll option must be a Unix timestamp in seconds, or a date YYYY-MM-DD in a poll of whole days'],
+			'already an option' => [['2027-03-25'], 'This date is already an option'],
+		];
+	}
+
+	/**
+	 * @dataProvider dataNewOptionInAPollOfWholeDays
+	 */
+	public function testNewOptionRejectsDatePollDay(array $texts, string $message): void {
+		$stored = [self::datePollSlot(1, '2027-03-25', 1)];
+		$this->datePollOptionSetup($stored, ['allDay' => true]);
+		$this->optionMapper->expects($this->never())->method('insert');
+
+		$this->expectException(OCSBadRequestException::class);
+		$this->expectExceptionMessage($message);
+
+		$this->apiController->newOption(1, 7, $texts);
+	}
+
+	public function testNewOptionStoresADayInAPollOfWholeDays(): void {
+		$stored = [self::datePollSlot(1, '2027-03-25', 1)];
+		$this->datePollOptionSetup($stored, ['allDay' => true]);
+		$this->optionMapper->expects($this->once())->method('insert')->willReturnCallback(function (Option $option) use (&$stored): Option {
+			$option->setId(2);
+			$stored[] = $option;
+			return $option;
+		});
+
+		$response = $this->apiController->newOption(1, 7, ['2027-03-24']);
+
+		$this->assertSame('2027-03-24', $response->getData()[0]['text']);
 	}
 
 	public function testNewOptionStoresDatePollSlotsByTime(): void {
@@ -2974,6 +3012,49 @@ class ApiControllerTest extends TestCase {
 			$this->questionMapper->expects($this->once())
 				->method('update')
 				->with($this->callback(fn (Question $updatedQuestion): bool => $updatedQuestion->getExtraSettings() === $newSettings));
+		}
+
+		$this->assertEquals(new DataResponse(7), $this->apiController->updateQuestion(1, 7, ['extraSettings' => $newSettings]));
+	}
+
+	public static function dataUpdateQuestionAllDay(): array {
+		return [
+			'switched on with options' => [[], ['allDay' => true], true, false],
+			'switched off with options' => [['allDay' => true], ['allDay' => false], true, false],
+			'left out with options' => [['allDay' => true], ['allowMaybe' => true], true, false],
+			'switched on without options' => [[], ['allDay' => true], false, true],
+			'unchanged with options' => [['allDay' => true], ['allDay' => true, 'allowMaybe' => true], true, true],
+			'explicitly off with options' => [[], ['allDay' => false], true, true],
+		];
+	}
+
+	/**
+	 * @dataProvider dataUpdateQuestionAllDay
+	 */
+	public function testUpdateQuestionAllDay(array $storedSettings, array $newSettings, bool $hasOptions, bool $allowed): void {
+		$form = new Form();
+		$form->setId(1);
+		$form->setOwnerId('currentUser');
+
+		$question = new Question();
+		$question->setId(7);
+		$question->setFormId(1);
+		$question->setOrder(1);
+		$question->setType(Constants::ANSWER_TYPE_DATEPOLL);
+		$question->setExtraSettings($storedSettings);
+
+		$this->formsService->method('getFormIfAllowed')->with(1, Constants::PERMISSION_EDIT)->willReturn($form);
+		$this->formsService->method('isFormArchived')->with($form)->willReturn(false);
+		$this->formsService->method('areExtraSettingsValid')->willReturn(true);
+		$this->questionMapper->method('findById')->with(7)->willReturn($question);
+		$this->optionMapper->method('findByQuestion')->with(7)->willReturn($hasOptions ? [self::datePollSlot(1, '1800000000', 1)] : []);
+
+		if (!$allowed) {
+			$this->questionMapper->expects($this->never())->method('update');
+			$this->expectException(OCSForbiddenException::class);
+			$this->expectExceptionMessage('Not allowed to update \'extraSettings.allDay\' of a date poll with options');
+		} else {
+			$this->questionMapper->expects($this->once())->method('update');
 		}
 
 		$this->assertEquals(new DataResponse(7), $this->apiController->updateQuestion(1, 7, ['extraSettings' => $newSettings]));

@@ -1985,6 +1985,49 @@ class FormsServiceTest extends TestCase {
 		];
 	}
 
+	#[DataProvider('dataIsDatePollDay')]
+	public function testIsDatePollDay(string $text, bool $expected) {
+		$this->assertSame($expected, $this->formsService->isDatePollSlot($text, true));
+	}
+
+	public static function dataIsDatePollDay(): array {
+		return [
+			'day' => ['2027-03-25', true],
+			'leap day' => ['2028-02-29', true],
+			'no leap day' => ['2027-02-29', false],
+			'month 13' => ['2027-13-01', false],
+			'before 1970' => ['1969-12-31', false],
+			'timestamp' => ['1794906000', false],
+			'date and time' => ['2027-03-25T10:00', false],
+			'short year' => ['27-03-25', false],
+			'empty' => ['', false],
+		];
+	}
+
+	public function testIsDatePollSlotRejectsADayInAPollWithTimes(): void {
+		$this->assertFalse($this->formsService->isDatePollSlot('2027-03-25'));
+	}
+
+	public static function dataCompareDatePollSlots(): array {
+		return [
+			'earlier timestamp with fewer digits' => ['999999999', 2, '1000000000', 1, -1],
+			'later timestamp' => ['1800003600', 1, '1800000000', 2, 1],
+			'same timestamp by id' => ['1800000000', 2, '1800000000', 1, 1],
+			'earlier day' => ['2027-03-25', 2, '2027-04-01', 1, -1],
+			'later day in the same year' => ['2027-12-01', 1, '2027-03-25', 2, 1],
+			'same day by id' => ['2027-03-25', 1, '2027-03-25', 2, -1],
+		];
+	}
+
+	#[DataProvider('dataCompareDatePollSlots')]
+	public function testCompareDatePollSlots(string $leftText, int $leftId, string $rightText, int $rightId, int $expected): void {
+		$this->assertSame($expected, $this->formsService->compareDatePollSlots($leftText, $leftId, $rightText, $rightId) <=> 0);
+	}
+
+	public function testFormatDatePollSlotKeepsADay(): void {
+		$this->assertSame('2027-03-25', $this->formsService->formatDatePollSlot('2027-03-25', 'Pacific/Honolulu'));
+	}
+
 	public function testFormatDatePollSlotUsesTheGivenTimezone(): void {
 		$this->assertSame('2026-11-17 10:00 Europe/Berlin', $this->formsService->formatDatePollSlot('1794906000', 'Europe/Berlin'));
 		$this->assertSame('2026-11-17 18:00 Asia/Tokyo', $this->formsService->formatDatePollSlot('1794906000', 'Asia/Tokyo'));
@@ -2884,6 +2927,20 @@ class FormsServiceTest extends TestCase {
 				],
 				'questionType' => Constants::ANSWER_TYPE_DATEPOLL,
 				'expected' => true
+			],
+			'valid-datepoll-all-day' => [
+				'extraSettings' => [
+					'allDay' => true,
+				],
+				'questionType' => Constants::ANSWER_TYPE_DATEPOLL,
+				'expected' => true
+			],
+			'invalid-datepoll-all-day-type' => [
+				'extraSettings' => [
+					'allDay' => 'yes',
+				],
+				'questionType' => Constants::ANSWER_TYPE_DATEPOLL,
+				'expected' => false
 			],
 			'valid-datepoll-unlimited' => [
 				'extraSettings' => [
