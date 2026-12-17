@@ -24,6 +24,7 @@ use OCA\Forms\Helper\FilePathHelper;
 use OCA\Forms\ResponseDefinitions;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\IMapperException;
+use OCP\AppFramework\Db\MultipleObjectsReturnedException;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\OCS\OCSBadRequestException;
 use OCP\AppFramework\OCS\OCSForbiddenException;
@@ -350,6 +351,25 @@ class FormsService {
 		return $form;
 	}
 
+	/**
+	 * Get the public link share with the given token
+	 *
+	 * @param string $hash The token of the public link share
+	 * @throws DoesNotExistException If there is no public link share with this token,
+	 *                               or the owner of the form is disabled and shares of disabled accounts are hidden
+	 * @throws MultipleObjectsReturnedException If more than one public link share has this token
+	 */
+	public function getPublicShare(string $hash): Share {
+		$share = $this->shareMapper->findPublicShareByHash($hash);
+		if ($this->configService->getHideDisabledUserShares()) {
+			$ownerId = $this->formMapper->findById($share->getFormId())->getOwnerId();
+			if ($this->userManager->get($ownerId)?->isEnabled() === false) {
+				throw new DoesNotExistException('The owner of the form is disabled');
+			}
+		}
+		return $share;
+	}
+
 	public function loadFormForSubmission(int $formId, string $shareHash): Form {
 		try {
 			$form = $this->formMapper->findById($formId);
@@ -365,7 +385,7 @@ class FormsService {
 			// If hash given, find the corresponding share & check if hash corresponds to given formId.
 			if ($shareHash !== '') {
 				// Public link share
-				$share = $this->shareMapper->findPublicShareByHash($shareHash);
+				$share = $this->getPublicShare($shareHash);
 				if ($share->getFormId() === $formId) {
 					$isPublicShare = true;
 				}

@@ -15,6 +15,7 @@ use OCP\IGroup;
 use OCP\IGroupManager;
 use OCP\IUser;
 use OCP\IUserSession;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use Test\TestCase;
 
@@ -263,5 +264,21 @@ class ConfigServiceTest extends TestCase {
 		$this->assertFalse($this->configService->canCreateForms());
 		$this->assertTrue($this->configService->canCreateForms($otherUser));
 		$this->assertFalse($this->configService->canCreateForms($this->currentUser));
+	}
+
+	public static function dataGetHideDisabledUserShares(): array {
+		return [
+			'hidden (default)' => ['yes', true],
+			'not hidden' => ['no', false],
+		];
+	}
+
+	#[DataProvider('dataGetHideDisabledUserShares')]
+	public function testGetHideDisabledUserShares(string $value, bool $expected): void {
+		$this->config->method('getAppValue')
+			->with('files_sharing', 'hide_disabled_user_shares', 'yes')
+			->willReturn($value);
+
+		$this->assertSame($expected, $this->configService->getHideDisabledUserShares());
 	}
 }
