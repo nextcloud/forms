@@ -14,6 +14,7 @@ use OCP\Files\Folder;
 use OCP\Files\IFilenameValidator;
 use OCP\Files\IRootFolder;
 use OCP\Files\NotFoundException;
+use OCP\Files\NotPermittedException;
 use PHPUnit\Framework\MockObject\MockObject;
 use Test\TestCase;
 
@@ -136,6 +137,79 @@ class FilePathHelperTest extends TestCase {
 
 		$result = $this->filePathHelper->getFormsFolder('user1');
 		$this->assertNull($result);
+	}
+
+	public function testGetFormsFolderReturnsNullForReceivedShare() {
+		$userFolder = $this->createMock(Folder::class);
+		$sharedFolder = $this->createMock(Folder::class);
+		$sharedFolder->method('isShared')->willReturn(true);
+
+		$this->rootFolder->method('getUserFolder')->with('user1')->willReturn($userFolder);
+		$userFolder->method('get')->with(Constants::FILES_FOLDER)->willReturn($sharedFolder);
+
+		$this->assertNull($this->filePathHelper->getFormsFolder('user1'));
+	}
+
+	public function testReleaseFormsFolderNameMovesReceivedShareAside() {
+		$userFolder = $this->createMock(Folder::class);
+		$sharedFolder = $this->createMock(Folder::class);
+		$sharedFolder->method('isShared')->willReturn(true);
+
+		$userFolder->method('get')->with(Constants::FILES_FOLDER)->willReturn($sharedFolder);
+		$userFolder->method('getPath')->willReturn('/user1/files');
+		$userFolder->method('getNonExistingName')->with(Constants::FILES_FOLDER)->willReturn('Forms (2)');
+
+		$sharedFolder->expects($this->once())
+			->method('move')
+			->with('/user1/files/Forms (2)');
+
+		$this->filePathHelper->releaseFormsFolderName($userFolder);
+	}
+
+	public function testGetFormsFolderReturnsNullForOtherStorage() {
+		$userFolder = $this->createMock(Folder::class);
+		$mountedFolder = $this->createMock(Folder::class);
+		$mountedFolder->method('isMounted')->willReturn(true);
+
+		$this->rootFolder->method('getUserFolder')->with('user1')->willReturn($userFolder);
+		$userFolder->method('get')->with(Constants::FILES_FOLDER)->willReturn($mountedFolder);
+
+		$this->assertNull($this->filePathHelper->getFormsFolder('user1'));
+	}
+
+	public function testReleaseFormsFolderNameRefusesOtherStorage() {
+		$userFolder = $this->createMock(Folder::class);
+		$mountedFolder = $this->createMock(Folder::class);
+		$mountedFolder->method('isMounted')->willReturn(true);
+
+		$userFolder->method('get')->with(Constants::FILES_FOLDER)->willReturn($mountedFolder);
+
+		$mountedFolder->expects($this->never())->method('move');
+		$this->expectException(NotPermittedException::class);
+
+		$this->filePathHelper->releaseFormsFolderName($userFolder);
+	}
+
+	public function testReleaseFormsFolderNameKeepsOwnFolder() {
+		$userFolder = $this->createMock(Folder::class);
+		$formsFolder = $this->createMock(Folder::class);
+		$formsFolder->method('isShared')->willReturn(false);
+
+		$userFolder->method('get')->with(Constants::FILES_FOLDER)->willReturn($formsFolder);
+
+		$formsFolder->expects($this->never())->method('move');
+
+		$this->filePathHelper->releaseFormsFolderName($userFolder);
+	}
+
+	public function testReleaseFormsFolderNameWithoutFormsFolder() {
+		$userFolder = $this->createMock(Folder::class);
+
+		$userFolder->method('get')->with(Constants::FILES_FOLDER)->willThrowException(new NotFoundException());
+
+		$userFolder->expects($this->never())->method('getNonExistingName');
+
+		$this->filePathHelper->releaseFormsFolderName($userFolder);
 	}
 
 	public function testGetAllFormFoldersById() {

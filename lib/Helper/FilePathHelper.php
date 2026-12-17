@@ -13,6 +13,7 @@ use OCP\Files\Folder;
 use OCP\Files\IFilenameValidator;
 use OCP\Files\IRootFolder;
 use OCP\Files\NotFoundException;
+use OCP\Files\NotPermittedException;
 
 class FilePathHelper {
 	public function __construct(
@@ -76,20 +77,40 @@ class FilePathHelper {
 	}
 
 	/**
-	 * Get the forms folder for a user
+	 * Get the forms folder for a user, or null if it is missing or not in the user's own storage
 	 */
 	public function getFormsFolder(string $ownerId): ?Folder {
 		try {
 			$userFolder = $this->rootFolder->getUserFolder($ownerId);
 			$formsFolder = $userFolder->get(Constants::FILES_FOLDER);
 
-			if (!$formsFolder instanceof Folder) {
+			if (!$formsFolder instanceof Folder || $formsFolder->isShared() || $formsFolder->isMounted()) {
 				return null;
 			}
 
 			return $formsFolder;
 		} catch (NotFoundException) {
 			return null;
+		}
+	}
+
+	/**
+	 * Make sure the forms folder name refers to the user's own storage: a share the user received
+	 * under that name is moved to the next free name, so that the forms folder is created in the user's own storage
+	 *
+	 * @throws NotPermittedException if another storage is mounted under the forms folder name
+	 */
+	public function releaseFormsFolderName(Folder $userFolder): void {
+		try {
+			$node = $userFolder->get(Constants::FILES_FOLDER);
+		} catch (NotFoundException) {
+			return;
+		}
+
+		if ($node->isShared()) {
+			$node->move($userFolder->getPath() . '/' . $userFolder->getNonExistingName(Constants::FILES_FOLDER));
+		} elseif ($node->isMounted()) {
+			throw new NotPermittedException('Another storage is mounted at the forms folder');
 		}
 	}
 
