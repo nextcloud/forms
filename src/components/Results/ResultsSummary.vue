@@ -341,6 +341,7 @@ import {
 } from '../../models/Constants.ts'
 import { getRatingIcon } from '../../models/RatingIcons.ts'
 import {
+	compareDatePollSlots,
 	countDatePollVotes,
 	datePollVoteLabel,
 	formatDatePollSlot,
@@ -696,8 +697,7 @@ export default defineComponent({
 
 		const datePollStats = computed<DatePollSlotStats[]>(() => {
 			const slots = [...(props.question.options ?? [])].sort(
-				(left, right) =>
-					Number(left.text) - Number(right.text) || left.id - right.id,
+				compareDatePollSlots,
 			)
 			const counts = countDatePollVotes(
 				props.question.id,

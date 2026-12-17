@@ -601,6 +601,9 @@
                     "timeZone": {
                         "type": "string"
                     },
+                    "allDay": {
+                        "type": "boolean"
+                    },
                     "validationRegex": {
                         "type": "string"
                     },
@@ -2829,7 +2832,7 @@
                         }
                     },
                     "400": {
-                        "description": "This date and time is already an option",
+                        "description": "This date is already an option",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -3274,7 +3277,7 @@
                         }
                     },
                     "400": {
-                        "description": "This date and time is already an option",
+                        "description": "This date is already an option",
                         "content": {
                             "application/json": {
                                 "schema": {

@@ -14,6 +14,12 @@
 		v-on="commonListeners">
 		<template #actions>
 			<NcActionCheckbox
+				:modelValue="allDay"
+				:disabled="savedSlots.length > 0"
+				@update:modelValue="onAllDayChange">
+				{{ allDayLabel }}
+			</NcActionCheckbox>
+			<NcActionCheckbox
 				:modelValue="!!extraSettings.allowMaybe"
 				@update:modelValue="onAllowMaybeChange">
 				{{ t('forms', 'Allow "maybe"') }}
@@ -55,6 +61,7 @@
 		</template>
 
 		<div
+			v-if="!allDay"
 			ref="timeZoneElement"
 			class="datepoll-timezone"
 			@keydown.esc.capture="closeTimeZonePicker">
@@ -144,6 +151,7 @@
 				:index="index"
 				:maxIndex="options.length - 1"
 				optionType="choice"
+				:allDay="allDay"
 				:showOffset="showSlotOffset"
 				:timeZone="shownTimeZone"
 				@createAnswer="onCreateSlot"
@@ -185,6 +193,7 @@ import {
 } from '../../composables/useQuestionMultiple.ts'
 import { DATEPOLL_VOTES, OptionType } from '../../models/Constants.ts'
 import {
+	compareDatePollSlots,
 	datePollBrowserTimeZone,
 	datePollChosenTimeZone,
 	datePollCrossesOffsetChange,
@@ -201,6 +210,7 @@ type DatePollExtraSettings = {
 	yesLimitPerPerson?: number | null
 	yesLimitPerSlot?: number | null
 	timeZone?: string
+	allDay?: boolean
 }
 
 export default defineComponent({
@@ -243,11 +253,7 @@ export default defineComponent({
 				return options
 					.filter((option) => option.optionType === OptionType.Choice)
 					.slice()
-					.sort(
-						(left, right) =>
-							Number(left.text) - Number(right.text)
-							|| left.id - right.id,
-					)
+					.sort(compareDatePollSlots)
 			}
 
 			return questionMultiple.sortOptionsOfType(options, OptionType.Choice)
@@ -256,6 +262,26 @@ export default defineComponent({
 		const savedSlots = computed(() => {
 			return choices.value.filter((slot) => !slot.local)
 		})
+
+		const allDay = computed(() => extraSettings.value.allDay === true)
+		const allDayLabel = computed(() =>
+			savedSlots.value.length > 0
+				? t(
+						'forms',
+						'Whole days without time (remove all options to change)',
+					)
+				: t('forms', 'Whole days without time'),
+		)
+
+		/**
+		 * Switch between slots with a time and whole days, saved at once as the server checks new slots against it.
+		 *
+		 * @param checked Whether the slots are whole days
+		 */
+		const onAllDayChange = (checked: boolean): void => {
+			question.onExtraSettingsChange({ allDay: checked })
+			question.saveExtraSettings.flush()
+		}
 
 		const browserTimeZone = datePollBrowserTimeZone()
 		const chosenTimeZone = datePollChosenTimeZone
@@ -282,7 +308,7 @@ export default defineComponent({
 		 * Store the timezone of the poll with its first saved slot, so the slots keep the hours they were typed with.
 		 */
 		const keepPollTimeZone = (): void => {
-			if (!isDatePollTimeZone(extraSettings.value.timeZone)) {
+			if (!allDay.value && !isDatePollTimeZone(extraSettings.value.timeZone)) {
 				question.onExtraSettingsChange({ timeZone: pollTimeZone.value })
 			}
 		}
@@ -298,8 +324,10 @@ export default defineComponent({
 		}
 
 		const slotTexts = computed(() => savedSlots.value.map((slot) => slot.text))
-		const showSlotOffset = computed(() =>
-			datePollCrossesOffsetChange(slotTexts.value, shownTimeZone.value),
+		const showSlotOffset = computed(
+			() =>
+				!allDay.value
+				&& datePollCrossesOffsetChange(slotTexts.value, shownTimeZone.value),
 		)
 		const timeZoneLabel = computed(() =>
 			datePollTimeZoneLabel(slotTexts.value, shownTimeZone.value),
@@ -555,6 +583,9 @@ export default defineComponent({
 			choices,
 			extraSettings,
 			input,
+			allDay,
+			allDayLabel,
+			onAllDayChange,
 			onAllowMaybeChange,
 			onYesLimit,
 			yesLimitPerPersonLabel,

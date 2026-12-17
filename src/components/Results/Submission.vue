@@ -69,6 +69,7 @@ import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import Answer from './Answer.vue'
 import { OptionType } from '../../models/Constants.ts'
 import {
+	compareDatePollSlots,
 	datePollVoteLabel,
 	formatDatePollSlot,
 	parseDatePollVotes,
@@ -341,11 +342,7 @@ export default defineComponent({
 				} else if (question.type === 'datepoll') {
 					const votes = parseDatePollVotes(answers[0]?.text)
 					const squashedAnswers = [...(question.options ?? [])]
-						.sort(
-							(left, right) =>
-								Number(left.text) - Number(right.text)
-								|| left.id - right.id,
-						)
+						.sort(compareDatePollSlots)
 						.flatMap((option) => {
 							const vote = votes[String(option.id)]
 							if (!vote) {

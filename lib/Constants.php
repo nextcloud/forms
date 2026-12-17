@@ -257,6 +257,7 @@ class Constants {
 		'yesLimitPerPerson' => ['integer', 'NULL'],
 		'yesLimitPerSlot' => ['integer', 'NULL'],
 		'timeZone' => ['string'],
+		'allDay' => ['boolean'],
 	];
 
 	public const DATEPOLL_VOTE_YES = 'yes';

@@ -392,6 +392,7 @@ export function useQuestion(props: QuestionPropsLike, options: UseQuestionOption
 		onDescriptionChange,
 		onRequiredChange,
 		onExtraSettingsChange,
+		saveExtraSettings,
 		onNameChange,
 		onShuffleOptionsChange,
 		onValuesChange,
