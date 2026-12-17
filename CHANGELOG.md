@@ -5,6 +5,19 @@
 
 # Changelog
 
+## v5.2.14 - 2026-12-17
+
+[Full Changelog](https://github.com/nextcloud/forms/compare/v5.2.13...v5.2.14)
+
+### Fixed
+
+- [stable5.2] fix(share): only accept a list of share permissions by @AndyScherzinger in [\#4341](https://github.com/nextcloud/forms/pull/4341)
+- [stable5.2] fix(share): hide public links of forms whose owner is disabled by @AndyScherzinger in [\#4349](https://github.com/nextcloud/forms/pull/4349)
+- [stable5.2] fix(form): require results permission to link a results file by @AndyScherzinger in [\#4347](https://github.com/nextcloud/forms/pull/4347)
+- [stable5.2] fix(files): keep uploads in the form owner's own forms folder by @AndyScherzinger in [\#4345](https://github.com/nextcloud/forms/pull/4345)
+- [stable5.2] fix(migration): apply the form creation setting to imported forms by @AndyScherzinger in [\#4343](https://github.com/nextcloud/forms/pull/4343)
+- [stable5.2] fix(form): only pass the fields public pages need by @AndyScherzinger in [\#4339](https://github.com/nextcloud/forms/pull/4339)
+
 ## v5.2.13 - 2026-12-17
 
 [Full Changelog](https://github.com/nextcloud/forms/compare/v5.2.12...v5.2.13)
