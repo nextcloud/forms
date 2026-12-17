@@ -626,7 +626,7 @@ Update a single or all properties of an option-object
   |--------------|----------|-------------|
   | _shareType_ | String | NC-shareType, out of the used shareTypes. |
   | _shareWith_ | String | User/Group for the share. Not used for link-shares. |
-  | _permissions_ | String[] | Permissions of the sharees, see [DataStructure](DataStructure.md#Permissions). |
+  | _permissions_ | String[] | Permissions of the sharees as a list, see [DataStructure](DataStructure.md#Permissions). |
 - Response: **Status-Code OK**, as well as the new share object.
 
 ```
@@ -653,7 +653,9 @@ Update a single or all properties of an option-object
   | Parameter | Type | Description |
   |------------------|----------|-------------|
   | _keyValuePairs_ | Array | Array of key-value pairs to update |
-- Restrictions: Currently only the _permissions_ can be updated.
+- Restrictions:
+  - Currently only the _permissions_ can be updated.
+  - _permissions_ must be a list (a JSON array, not an object).
 - Response: **Status-Code OK**, as well as the id of the share object.
 
 ```
