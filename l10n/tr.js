@@ -640,6 +640,7 @@ OC.L10N.register(
     "Enter a number" : "Bir sayı yazın",
     "Custom regular expression" : "Özel kurallı ifade",
     "The input does not match the required pattern" : "Yazdığınız bilgi istenilen biçimde değil",
-    "Maybe" : "Belki"
+    "Maybe" : "Belki",
+    "Close form" : "Formu kapat"
 },
 "nplurals=2; plural=(n > 1);");

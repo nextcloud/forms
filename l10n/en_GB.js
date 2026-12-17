@@ -640,6 +640,7 @@ OC.L10N.register(
     "Enter a number" : "Enter a number",
     "Custom regular expression" : "Custom regular expression",
     "The input does not match the required pattern" : "The input does not match the required pattern",
-    "Maybe" : "Maybe"
+    "Maybe" : "Maybe",
+    "Close form" : "Close form"
 },
 "nplurals=2; plural=(n != 1);");

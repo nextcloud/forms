@@ -640,6 +640,7 @@ OC.L10N.register(
     "Enter a number" : "Voer een getal in",
     "Custom regular expression" : "Eigen reguliere expressie",
     "The input does not match the required pattern" : "De invoer komt niet overeen met het vereiste patroon",
-    "Maybe" : "Misschien"
+    "Maybe" : "Misschien",
+    "Close form" : "Formulier sluiten"
 },
 "nplurals=2; plural=(n != 1);");

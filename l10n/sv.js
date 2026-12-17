@@ -640,6 +640,7 @@ OC.L10N.register(
     "Enter a number" : "Fyll i ett tal",
     "Custom regular expression" : "Anpassat reguljärt uttryck",
     "The input does not match the required pattern" : "Inmatningen matchar inte det obligatoriska mönstret",
-    "Maybe" : "Kanske"
+    "Maybe" : "Kanske",
+    "Close form" : "Stäng formuläret"
 },
 "nplurals=2; plural=(n != 1);");

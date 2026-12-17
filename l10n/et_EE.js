@@ -640,6 +640,7 @@ OC.L10N.register(
     "Enter a number" : "Sisesta number",
     "Custom regular expression" : "Sinu loodud regulaaravaldis",
     "The input does not match the required pattern" : "Sisend ei vasta etteantud nõutavale mustrlile",
-    "Maybe" : "Võib-olla"
+    "Maybe" : "Võib-olla",
+    "Close form" : "Sulge vorm"
 },
 "nplurals=2; plural=(n != 1);");

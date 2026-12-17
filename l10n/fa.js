@@ -640,6 +640,7 @@ OC.L10N.register(
     "Enter a number" : "یک عدد وارد کنید",
     "Custom regular expression" : "عبارت منظم سفارشی",
     "The input does not match the required pattern" : "ورودی با الگوی مورد نیاز مطابقت ندارد",
-    "Maybe" : "شاید"
+    "Maybe" : "شاید",
+    "Close form" : "بستن فرم"
 },
 "nplurals=2; plural=(n > 1);");

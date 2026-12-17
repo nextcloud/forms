@@ -640,6 +640,7 @@ OC.L10N.register(
     "Enter a number" : "Ingiza namba",
     "Custom regular expression" : "Maelezo ya wateja ya mara kwa mara",
     "The input does not match the required pattern" : "Ingizo halilingani na mchoro unaohitajika",
-    "Maybe" : "Labda"
+    "Maybe" : "Labda",
+    "Close form" : "Funga fomu"
 },
 "nplurals=2; plural=(n != 1);");

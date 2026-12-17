@@ -640,6 +640,7 @@ OC.L10N.register(
     "Enter a number" : "Skriv inn eit tal",
     "Custom regular expression" : "Eigendefinert regulært uttrykk",
     "The input does not match the required pattern" : "Inndata samsvarer ikkje med det påkravde mønsteret",
-    "Maybe" : "Kanskje"
+    "Maybe" : "Kanskje",
+    "Close form" : "Steng skjema"
 },
 "nplurals=2; plural=(n != 1);");

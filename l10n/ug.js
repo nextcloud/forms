@@ -640,6 +640,7 @@ OC.L10N.register(
     "Enter a number" : "سان كىرگۈزۈڭ",
     "Custom regular expression" : "دائىملىق ئىپادىلەش",
     "The input does not match the required pattern" : "كىرگۈزۈش تەلەپ قىلىنغان ئەندىزىگە ماس كەلمەيدۇ",
-    "Maybe" : "مۇمكىن"
+    "Maybe" : "مۇمكىن",
+    "Close form" : "جەدۋەلنى تاقاش"
 },
 "nplurals=2; plural=(n != 1);");

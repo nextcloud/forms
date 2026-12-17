@@ -640,6 +640,7 @@ OC.L10N.register(
     "Enter a number" : "Adjon meg egy számot",
     "Custom regular expression" : "Egyéni reguláris kifejezés",
     "The input does not match the required pattern" : "A bemenet nem felel meg a kért mintának",
-    "Maybe" : "Talán"
+    "Maybe" : "Talán",
+    "Close form" : "Űrlap lezárása"
 },
 "nplurals=2; plural=(n != 1);");

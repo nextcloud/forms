@@ -640,6 +640,7 @@ OC.L10N.register(
     "Enter a number" : "输入一个数字",
     "Custom regular expression" : "自定义正则表达式",
     "The input does not match the required pattern" : "输入的内容与所需的模式不匹配",
-    "Maybe" : "可能"
+    "Maybe" : "可能",
+    "Close form" : "关闭表格"
 },
 "nplurals=1; plural=0;");

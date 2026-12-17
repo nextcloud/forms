@@ -640,6 +640,7 @@ OC.L10N.register(
     "Enter a number" : "Introdu un număr",
     "Custom regular expression" : "Expresie regulată personalizată",
     "The input does not match the required pattern" : "Textul introdus nu corespunde modelului necesar",
-    "Maybe" : "Poate"
+    "Maybe" : "Poate",
+    "Close form" : "Închide formularul"
 },
 "nplurals=3; plural=(n==1?0:(((n%100>19)||((n%100==0)&&(n!=0)))?2:1));");

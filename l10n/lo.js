@@ -640,6 +640,7 @@ OC.L10N.register(
     "Enter a number" : "ປ້ອນຕົວເລກ",
     "Custom regular expression" : "Regular expression ທີ່ກຳນົດເອງ",
     "The input does not match the required pattern" : "ຂໍ້ມູນທີ່ປ້ອນບໍ່ກົງກັບຮູບແບບທີ່ກຳນົດ",
-    "Maybe" : "ອາດຈະ"
+    "Maybe" : "ອາດຈະ",
+    "Close form" : "ປິດແບບຟອມ"
 },
 "nplurals=1; plural=0;");

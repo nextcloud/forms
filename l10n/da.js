@@ -640,6 +640,7 @@ OC.L10N.register(
     "Enter a number" : "Angiv et tal",
     "Custom regular expression" : "Brugerdefineret regulært udtryk",
     "The input does not match the required pattern" : "Indtastningen matcher ikke det krævede mønster",
-    "Maybe" : "Måske"
+    "Maybe" : "Måske",
+    "Close form" : "Luk formular"
 },
 "nplurals=2; plural=(n != 1);");

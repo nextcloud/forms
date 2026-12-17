@@ -640,6 +640,7 @@ OC.L10N.register(
     "Enter a number" : "Introduïu un número",
     "Custom regular expression" : "Expresión regular personalizada",
     "The input does not match the required pattern" : "L'entrada no coincideix amb el patró requerit",
-    "Maybe" : "Potser"
+    "Maybe" : "Potser",
+    "Close form" : "Tanca el formulari"
 },
 "nplurals=2; plural=(n != 1);");

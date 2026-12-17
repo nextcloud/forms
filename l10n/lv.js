@@ -640,6 +640,7 @@ OC.L10N.register(
     "Enter a number" : "Ievadīt skaitli",
     "Custom regular expression" : "Pielāgota regulārā izteiksme",
     "The input does not match the required pattern" : "Ievade neatbilst nepieciešamajam paraugam",
-    "Maybe" : "Varbūt"
+    "Maybe" : "Varbūt",
+    "Close form" : "Aizvērt veidlapu"
 },
 "nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n != 0 ? 1 : 2);");

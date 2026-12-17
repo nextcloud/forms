@@ -640,6 +640,7 @@ OC.L10N.register(
     "Enter a number" : "Vpišite število",
     "Custom regular expression" : "Regularni izraz po meri",
     "The input does not match the required pattern" : "Vnos ne ustreza zahtevanemu vzorcu",
-    "Maybe" : "Morda"
+    "Maybe" : "Morda",
+    "Close form" : "Zapri vprašalnik"
 },
 "nplurals=4; plural=(n%100==1 ? 0 : n%100==2 ? 1 : n%100==3 || n%100==4 ? 2 : 3);");

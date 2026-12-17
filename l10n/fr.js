@@ -640,6 +640,7 @@ OC.L10N.register(
     "Enter a number" : "Saisissez un nombre",
     "Custom regular expression" : "Expression régulière personnalisée",
     "The input does not match the required pattern" : "La saisie ne correspond pas au format requis",
-    "Maybe" : "Peut-être"
+    "Maybe" : "Peut-être",
+    "Close form" : "Fermer le formulaire"
 },
 "nplurals=3; plural=(n == 0 || n == 1) ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;");

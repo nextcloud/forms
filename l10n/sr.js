@@ -640,6 +640,7 @@ OC.L10N.register(
     "Enter a number" : "Унесите број",
     "Custom regular expression" : "Произвољни регуларни израз",
     "The input does not match the required pattern" : "Унос не задовољава тражени шаблон",
-    "Maybe" : "Можда"
+    "Maybe" : "Можда",
+    "Close form" : "Затвори формулар"
 },
 "nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);");

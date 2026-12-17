@@ -640,6 +640,7 @@ OC.L10N.register(
     "Enter a number" : "Introduza un número",
     "Custom regular expression" : "Expresión regular personalizada",
     "The input does not match the required pattern" : "A entrada non coincide co patrón requirido",
-    "Maybe" : "Quizais"
+    "Maybe" : "Quizais",
+    "Close form" : "Pechar o formulario"
 },
 "nplurals=2; plural=(n != 1);");

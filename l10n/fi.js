@@ -640,6 +640,7 @@ OC.L10N.register(
     "Enter a number" : "Kirjoita numero",
     "Custom regular expression" : "Mukautettu säännöllinen lauseke",
     "The input does not match the required pattern" : "Syöte ei vastaa vaadittua kaavaa",
-    "Maybe" : "Ehkä"
+    "Maybe" : "Ehkä",
+    "Close form" : "Sulje lomake"
 },
 "nplurals=2; plural=(n != 1);");

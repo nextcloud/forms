@@ -640,6 +640,7 @@ OC.L10N.register(
     "Enter a number" : "Πληκτρολογήστε έναν αριθμό",
     "Custom regular expression" : "Προσαρμοσμένη κανονική έκφραση",
     "The input does not match the required pattern" : "Η καταχώρηση δεν ταιριάζει με το απαιτούμενο μοτίβο",
-    "Maybe" : "Ίσως"
+    "Maybe" : "Ίσως",
+    "Close form" : "Κλείσιμο φόρμας"
 },
 "nplurals=2; plural=(n != 1);");

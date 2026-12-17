@@ -640,6 +640,7 @@ OC.L10N.register(
     "Enter a number" : "Тоо оруулна уу",
     "Custom regular expression" : "Тусгай regular expression",
     "The input does not match the required pattern" : "Оруулсан утга шаардлагатай загварт таарахгүй байна",
-    "Maybe" : "Магадгүй"
+    "Maybe" : "Магадгүй",
+    "Close form" : "Маягт хаах"
 },
 "nplurals=2; plural=(n != 1);");

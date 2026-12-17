@@ -640,6 +640,7 @@ OC.L10N.register(
     "Enter a number" : "Sartu zenbaki bat",
     "Custom regular expression" : "Pertsonalizatu adierazpen erregularra",
     "The input does not match the required pattern" : "Sarrera ez dator bat behar den ereduarekin",
-    "Maybe" : "Agian"
+    "Maybe" : "Agian",
+    "Close form" : "Itxi galdetegia"
 },
 "nplurals=2; plural=(n != 1);");

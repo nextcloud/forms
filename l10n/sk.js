@@ -640,6 +640,7 @@ OC.L10N.register(
     "Enter a number" : "Zadajte číslo",
     "Custom regular expression" : "Vlastný regulárny výraz",
     "The input does not match the required pattern" : "Vstup nezodpovedá požadovanému vzoru",
-    "Maybe" : "Možno"
+    "Maybe" : "Možno",
+    "Close form" : "Zavrieť formulár"
 },
 "nplurals=4; plural=(n % 1 == 0 && n == 1 ? 0 : n % 1 == 0 && n >= 2 && n <= 4 ? 1 : n % 1 != 0 ? 2: 3);");
