@@ -46,16 +46,17 @@ class Share extends Entity {
 	 */
 	public function getPermissions(): array {
 		// Fallback to submit permission
-		return json_decode($this->getPermissionsJson() ?: 'null') ?? [ Constants::PERMISSION_SUBMIT ];
+		$permissions = json_decode($this->getPermissionsJson() ?: 'null', true);
+		return is_array($permissions) ? array_values($permissions) : [ Constants::PERMISSION_SUBMIT ];
 	}
 
 	/**
-	 * @param list<FormsPermission> $permissions
+	 * @param array<FormsPermission> $permissions
 	 */
 	public function setPermissions(array $permissions): void {
 		$this->setPermissionsJson(
 			// Make sure to only encode array values as the indices might be non consecutively so it would be encoded as a json object
-			json_encode($permissions)
+			json_encode(array_values($permissions))
 		);
 	}
 
