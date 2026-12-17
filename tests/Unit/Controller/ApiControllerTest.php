@@ -3887,6 +3887,7 @@ class ApiControllerTest extends TestCase {
 			->willReturn(true);
 
 		$newOwner = $this->createMock(IUser::class);
+		$newOwner->method('getUID')->willReturn('newOwner');
 		$this->userManager->expects($this->once())
 			->method('get')
 			->with('newOwner')
