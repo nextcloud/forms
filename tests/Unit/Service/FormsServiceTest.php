@@ -467,8 +467,6 @@ class FormsServiceTest extends TestCase {
 				],
 				'submissionMessage' => null,
 				'allowEditSubmissions' => false,
-				'lockedBy' => null,
-				'lockedUntil' => null,
 			]]
 		];
 	}
@@ -496,6 +494,8 @@ class FormsServiceTest extends TestCase {
 		$form->setIsAnonymous(false);
 		$form->setSubmitMultiple(true);
 		$form->setShowExpiration(false);
+		$form->setLockedBy('someUser');
+		$form->setLockedUntil(123456789);
 
 		// User & Group Formatting
 		$user = $this->createMock(IUser::class);
