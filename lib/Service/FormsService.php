@@ -27,10 +27,14 @@ use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\IMapperException;
 use OCP\AppFramework\Db\MultipleObjectsReturnedException;
 use OCP\AppFramework\Http;
+use OCP\AppFramework\OCS\OCSBadRequestException;
 use OCP\AppFramework\OCS\OCSForbiddenException;
 use OCP\EventDispatcher\IEventDispatcher;
+use OCP\Files\Config\IUserMountCache;
+use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
 use OCP\Files\NotFoundException;
+use OCP\Files\NotPermittedException;
 use OCP\IGroup;
 use OCP\IGroupManager;
 use OCP\IL10N;
@@ -72,6 +76,7 @@ class FormsService {
 		private readonly LoggerInterface $logger,
 		private readonly IEventDispatcher $eventDispatcher,
 		private readonly ConfirmationEmailService $confirmationEmailService,
+		private readonly IUserMountCache $userMountCache,
 	) {
 		$this->currentUser = $userSession->getUser();
 	}
@@ -873,10 +878,11 @@ class FormsService {
 	 *
 	 * @param int $formId The form to query shares for
 	 * @param string $userId The user to check if shared with
+	 * @param ?list<Share> $shareEntities shares of the form to filter if already loaded, null to load them
 	 * @return Share[]
 	 */
-	private function getSharesWithUser(int $formId, string $userId): array {
-		$shareEntities = $this->shareMapper->findByForm($formId);
+	private function getSharesWithUser(int $formId, string $userId, ?array $shareEntities = null): array {
+		$shareEntities ??= $this->shareMapper->findByForm($formId);
 
 		return array_filter($shareEntities, function ($shareEntity) use ($userId) {
 			$share = $shareEntity->read();
@@ -1218,6 +1224,39 @@ class FormsService {
 		return $folder->getRelativePath($internalPath);
 	}
 
+	/**
+	 * Unlink the form's results file if it is stored by a user other than the form owner
+	 * who is covered by the given share and holds the results permission through no share of the form.
+	 *
+	 * @param Form $form the form, modified in place; the caller persists it
+	 * @param Share $share the share that was removed or whose permissions were reduced
+	 */
+	public function unlinkFileOfRevokedShare(Form $form, Share $share): void {
+		$fileId = $form->getFileId();
+		if ($fileId === null) {
+			return;
+		}
+
+		$mount = current($this->userMountCache->getMountsForFileId($fileId));
+		$fileOwnerId = $mount === false
+			? null
+			: $this->rootFolder->getUserFolder($mount->getUser()->getUID())->getFirstNodeById($fileId)?->getOwner()?->getUID();
+		if ($fileOwnerId === null
+			|| $fileOwnerId === $form->getOwnerId()
+			|| $this->getSharesWithUser($form->getId(), $fileOwnerId, [$share]) === []) {
+			return;
+		}
+
+		foreach ($this->getSharesWithUser($form->getId(), $fileOwnerId) as $remainingShare) {
+			if (in_array(Constants::PERMISSION_RESULTS, $remainingShare->getPermissions(), true)) {
+				return;
+			}
+		}
+
+		$form->setFileId(null);
+		$form->setFileFormat(null);
+	}
+
 	public function getFileName(Form $form, string $fileFormat): string {
 		if (!isset(Constants::SUPPORTED_EXPORT_FORMATS[$fileFormat])) {
 			throw new \InvalidArgumentException('Invalid file format');
@@ -1241,6 +1280,23 @@ class FormsService {
 			$this->filePathHelper->syncFormUploadFolderName($form);
 		} catch (\Throwable $e) {
 			$this->logger->warning('Failed to sync form upload folder name', ['exception' => $e]);
+		}
+	}
+
+	/**
+	 * Move a share the user received under the forms folder name out of the way of the user's own forms folder
+	 *
+	 * @throws OCSBadRequestException if another storage is mounted under the forms folder name, so files cannot be stored
+	 */
+	public function releaseFormsFolderName(Folder $userFolder): void {
+		try {
+			$this->filePathHelper->releaseFormsFolderName($userFolder);
+		} catch (NotPermittedException $e) {
+			$this->logger->warning('Not storing form files in {path}, another storage is mounted at the forms folder', [
+				'path' => $userFolder->getPath(),
+				'exception' => $e,
+			]);
+			throw new OCSBadRequestException('Files cannot be stored for this form at the moment.');
 		}
 	}
 

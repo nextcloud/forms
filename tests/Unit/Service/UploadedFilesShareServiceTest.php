@@ -15,6 +15,7 @@ use OCA\Forms\Db\Share;
 use OCA\Forms\Db\ShareMapper;
 use OCA\Forms\Helper\FilePathHelper;
 use OCA\Forms\Service\UploadedFilesShareService;
+use OCA\Forms\Tests\Unit\UserFolderMockTrait;
 use OCP\Files\Folder;
 use OCP\Files\IFilenameValidator;
 use OCP\Files\IRootFolder;
@@ -26,6 +27,8 @@ use Psr\Log\LoggerInterface;
 use Test\TestCase;
 
 class UploadedFilesShareServiceTest extends TestCase {
+	use UserFolderMockTrait;
+
 	private UploadedFilesShareService $service;
 	private ShareMapper|MockObject $shareMapper;
 	private IRootFolder|MockObject $rootFolder;
@@ -192,12 +195,20 @@ class UploadedFilesShareServiceTest extends TestCase {
 		$formShare->setPermissions([Constants::PERMISSION_SUBMIT, Constants::PERMISSION_RESULTS]);
 
 		$uploadFolder = $this->createMock(Folder::class);
-		$userFolder = $this->createMock(Folder::class);
+		$userFolder = $this->createUserFolderMock();
+		$userFolder->method('get')->willReturnCallback(function (string $path) use ($folderExists, $uploadFolder) {
+			if ($path === Constants::FILES_FOLDER) {
+				return $this->createMock(Folder::class);
+			}
+			$this->assertSame(Constants::FILES_FOLDER . '/2 - test', $path);
+			if (!$folderExists) {
+				throw new NotFoundException();
+			}
+			return $uploadFolder;
+		});
 		if ($folderExists) {
-			$userFolder->expects($this->once())->method('get')->with(Constants::FILES_FOLDER . '/2 - test')->willReturn($uploadFolder);
 			$userFolder->expects($this->never())->method('newFolder');
 		} else {
-			$userFolder->expects($this->once())->method('get')->with(Constants::FILES_FOLDER . '/2 - test')->willThrowException(new NotFoundException());
 			$userFolder->expects($this->once())->method('newFolder')->with(Constants::FILES_FOLDER . '/2 - test')->willReturn($uploadFolder);
 		}
 		$this->rootFolder->expects($this->once())->method('getUserFolder')->with('alice')->willReturn($userFolder);
@@ -210,6 +221,54 @@ class UploadedFilesShareServiceTest extends TestCase {
 		$folderShare->expects($this->once())->method('setPermissions')->with(\OCP\Constants::PERMISSION_READ);
 		$folderShare->expects($this->once())->method('setNode')->with($uploadFolder);
 		$this->shareManager->expects($this->once())->method('newShare')->willReturn($folderShare);
+		$this->shareManager->expects($this->once())->method('createShare')->with($folderShare);
+
+		$this->service->addForCollaborator($form, $formShare);
+	}
+
+	public function testAddForCollaboratorMovesReceivedShareOffTheFormsFolderName(): void {
+		$form = new Form();
+		$form->setId(2);
+		$form->setTitle('test');
+		$form->setOwnerId('alice');
+
+		$formShare = new Share();
+		$formShare->setShareType(IShare::TYPE_USER);
+		$formShare->setShareWith('bob');
+		$formShare->setPermissions([Constants::PERMISSION_SUBMIT, Constants::PERMISSION_RESULTS]);
+
+		$receivedShare = $this->createMock(Folder::class);
+		$receivedShare->method('isShared')->willReturn(true);
+		$uploadFolder = $this->createMock(Folder::class);
+		$userFolder = $this->createUserFolderMock();
+		$userFolder->method('getPath')->willReturn('/alice/files');
+		$userFolder->method('getNonExistingName')->with(Constants::FILES_FOLDER)->willReturn('Forms (2)');
+		$moved = false;
+		$receivedShare->expects($this->once())
+			->method('move')
+			->with('/alice/files/Forms (2)')
+			->willReturnCallback(function () use (&$moved, $receivedShare) {
+				$moved = true;
+				return $receivedShare;
+			});
+		$userFolder->method('get')->willReturnCallback(function (string $path) use (&$moved, $receivedShare) {
+			if ($path === Constants::FILES_FOLDER && !$moved) {
+				return $receivedShare;
+			}
+			throw new NotFoundException();
+		});
+		$userFolder->expects($this->once())
+			->method('newFolder')
+			->with(Constants::FILES_FOLDER . '/2 - test')
+			->willReturnCallback(function () use (&$moved, $uploadFolder) {
+				$this->assertTrue($moved, 'The received share must be moved before the upload folder is created');
+				return $uploadFolder;
+			});
+		$this->rootFolder->method('getUserFolder')->with('alice')->willReturn($userFolder);
+
+		$folderShare = $this->createMock(IShare::class);
+		$folderShare->expects($this->once())->method('setNode')->with($uploadFolder);
+		$this->shareManager->method('newShare')->willReturn($folderShare);
 		$this->shareManager->expects($this->once())->method('createShare')->with($folderShare);
 
 		$this->service->addForCollaborator($form, $formShare);
