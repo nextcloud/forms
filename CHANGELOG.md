@@ -5,6 +5,36 @@
 
 # Changelog
 
+## v5.5.1 - 2026-12-17
+
+[Full Changelog](https://github.com/nextcloud/forms/compare/v5.5.0...v5.5.1)
+
+### Fixed
+
+- [stable5.5] fix(export): only sync submissions into the linked file itself by @backportbot[bot] in [\#4331](https://github.com/nextcloud/forms/pull/4331)
+- [stable5.5] fix(form): store the user id of the new owner on ownership transfer by @AndyScherzinger in [\#4328](https://github.com/nextcloud/forms/pull/4328)
+- [stable5.5] fix(share): hide public links of forms whose owner is disabled by @AndyScherzinger in [\#4319](https://github.com/nextcloud/forms/pull/4319)
+- [stable5.5] fix(form): require results permission to link a results file by @AndyScherzinger in [\#4318](https://github.com/nextcloud/forms/pull/4318)
+- [stable5.5] fix(submissions): delete all responses atomically and keep responses submitted meanwhile by @AndyScherzinger in [\#4310](https://github.com/nextcloud/forms/pull/4310)
+- [stable5.5] fix(submissions): keep the order of responses stable across pages by @AndyScherzinger in [\#4308](https://github.com/nextcloud/forms/pull/4308)
+- [stable5.5] fix(form): only pass the fields public pages need by @backportbot[bot] in [\#4303](https://github.com/nextcloud/forms/pull/4303)
+- [stable5.5] fix(export): write file answers like the other text cells by @backportbot[bot] in [\#4302](https://github.com/nextcloud/forms/pull/4302)
+- [stable5.5] fix(confirmation-email): count the rate limit per recipient per hour by @backportbot[bot] in [\#4301](https://github.com/nextcloud/forms/pull/4301)
+- [stable5.5] fix(share): look up teams in the session of the current user by @backportbot[bot] in [\#4300](https://github.com/nextcloud/forms/pull/4300)
+- [stable5.5] fix(export): write header cells like the answer cells by @backportbot[bot] in [\#4299](https://github.com/nextcloud/forms/pull/4299)
+- [stable5.5] fix(submit): store answer drafts per user by @backportbot[bot] in [\#4298](https://github.com/nextcloud/forms/pull/4298)
+- [stable5.5] fix(share): only accept a list of share permissions by @AndyScherzinger in [\#4297](https://github.com/nextcloud/forms/pull/4297)
+- [stable5.5] fix(submissions): compare user ids with null by @AndyScherzinger in [\#4296](https://github.com/nextcloud/forms/pull/4296)
+- [stable5.5] fix(submission): run the submission checks before the validation by @AndyScherzinger in [\#4295](https://github.com/nextcloud/forms/pull/4295)
+- [stable5.5] fix(form): align access updates with the sharing rules by @AndyScherzinger in [\#4294](https://github.com/nextcloud/forms/pull/4294)
+- [stable5.5] fix(lock): use the same rules for unlocking as for locking by @AndyScherzinger in [\#4293](https://github.com/nextcloud/forms/pull/4293)
+- [stable5.5] fix(comments): apply the admin comments setting in the backend by @AndyScherzinger in [\#4292](https://github.com/nextcloud/forms/pull/4292)
+- [stable5.5] fix(share): use throttling for share updates by @AndyScherzinger in [\#4291](https://github.com/nextcloud/forms/pull/4291)
+- [stable5.5] fix(share): apply the link sharing setting to existing links by @AndyScherzinger in [\#4290](https://github.com/nextcloud/forms/pull/4290)
+- [stable5.5] fix(submission): accept each checkbox answer only once by @AndyScherzinger in [\#4289](https://github.com/nextcloud/forms/pull/4289)
+- [stable5.5] fix(migration): apply the form creation setting to imported forms by @AndyScherzinger in [\#4288](https://github.com/nextcloud/forms/pull/4288)
+- [stable5.5] fix(export): reduce memory use of the linked file sync by @backportbot[bot] in [\#4269](https://github.com/nextcloud/forms/pull/4269)
+
 ## v5.5.0 - 2026-12-13
 
 [Full Changelog](https://github.com/nextcloud/forms/compare/v5.4.6...v5.5.0)
