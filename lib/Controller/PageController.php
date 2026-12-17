@@ -10,7 +10,6 @@ namespace OCA\Forms\Controller;
 use OCA\Forms\Constants;
 use OCA\Forms\Db\Form;
 use OCA\Forms\Db\FormMapper;
-use OCA\Forms\Db\ShareMapper;
 use OCA\Forms\Service\ConfigService;
 use OCA\Forms\Service\FormsService;
 use OCP\Accounts\IAccountManager;
@@ -43,7 +42,6 @@ class PageController extends Controller {
 		string $appName,
 		IRequest $request,
 		private FormMapper $formMapper,
-		private ShareMapper $shareMapper,
 		private ConfigService $configService,
 		private FormsService $formsService,
 		private IAccountManager $accountManager,
@@ -136,7 +134,7 @@ class PageController extends Controller {
 	#[FrontpageRoute(verb: 'GET', url: '/s/{hash}', requirements: ['hash' => '[a-zA-Z0-9]{24,}'])]
 	public function publicLinkView(string $hash): Response {
 		try {
-			$share = $this->shareMapper->findPublicShareByHash($hash);
+			$share = $this->formsService->getPublicShare($hash);
 			$form = $this->formMapper->findById($share->getFormId());
 		} catch (DoesNotExistException $e) {
 			return $this->provideEmptyContent(Constants::EMPTY_NOTFOUND);
@@ -155,7 +153,7 @@ class PageController extends Controller {
 	#[FrontpageRoute(verb: 'GET', url: '/embed/{hash}')]
 	public function embeddedFormView(string $hash): Response {
 		try {
-			$share = $this->shareMapper->findPublicShareByHash($hash);
+			$share = $this->formsService->getPublicShare($hash);
 			// Check if the form is allwed to be embedded
 			if (!in_array(Constants::PERMISSION_EMBED, $share->getPermissions())) {
 				throw new DoesNotExistException('Shared form not allowed to be embedded');

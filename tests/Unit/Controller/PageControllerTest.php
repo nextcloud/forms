@@ -8,12 +8,14 @@ declare(strict_types=1);
 
 namespace OCA\Forms\Tests\Unit\Controller;
 
+use OCA\Forms\Constants;
 use OCA\Forms\Controller\PageController;
+use OCA\Forms\Db\Form;
 use OCA\Forms\Db\FormMapper;
-use OCA\Forms\Db\ShareMapper;
 use OCA\Forms\Service\ConfigService;
 use OCA\Forms\Service\FormsService;
 use OCP\Accounts\IAccountManager;
+use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Http\ContentSecurityPolicy;
 use OCP\AppFramework\Http\TemplateResponse;
 use OCP\AppFramework\Services\IInitialState;
@@ -35,9 +37,6 @@ class PageControllerTest extends TestCase {
 
 	/** @var FormMapper|MockObject */
 	private $formMapper;
-
-	/** @var ShareMapper|MockObject */
-	private $shareMapper;
 
 	/** @var ConfigService|MockObject */
 	private $configService;
@@ -68,7 +67,6 @@ class PageControllerTest extends TestCase {
 
 		$this->request = $this->createMock(IRequest::class);
 		$this->formMapper = $this->createMock(FormMapper::class);
-		$this->shareMapper = $this->createMock(ShareMapper::class);
 		$this->configService = $this->createMock(ConfigService::class);
 		$this->formsService = $this->createMock(FormsService::class);
 		$this->accountManager = $this->createMock(IAccountManager::class);
@@ -82,7 +80,6 @@ class PageControllerTest extends TestCase {
 			'forms',
 			$this->request,
 			$this->formMapper,
-			$this->shareMapper,
 			$this->configService,
 			$this->formsService,
 			$this->accountManager,
@@ -102,5 +99,28 @@ class PageControllerTest extends TestCase {
 			->method('setContentSecurityPolicy')
 			->with(self::callback(fn (ContentSecurityPolicy $csp): bool => preg_match('/frame-ancestors[^;]* \*[ ;]/', $csp->buildPolicy()) !== false));
 		TestCase::invokePrivate($this->pageController, 'setEmbeddedCSP', [$response]);
+	}
+
+	public static function dataPublicViewsShareNotServed(): array {
+		return [
+			'link' => ['publicLinkView'],
+			'embed' => ['embeddedFormView'],
+		];
+	}
+
+	/**
+	 * @dataProvider dataPublicViewsShareNotServed
+	 */
+	public function testPublicViewsShareNotServed(string $view) {
+		$form = new Form();
+		$form->setId(5);
+		$this->formsService->method('getPublicShare')->willThrowException(new DoesNotExistException('The owner of the form is disabled'));
+		$this->formMapper->method('findById')->willReturn($form);
+		$this->formsService->expects($this->never())->method('getPublicForm');
+		$this->initialState->expects($this->once())
+			->method('provideInitialState')
+			->with('renderAs', Constants::EMPTY_NOTFOUND);
+
+		$this->pageController->$view('abcdefghijklmnopqrstuvwx');
 	}
 }

@@ -219,4 +219,22 @@ class ConfigServiceTest extends TestCase {
 		$this->assertTrue($this->configService->canCreateForms($otherUser));
 		$this->assertFalse($this->configService->canCreateForms($this->currentUser));
 	}
+
+	public static function dataGetHideDisabledUserShares(): array {
+		return [
+			'hidden (default)' => ['yes', true],
+			'not hidden' => ['no', false],
+		];
+	}
+
+	/**
+	 * @dataProvider dataGetHideDisabledUserShares
+	 */
+	public function testGetHideDisabledUserShares(string $value, bool $expected): void {
+		$this->config->method('getAppValue')
+			->with('files_sharing', 'hide_disabled_user_shares', 'yes')
+			->willReturn($value);
+
+		$this->assertSame($expected, $this->configService->getHideDisabledUserShares());
+	}
 }
