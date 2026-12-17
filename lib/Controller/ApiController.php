@@ -26,6 +26,7 @@ use OCA\Forms\Db\SubmissionMapper;
 use OCA\Forms\Db\UploadedFile;
 use OCA\Forms\Db\UploadedFileMapper;
 use OCA\Forms\Exception\NoSuchFormException;
+use OCA\Forms\Helper\FilePathHelper;
 use OCA\Forms\Helper\JumpHelper;
 use OCA\Forms\ResponseDefinitions;
 use OCA\Forms\Service\ConfigService;
@@ -55,6 +56,7 @@ use OCP\BackgroundJob\IJobList;
 use OCP\Files\Folder;
 use OCP\Files\IMimeTypeDetector;
 use OCP\Files\IRootFolder;
+use OCP\Files\NotPermittedException;
 use OCP\IL10N;
 use OCP\IRequest;
 use OCP\IUser;
@@ -107,6 +109,7 @@ class ApiController extends OCSController {
 		private readonly IJobList $jobList,
 		private readonly ISecureRandom $secureRandom,
 		private readonly AuditLogger $auditLogger,
+		private readonly FilePathHelper $filePathHelper,
 	) {
 		parent::__construct($appName, $request);
 		$this->currentUser = $userSession->getUser();
@@ -2248,13 +2251,7 @@ class ApiController extends OCSController {
 				}
 			}
 
-			$this->formsService->releaseFormsFolderName($userFolder);
-			if ($userFolder->nodeExists($path)) {
-				$folder = $userFolder->get($path);
-			} else {
-				$folder = $userFolder->newFolder($path);
-			}
-			/** @var Folder $folder */
+			$folder = $this->getUploadFolder($userFolder, $path);
 			$fileName = $folder->getNonExistingName($uploadedFile['name']);
 			$file = $folder->newFile($fileName, file_get_contents($uploadedFile['tmp_name']));
 
@@ -2279,6 +2276,23 @@ class ApiController extends OCSController {
 	}
 
 	// private functions
+
+	/**
+	 * Get the folder at the given path below the form owner's forms folder, creating it if needed
+	 *
+	 * @throws OCSBadRequestException if files cannot be stored there
+	 */
+	private function getUploadFolder(Folder $userFolder, string $path): Folder {
+		try {
+			return $this->filePathHelper->getUploadFolder($userFolder, $path);
+		} catch (NotPermittedException $e) {
+			$this->logger->warning('Cannot store form files in {path}', [
+				'path' => $userFolder->getPath() . '/' . $path,
+				'exception' => $e,
+			]);
+			throw new OCSBadRequestException('Files cannot be stored for this form at the moment.');
+		}
+	}
 
 	/**
 	 * The response headers reporting what the server changed beyond the request, readable by cross-origin clients as well:
@@ -2372,13 +2386,7 @@ class ApiController extends OCSController {
 				$userFolder = $this->rootFolder->getUserFolder($form->getOwnerId());
 				$path = $this->formsService->getUploadedFilePath($form, $submissionId, $question['id'], $question['name'], $question['text']);
 
-				$this->formsService->releaseFormsFolderName($userFolder);
-				if ($userFolder->nodeExists($path)) {
-					$folder = $userFolder->get($path);
-				} else {
-					$folder = $userFolder->newFolder($path);
-				}
-				/** @var Folder $folder */
+				$folder = $this->getUploadFolder($userFolder, $path);
 				$file = $userFolder->getById($uploadedFile->getFileId())[0];
 				$name = $folder->getNonExistingName($file->getName());
 				$file->move($folder->getPath() . '/' . $name);

@@ -11,6 +11,7 @@ use OCA\Forms\Constants;
 use OCA\Forms\Db\Form;
 use OCA\Forms\Helper\FilePathHelper;
 use OCA\Forms\Tests\Unit\UserFolderMockTrait;
+use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\Files\IFilenameValidator;
 use OCP\Files\IRootFolder;
@@ -153,20 +154,38 @@ class FilePathHelperTest extends TestCase {
 		$this->assertNull($this->filePathHelper->getFormsFolder('user1'));
 	}
 
-	public function testReleaseFormsFolderNameMovesReceivedShareAside() {
+	public function testGetUploadFolderMovesReceivedShareAside() {
 		$userFolder = $this->createUserFolderMock();
 		$sharedFolder = $this->createMock(Folder::class);
 		$sharedFolder->method('isShared')->willReturn(true);
+		$uploadFolder = $this->createMock(Folder::class);
+		$moved = false;
 
-		$userFolder->method('get')->with(Constants::FILES_FOLDER)->willReturn($sharedFolder);
+		$userFolder->method('get')->willReturnCallback(function (string $path) use (&$moved, $sharedFolder) {
+			if ($path === Constants::FILES_FOLDER && !$moved) {
+				return $sharedFolder;
+			}
+			throw new NotFoundException();
+		});
 		$userFolder->method('getPath')->willReturn('/user1/files');
 		$userFolder->method('getNonExistingName')->with(Constants::FILES_FOLDER)->willReturn('Forms (2)');
 
 		$sharedFolder->expects($this->once())
 			->method('move')
-			->with('/user1/files/Forms (2)');
+			->with('/user1/files/Forms (2)')
+			->willReturnCallback(function () use (&$moved, $sharedFolder) {
+				$moved = true;
+				return $sharedFolder;
+			});
+		$userFolder->expects($this->once())
+			->method('newFolder')
+			->with('Forms/1 - Form')
+			->willReturnCallback(function () use (&$moved, $uploadFolder) {
+				$this->assertTrue($moved, 'The received share must be moved before the upload folder is created');
+				return $uploadFolder;
+			});
 
-		$this->filePathHelper->releaseFormsFolderName($userFolder);
+		$this->assertSame($uploadFolder, $this->filePathHelper->getUploadFolder($userFolder, 'Forms/1 - Form'));
 	}
 
 	public function testGetFormsFolderReturnsNullForOtherStorage() {
@@ -180,7 +199,7 @@ class FilePathHelperTest extends TestCase {
 		$this->assertNull($this->filePathHelper->getFormsFolder('user1'));
 	}
 
-	public function testReleaseFormsFolderNameRefusesOtherStorage() {
+	public function testGetUploadFolderRefusesOtherStorage() {
 		$userFolder = $this->createUserFolderMock();
 		$mountedFolder = $this->createMock(Folder::class);
 		$mountedFolder->method('isMounted')->willReturn(true);
@@ -188,31 +207,53 @@ class FilePathHelperTest extends TestCase {
 		$userFolder->method('get')->with(Constants::FILES_FOLDER)->willReturn($mountedFolder);
 
 		$mountedFolder->expects($this->never())->method('move');
+		$userFolder->expects($this->never())->method('newFolder');
 		$this->expectException(NotPermittedException::class);
 
-		$this->filePathHelper->releaseFormsFolderName($userFolder);
+		$this->filePathHelper->getUploadFolder($userFolder, 'Forms/1 - Form');
 	}
 
-	public function testReleaseFormsFolderNameKeepsOwnFolder() {
+	public function testGetUploadFolderReturnsExistingFolderInOwnFormsFolder() {
 		$userFolder = $this->createUserFolderMock();
 		$formsFolder = $this->createMock(Folder::class);
-		$formsFolder->method('isShared')->willReturn(false);
+		$uploadFolder = $this->createMock(Folder::class);
 
-		$userFolder->method('get')->with(Constants::FILES_FOLDER)->willReturn($formsFolder);
+		$userFolder->method('get')->willReturnMap([
+			[Constants::FILES_FOLDER, $formsFolder],
+			['Forms/1 - Form', $uploadFolder],
+		]);
 
 		$formsFolder->expects($this->never())->method('move');
+		$userFolder->expects($this->never())->method('newFolder');
 
-		$this->filePathHelper->releaseFormsFolderName($userFolder);
+		$this->assertSame($uploadFolder, $this->filePathHelper->getUploadFolder($userFolder, 'Forms/1 - Form'));
 	}
 
-	public function testReleaseFormsFolderNameWithoutFormsFolder() {
+	public function testGetUploadFolderRefusesFileAtPath() {
 		$userFolder = $this->createUserFolderMock();
+		$formsFolder = $this->createMock(Folder::class);
 
-		$userFolder->method('get')->with(Constants::FILES_FOLDER)->willThrowException(new NotFoundException());
+		$userFolder->method('get')->willReturnMap([
+			[Constants::FILES_FOLDER, $formsFolder],
+			['Forms/1 - Form', $this->createMock(File::class)],
+		]);
+
+		$userFolder->expects($this->never())->method('newFolder');
+		$this->expectException(NotPermittedException::class);
+
+		$this->filePathHelper->getUploadFolder($userFolder, 'Forms/1 - Form');
+	}
+
+	public function testGetUploadFolderCreatesFolderWithoutFormsFolder() {
+		$userFolder = $this->createUserFolderMock();
+		$uploadFolder = $this->createMock(Folder::class);
+
+		$userFolder->method('get')->willThrowException(new NotFoundException());
 
 		$userFolder->expects($this->never())->method('getNonExistingName');
+		$userFolder->expects($this->once())->method('newFolder')->with('Forms/1 - Form')->willReturn($uploadFolder);
 
-		$this->filePathHelper->releaseFormsFolderName($userFolder);
+		$this->assertSame($uploadFolder, $this->filePathHelper->getUploadFolder($userFolder, 'Forms/1 - Form'));
 	}
 
 	public function testGetAllFormFoldersById() {

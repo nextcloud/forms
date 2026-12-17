@@ -28,14 +28,11 @@ use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\IMapperException;
 use OCP\AppFramework\Db\MultipleObjectsReturnedException;
 use OCP\AppFramework\Http;
-use OCP\AppFramework\OCS\OCSBadRequestException;
 use OCP\AppFramework\OCS\OCSForbiddenException;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\Config\IUserMountCache;
-use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
 use OCP\Files\NotFoundException;
-use OCP\Files\NotPermittedException;
 use OCP\IGroup;
 use OCP\IGroupManager;
 use OCP\IL10N;
@@ -1550,23 +1547,6 @@ class FormsService {
 			$this->filePathHelper->syncFormUploadFolderName($form);
 		} catch (\Throwable $e) {
 			$this->logger->warning('Failed to sync form upload folder name', ['exception' => $e]);
-		}
-	}
-
-	/**
-	 * Move a share the user received under the forms folder name out of the way of the user's own forms folder
-	 *
-	 * @throws OCSBadRequestException if another storage is mounted under the forms folder name, so files cannot be stored
-	 */
-	public function releaseFormsFolderName(Folder $userFolder): void {
-		try {
-			$this->filePathHelper->releaseFormsFolderName($userFolder);
-		} catch (NotPermittedException $e) {
-			$this->logger->warning('Not storing form files in {path}, another storage is mounted at the forms folder', [
-				'path' => $userFolder->getPath(),
-				'exception' => $e,
-			]);
-			throw new OCSBadRequestException('Files cannot be stored for this form at the moment.');
 		}
 	}
 

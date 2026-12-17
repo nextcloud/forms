@@ -48,6 +48,7 @@ use OCA\Forms\Db\SubmissionMapper;
 use OCA\Forms\Db\UploadedFile;
 use OCA\Forms\Db\UploadedFileMapper;
 use OCA\Forms\Exception\NoSuchFormException;
+use OCA\Forms\Helper\FilePathHelper;
 use OCA\Forms\Service\ConfigService;
 use OCA\Forms\Service\ConfirmationEmailService;
 use OCA\Forms\Service\FormsService;
@@ -68,6 +69,7 @@ use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\Files\IMimeTypeDetector;
 use OCP\Files\IRootFolder;
+use OCP\Files\NotPermittedException;
 use OCP\Files\Storage\IStorage;
 use OCP\IL10N;
 use OCP\IRequest;
@@ -92,6 +94,7 @@ class ApiControllerTest extends TestCase {
 	private ConfirmationEmailService|MockObject $confirmationEmailService;
 	private ConfigService|MockObject $configService;
 	private FormsService|MockObject $formsService;
+	private FilePathHelper|MockObject $filePathHelper;
 	private SubmissionService|MockObject $submissionService;
 	private LoggerInterface|MockObject $logger;
 	private IRequest|MockObject $request;
@@ -118,6 +121,7 @@ class ApiControllerTest extends TestCase {
 		$this->confirmationEmailService = $this->createMock(ConfirmationEmailService::class);
 		$this->configService = $this->createMock(ConfigService::class);
 		$this->formsService = $this->createMock(FormsService::class);
+		$this->filePathHelper = $this->createMock(FilePathHelper::class);
 		$this->mediaService = $this->createMock(MediaService::class);
 		$this->submissionService = $this->createMock(SubmissionService::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
@@ -163,6 +167,7 @@ class ApiControllerTest extends TestCase {
 			$this->jobList,
 			$this->secureRandom,
 			new AuditLogger($this->eventDispatcher),
+			$this->filePathHelper,
 		);
 	}
 
@@ -1093,7 +1098,17 @@ class ApiControllerTest extends TestCase {
 			->willReturn($canSubmit);
 	}
 
-	public function testUploadFiles() {
+	public static function dataUploadFiles(): array {
+		return [
+			'stored' => [false],
+			'files cannot be stored' => [true],
+		];
+	}
+
+	/**
+	 * @dataProvider dataUploadFiles
+	 */
+	public function testUploadFiles(bool $refused) {
 		$form = new Form();
 		$form->setId(1);
 		$form->setHash('hash');
@@ -1128,9 +1143,6 @@ class ApiControllerTest extends TestCase {
 		\OCA\Forms\Controller\is_uploaded_file(true);
 
 		$userFolder = $this->createUserFolderMock();
-		$userFolder->expects($this->once())
-			->method('nodeExists')
-			->willReturn(true);
 
 		$storage = $this->createMock(IStorage::class);
 		$userFolder->expects($this->once())
@@ -1138,27 +1150,31 @@ class ApiControllerTest extends TestCase {
 			->willReturn($storage);
 
 		$file = $this->createMock(File::class);
-		$file->expects($this->once())
+		$file->expects($refused ? $this->never() : $this->once())
 			->method('getId')
 			->willReturn(100);
 
 		$folder = $this->createMock(Folder::class);
-		$folder->expects($this->once())
+		$folder->expects($refused ? $this->never() : $this->once())
 			->method('newFile')
 			->willReturn($file);
-
-		$userFolder->expects($this->once())
-			->method('get')
-			->willReturn($folder);
 
 		$this->storage->expects($this->once())
 			->method('getUserFolder')
 			->with('currentUser')
 			->willReturn($userFolder);
 
-		$this->formsService->expects($this->once())
-			->method('releaseFormsFolderName')
-			->with($userFolder);
+		$uploadFolder = $this->filePathHelper->expects($this->once())
+			->method('getUploadFolder')
+			->with($userFolder, '');
+		if ($refused) {
+			$uploadFolder->willThrowException(new NotPermittedException());
+			$this->logger->expects($this->once())->method('warning');
+			$this->uploadedFileMapper->expects($this->never())->method('insert');
+			$this->expectException(OCSBadRequestException::class);
+		} else {
+			$uploadFolder->willReturn($folder);
+		}
 
 		$this->apiController->uploadFiles(1, 10, '');
 	}
@@ -1313,9 +1329,6 @@ class ApiControllerTest extends TestCase {
 			->with(SyncSubmissionsWithLinkedFileJob::class, ['form_id' => 1]);
 
 		$userFolder = $this->createUserFolderMock();
-		$userFolder->expects($this->once())
-			->method('nodeExists')
-			->willReturn(true);
 
 		$file = $this->createMock(File::class);
 
@@ -1332,18 +1345,15 @@ class ApiControllerTest extends TestCase {
 
 		$folder = $this->createMock(Folder::class);
 
-		$userFolder->expects($this->once())
-			->method('get')
-			->willReturn($folder);
-
 		$this->storage->expects($this->once())
 			->method('getUserFolder')
 			->with('admin')
 			->willReturn($userFolder);
 
-		$this->formsService->expects($this->once())
-			->method('releaseFormsFolderName')
-			->with($userFolder);
+		$this->filePathHelper->expects($this->once())
+			->method('getUploadFolder')
+			->with($userFolder)
+			->willReturn($folder);
 
 		$this->apiController->newSubmission(1, $answers, '');
 	}
@@ -3334,8 +3344,8 @@ class ApiControllerTest extends TestCase {
 		$userFolder = $this->createUserFolderMock();
 		$userFolder->method('getStorage')
 			->willReturn($this->createMock(IStorage::class));
-		$userFolder->expects($allowed ? $this->once() : $this->never())
-			->method('nodeExists')
+		$this->filePathHelper->expects($allowed ? $this->once() : $this->never())
+			->method('getUploadFolder')
 			->willThrowException(new \RuntimeException('File type accepted'));
 		$this->storage->method('getUserFolder')
 			->with('currentUser')
