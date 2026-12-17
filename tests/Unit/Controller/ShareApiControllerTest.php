@@ -882,6 +882,10 @@ class ShareApiControllerTest extends TestCase {
 			->method('newShare')
 			->willReturn($this->createMock(IShare::class));
 
+		$this->formsService->expects($exception === null && in_array(Constants::PERMISSION_RESULTS, $keyValuePairs['permissions'], true) ? $this->once() : $this->never())
+			->method('releaseFormsFolderName')
+			->with($userFolder);
+
 		$shareEntity = new Share();
 		$shareEntity->setId($share['id']);
 		$shareEntity->setFormId($share['formId']);
@@ -910,6 +914,51 @@ class ShareApiControllerTest extends TestCase {
 			$this->expectException($exception);
 			$this->shareApiController->updateShare($share['formId'], $share['id'], $keyValuePairs);
 		}
+	}
+
+	/**
+	 * Granting results while another storage is mounted at the forms folder keeps the update and skips the files share
+	 */
+	public function testUpdateShareSkipsFilesShareWhenFormsFolderIsOtherStorage(): void {
+		$form = new Form();
+		$form->setId(5);
+		$form->setOwnerId('currentUser');
+		$this->formsService->expects($this->once())
+			->method('getFormIfAllowed')
+			->with(5)
+			->willReturn($form);
+
+		$shareEntity = new Share();
+		$shareEntity->setId(1);
+		$shareEntity->setFormId(5);
+		$shareEntity->setShareType(IShare::TYPE_USER);
+		$shareEntity->setShareWith('user1');
+		$shareEntity->setPermissions([Constants::PERMISSION_SUBMIT]);
+		$this->shareMapper->expects($this->once())
+			->method('findById')
+			->with(1)
+			->willReturn($shareEntity);
+		$this->shareMapper->expects($this->once())
+			->method('update')
+			->with($shareEntity)
+			->willReturnArgument(0);
+
+		$userFolder = $this->createMock(Folder::class);
+		$userFolder->expects($this->never())->method('newFolder');
+		$this->storage->method('getUserFolder')
+			->with('currentUser')
+			->willReturn($userFolder);
+		$this->formsService->expects($this->once())
+			->method('releaseFormsFolderName')
+			->with($userFolder)
+			->willThrowException(new OCSBadRequestException('Files cannot be stored for this form at the moment.'));
+		$this->shareManager->expects($this->never())->method('createShare');
+		$this->logger->expects($this->once())->method('warning');
+		$this->formMapper->expects($this->once())
+			->method('update')
+			->with($form);
+
+		$this->assertEquals(new DataResponse(1), $this->shareApiController->updateShare(5, 1, ['permissions' => [Constants::PERMISSION_SUBMIT, Constants::PERMISSION_RESULTS]]));
 	}
 
 	/**

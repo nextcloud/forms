@@ -45,6 +45,7 @@ use OCA\Forms\Service\CirclesService;
 use OCA\Forms\Service\ConfigService;
 use OCA\Forms\Service\FormsService;
 use OCP\AppFramework\Db\DoesNotExistException;
+use OCP\AppFramework\OCS\OCSBadRequestException;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
@@ -1593,6 +1594,44 @@ class FormsServiceTest extends TestCase {
 
 		$this->assertSame('Forms/10 - Form 1/20/30 - question name',
 			$this->formsService->getUploadedFilePath($form, 20, 30, 'question name', 'question text'));
+	}
+
+	public static function dataReleaseFormsFolderName(): array {
+		return [
+			'received share' => [true, false],
+			'own folder' => [false, false],
+			'other storage' => [false, true],
+		];
+	}
+
+	/**
+	 * @dataProvider dataReleaseFormsFolderName
+	 */
+	public function testReleaseFormsFolderName(bool $isShared, bool $isMounted): void {
+		$formsFolder = $this->createMock(Folder::class);
+		$formsFolder->method('isShared')->willReturn($isShared);
+		$formsFolder->method('isMounted')->willReturn($isMounted);
+		$userFolder = $this->createMock(Folder::class);
+		$userFolder->method('get')->with('Forms')->willReturn($formsFolder);
+		$userFolder->method('getPath')->willReturn('/alice/files');
+		$userFolder->method('getNonExistingName')->with('Forms')->willReturn('Forms (2)');
+
+		$formsFolder->expects($isShared ? $this->once() : $this->never())->method('move')->with('/alice/files/Forms (2)');
+		if ($isMounted) {
+			$this->logger->expects($this->once())->method('warning');
+			$this->expectException(OCSBadRequestException::class);
+		}
+
+		$this->formsService->releaseFormsFolderName($userFolder);
+	}
+
+	public function testReleaseFormsFolderNameWithoutFormsFolder(): void {
+		$userFolder = $this->createMock(Folder::class);
+		$userFolder->method('get')->with('Forms')->willThrowException(new NotFoundException());
+
+		$userFolder->expects($this->never())->method('getNonExistingName');
+
+		$this->formsService->releaseFormsFolderName($userFolder);
 	}
 
 	public function testGetTemporaryUploadedFilePath() {

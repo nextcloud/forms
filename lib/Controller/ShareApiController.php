@@ -275,21 +275,26 @@ class ShareApiController extends OCSController {
 				$userFolder = $this->rootFolder->getUserFolder($form->getOwnerId());
 				$uploadedFilesFolderPath = $this->formsService->getFormUploadedFilesFolderPath($form);
 				try {
-					/** @var \OCP\Files\Folder $folder */
-					$folder = $userFolder->get($uploadedFilesFolderPath);
-				} catch (NotFoundException $e) {
-					$folder = $userFolder->newFolder($uploadedFilesFolderPath);
+					$this->formsService->releaseFormsFolderName($userFolder);
+					try {
+						/** @var \OCP\Files\Folder $folder */
+						$folder = $userFolder->get($uploadedFilesFolderPath);
+					} catch (NotFoundException $e) {
+						$folder = $userFolder->newFolder($uploadedFilesFolderPath);
+					}
+
+					$folderShare = $this->shareManager->newShare();
+					$folderShare->setShareType($formShare->getShareType());
+					$folderShare->setSharedWith($formShare->getShareWith());
+					$folderShare->setSharedBy($form->getOwnerId());
+					$folderShare->setPermissions(\OCP\Constants::PERMISSION_READ);
+					$folderShare->setNode($folder);
+					$folderShare->setShareOwner($form->getOwnerId());
+
+					$this->shareManager->createShare($folderShare);
+				} catch (OCSBadRequestException $e) {
+					$this->logger->warning('Failed to create uploaded files share for form', ['exception' => $e]);
 				}
-
-				$folderShare = $this->shareManager->newShare();
-				$folderShare->setShareType($formShare->getShareType());
-				$folderShare->setSharedWith($formShare->getShareWith());
-				$folderShare->setSharedBy($form->getOwnerId());
-				$folderShare->setPermissions(\OCP\Constants::PERMISSION_READ);
-				$folderShare->setNode($folder);
-				$folderShare->setShareOwner($form->getOwnerId());
-
-				$this->shareManager->createShare($folderShare);
 			} else {
 				$this->removeUploadedFilesShare($form, $formShare);
 			}
