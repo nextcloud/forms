@@ -23,6 +23,8 @@ OC.L10N.register(
     "Other" : "Boshqa",
     "Save" : "Saqlash",
     "Average" : "O'rtacha",
+    "Open" : "Ochish",
+    "Archived" : "Arxivlangan",
     "never" : "hech qachon",
     "Set expiration date" : "Set expiration date",
     "Expiration date" : "Tugash muddati",

@@ -55,6 +55,7 @@ OC.L10N.register(
     "Save" : "Save",
     "No response" : "ไม่มีการตอบกลับ",
     "Delete this response" : "ลบการตอบกลับนี้",
+    "Open" : "เปิด",
     "Expired on {date}" : "หมดอายุเมื่อ {date}",
     "Expires on {date}" : "หมดอายุตอน {date}",
     "never" : "ไม่เคย",
