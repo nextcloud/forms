@@ -403,14 +403,22 @@ class FormsService {
 	 * Get the public link share with the given token
 	 *
 	 * @param string $hash The token of the public link share
-	 * @throws DoesNotExistException If there is no public link share with this token or sharing by link is disabled
+	 * @throws DoesNotExistException If there is no public link share with this token, sharing by link is disabled,
+	 *                               or the owner of the form is disabled and shares of disabled accounts are hidden
 	 * @throws MultipleObjectsReturnedException If more than one public link share has this token
 	 */
 	public function getPublicShare(string $hash): Share {
 		if (!$this->configService->getAllowPublicLink()) {
 			throw new DoesNotExistException('Sharing by link is disabled');
 		}
-		return $this->shareMapper->findPublicShareByHash($hash);
+		$share = $this->shareMapper->findPublicShareByHash($hash);
+		if ($this->configService->getHideDisabledUserShares()) {
+			$ownerId = $this->formMapper->findById($share->getFormId())->getOwnerId();
+			if ($this->userManager->get($ownerId)?->isEnabled() === false) {
+				throw new DoesNotExistException('The owner of the form is disabled');
+			}
+		}
+		return $share;
 	}
 
 	public function loadFormForSubmission(int $formId, string $shareHash): Form {
