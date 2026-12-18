@@ -640,6 +640,7 @@ OC.L10N.register(
     "Enter a number" : "Въведете число",
     "Custom regular expression" : "Персонализиран регулярен израз",
     "The input does not match the required pattern" : "Въведеното не съответства на изисквания шаблон",
-    "Maybe" : "Може би"
+    "Maybe" : "Може би",
+    "Close form" : "Затваряне на формуляр"
 },
 "nplurals=2; plural=(n != 1);");

@@ -136,6 +136,7 @@ OC.L10N.register(
     "Move option up" : "將選項上移",
     "Move option down" : "將選項下移",
     "Delete answer" : "刪除答案",
+    "Add a date" : "新增日期",
     "Add a date and time" : "新增日期與時間",
     "Option {index}" : "選項 {index}",
     "Length" : "長度",

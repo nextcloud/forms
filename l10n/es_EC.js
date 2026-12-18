@@ -64,6 +64,7 @@ OC.L10N.register(
     "Answer number {index}" : "Respuesta número {index}",
     "Error while saving the answer" : "Error al guardar la respuesta",
     "Delete answer" : "Eliminar respuesta",
+    "Add a date" : "Agregar una fecha",
     "Length" : "Duración",
     "Number" : "Número",
     "Restrictions" : "Restricciones",

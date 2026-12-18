@@ -136,6 +136,7 @@ OC.L10N.register(
     "Move option up" : "Move option up",
     "Move option down" : "Move option down",
     "Delete answer" : "Delete answer",
+    "Add a date" : "Add a date",
     "Add a date and time" : "Add a date and time",
     "Option {index}" : "Option {index}",
     "Length" : "Length",

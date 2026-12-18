@@ -136,6 +136,7 @@ OC.L10N.register(
     "Move option up" : "Válaszlehetőség feljebb mozgatása",
     "Move option down" : "Válaszlehetőség lejjebb mozgatása",
     "Delete answer" : "Válasz törlése",
+    "Add a date" : "Dátum hozzáadása",
     "Add a date and time" : "Dátum és idő hozzáadása",
     "Option {index}" : "{index}. lehetőség",
     "Length" : "Hossz",

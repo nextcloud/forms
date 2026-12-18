@@ -136,6 +136,7 @@ OC.L10N.register(
     "Move option up" : "Perkelti parinktį aukštyn",
     "Move option down" : "Perkelti parinktį žemyn",
     "Delete answer" : "Ištrinti atsakymą",
+    "Add a date" : "Pridėkite datą",
     "Add a date and time" : "Pridėti datą ir laiką",
     "Option {index}" : "Parinktis {index}",
     "Length" : "Trukmė",
