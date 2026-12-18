@@ -4730,6 +4730,140 @@ class ApiControllerTest extends TestCase {
 		$this->assertSame([1, 3], $inserted);
 	}
 
+	public function testUpdateSubmission_keepsStoredFiles() {
+		$form = new Form();
+		$form->setId(1);
+		$form->setOwnerId('formOwner');
+		$form->setAllowEditSubmissions(true);
+
+		$submission = new Submission();
+		$submission->setId(42);
+		$submission->setFormId(1);
+		$submission->setUserId('currentUser');
+
+		$questions = [
+			['id' => 1, 'type' => Constants::ANSWER_TYPE_FILE, 'text' => 'Bills', 'options' => [], 'extraSettings' => []],
+			['id' => 2, 'type' => Constants::ANSWER_TYPE_SHORT, 'text' => 'Name', 'options' => [], 'extraSettings' => []],
+		];
+		$storedFile = new Answer();
+		$storedFile->setSubmissionId(42);
+		$storedFile->setQuestionId(1);
+		$storedFile->setFileId(100);
+		$storedFile->setText('bill.pdf');
+		$storedName = new Answer();
+		$storedName->setSubmissionId(42);
+		$storedName->setQuestionId(2);
+		$storedName->setText('Alice');
+
+		$this->formsService->method('loadFormForSubmission')->willReturn($form);
+		$this->formsService->method('canDeleteResults')->willReturn(true);
+		$this->formsService->method('getPermissions')->willReturn([]);
+		$this->formsService->method('getQuestions')->willReturn($questions);
+		$this->submissionMapper->method('findById')->willReturn($submission);
+		$this->answerMapper->expects($this->once())
+			->method('findBySubmission')
+			->with(42)
+			->willReturn([$storedFile, $storedName]);
+		$this->submissionService->expects($this->once())
+			->method('validateSubmission')
+			->with($questions, ['2' => ['Bob']], 'formOwner', 1, 42, [$storedFile, $storedName])
+			->willReturn(['2' => ['Bob'], '1' => [$storedFile]]);
+
+		$inserted = [];
+		$this->answerMapper->expects($this->exactly(2))
+			->method('insert')
+			->willReturnCallback(function (Answer $answer) use (&$inserted) {
+				$inserted[] = [$answer->getSubmissionId(), $answer->getQuestionId(), $answer->getFileId(), $answer->getText()];
+				return $answer;
+			});
+		$this->filePathHelper->expects($this->never())->method('getSubmissionFolder');
+
+		$this->apiController->updateSubmission(1, 42, ['2' => ['Bob']]);
+		$this->assertSame([[42, 2, null, 'Bob'], [42, 1, 100, 'bill.pdf']], $inserted);
+	}
+
+	/**
+	 * Submission 42 keeps file 100 of question 1, clears file 101 of question 2,
+	 * and has file 102 from a deleted question
+	 */
+	private function setUpUpdateRemovingAFile(): Form {
+		$form = new Form();
+		$form->setId(1);
+		$form->setOwnerId('formOwner');
+		$form->setAllowEditSubmissions(true);
+
+		$submission = new Submission();
+		$submission->setId(42);
+		$submission->setFormId(1);
+		$submission->setUserId('currentUser');
+		$submission->setTimestamp(1700000000);
+
+		$previousAnswers = [];
+		foreach ([[1, 100, 'bill.pdf'], [2, 101, 'letter.pdf'], [9, 102, 'old.pdf']] as [$questionId, $fileId, $text]) {
+			$answer = new Answer();
+			$answer->setSubmissionId(42);
+			$answer->setQuestionId($questionId);
+			$answer->setFileId($fileId);
+			$answer->setText($text);
+			$previousAnswers[] = $answer;
+		}
+
+		$this->formsService->method('loadFormForSubmission')->willReturn($form);
+		$this->formsService->method('canDeleteResults')->willReturn(true);
+		$this->formsService->method('getPermissions')->willReturn([]);
+		$this->formsService->method('getQuestions')->willReturn([
+			['id' => 1, 'type' => Constants::ANSWER_TYPE_FILE, 'text' => 'Bills', 'options' => [], 'extraSettings' => []],
+			['id' => 2, 'type' => Constants::ANSWER_TYPE_FILE, 'text' => 'Letters', 'options' => [], 'extraSettings' => []],
+		]);
+		$this->submissionMapper->method('findById')->willReturn($submission);
+		$this->answerMapper->method('findBySubmission')->willReturn($previousAnswers);
+		$this->submissionService->method('validateSubmission')->willReturn(['1' => [$previousAnswers[0]], '2' => []]);
+
+		return $form;
+	}
+
+	public function testUpdateSubmission_deletesRemovedFiles() {
+		$form = $this->setUpUpdateRemovingAFile();
+
+		$removedFile = $this->createMock(File::class);
+		$removedFile->expects($this->once())->method('delete');
+		$looked = [];
+		$submissionFolder = $this->createMock(Folder::class);
+		$submissionFolder->method('getById')
+			->willReturnCallback(function (int $fileId) use (&$looked, $removedFile) {
+				$looked[] = $fileId;
+				return $fileId === 101 ? [$removedFile] : [];
+			});
+		$this->filePathHelper->expects($this->once())
+			->method('getSubmissionFolder')
+			->with($form, 42)
+			->willReturn($submissionFolder);
+
+		$this->apiController->updateSubmission(1, 42, ['1' => [['fileId' => 100]], '2' => []]);
+		$this->assertSame([101], $looked);
+	}
+
+	public function testUpdateSubmission_keepsRemovedFilesWhenTheUpdateFails() {
+		$this->setUpUpdateRemovingAFile();
+		$this->submissionService->method('enforceDatePollSlotLimit')
+			->willThrowException(new \InvalidArgumentException('Option "2026-11-17 10:00" already has 1 yes.'));
+		$this->filePathHelper->expects($this->never())->method('getSubmissionFolder');
+
+		$this->expectException(OCSBadRequestException::class);
+		$this->apiController->updateSubmission(1, 42, ['1' => [['fileId' => 100]], '2' => []]);
+	}
+
+	public function testUpdateSubmission_logsFilesThatCannotBeDeleted() {
+		$this->setUpUpdateRemovingAFile();
+		$this->filePathHelper->method('getSubmissionFolder')
+			->willThrowException(new NotPermittedException('Storage not writable'));
+		$this->logger->expects($this->once())
+			->method('warning')
+			->with('Failed to delete removed files of submission: {error}', $this->anything());
+
+		$this->assertEquals(new DataResponse(42), $this->apiController->updateSubmission(1, 42, ['1' => [['fileId' => 100]], '2' => []]));
+	}
+
 	public function testUpdateSubmission_datePollSlotOverLimitRestoresPreviousAnswers() {
 		$formId = 1;
 		$submissionId = 42;

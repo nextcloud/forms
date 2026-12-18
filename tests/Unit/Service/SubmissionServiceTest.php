@@ -19,6 +19,7 @@ use OCA\Forms\Db\Question;
 use OCA\Forms\Db\QuestionMapper;
 use OCA\Forms\Db\Submission;
 use OCA\Forms\Db\SubmissionMapper;
+use OCA\Forms\Db\UploadedFile;
 use OCA\Forms\Db\UploadedFileMapper;
 use OCA\Forms\Service\FormsService;
 use OCA\Forms\Service\SubmissionService;
@@ -3084,6 +3085,165 @@ file2.txt"
 		$this->expectExceptionMessage('File "victim.rtf" for question "File question" not exists anymore. Please delete and re-upload the file.');
 
 		$this->submissionService->validateSubmission($questions, $answers, 'alice', 7);
+	}
+
+	private static function getFileQuestions(): array {
+		return [
+			[
+				'id' => 1,
+				'type' => Constants::ANSWER_TYPE_FILE,
+				'text' => 'Bills',
+				'isRequired' => true,
+				'extraSettings' => [],
+			],
+			[
+				'id' => 2,
+				'type' => Constants::ANSWER_TYPE_FILE,
+				'text' => 'Letters',
+				'isRequired' => false,
+				'extraSettings' => [],
+			],
+			[
+				'id' => 3,
+				'type' => Constants::ANSWER_TYPE_SHORT,
+				'text' => 'Name',
+				'isRequired' => false,
+				'extraSettings' => [],
+			],
+		];
+	}
+
+	private static function storedAnswer(int $questionId, ?int $fileId, string $text): Answer {
+		$answer = new Answer();
+		$answer->setSubmissionId(9);
+		$answer->setQuestionId($questionId);
+		$answer->setFileId($fileId);
+		$answer->setText($text);
+		return $answer;
+	}
+
+	private function ownerHasFiles(int ...$fileIds): void {
+		$userFolder = $this->createUserFolderMock();
+		$userFolder->method('getById')
+			->willReturnCallback(fn (int $fileId): array => in_array($fileId, $fileIds, true) ? [$this->createMock(File::class)] : []);
+		$this->storage->method('getUserFolder')->with('alice')->willReturn($userFolder);
+	}
+
+	public function testValidateSubmissionKeepsTheStoredFilesOfFileQuestionsLeftOutOnEdit(): void {
+		$bill = self::storedAnswer(1, 100, 'bill.pdf');
+		$letter = self::storedAnswer(2, 101, 'letter.pdf');
+		$this->ownerHasFiles(100, 101);
+
+		$answers = $this->submissionService->validateSubmission(self::getFileQuestions(), [3 => ['Bob']], 'alice', 7, 9, [$bill, $letter, self::storedAnswer(3, null, 'Alice')]);
+
+		$this->assertSame([3, 1, 2], array_keys($answers));
+		$this->assertSame([$bill], $answers[1]);
+		$this->assertSame([$letter], $answers[2]);
+		$this->assertSame(['Bob'], $answers[3]);
+	}
+
+	public function testValidateSubmissionDropsStoredFilesThatNoLongerExistOnEdit(): void {
+		$this->ownerHasFiles(100);
+
+		$answers = $this->submissionService->validateSubmission(self::getFileQuestions(), [], 'alice', 7, 9, [self::storedAnswer(1, 100, 'bill.pdf'), self::storedAnswer(2, 101, 'letter.pdf')]);
+
+		$this->assertSame([1], array_keys($answers));
+	}
+
+	public function testValidateSubmissionRequiresAFileQuestionWhoseStoredFilesNoLongerExistOnEdit(): void {
+		$this->ownerHasFiles();
+
+		$this->expectException(\InvalidArgumentException::class);
+		$this->expectExceptionMessage('Question "Bills" is required.');
+
+		$this->submissionService->validateSubmission(self::getFileQuestions(), [], 'alice', 7, 9, [self::storedAnswer(1, 100, 'bill.pdf')]);
+	}
+
+	public function testValidateSubmissionKeepsTheListedStoredFilesOnEdit(): void {
+		$bill = self::storedAnswer(1, 100, 'bill.pdf');
+		$this->ownerHasFiles(100, 101);
+
+		$answers = $this->submissionService->validateSubmission(self::getFileQuestions(), [1 => [['fileId' => '100', 'fileName' => 'bill.pdf']], 2 => []], 'alice', 7, 9, [$bill, self::storedAnswer(2, 101, 'letter.pdf')]);
+
+		$this->assertSame([1 => [$bill], 2 => []], $answers);
+	}
+
+	public function testValidateSubmissionKeepsStoredFilesNextToNewUploadsOnEdit(): void {
+		$bill = self::storedAnswer(1, 100, 'bill.pdf');
+		$upload = ['uploadedFileId' => 5, 'fileName' => 'new.pdf', 'uploadToken' => 'token'];
+		$uploadedFile = new UploadedFile();
+		$uploadedFile->setFileId(102);
+		$this->uploadedFileMapper->method('getForSubmission')->with(5, 7, 1, 'token')->willReturn($uploadedFile);
+		$this->ownerHasFiles(100, 102);
+
+		$answers = $this->submissionService->validateSubmission(self::getFileQuestions(), [1 => [['fileId' => 100], $upload]], 'alice', 7, 9, [$bill]);
+
+		$this->assertSame([1 => [$bill, $upload]], $answers);
+	}
+
+	public function testValidateSubmissionCountsStoredAndNewFilesAgainstTheLimit(): void {
+		$questions = self::getFileQuestions();
+		$questions[0]['extraSettings'] = ['maxAllowedFilesCount' => 1];
+		$uploadedFile = new UploadedFile();
+		$uploadedFile->setFileId(102);
+		$this->uploadedFileMapper->method('getForSubmission')->willReturn($uploadedFile);
+		$this->ownerHasFiles(100, 102);
+
+		$this->expectException(\InvalidArgumentException::class);
+		$this->expectExceptionMessage('Too many files uploaded for question "Bills". Maximum allowed: 1');
+
+		$this->submissionService->validateSubmission($questions, [1 => [['fileId' => 100], ['uploadedFileId' => 5, 'uploadToken' => 'token']]], 'alice', 7, 9, [self::storedAnswer(1, 100, 'bill.pdf')]);
+	}
+
+	public function testValidateSubmissionRequiresAFileQuestionWithoutFilesOnEdit(): void {
+		$this->ownerHasFiles(100);
+
+		$this->expectException(\InvalidArgumentException::class);
+		$this->expectExceptionMessage('Question "Bills" is required.');
+
+		$this->submissionService->validateSubmission(self::getFileQuestions(), [1 => []], 'alice', 7, 9, [self::storedAnswer(1, 100, 'bill.pdf')]);
+	}
+
+	public static function dataInvalidStoredFiles(): array {
+		return [
+			'file of another question' => [[['fileId' => 101]], 'File "101" for question "Bills" not exists anymore. Please delete and re-upload the file.'],
+			'file that no longer exists' => [[['fileId' => 103, 'fileName' => 'gone.pdf']], 'File "gone.pdf" for question "Bills" not exists anymore. Please delete and re-upload the file.'],
+			'file id that is no number' => [[['fileId' => '100abc']], 'File "100abc" for question "Bills" not exists anymore. Please delete and re-upload the file.'],
+			'file listed twice' => [[['fileId' => 100], ['fileId' => 100]], 'Question "Bills" can only have each file once.'],
+			'neither upload nor stored file' => [[['fileName' => 'bill.pdf']], 'Invalid answer for question "Bills".'],
+			'null' => [null, 'Invalid answer for question "Bills".'],
+			'text' => ['bill.pdf', 'Invalid answer for question "Bills".'],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('dataInvalidStoredFiles')]
+	public function testValidateSubmissionRejectsInvalidFilesOnEdit(mixed $answer, string $message): void {
+		$this->ownerHasFiles(100, 101);
+
+		$this->expectException(\InvalidArgumentException::class);
+		$this->expectExceptionMessage($message);
+
+		$this->submissionService->validateSubmission(self::getFileQuestions(), [1 => $answer], 'alice', 7, 9, [
+			self::storedAnswer(1, 100, 'bill.pdf'),
+			self::storedAnswer(1, 103, 'gone.pdf'),
+			self::storedAnswer(2, 101, 'letter.pdf'),
+		]);
+	}
+
+	public function testValidateSubmissionRejectsAStoredFileOnSubmit(): void {
+		$this->ownerHasFiles(100);
+
+		$this->expectException(\InvalidArgumentException::class);
+		$this->expectExceptionMessage('File "100" for question "Bills" not exists anymore. Please delete and re-upload the file.');
+
+		$this->submissionService->validateSubmission(self::getFileQuestions(), [1 => [['fileId' => 100]]], 'alice', 7);
+	}
+
+	public function testValidateSubmissionRequiresAFileQuestionOnSubmit(): void {
+		$this->expectException(\InvalidArgumentException::class);
+		$this->expectExceptionMessage('Question "Bills" is required.');
+
+		$this->submissionService->validateSubmission(self::getFileQuestions(), [3 => ['Bob']], 'alice', 7);
 	}
 
 	public static function dataJumpPaths(): array {
