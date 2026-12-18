@@ -8,6 +8,8 @@
 namespace OCA\Forms\Service;
 
 use OCA\Forms\Activity\ActivityManager;
+use OCA\Forms\AuditLog\AuditLogger;
+use OCA\Forms\AuditLog\Operation;
 use OCA\Forms\BackgroundJob\CleanUpFormAccessJob;
 use OCA\Forms\Constants;
 use OCA\Forms\Db\FavoriteMapper;
@@ -82,6 +84,7 @@ class FormsService {
 		private readonly IJobList $jobList,
 		private readonly FavoriteMapper $favoriteMapper,
 		private readonly FormLabelMapper $formLabelMapper,
+		private readonly AuditLogger $auditLogger,
 	) {
 		$this->currentUser = $userSession->getUser();
 	}
@@ -745,6 +748,34 @@ class FormsService {
 			}
 		}
 		return false;
+	}
+
+	/**
+	 * Make another user the owner of a form and remove its lock
+	 */
+	public function transferOwnership(Form $form, IUser $newOwner): void {
+		$previousOwnerId = $form->getOwnerId();
+		$form->setOwnerId($newOwner->getUID());
+		$form->setLockedBy(null);
+		$form->setLockedUntil(null);
+		$this->formMapper->update($form);
+		$this->auditLogger->log(Operation::FormOwnerTransferred, 'Ownership of form %s was transferred from "%s" to "%s"', [
+			'formId' => $form->getId(),
+			'oldOwnerId' => $previousOwnerId,
+			'newOwnerId' => $form->getOwnerId(),
+		]);
+		$this->removeFormFavoritesAndLabelsWithoutAccess($form, null, $previousOwnerId);
+	}
+
+	/**
+	 * Delete a form with its questions, shares, submissions and uploaded files
+	 */
+	public function deleteForm(Form $form): void {
+		$this->formMapper->deleteForm($form);
+		$this->auditLogger->log(Operation::FormDeleted, 'Form %s of "%s" was deleted', [
+			'formId' => $form->getId(),
+			'ownerId' => $form->getOwnerId(),
+		]);
 	}
 
 	/**
