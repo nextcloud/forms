@@ -38,6 +38,7 @@ OC.L10N.register(
     "Summary" : "Kesimpulan",
     "View mode" : "Mode lihat",
     "Add a new column" : "Tambahkan kolom baru",
+    "Add a date" : "Tambahkan tanggal",
     "Length" : "Durasi",
     "Number" : "Angka",
     "Go to" : "Buka",

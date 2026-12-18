@@ -136,6 +136,7 @@ OC.L10N.register(
     "Move option up" : "Μετακίνηση επιλογής προς τα πάνω",
     "Move option down" : "Μετακίνηση επιλογής προς τα κάτω",
     "Delete answer" : "Διαγραφή απάντησης",
+    "Add a date" : "Προσθήκη ημερομηνίας",
     "Add a date and time" : "Προσθήκη ημερομηνίας και ώρας",
     "Option {index}" : "Επιλογή {index}",
     "Length" : "Διάρκεια",

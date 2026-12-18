@@ -136,6 +136,7 @@ OC.L10N.register(
     "Move option up" : "Сонголтыг дээш зөөх",
     "Move option down" : "Сонголтыг доош зөөх",
     "Delete answer" : "Хариулт устгах",
+    "Add a date" : "Огноо нэмэх",
     "Add a date and time" : "Огноо, цаг нэмэх",
     "Option {index}" : "Сонголт {index}",
     "Length" : "Урт",

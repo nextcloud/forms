@@ -136,6 +136,7 @@ OC.L10N.register(
     "Move option up" : "Flyt mulighed op",
     "Move option down" : "Flyt mulighed ned",
     "Delete answer" : "Slet svar",
+    "Add a date" : "Tilføj en dato",
     "Add a date and time" : "Tilføj en dato og et tidspunkt",
     "Option {index}" : "Mulighed {index}",
     "Length" : "Længde",

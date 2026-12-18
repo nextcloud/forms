@@ -136,6 +136,7 @@ OC.L10N.register(
     "Move option up" : "Перемістити параметр вгору",
     "Move option down" : "Перемістити параметр вниз",
     "Delete answer" : "Вилучити відповідь",
+    "Add a date" : "Додати дату",
     "Add a date and time" : "Додати дату й час",
     "Option {index}" : "Варіант {index}",
     "Length" : "Довжина",

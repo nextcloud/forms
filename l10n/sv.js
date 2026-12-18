@@ -136,6 +136,7 @@ OC.L10N.register(
     "Move option up" : "Flytta upp alternativ",
     "Move option down" : "Flytta ned alternativ",
     "Delete answer" : "Ta bort svaret",
+    "Add a date" : "Lägg till ett datum",
     "Add a date and time" : "Lägg till datum och tid",
     "Option {index}" : "Alternativ {index}",
     "Length" : "Längd",

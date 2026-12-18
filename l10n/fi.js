@@ -136,6 +136,7 @@ OC.L10N.register(
     "Move option up" : "Siirrä valinta ylös",
     "Move option down" : "Siirrä valinta alas",
     "Delete answer" : "Poista vastaus",
+    "Add a date" : "Lisää päivä",
     "Add a date and time" : "Lisää päivämäärä ja aika",
     "Option {index}" : "Vaihtoehto {index}",
     "Length" : "Pituus",

@@ -136,6 +136,7 @@ OC.L10N.register(
     "Move option up" : "Seçeneği yukarı taşı",
     "Move option down" : "Seçeneği aşağı taşı",
     "Delete answer" : "Yanıtı sil",
+    "Add a date" : "Bir tarih ekle",
     "Add a date and time" : "Bir tarih ve saat ekle",
     "Option {index}" : "Seçenek {index}",
     "Length" : "Süre",

@@ -136,6 +136,7 @@ OC.L10N.register(
     "Move option up" : "Помери опцију навише",
     "Move option down" : "Помери опцију наниже",
     "Delete answer" : "Обриши одговор",
+    "Add a date" : "Додај датум",
     "Add a date and time" : "Додај датум и време",
     "Option {index}" : "Опција {index}",
     "Length" : "Дужина",

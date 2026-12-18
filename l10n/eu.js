@@ -136,6 +136,7 @@ OC.L10N.register(
     "Move option up" : "Eraman aukera gora",
     "Move option down" : "Eraman aukera behera",
     "Delete answer" : "Ezabatu erantzuna",
+    "Add a date" : "Gehitu data bat",
     "Add a date and time" : "Gehitu data eta ordua",
     "Option {index}" : "{index}. aukera",
     "Length" : "Luzera",

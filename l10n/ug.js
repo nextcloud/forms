@@ -136,6 +136,7 @@ OC.L10N.register(
     "Move option up" : "تاللانمىنى يۇقىرىغا يۆتكە",
     "Move option down" : "تاللانمىنى ئاستىغا يۆتكە",
     "Delete answer" : "جاۋابنى ئۆچۈرۈڭ",
+    "Add a date" : "چېسلا قوشۇڭ",
     "Add a date and time" : "چېسلا ۋە ۋاقىت قوشۇڭ",
     "Option {index}" : "تاللانما {index}",
     "Length" : "ئۇزۇنلۇقى",

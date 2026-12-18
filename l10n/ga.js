@@ -136,6 +136,7 @@ OC.L10N.register(
     "Move option up" : "Bog rogha suas",
     "Move option down" : "Bog rogha síos",
     "Delete answer" : "Scrios an freagra",
+    "Add a date" : "Cuir dáta leis",
     "Add a date and time" : "Cuir dáta agus am leis",
     "Option {index}" : "Rogha {index}",
     "Length" : "Fad",
