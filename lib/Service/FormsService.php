@@ -322,6 +322,23 @@ class FormsService {
 	 * @param int $formId The form ID to retrieve
 	 * @throws NoSuchFormException If the form was not found or the current user has no permission to edit
 	 */
+	/**
+	 * Make another user the owner of a form and remove its lock
+	 */
+	public function transferOwnership(Form $form, IUser $newOwner): void {
+		$form->setOwnerId($newOwner->getUID());
+		$form->setLockedBy(null);
+		$form->setLockedUntil(null);
+		$this->formMapper->update($form);
+	}
+
+	/**
+	 * Delete a form with its questions, shares, submissions and uploaded files
+	 */
+	public function deleteForm(Form $form): void {
+		$this->formMapper->deleteForm($form);
+	}
+
 	public function getFormIfAllowed(int $formId, string $permissions = 'all'): Form {
 		try {
 			$form = $this->formMapper->findById($formId);

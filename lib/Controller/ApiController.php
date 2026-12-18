@@ -417,7 +417,7 @@ class ApiController extends OCSController {
 		]);
 
 		$form = $this->formsService->getFormIfAllowed($formId);
-		$this->formMapper->deleteForm($form);
+		$this->formsService->deleteForm($form);
 
 		return new DataResponse($formId);
 	}
@@ -2318,10 +2318,7 @@ class ApiController extends OCSController {
 			$this->logger->debug('Could not find new form owner');
 			throw new OCSBadRequestException('Could not find new form owner');
 		}
-		$form->setOwnerId($user->getUID());
-		$form->setLockedBy(null);
-		$form->setLockedUntil(null);
-		$this->formMapper->update($form);
+		$this->formsService->transferOwnership($form, $user);
 		return new DataResponse($form->getOwnerId());
 	}
 
