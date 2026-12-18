@@ -6,6 +6,7 @@ OC.L10N.register(
     "Yes" : "Da",
     "Count" : "Broj",
     "Copy" : "Kopiraj",
+    "Favorites" : "Favoriti",
     "Shared with you" : "Shared with you",
     "Comments" : "Komentari",
     "Layout" : "Raspored",

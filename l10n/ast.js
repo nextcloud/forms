@@ -41,6 +41,7 @@ OC.L10N.register(
     "Options" : "Opciones",
     "Go to previous page" : "Dir a la páxina anterior",
     "Summary" : "Resume",
+    "Add a date" : "Amestar una data",
     "Length" : "Llargura",
     "Number" : "Númberu",
     "Go to" : "Dir a",

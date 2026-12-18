@@ -4,6 +4,7 @@ OC.L10N.register(
     "No" : "Ket",
     "Copy" : "Eilañ",
     "Submit" : "Kinnig",
+    "Favorites" : "Penndibaboù",
     "Shared with you" : "Rannet ganeoc'h",
     "Too many requests" : "Re a goulennoù",
     "Select groups" : "Choaz ar strolladoù",
