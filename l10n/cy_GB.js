@@ -5,6 +5,7 @@ OC.L10N.register(
     "Yes" : "Ie",
     "Copy" : "Copïo",
     "Embed" : "Mewnblannu",
+    "Favorites" : "Ffefrynnau",
     "Shared with you" : "Shared with you",
     "Cancel" : "Cancel",
     "Summary" : "Crynodeb",
