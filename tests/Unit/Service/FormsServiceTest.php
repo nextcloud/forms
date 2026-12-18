@@ -2451,4 +2451,26 @@ class FormsServiceTest extends TestCase {
 
 		$this->assertSame($form, $this->formsService->loadFormForSubmission(42, 'publicHash'));
 	}
+
+	public function testTransferOwnership(): void {
+		$form = Form::fromParams(['id' => 7, 'ownerId' => 'oldOwner', 'lockedBy' => 'someone', 'lockedUntil' => 0]);
+		$newOwner = $this->createMock(IUser::class);
+		$newOwner->method('getUID')->willReturn('newOwner');
+
+		$this->formMapper->expects($this->once())->method('update')->with($form);
+
+		$this->formsService->transferOwnership($form, $newOwner);
+
+		$this->assertSame('newOwner', $form->getOwnerId());
+		$this->assertNull($form->getLockedBy());
+		$this->assertNull($form->getLockedUntil());
+	}
+
+	public function testDeleteForm(): void {
+		$form = Form::fromParams(['id' => 7, 'ownerId' => 'owner']);
+
+		$this->formMapper->expects($this->once())->method('deleteForm')->with($form);
+
+		$this->formsService->deleteForm($form);
+	}
 }

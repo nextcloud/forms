@@ -2717,9 +2717,28 @@ class ApiControllerTest extends TestCase {
 			->method('get')
 			->with('newOwner')
 			->willReturn($newOwner);
+		$this->formsService->expects($this->once())
+			->method('transferOwnership')
+			->with($form, $newOwner)
+			->willReturnCallback(fn (Form $form) => $form->setOwnerId('newOwner'));
 
 		$this->assertEquals(new DataResponse('newOwner'), $this->apiController->updateForm(1, ['ownerId' => 'newOwner']));
-		$this->assertEquals('newOwner', $form->getOwnerId());
+	}
+
+	public function testDeleteForm(): void {
+		$form = new Form();
+		$form->setId(1);
+		$form->setOwnerId('formOwner');
+
+		$this->formsService->expects($this->once())
+			->method('getFormIfAllowed')
+			->with(1)
+			->willReturn($form);
+		$this->formsService->expects($this->once())
+			->method('deleteForm')
+			->with($form);
+
+		$this->assertEquals(new DataResponse(1), $this->apiController->deleteForm(1));
 	}
 
 	private function createUpdatableForm(): Form {
@@ -4010,16 +4029,6 @@ class ApiControllerTest extends TestCase {
 			$this->fail('Archived form was changed');
 		} catch (OCSForbiddenException|OCSBadRequestException) {
 		}
-	}
-
-	public function testTransferOwnerStoresCanonicalUserId(): void {
-		$form = $this->createUpdatableForm();
-		$newOwner = $this->createMock(IUser::class);
-		$newOwner->method('getUID')->willReturn('newOwner');
-		$this->userManager->method('get')->with('NewOwner')->willReturn($newOwner);
-
-		$this->apiController->updateForm(1, ['ownerId' => 'NewOwner']);
-		$this->assertSame('newOwner', $form->getOwnerId());
 	}
 
 	public function testUploadFilesOnlyForFileQuestions(): void {
