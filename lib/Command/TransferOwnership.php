@@ -36,8 +36,14 @@ class TransferOwnership extends Command {
 
 	#[\Override]
 	protected function execute(InputInterface $input, OutputInterface $output): int {
+		$formId = filter_var($input->getArgument('form-id'), FILTER_VALIDATE_INT);
+		if ($formId === false) {
+			$output->writeln('<error>Invalid form ID</error>');
+			return self::FAILURE;
+		}
+
 		try {
-			$form = $this->formMapper->findById((int)$input->getArgument('form-id'));
+			$form = $this->formMapper->findById($formId);
 		} catch (DoesNotExistException) {
 			$output->writeln('<error>Form not found</error>');
 			return self::FAILURE;

@@ -15,6 +15,7 @@ use OCA\Forms\Service\FormsService;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\IUser;
 use OCP\IUserManager;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\MockObject\MockObject;
 use Symfony\Component\Console\Tester\CommandTester;
 use Test\TestCase;
@@ -57,5 +58,16 @@ class TransferOwnershipTest extends TestCase {
 		$this->formsService->expects($this->never())->method('transferOwnership');
 
 		$this->assertSame(1, $this->tester->execute(['form-id' => '7', 'new-owner' => 'newOwner']));
+	}
+
+	#[TestWith(['1O'])]
+	#[TestWith(['12,13'])]
+	#[TestWith(['1.5'])]
+	#[TestWith([''])]
+	public function testInvalidFormId(string $formId): void {
+		$this->formMapper->expects($this->never())->method('findById');
+		$this->formsService->expects($this->never())->method('transferOwnership');
+
+		$this->assertSame(1, $this->tester->execute(['form-id' => $formId, 'new-owner' => 'newOwner']));
 	}
 }
