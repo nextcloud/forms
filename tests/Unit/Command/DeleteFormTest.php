@@ -13,6 +13,7 @@ use OCA\Forms\Db\Form;
 use OCA\Forms\Db\FormMapper;
 use OCA\Forms\Service\FormsService;
 use OCP\AppFramework\Db\DoesNotExistException;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\MockObject\MockObject;
 use Symfony\Component\Console\Tester\CommandTester;
 use Test\TestCase;
@@ -42,5 +43,16 @@ class DeleteFormTest extends TestCase {
 		$this->formsService->expects($this->never())->method('deleteForm');
 
 		$this->assertSame(1, $this->tester->execute(['form-id' => '7']));
+	}
+
+	#[TestWith(['1O'])]
+	#[TestWith(['12,13'])]
+	#[TestWith(['1.5'])]
+	#[TestWith([''])]
+	public function testInvalidFormId(string $formId): void {
+		$this->formMapper->expects($this->never())->method('findById');
+		$this->formsService->expects($this->never())->method('deleteForm');
+
+		$this->assertSame(1, $this->tester->execute(['form-id' => $formId]));
 	}
 }
