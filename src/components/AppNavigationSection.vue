@@ -26,8 +26,11 @@
 		</h2>
 		<NcActions
 			v-if="$slots.actions"
+			ref="actions"
 			class="forms-navigation-section__actions"
-			:inline="1">
+			:ariaLabel="actionsName"
+			:inline="actionsName ? 0 : 1"
+			@update:open="emit('update:actionsOpen', $event)">
 			<slot name="actions" />
 		</NcActions>
 	</div>
@@ -55,21 +58,37 @@ defineProps<{
 	alwaysOpen?: boolean
 	/** Whether the list stays shown while the section is collapsed, for the forms that stay visible */
 	keepList?: boolean
+	/** Accessible name of the menu holding the actions; without it the first action is shown as a button */
+	actionsName?: string
 }>()
 
 const emit = defineEmits<{
 	'update:open': [open: boolean]
+	'update:actionsOpen': [open: boolean]
 }>()
 
 const toggle = useTemplateRef<HTMLButtonElement>('toggle')
+const actions = useTemplateRef<{ $el: HTMLElement }>('actions')
+
+/**
+ * Focus the button of the section's actions.
+ */
+function focusActions(): void {
+	actions.value?.$el.querySelector('button')?.focus()
+}
 
 defineExpose({
 	/**
-	 * Focus the button that collapses the section.
+	 * Focus the button that collapses the section, or its actions while it cannot be collapsed.
 	 */
 	focus(): void {
-		toggle.value?.focus()
+		if (toggle.value) {
+			toggle.value.focus()
+		} else {
+			focusActions()
+		}
 	},
+	focusActions,
 })
 
 const id = useId()

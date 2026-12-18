@@ -59,6 +59,42 @@ export class AppNavigationSection {
 		return this.favoriteFormsLocator.getByRole('link', { name })
 	}
 
+	public getLabelForms(label: string): Locator {
+		return this.navigationLocator
+			.getByRole('list', { name: label, exact: true })
+			.getByRole('listitem')
+			.filter({ has: this.page.getByRole('link') })
+	}
+
+	public getLabelForm(label: string, name: string | RegExp): Locator {
+		return this.getLabelForms(label).getByRole('link', { name })
+	}
+
+	public async openFormLabels(form: string | RegExp): Promise<void> {
+		await this.clickFormAction(form, 'Labels')
+	}
+
+	public async clickLabelAction(
+		label: string,
+		action: string | RegExp,
+	): Promise<void> {
+		await this.clickActionOf(`Actions for label ${label}`, action)
+	}
+
+	private async clickActionOf(
+		menu: string,
+		action: string | RegExp,
+	): Promise<void> {
+		await this.navigationLocator.getByRole('button', { name: menu }).click()
+		const opened = this.page
+			.getByRole('dialog', { name: menu })
+			.or(this.page.getByRole('menu', { name: menu }))
+		await opened
+			.getByRole('button', { name: action })
+			.or(opened.getByRole('menuitem', { name: action }))
+			.click()
+	}
+
 	public async clickFormAction(
 		form: string | RegExp,
 		action: string | RegExp,

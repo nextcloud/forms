@@ -601,7 +601,7 @@ class ShareApiControllerTest extends TestCase {
 			->method('unlinkFileOfRevokedShare')
 			->with($form, $share);
 		$this->formsService->expects($this->once())
-			->method('removeFormFavoritesWithoutAccess')
+			->method('removeFormFavoritesAndLabelsWithoutAccess')
 			->with($form, $share);
 
 		$response = new DataResponse(8);
