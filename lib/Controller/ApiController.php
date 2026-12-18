@@ -464,11 +464,7 @@ class ApiController extends OCSController {
 		]);
 
 		$form = $this->formsService->getFormIfAllowed($formId);
-		$this->formMapper->deleteForm($form);
-		$this->auditLogger->log(Operation::FormDeleted, 'Form %s of "%s" was deleted', [
-			'formId' => $form->getId(),
-			'ownerId' => $form->getOwnerId(),
-		]);
+		$this->formsService->deleteForm($form);
 
 		return new DataResponse($formId);
 	}
@@ -2731,17 +2727,7 @@ class ApiController extends OCSController {
 			$this->logger->debug('Could not find new form owner');
 			throw new OCSBadRequestException('Could not find new form owner');
 		}
-		$previousOwnerId = $form->getOwnerId();
-		$form->setOwnerId($user->getUID());
-		$form->setLockedBy(null);
-		$form->setLockedUntil(null);
-		$this->formMapper->update($form);
-		$this->auditLogger->log(Operation::FormOwnerTransferred, 'Ownership of form %s was transferred from "%s" to "%s"', [
-			'formId' => $form->getId(),
-			'oldOwnerId' => $previousOwnerId,
-			'newOwnerId' => $form->getOwnerId(),
-		]);
-		$this->formsService->removeFormFavoritesAndLabelsWithoutAccess($form, null, $previousOwnerId);
+		$this->formsService->transferOwnership($form, $user);
 		return new DataResponse($form->getOwnerId());
 	}
 

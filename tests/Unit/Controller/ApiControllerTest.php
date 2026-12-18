@@ -3996,14 +3996,11 @@ class ApiControllerTest extends TestCase {
 			->with('newOwner')
 			->willReturn($newOwner);
 		$this->formsService->expects($this->once())
-			->method('removeFormFavoritesAndLabelsWithoutAccess')
-			->with($form, null, 'currentUser');
+			->method('transferOwnership')
+			->with($form, $newOwner)
+			->willReturnCallback(fn (Form $form) => $form->setOwnerId('newOwner'));
 
 		$this->assertEquals(new DataResponse('newOwner'), $this->apiController->updateForm(1, ['ownerId' => 'newOwner']));
-		$this->assertEquals('newOwner', $form->getOwnerId());
-		$this->assertAuditLogged([
-			[Operation::FormOwnerTransferred, 'Ownership of form %s was transferred from "%s" to "%s"', ['formId' => 1, 'oldOwnerId' => 'currentUser', 'newOwnerId' => 'newOwner']],
-		]);
 	}
 
 	public function testDeleteForm(): void {
@@ -4015,14 +4012,11 @@ class ApiControllerTest extends TestCase {
 			->method('getFormIfAllowed')
 			->with(1)
 			->willReturn($form);
-		$this->formMapper->expects($this->once())
+		$this->formsService->expects($this->once())
 			->method('deleteForm')
 			->with($form);
 
 		$this->assertEquals(new DataResponse(1), $this->apiController->deleteForm(1));
-		$this->assertAuditLogged([
-			[Operation::FormDeleted, 'Form %s of "%s" was deleted', ['formId' => 1, 'ownerId' => 'formOwner']],
-		]);
 	}
 
 	public function testAddFavorite(): void {
@@ -5681,16 +5675,6 @@ class ApiControllerTest extends TestCase {
 			$this->fail('Archived form was changed');
 		} catch (OCSForbiddenException|OCSBadRequestException) {
 		}
-	}
-
-	public function testTransferOwnerStoresCanonicalUserId(): void {
-		$form = $this->createUpdatableForm();
-		$newOwner = $this->createMock(IUser::class);
-		$newOwner->method('getUID')->willReturn('newOwner');
-		$this->userManager->method('get')->with('NewOwner')->willReturn($newOwner);
-
-		$this->apiController->updateForm(1, ['ownerId' => 'NewOwner']);
-		$this->assertSame('newOwner', $form->getOwnerId());
 	}
 
 	public function testUploadFilesOnlyForFileQuestions(): void {

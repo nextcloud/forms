@@ -69,6 +69,11 @@
 		<job>OCA\Forms\BackgroundJob\CleanupUploadedFilesJob</job>
 	</background-jobs>
 
+	<commands>
+		<command>OCA\Forms\Command\DeleteForm</command>
+		<command>OCA\Forms\Command\TransferOwnership</command>
+	</commands>
+
 	<settings>
 		<admin>OCA\Forms\Settings\Settings</admin>
 		<admin-section>OCA\Forms\Settings\SettingsSection</admin-section>

@@ -30,6 +30,8 @@ namespace OCA\Forms\Tests\Unit\Service;
 
 use OCA\Circles\Model\Circle;
 use OCA\Forms\Activity\ActivityManager;
+use OCA\Forms\AuditLog\AuditLogger;
+use OCA\Forms\AuditLog\Operation;
 use OCA\Forms\BackgroundJob\CleanUpFormAccessJob;
 use OCA\Forms\Constants;
 use OCA\Forms\Db\FavoriteMapper;
@@ -108,6 +110,8 @@ class FormsServiceTest extends TestCase {
 	/** @var FormLabelMapper|MockObject */
 	private $formLabelMapper;
 
+	private AuditLogger&MockObject $auditLogger;
+
 	public function setUp(): void {
 		parent::setUp();
 		$this->activityManager = $this->createMock(ActivityManager::class);
@@ -122,6 +126,7 @@ class FormsServiceTest extends TestCase {
 		$this->jobList = $this->createMock(IJobList::class);
 		$this->favoriteMapper = $this->createMock(FavoriteMapper::class);
 		$this->formLabelMapper = $this->createMock(FormLabelMapper::class);
+		$this->auditLogger = $this->createMock(AuditLogger::class);
 		$this->groupManager = $this->createMock(IGroupManager::class);
 		$this->userManager = $this->createMock(IUserManager::class);
 		$this->secureRandom = $this->createMock(ISecureRandom::class);
@@ -171,6 +176,7 @@ class FormsServiceTest extends TestCase {
 			$this->jobList,
 			$this->favoriteMapper,
 			$this->formLabelMapper,
+			$this->auditLogger,
 		);
 	}
 
@@ -200,6 +206,7 @@ class FormsServiceTest extends TestCase {
 				$this->jobList,
 				$this->favoriteMapper,
 				$this->formLabelMapper,
+				$this->auditLogger,
 			])
 			->getMock();
 	}
@@ -899,6 +906,7 @@ class FormsServiceTest extends TestCase {
 			$this->jobList,
 			$this->favoriteMapper,
 			$this->formLabelMapper,
+			$this->auditLogger,
 		);
 
 		$form = new Form();
@@ -933,6 +941,7 @@ class FormsServiceTest extends TestCase {
 			$this->jobList,
 			$this->favoriteMapper,
 			$this->formLabelMapper,
+			$this->auditLogger,
 		);
 		$this->favoriteMapper->expects($this->never())->method('findFormIdsByUser');
 		$this->formLabelMapper->expects($this->never())->method('findLabelIdsByUser');
@@ -1251,6 +1260,7 @@ class FormsServiceTest extends TestCase {
 			$this->jobList,
 			$this->favoriteMapper,
 			$this->formLabelMapper,
+			$this->auditLogger,
 		);
 
 		$this->assertEquals(true, $formsService->canSubmit($form));
@@ -1300,6 +1310,7 @@ class FormsServiceTest extends TestCase {
 			$this->jobList,
 			$this->favoriteMapper,
 			$this->formLabelMapper,
+			$this->auditLogger,
 		);
 
 		$this->assertFalse($formsService->canSubmit($form));
@@ -1470,6 +1481,7 @@ class FormsServiceTest extends TestCase {
 			$this->jobList,
 			$this->favoriteMapper,
 			$this->formLabelMapper,
+			$this->auditLogger,
 		);
 
 		$form = new Form();
@@ -2202,6 +2214,7 @@ class FormsServiceTest extends TestCase {
 				$this->jobList,
 				$this->favoriteMapper,
 				$this->formLabelMapper,
+				$this->auditLogger,
 			])
 			->getMock();
 
@@ -3633,5 +3646,45 @@ class FormsServiceTest extends TestCase {
 		}
 
 		$this->assertSame($form, $this->formsService->loadFormForSubmission(42, 'publicHash'));
+	}
+
+	public function testTransferOwnership(): void {
+		$form = Form::fromParams(['id' => 7, 'ownerId' => 'oldOwner', 'lockedBy' => 'someone', 'lockedUntil' => 0]);
+		$newOwner = $this->createMock(IUser::class);
+		$newOwner->method('getUID')->willReturn('newOwner');
+
+		$this->formMapper->expects($this->once())->method('update')->with($form);
+		$this->auditLogger->expects($this->once())->method('log')->with(
+			Operation::FormOwnerTransferred,
+			'Ownership of form %s was transferred from "%s" to "%s"',
+			['formId' => 7, 'oldOwnerId' => 'oldOwner', 'newOwnerId' => 'newOwner'],
+		);
+		$this->favoriteMapper->method('findUserIdsByForm')->with(7)->willReturn(['oldOwner']);
+		$this->formLabelMapper->method('findUserIdsByForm')->with(7)->willReturn([]);
+		$this->jobList->expects($this->once())->method('add')->with(CleanUpFormAccessJob::class, [
+			'formId' => 7,
+			'shareType' => null,
+			'shareWith' => null,
+			'userId' => 'oldOwner',
+		]);
+
+		$this->formsService->transferOwnership($form, $newOwner);
+
+		$this->assertSame('newOwner', $form->getOwnerId());
+		$this->assertNull($form->getLockedBy());
+		$this->assertNull($form->getLockedUntil());
+	}
+
+	public function testDeleteForm(): void {
+		$form = Form::fromParams(['id' => 7, 'ownerId' => 'owner']);
+
+		$this->formMapper->expects($this->once())->method('deleteForm')->with($form);
+		$this->auditLogger->expects($this->once())->method('log')->with(
+			Operation::FormDeleted,
+			'Form %s of "%s" was deleted',
+			['formId' => 7, 'ownerId' => 'owner'],
+		);
+
+		$this->formsService->deleteForm($form);
 	}
 }
