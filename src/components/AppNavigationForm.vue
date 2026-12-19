@@ -5,19 +5,21 @@
 
 <template>
 	<NcListItem
+		ref="listItem"
 		:active="isActive"
 		:actions-aria-label="t('forms', 'Form actions')"
 		:counterNumber="form.submissionCount"
 		:data-form-id="form.id"
 		compact
 		forceMenu
-		:forceDisplayActions="forceDisplayActions"
+		:forceDisplayActions="forceDisplayActions || keepActions"
 		:name="formTitle"
 		:to="{
 			name: routerTarget,
 			params: { hash: form.hash },
 		}"
 		@click="mobileCloseNavigation"
+		@focusout="onFocusOut"
 		@update:menuOpen="onMenuOpen">
 		<template #icon>
 			<NcLoadingIcon v-if="loading" :size="16" />
@@ -186,7 +188,7 @@ import { showConfirmation, showError } from '@nextcloud/dialogs'
 import { t } from '@nextcloud/l10n'
 import moment from '@nextcloud/moment'
 import { generateOcsUrl } from '@nextcloud/router'
-import { computed, defineComponent, ref } from 'vue'
+import { computed, defineComponent, nextTick, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 import NcActionCheckbox from '@nextcloud/vue/components/NcActionCheckbox'
@@ -262,6 +264,9 @@ export default defineComponent({
 		const showLabels = ref(false)
 		const newLabelName = ref('')
 		const formLabelIds = computed(() => props.form.labels ?? [])
+		const listItem = ref<{ $el: HTMLElement } | null>(null)
+		const menuOpen = ref(false)
+		const keepActions = ref(false)
 
 		const canEdit = computed(() => {
 			return props.form.permissions.includes(PERMISSION_TYPES.PERMISSION_EDIT)
@@ -491,16 +496,23 @@ export default defineComponent({
 		}
 
 		/**
-		 * Show the main actions again when the menu closes.
+		 * Keep the actions shown while the menu is open and while the focus stays in the
+		 * item after the menu closed, so the focus can return to the actions button, and
+		 * show the main actions again when the menu closes.
 		 *
 		 * @param open Whether the menu is open.
 		 */
-		const onMenuOpen = (open: boolean): void => {
+		const onMenuOpen = async (open: boolean): Promise<void> => {
+			menuOpen.value = open
 			if (open) {
+				keepActions.value = true
 				return
 			}
 			showLabels.value = false
 			newLabelName.value = ''
+			await nextTick()
+			keepActions.value =
+				listItem.value?.$el.contains(document.activeElement) ?? false
 		}
 
 		const showLabelLimitError = (): void => {
@@ -548,6 +560,20 @@ export default defineComponent({
 			applyLabels([...formLabelIds.value, label.id])
 		}
 
+		/**
+		 * Stop keeping the actions shown once the focus leaves the item.
+		 *
+		 * @param event The focus event.
+		 */
+		const onFocusOut = (event: FocusEvent): void => {
+			if (
+				!menuOpen.value
+				&& !listItem.value?.$el.contains(event.relatedTarget as Node | null)
+			) {
+				keepActions.value = false
+			}
+		}
+
 		return {
 			t,
 			FormsIcon,
@@ -575,6 +601,9 @@ export default defineComponent({
 			IconStar,
 			IconStarFilled,
 			loading,
+			listItem,
+			keepActions,
+			onFocusOut,
 			canEdit,
 			canSeeResults,
 			isActive,
