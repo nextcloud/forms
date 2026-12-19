@@ -8,6 +8,8 @@ OC.L10N.register(
     "Copy" : "Kopiraj",
     "Cancel" : "Odustani",
     "Favorites" : "Favoriti",
+    "Move up" : "Pomjeri gore",
+    "Move down" : "Pomjeri dolje",
     "Shared with you" : "Shared with you",
     "Comments" : "Komentari",
     "Layout" : "Raspored",

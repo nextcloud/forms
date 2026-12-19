@@ -10,6 +10,7 @@ OC.L10N.register(
     "Submit" : "Transmetre",
     "Cancel" : "Anullar",
     "Favorites" : "Favorits",
+    "Save name" : "Enregistrar lo nom",
     "Shared with you" : "Partejat amb vos",
     "Too many requests" : "Tròp de requèstas",
     "No forms created yet" : "Cap de formulari pas encara creat",

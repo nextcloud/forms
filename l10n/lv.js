@@ -55,6 +55,8 @@ OC.L10N.register(
     "Filter forms" : "Filtrēt veidlapas",
     "Favorites" : "Izlase",
     "Back" : "Atpakaļ",
+    "Move up" : "Pārvietot augšup",
+    "Move down" : "Pārvietot lejup",
     "Your forms" : "Tavas veidlapas",
     "Shared with you" : "Koplietots ar jums",
     "No forms match your filter" : "Neviena veidlapa neatbilst filtram",

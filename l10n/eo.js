@@ -55,6 +55,7 @@ OC.L10N.register(
     "Filter forms" : "Filtri formularojn",
     "Favorites" : "Plej ŝatataj",
     "Back" : "Reen",
+    "Move down" : "Movi malsupren",
     "Your forms" : "Viaj formularoj",
     "Shared with you" : "Kunhavata kun vi",
     "No forms match your filter" : "Neniu formularo kongruas kun via filtrilo",
