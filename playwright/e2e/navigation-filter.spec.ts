@@ -41,6 +41,9 @@ test('The filter tells when no form matches and can be cleared', async ({
 	await expect(appNavigation.navigationLocator.getByRole('status')).toHaveText(
 		'No forms match your filter',
 	)
+	await expect(
+		appNavigation.navigationLocator.getByRole('heading', { name: 'Your forms' }),
+	).toBeHidden()
 
 	await appNavigation.navigationLocator
 		.getByRole('button', { name: 'Clear search' })
@@ -52,6 +55,7 @@ test('The filter tells when no form matches and can be cleared', async ({
 
 test('Creating a form clears the filter', async ({ appNavigation, form }) => {
 	await appNavigation.filterLocator.fill('budget')
+	await appNavigation.filterLocator.blur()
 	await appNavigation.clickNewForm()
 	await expect(form.titleField).toHaveValue('')
 

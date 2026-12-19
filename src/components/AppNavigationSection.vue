@@ -29,7 +29,7 @@
 			ref="actions"
 			class="forms-navigation-section__actions"
 			:ariaLabel="actionsName"
-			:inline="actionsName ? 0 : 1"
+			forceMenu
 			@update:open="emit('update:actionsOpen', $event)">
 			<slot name="actions" />
 		</NcActions>
@@ -58,7 +58,7 @@ defineProps<{
 	alwaysOpen?: boolean
 	/** Whether the list stays shown while the section is collapsed, for the forms that stay visible */
 	keepList?: boolean
-	/** Accessible name of the menu holding the actions; without it the first action is shown as a button */
+	/** Accessible name of the menu holding the actions */
 	actionsName?: string
 }>()
 
@@ -71,10 +71,10 @@ const toggle = useTemplateRef<HTMLButtonElement>('toggle')
 const actions = useTemplateRef<{ $el: HTMLElement }>('actions')
 
 /**
- * Focus the button of the section's actions.
+ * Focus the button that opens the menu of the section's actions.
  */
 function focusActions(): void {
-	actions.value?.$el.querySelector('button')?.focus()
+	actions.value?.$el.querySelector<HTMLElement>('button[aria-expanded]')?.focus()
 }
 
 defineExpose({
