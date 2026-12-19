@@ -59,6 +59,7 @@ class FormsMigrator implements IMigrator {
 	 *
 	 * @throws UserMigrationException
 	 */
+	#[\Override]
 	public function export(IUser $user, IExportDestination $exportDestination, OutputInterface $output): void {
 		$output->writeln('Exporting forms information in ' . FormsMigrator::PATH_MYAPP_FILE . '…');
 
@@ -127,6 +128,7 @@ class FormsMigrator implements IMigrator {
 	 *
 	 * @throws UserMigrationException
 	 */
+	#[\Override]
 	public function import(IUser $user, IImportSource $importSource, OutputInterface $output): void {
 		if ($importSource->getMigratorVersion($this->getId()) === null) {
 			$output->writeln('No version for ' . static::class . ', skipping import…');
@@ -278,6 +280,7 @@ class FormsMigrator implements IMigrator {
 	/**
 	 * Unique AppID
 	 */
+	#[\Override]
 	public function getId(): string {
 		return 'forms';
 	}
@@ -285,6 +288,7 @@ class FormsMigrator implements IMigrator {
 	/**
 	 * App display name
 	 */
+	#[\Override]
 	public function getDisplayName(): string {
 		return $this->l10n->t('Forms');
 	}
@@ -292,6 +296,7 @@ class FormsMigrator implements IMigrator {
 	/**
 	 * Description for Data-Export
 	 */
+	#[\Override]
 	public function getDescription(): string {
 		return $this->l10n->t('Forms including questions and submissions');
 	}

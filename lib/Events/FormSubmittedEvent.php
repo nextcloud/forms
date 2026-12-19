@@ -18,6 +18,7 @@ class FormSubmittedEvent extends AbstractFormEvent {
 		parent::__construct($form);
 	}
 
+	#[\Override]
 	public function getWebhookSerializable(): array {
 		return [
 			'form' => $this->form->read(),

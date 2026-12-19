@@ -35,6 +35,7 @@ class Version020202Date20210311150843 extends SimpleMigrationStep {
 	 *
 	 * @return void
 	 */
+	#[\Override]
 	public function preSchemaChange(IOutput $output, Closure $schemaClosure, array $options) {
 		$qb_fetch = $this->connection->getQueryBuilder();
 		$qb_update = $this->connection->getQueryBuilder();

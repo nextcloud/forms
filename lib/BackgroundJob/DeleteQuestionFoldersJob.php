@@ -26,6 +26,7 @@ class DeleteQuestionFoldersJob extends QueuedJob {
 	/**
 	 * @param array{formId: int, questionId: int, ownerId: string} $argument
 	 */
+	#[\Override]
 	public function run($argument): void {
 		$formId = $argument['formId'];
 		$questionId = $argument['questionId'];

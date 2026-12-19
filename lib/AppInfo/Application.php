@@ -43,6 +43,7 @@ class Application extends App implements IBootstrap {
 	 * Registration Logic
 	 * @param IRegistrationContext $context
 	 */
+	#[\Override]
 	public function register(IRegistrationContext $context): void {
 		// Register composer autoloader
 		include_once __DIR__ . '/../../vendor/autoload.php';
@@ -62,6 +63,7 @@ class Application extends App implements IBootstrap {
 	 * Boot Logic
 	 * @param IBootContext $context
 	 */
+	#[\Override]
 	public function boot(IBootContext $context): void {
 		// No boot logic here yet...
 	}
