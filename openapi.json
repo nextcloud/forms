@@ -322,6 +322,7 @@
                 "type": "object",
                 "required": [
                     "id",
+                    "correlationId",
                     "questionId",
                     "text",
                     "order"
@@ -330,6 +331,9 @@
                     "id": {
                         "type": "integer",
                         "format": "int64"
+                    },
+                    "correlationId": {
+                        "type": "string"
                     },
                     "questionId": {
                         "anyOf": [
@@ -526,6 +530,7 @@
                 "type": "object",
                 "required": [
                     "id",
+                    "correlationId",
                     "formId",
                     "order",
                     "type",
@@ -541,6 +546,9 @@
                     "id": {
                         "type": "integer",
                         "format": "int64"
+                    },
+                    "correlationId": {
+                        "type": "string"
                     },
                     "formId": {
                         "type": "integer",

@@ -34,6 +34,8 @@ use OCP\AppFramework\Db\Entity;
  * @method void setName(string $value)
  */
 class Question extends Entity {
+	use CorrelationIdTrait;
+
 	protected $formId;
 	protected $order;
 	protected $type;
@@ -87,6 +89,7 @@ class Question extends Entity {
 	/**
 	 * @return array{
 	 *    id: int,
+	 *    correlationId: string,
 	 *    formId: int,
 	 *    order: int,
 	 *    type: FormsQuestionType,
@@ -100,6 +103,7 @@ class Question extends Entity {
 	public function read(): array {
 		return [
 			'id' => $this->getId(),
+			'correlationId' => (string)$this->getCorrelationId(),
 			'formId' => $this->getFormId(),
 			'order' => (int)$this->getOrder(),
 			'type' => $this->getType(),

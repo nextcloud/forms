@@ -3,6 +3,7 @@
 	errorLevel="4"
 	findUnusedBaselineEntry="true"
 	findUnusedCode="false"
+	loadLibraryPlugins="false"
 	resolveFromConfigFile="true"
 	totallyTyped="true"
 	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -16,10 +17,12 @@
 		<ignoreFiles>
 			<directory name="vendor" />
 			<directory name="vendor-bin" />
+			<directory name="lib/Vendor" />
 		</ignoreFiles>
 	</projectFiles>
 	<extraFiles>
 		<directory name="vendor" />
+		<directory name="lib/Vendor" />
 	</extraFiles>
 	<issueHandlers>
 		<LessSpecificReturnStatement errorLevel="error"/>

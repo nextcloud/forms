@@ -25,6 +25,8 @@ use OCA\Forms\Service\ConfigService;
 use OCA\Forms\Service\FormsService;
 use OCA\Forms\Service\MediaService;
 use OCA\Forms\Service\SubmissionService;
+use OCA\Forms\Vendor\Symfony\Component\Uid\NilUuid;
+use OCA\Forms\Vendor\Symfony\Component\Uid\Uuid;
 use OCP\IL10N;
 use OCP\IUser;
 use OCP\IUserManager;
@@ -175,12 +177,14 @@ class FormsMigrator implements IMigrator {
 				$this->formMapper->insert($form);
 
 				$questionIdMap = [];
+				$correlationIds = [];
 				$questionTypeMap = [];
 				$optionIdMap = [];
 				$optionIdMaps = [];
 				$questions = [];
 				foreach ($formData['questions'] as $questionData) {
 					$question = new Question();
+					$question->setCorrelationId(self::importedCorrelationId($questionData['correlationId'] ?? null, $correlationIds));
 					$question->setFormId($form->getId());
 					$question->setOrder($questionData['order']);
 					$question->setType($questionData['type']);
@@ -198,6 +202,7 @@ class FormsMigrator implements IMigrator {
 
 					foreach ($questionData['options'] as $optionData) {
 						$option = new Option();
+						$option->setCorrelationId(self::importedCorrelationId($optionData['correlationId'] ?? null, $correlationIds));
 						$option->setQuestionId($question->getId());
 						$option->setText($optionData['text']);
 						$option->setOrder($optionData['order'] ?? null);
@@ -286,6 +291,22 @@ class FormsMigrator implements IMigrator {
 			$mapped[$map($rowId)] = $cell;
 		}
 		return json_encode($mapped, JSON_THROW_ON_ERROR);
+	}
+
+	/**
+	 * @param array<string, true> $seen correlation IDs already used in the imported form, extended by the returned one
+	 * @return string|null the exported correlation ID, or null so that a new one is assigned if it is no valid UUID in
+	 *                     lowercase, the nil UUID or already used in the form
+	 */
+	private static function importedCorrelationId(mixed $correlationId, array &$seen): ?string {
+		if (!is_string($correlationId) || !Uuid::isValid($correlationId) || $correlationId !== strtolower($correlationId)) {
+			return null;
+		}
+		if (Uuid::fromString($correlationId) instanceof NilUuid || isset($seen[$correlationId])) {
+			return null;
+		}
+		$seen[$correlationId] = true;
+		return $correlationId;
 	}
 
 	/**
