@@ -55,6 +55,8 @@ OC.L10N.register(
     "Filter forms" : "Filtrer skjema",
     "Favorites" : "Favorittar",
     "Back" : "Tilbake",
+    "Move up" : "Flytt opp",
+    "Move down" : "Flytt ned",
     "Your forms" : "Skjemaa dine",
     "Shared with you" : "Shared with you",
     "No forms match your filter" : "Ingen skjema samsvarer med filteret ditt",

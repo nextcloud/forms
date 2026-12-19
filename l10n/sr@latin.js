@@ -55,6 +55,8 @@ OC.L10N.register(
     "Filter forms" : "Filtriraj upitnike",
     "Favorites" : "Omiljene",
     "Back" : "Nazad",
+    "Move up" : "Pomeri nagore",
+    "Move down" : "Pomeri nadole",
     "Your forms" : "Vaši upitnici",
     "Shared with you" : "Shared with you",
     "No forms match your filter" : "Nijedan upitnik ne odgovara vašem filteru",

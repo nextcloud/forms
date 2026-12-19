@@ -11,6 +11,8 @@ OC.L10N.register(
     "Cancel" : "Hủy",
     "Favorites" : "Ưa thích",
     "Back" : "Trở lại",
+    "Move up" : "Di chuyển lên",
+    "Move down" : "Di chuyển xuống",
     "Shared with you" : "Đã chia sẻ với bạn",
     "Too many requests" : "Có quá nhiều yêu cầu",
     "Select groups" : "Chọn nhóm",
