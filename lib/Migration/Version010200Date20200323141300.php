@@ -46,6 +46,7 @@ class Version010200Date20200323141300 extends SimpleMigrationStep {
 	 * @return null|ISchemaWrapper
 	 * @since 13.0.0
 	 */
+	#[\Override]
 	public function changeSchema(IOutput $output, \Closure $schemaClosure, array $options) {
 		/** @var ISchemaWrapper $schema */
 		$schema = $schemaClosure();
@@ -185,6 +186,7 @@ class Version010200Date20200323141300 extends SimpleMigrationStep {
 	/**
 	 * @return void
 	 */
+	#[\Override]
 	public function postSchemaChange(IOutput $output, \Closure $schemaClosure, array $options) {
 		/** @var ISchemaWrapper $schema */
 		$schema = $schemaClosure();
@@ -363,7 +365,7 @@ class Version010200Date20200323141300 extends SimpleMigrationStep {
 		if ($accessString === 'public' || $accessString === 'registered') {
 			// Store type and return with empty users/groups.
 			$accessArray['type'] = $accessString;
-			return json_encode($accessArray);
+			return json_encode($accessArray, JSON_THROW_ON_ERROR);
 		}
 
 		// Access 'selected'
@@ -380,7 +382,7 @@ class Version010200Date20200323141300 extends SimpleMigrationStep {
 			}
 		}
 
-		return json_encode($accessArray);
+		return json_encode($accessArray, JSON_THROW_ON_ERROR);
 	}
 
 	/** Convert old Date-Format to unix-timestamps */

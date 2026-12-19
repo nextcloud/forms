@@ -59,6 +59,7 @@ class FormsMigrator implements IMigrator {
 	 *
 	 * @throws UserMigrationException
 	 */
+	#[\Override]
 	public function export(IUser $user, IExportDestination $exportDestination, OutputInterface $output): void {
 		$output->writeln('Exporting forms information in ' . FormsMigrator::PATH_MYAPP_FILE . '…');
 
@@ -127,6 +128,7 @@ class FormsMigrator implements IMigrator {
 	 *
 	 * @throws UserMigrationException
 	 */
+	#[\Override]
 	public function import(IUser $user, IImportSource $importSource, OutputInterface $output): void {
 		if ($importSource->getMigratorVersion($this->getId()) === null) {
 			$output->writeln('No version for ' . static::class . ', skipping import…');
@@ -258,7 +260,7 @@ class FormsMigrator implements IMigrator {
 
 		$map = static fn (mixed $id): mixed => (is_int($id) || is_string($id)) ? ($optionIdMap[$id] ?? $id) : $id;
 		if (array_is_list($value)) {
-			return json_encode(array_map($map, $value));
+			return json_encode(array_map($map, $value), JSON_THROW_ON_ERROR);
 		}
 
 		$mapped = [];
@@ -272,12 +274,13 @@ class FormsMigrator implements IMigrator {
 			}
 			$mapped[$map($rowId)] = $cell;
 		}
-		return json_encode($mapped);
+		return json_encode($mapped, JSON_THROW_ON_ERROR);
 	}
 
 	/**
 	 * Unique AppID
 	 */
+	#[\Override]
 	public function getId(): string {
 		return 'forms';
 	}
@@ -285,6 +288,7 @@ class FormsMigrator implements IMigrator {
 	/**
 	 * App display name
 	 */
+	#[\Override]
 	public function getDisplayName(): string {
 		return $this->l10n->t('Forms');
 	}
@@ -292,6 +296,7 @@ class FormsMigrator implements IMigrator {
 	/**
 	 * Description for Data-Export
 	 */
+	#[\Override]
 	public function getDescription(): string {
 		return $this->l10n->t('Forms including questions and submissions');
 	}

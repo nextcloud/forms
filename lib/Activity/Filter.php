@@ -23,6 +23,7 @@ class Filter implements IFilter {
 	 * Filter ID
 	 * @return string
 	 */
+	#[\Override]
 	public function getIdentifier(): string {
 		return $this->appName;
 	}
@@ -31,6 +32,7 @@ class Filter implements IFilter {
 	 * Translated, readable Filter-Name
 	 * @return string
 	 */
+	#[\Override]
 	public function getName(): string {
 		return $this->l10n->t('Forms');
 	}
@@ -39,6 +41,7 @@ class Filter implements IFilter {
 	 * Icon to use
 	 * @return string Full Icon-URL
 	 */
+	#[\Override]
 	public function getIcon(): string {
 		return $this->urlGenerator->getAbsoluteURL($this->urlGenerator->imagePath($this->appName, 'forms-dark.svg'));
 	}
@@ -47,6 +50,7 @@ class Filter implements IFilter {
 	 * Filter Priority within Activity App
 	 * @return int
 	 */
+	#[\Override]
 	public function getPriority(): int {
 		return 60;
 	}
@@ -55,6 +59,7 @@ class Filter implements IFilter {
 	 * Only show Activities by Forms-App.
 	 * @return string[] Array of allowed Apps
 	 */
+	#[\Override]
 	public function allowedApps(): array {
 		return [$this->appName];
 	}
@@ -64,6 +69,7 @@ class Filter implements IFilter {
 	 * @param string[] $types
 	 * @return string[] An array of allowed Event-Types. Return param $types to allow all.
 	 */
+	#[\Override]
 	public function filterTypes(array $types): array {
 		return $types;
 	}

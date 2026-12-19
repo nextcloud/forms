@@ -43,6 +43,7 @@ class SyncSubmissionsWithLinkedFileJob extends QueuedJob {
 	/**
 	 * @param array $argument
 	 */
+	#[\Override]
 	public function run($argument): void {
 		$oldUser = $this->userSession->getUser();
 		$formId = $argument['form_id'];

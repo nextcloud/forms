@@ -20,6 +20,7 @@ use OCP\AppFramework\Middleware;
  */
 class ThrottleFormAccessMiddleware extends Middleware {
 
+	#[\Override]
 	public function afterException(Controller $controller, string $methodName, Exception $exception) {
 		if (!($exception instanceof NoSuchFormException)) {
 			throw $exception;

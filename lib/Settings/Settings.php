@@ -41,6 +41,7 @@ class Settings implements ISettings {
 		return $formattedGroups;
 	}
 
+	#[\Override]
 	public function getForm(): TemplateResponse {
 		Util::addStyle($this->appName, 'forms-style');
 		Util::addScript($this->appName, 'forms-settings');
@@ -50,10 +51,12 @@ class Settings implements ISettings {
 		return new TemplateResponse($this->appName, 'settings');
 	}
 
+	#[\Override]
 	public function getSection(): string {
 		return 'forms';
 	}
 
+	#[\Override]
 	public function getPriority(): int {
 		return 50;
 	}

@@ -206,11 +206,7 @@ class SubmissionService {
 		$fileName = $this->formsService->getFileName($form, $fileFormat);
 
 		/** @var \OCP\Files\Folder|File $node */
-		if ($ownerId !== null) {
-			$node = $this->rootFolder->getUserFolder($ownerId)->get($path);
-		} else {
-			$node = $this->rootFolder->getUserFolder($this->currentUser->getUID())->get($path);
-		}
+		$node = $this->rootFolder->getUserFolder($ownerId ?? $this->currentUser->getUID())->get($path);
 
 		// If chosen path is a file with expected extension - overwrite it and use parent folder otherwise.
 		if ($node instanceof File) {
@@ -636,7 +632,11 @@ class SubmissionService {
 		$spreadsheet->disconnectWorksheets();
 		unset($writer, $spreadsheet, $activeWorksheet);
 
-		return file_get_contents($exportedFile);
+		$content = file_get_contents($exportedFile);
+		if ($content === false) {
+			throw new \RuntimeException('Could not read exported file');
+		}
+		return $content;
 	}
 
 	/**
