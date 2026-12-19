@@ -636,7 +636,11 @@ class SubmissionService {
 		$spreadsheet->disconnectWorksheets();
 		unset($writer, $spreadsheet, $activeWorksheet);
 
-		return file_get_contents($exportedFile);
+		$content = file_get_contents($exportedFile);
+		if ($content === false) {
+			throw new \RuntimeException('Could not read exported file');
+		}
+		return $content;
 	}
 
 	/**

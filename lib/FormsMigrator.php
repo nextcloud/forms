@@ -260,7 +260,7 @@ class FormsMigrator implements IMigrator {
 
 		$map = static fn (mixed $id): mixed => (is_int($id) || is_string($id)) ? ($optionIdMap[$id] ?? $id) : $id;
 		if (array_is_list($value)) {
-			return json_encode(array_map($map, $value));
+			return json_encode(array_map($map, $value), JSON_THROW_ON_ERROR);
 		}
 
 		$mapped = [];
@@ -274,7 +274,7 @@ class FormsMigrator implements IMigrator {
 			}
 			$mapped[$map($rowId)] = $cell;
 		}
-		return json_encode($mapped);
+		return json_encode($mapped, JSON_THROW_ON_ERROR);
 	}
 
 	/**
