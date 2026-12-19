@@ -20,7 +20,7 @@
 							variant="tertiary"
 							@click="onNewForm">
 							<template #icon>
-								<NcIconSvgWrapper :svg="IconListAdd" />
+								<NcIconSvgWrapper :svg="FormsAddIcon" />
 							</template>
 						</NcButton>
 					</template>
@@ -261,7 +261,6 @@ import IconArrowDown from '@material-symbols/svg-400/outlined/arrow_downward.svg
 import IconArrowUp from '@material-symbols/svg-400/outlined/arrow_upward.svg?raw'
 import IconDelete from '@material-symbols/svg-400/outlined/delete.svg?raw'
 import IconPencil from '@material-symbols/svg-400/outlined/edit.svg?raw'
-import IconListAdd from '@material-symbols/svg-400/outlined/format_list_bulleted_add.svg?raw'
 import axios, { isAxiosError } from '@nextcloud/axios'
 import { getDialogBuilder, showError } from '@nextcloud/dialogs'
 import { emit, subscribe, unsubscribe } from '@nextcloud/event-bus'
@@ -296,6 +295,7 @@ import AppNavigationSection from './components/AppNavigationSection.vue'
 import ArchivedFormsModal from './components/ArchivedFormsModal.vue'
 import Sidebar from './views/Sidebar.vue'
 import FormsIcon from '../img/forms-dark.svg?raw'
+import FormsAddIcon from '../img/forms_add.svg?raw'
 import {
 	nameMaxLength as labelNameMaxLength,
 	useLabels,
@@ -1145,13 +1145,13 @@ export default defineComponent({
 			onCloneForm,
 			onDeleteForm,
 			onLastUpdatedByEventBus,
-			IconListAdd,
 			IconArrowBack,
 			IconArrowDown,
 			IconArrowUp,
 			IconDelete,
 			IconPencil,
 			IconArchive,
+			FormsAddIcon,
 			FormsIcon,
 		}
 	},
