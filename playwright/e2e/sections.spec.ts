@@ -106,7 +106,7 @@ test.describe('Sections', () => {
 		await api(page.request, 'PATCH', `/forms/${form.id}/questions/${pet.id}`, {
 			keyValuePairs: {
 				extraSettings: {
-					goTo: [{ optionId: options[1].id, target: 'submit' }],
+					goTo: [{ option: options[1].correlationId, target: 'submit' }],
 				},
 			},
 		})
@@ -255,8 +255,14 @@ test.describe('Sections', () => {
 					keyValuePairs: {
 						extraSettings: {
 							goTo: [
-								{ optionId: options[0].id, target: which.id },
-								{ optionId: options[1].id, target: 'submit' },
+								{
+									option: options[0].correlationId,
+									target: which.correlationId,
+								},
+								{
+									option: options[1].correlationId,
+									target: 'submit',
+								},
 							],
 						},
 					},
@@ -268,7 +274,7 @@ test.describe('Sections', () => {
 		)
 		const saved = await api(page.request, 'GET', `/forms/${form.id}`)
 		expect(saved.questions[1].extraSettings).toEqual({
-			goTo: [{ optionId: options[1].id, target: 'submit' }],
+			goTo: [{ option: options[1].correlationId, target: 'submit' }],
 		})
 	})
 
@@ -311,7 +317,12 @@ test.describe('Sections', () => {
 			{
 				keyValuePairs: {
 					extraSettings: {
-						goTo: [{ optionId: options[0].id, target: last.id }],
+						goTo: [
+							{
+								option: options[0].correlationId,
+								target: last.correlationId,
+							},
+						],
 					},
 				},
 			},
@@ -376,7 +387,12 @@ test.describe('Sections', () => {
 			{
 				keyValuePairs: {
 					extraSettings: {
-						goTo: [{ optionId: options[0].id, target: last.id }],
+						goTo: [
+							{
+								option: options[0].correlationId,
+								target: last.correlationId,
+							},
+						],
 					},
 				},
 			},
@@ -441,7 +457,12 @@ test.describe('Sections', () => {
 			{
 				keyValuePairs: {
 					extraSettings: {
-						goTo: [{ optionId: options[0].id, target: target.id }],
+						goTo: [
+							{
+								option: options[0].correlationId,
+								target: target.correlationId,
+							},
+						],
 					},
 				},
 			},
@@ -536,6 +557,7 @@ test.describe('Sections', () => {
 	}) => {
 		const form = await api(page.request, 'POST', '/forms')
 		const ids: number[] = []
+		const correlationIds: string[] = []
 		for (const [type, text] of [
 			['section', 'Part one'],
 			['short', 'First'],
@@ -543,17 +565,17 @@ test.describe('Sections', () => {
 			['short', 'Second'],
 			['section', 'Part three'],
 		]) {
-			ids.push(
-				(
-					await api(page.request, 'POST', `/forms/${form.id}/questions`, {
-						type,
-						text,
-					})
-				).id,
+			const question = await api(
+				page.request,
+				'POST',
+				`/forms/${form.id}/questions`,
+				{ type, text },
 			)
+			ids.push(question.id)
+			correlationIds.push(question.correlationId)
 		}
 		await api(page.request, 'PATCH', `/forms/${form.id}/questions/${ids[0]}`, {
-			keyValuePairs: { extraSettings: { next: ids[4] } },
+			keyValuePairs: { extraSettings: { next: correlationIds[4] } },
 		})
 		await api(page.request, 'PATCH', `/forms/${form.id}/questions/${ids[2]}`, {
 			keyValuePairs: { extraSettings: { next: 'submit' } },
@@ -798,18 +820,21 @@ test.describe('Sections', () => {
 	}) => {
 		const form = await api(page.request, 'POST', '/forms')
 		const ids: Record<string, number> = {}
+		const correlationIds: Record<string, string> = {}
 		for (const [type, text] of [
 			['section', 'Part one'],
 			['multiple_unique', 'Skip ahead?'],
 			['section', 'Part two'],
 			['short', 'Second'],
 		]) {
-			ids[text] = (
-				await api(page.request, 'POST', `/forms/${form.id}/questions`, {
-					type,
-					text,
-				})
-			).id
+			const question = await api(
+				page.request,
+				'POST',
+				`/forms/${form.id}/questions`,
+				{ type, text },
+			)
+			ids[text] = question.id
+			correlationIds[text] = question.correlationId
 		}
 		const options = await api(
 			page.request,
@@ -824,7 +849,12 @@ test.describe('Sections', () => {
 			{
 				keyValuePairs: {
 					extraSettings: {
-						goTo: [{ optionId: options[0].id, target: ids['Part two'] }],
+						goTo: [
+							{
+								option: options[0].correlationId,
+								target: correlationIds['Part two'],
+							},
+						],
 					},
 				},
 			},
@@ -1414,6 +1444,7 @@ test.describe('Sections', () => {
 	}) => {
 		const form = await api(page.request, 'POST', '/forms')
 		const ids: Record<string, number> = {}
+		const correlationIds: Record<string, string> = {}
 		for (const [type, text] of [
 			['section', 'Start'],
 			['short', 'First'],
@@ -1426,16 +1457,18 @@ test.describe('Sections', () => {
 			['section', 'Not reached'],
 			['short', 'Never'],
 		]) {
-			ids[text] = (
-				await api(page.request, 'POST', `/forms/${form.id}/questions`, {
-					type,
-					text: ['Jump', 'Finish'].includes(text) ? '' : text,
-				})
-			).id
+			const question = await api(
+				page.request,
+				'POST',
+				`/forms/${form.id}/questions`,
+				{ type, text: ['Jump', 'Finish'].includes(text) ? '' : text },
+			)
+			ids[text] = question.id
+			correlationIds[text] = question.correlationId
 		}
 		for (const [section, next] of [
-			['Jump', ids.End],
-			['End', ids.Finish],
+			['Jump', correlationIds.End],
+			['End', correlationIds.Finish],
 			['Finish', 'submit'],
 		] as const) {
 			await api(

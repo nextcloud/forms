@@ -9,32 +9,42 @@ import { api } from '../support/helpers.ts'
 
 test('Moving a question names it when a jump would go back', async ({ page }) => {
 	const form = await api(page.request, 'POST', '/forms')
-	const ids: number[] = []
+	const questions: { id: number; correlationId: string }[] = []
 	for (const [type, text] of [
 		['multiple_unique', 'Do you have a pet?'],
 		['short', 'Which pet?'],
 		['short', 'Comments'],
 	]) {
-		ids.push(
-			(
-				await api(page.request, 'POST', `/forms/${form.id}/questions`, {
-					type,
-					text,
-				})
-			).id,
+		questions.push(
+			await api(page.request, 'POST', `/forms/${form.id}/questions`, {
+				type,
+				text,
+			}),
 		)
 	}
 	const options = await api(
 		page.request,
 		'POST',
-		`/forms/${form.id}/questions/${ids[0]}/options`,
+		`/forms/${form.id}/questions/${questions[0].id}/options`,
 		{ optionTexts: ['Yes', 'No'] },
 	)
-	await api(page.request, 'PATCH', `/forms/${form.id}/questions/${ids[0]}`, {
-		keyValuePairs: {
-			extraSettings: { goTo: [{ optionId: options[1].id, target: ids[2] }] },
+	await api(
+		page.request,
+		'PATCH',
+		`/forms/${form.id}/questions/${questions[0].id}`,
+		{
+			keyValuePairs: {
+				extraSettings: {
+					goTo: [
+						{
+							option: options[1].correlationId,
+							target: questions[2].correlationId,
+						},
+					],
+				},
+			},
 		},
-	})
+	)
 	await page.goto(`apps/forms/${form.hash}/edit`)
 
 	const moveUp = async (number: number) => {

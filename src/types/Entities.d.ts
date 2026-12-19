@@ -85,12 +85,12 @@ export interface FormsMedia {
 	type?: 'image' | 'video' | 'audio' | null
 }
 
-/** A later question by id, or the end of the form */
-export type FormsJumpTarget = number | 'submit'
+/** A later question by correlation ID, or the end of the form as `'submit'` */
+export type FormsJumpTarget = string
 
-/** Where an answer leads: an option, the answer "Other", or a value of a linear scale */
+/** Where an answer leads: an option by correlation ID, the answer "Other", or a value of a linear scale */
 export interface FormsJump {
-	optionId?: number
+	option?: string
 	other?: true
 	value?: number
 	target: FormsJumpTarget

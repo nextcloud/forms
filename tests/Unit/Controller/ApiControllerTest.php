@@ -56,6 +56,7 @@ use OCA\Forms\Service\FormsService;
 use OCA\Forms\Service\MediaService;
 use OCA\Forms\Service\SubmissionService;
 use OCA\Forms\Tests\Unit\AuditLog\AuditEvents;
+use OCA\Forms\Tests\Unit\CorrelationIdsTrait;
 use OCA\Forms\Tests\Unit\UserFolderMockTrait;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Http;
@@ -84,6 +85,7 @@ use Psr\Log\LoggerInterface;
 use Test\TestCase;
 
 class ApiControllerTest extends TestCase {
+	use CorrelationIdsTrait;
 	use UserFolderMockTrait;
 
 	private ApiController $apiController;
@@ -1370,9 +1372,9 @@ class ApiControllerTest extends TestCase {
 
 		$this->formsService->method('loadFormForSubmission')->willReturn($form);
 		$this->formsService->method('getQuestions')->willReturn([
-			['id' => 1, 'type' => Constants::ANSWER_TYPE_MULTIPLEUNIQUE, 'text' => 'q1', 'isRequired' => false, 'options' => [['id' => 10, 'text' => 'A'], ['id' => 11, 'text' => 'B']], 'extraSettings' => ['goTo' => [['optionId' => 10, 'target' => 3], ['optionId' => 11, 'target' => 'submit']]]],
-			['id' => 2, 'type' => Constants::ANSWER_TYPE_SHORT, 'text' => 'q2', 'isRequired' => true, 'options' => [], 'extraSettings' => []],
-			['id' => 3, 'type' => Constants::ANSWER_TYPE_SHORT, 'text' => 'q3', 'isRequired' => true, 'options' => [], 'extraSettings' => []],
+			['id' => 1, 'correlationId' => self::q(1), 'type' => Constants::ANSWER_TYPE_MULTIPLEUNIQUE, 'text' => 'q1', 'isRequired' => false, 'options' => [['id' => 10, 'correlationId' => self::o(10), 'text' => 'A'], ['id' => 11, 'correlationId' => self::o(11), 'text' => 'B']], 'extraSettings' => ['goTo' => [['option' => self::o(10), 'target' => self::q(3)], ['option' => self::o(11), 'target' => 'submit']]]],
+			['id' => 2, 'correlationId' => self::q(2), 'type' => Constants::ANSWER_TYPE_SHORT, 'text' => 'q2', 'isRequired' => true, 'options' => [], 'extraSettings' => []],
+			['id' => 3, 'correlationId' => self::q(3), 'type' => Constants::ANSWER_TYPE_SHORT, 'text' => 'q3', 'isRequired' => true, 'options' => [], 'extraSettings' => []],
 		]);
 		$this->formAccess();
 		$this->submissionMapper->expects($this->once())->method('insert')
@@ -2267,6 +2269,7 @@ class ApiControllerTest extends TestCase {
 
 		$question = new Question();
 		$question->setId(7);
+		$question->setCorrelationId(self::q(7));
 		$question->setFormId(1);
 		$question->setOrder(1);
 		$question->setType($questionType);
@@ -2300,6 +2303,7 @@ class ApiControllerTest extends TestCase {
 
 		$question = new Question();
 		$question->setId(7);
+		$question->setCorrelationId(self::q(7));
 		$question->setFormId(1);
 		$question->setType(Constants::ANSWER_TYPE_DATEPOLL);
 		$question->setExtraSettings($extraSettings);
@@ -2477,6 +2481,7 @@ class ApiControllerTest extends TestCase {
 
 		$question = new Question();
 		$question->setId(7);
+		$question->setCorrelationId(self::q(7));
 		$question->setFormId(1);
 		$question->setType(Constants::ANSWER_TYPE_DROPDOWN);
 
@@ -2517,6 +2522,7 @@ class ApiControllerTest extends TestCase {
 
 		$question = new Question();
 		$question->setId(7);
+		$question->setCorrelationId(self::q(7));
 		$question->setFormId(1);
 		$question->setType(Constants::ANSWER_TYPE_SHORT);
 
@@ -2547,23 +2553,26 @@ class ApiControllerTest extends TestCase {
 
 		$first = new Question();
 		$first->setId(6);
+		$first->setCorrelationId(self::q(6));
 		$first->setFormId(1);
 		$first->setOrder(1);
 		$first->setType(Constants::ANSWER_TYPE_SHORT);
 
 		$question = new Question();
 		$question->setId(7);
+		$question->setCorrelationId(self::q(7));
 		$question->setFormId(1);
 		$question->setOrder(2);
 		$question->setType(Constants::ANSWER_TYPE_MULTIPLEUNIQUE);
 
 		$deleted = new Question();
 		$deleted->setId(5);
+		$deleted->setCorrelationId(self::q(5));
 		$deleted->setFormId(1);
 		$deleted->setOrder(0);
 		$deleted->setType(Constants::ANSWER_TYPE_SHORT);
 
-		$extraSettings = ['goTo' => [['optionId' => 1, 'target' => 'submit'], ['optionId' => 2, 'target' => 7], ['optionId' => 3, 'target' => 6], ['optionId' => 4, 'target' => 5]]];
+		$extraSettings = ['goTo' => [['option' => self::o(1), 'target' => 'submit'], ['option' => self::o(2), 'target' => self::q(7)], ['option' => self::o(3), 'target' => self::q(6)], ['option' => self::o(4), 'target' => self::q(5)]]];
 		$this->formsService->method('getFormIfAllowed')->with(1, Constants::PERMISSION_EDIT)->willReturn($form);
 		$this->formsService->method('isFormArchived')->with($form)->willReturn(false);
 		$this->formsService->method('areExtraSettingsValid')->willReturn(true);
@@ -2573,7 +2582,7 @@ class ApiControllerTest extends TestCase {
 		$this->questionMapper->expects($this->once())
 			->method('update')
 			->with($this->callback(fn (Question $updatedQuestion): bool => $updatedQuestion->getId() === 7
-				&& $updatedQuestion->getExtraSettings() === ['goTo' => [['optionId' => 1, 'target' => 'submit'], ['optionId' => 4, 'target' => 5]]]));
+				&& $updatedQuestion->getExtraSettings() === ['goTo' => [['option' => self::o(1), 'target' => 'submit'], ['option' => self::o(4), 'target' => self::q(5)]]]));
 
 		$response = $this->apiController->updateQuestion(1, 7, ['extraSettings' => $extraSettings]);
 
@@ -2600,6 +2609,7 @@ class ApiControllerTest extends TestCase {
 
 		$question = new Question();
 		$question->setId(7);
+		$question->setCorrelationId(self::q(7));
 		$question->setFormId(1);
 		$question->setType(Constants::ANSWER_TYPE_CONTENT);
 
@@ -2625,12 +2635,14 @@ class ApiControllerTest extends TestCase {
 
 		$first = new Question();
 		$first->setId(6);
+		$first->setCorrelationId(self::q(6));
 		$first->setFormId(1);
 		$first->setOrder(1);
 		$first->setType(Constants::ANSWER_TYPE_SHORT);
 
 		$question = new Question();
 		$question->setId(7);
+		$question->setCorrelationId(self::q(7));
 		$question->setFormId(1);
 		$question->setOrder(2);
 		$question->setType(Constants::ANSWER_TYPE_CONTENT);
@@ -2644,7 +2656,7 @@ class ApiControllerTest extends TestCase {
 		$this->questionMapper->method('findById')->with(7)->willReturn($question);
 		$this->questionMapper->method('findByForm')->with(1, true)->willReturn([$first, $question]);
 
-		$response = $this->apiController->updateQuestion(1, 7, ['extraSettings' => ['media' => $media, 'next' => 6]]);
+		$response = $this->apiController->updateQuestion(1, 7, ['extraSettings' => ['media' => $media, 'next' => self::q(6)]]);
 
 		$this->assertSame('removed-jumps=(7), media-type=(7)', $response->getHeaders()['X-Forms-Adjusted']);
 		$this->assertSame('X-Forms-Adjusted', $response->getHeaders()['Access-Control-Expose-Headers']);
@@ -2680,6 +2692,7 @@ class ApiControllerTest extends TestCase {
 
 		$question = new Question();
 		$question->setId(7);
+		$question->setCorrelationId(self::q(7));
 		$question->setFormId(1);
 		$question->setOrder(1);
 		$question->setType(Constants::ANSWER_TYPE_LINEARSCALE);
@@ -2706,9 +2719,10 @@ class ApiControllerTest extends TestCase {
 
 		$question = new Question();
 		$question->setId(7);
+		$question->setCorrelationId(self::q(7));
 		$question->setFormId(1);
 		$question->setType(Constants::ANSWER_TYPE_MULTIPLEUNIQUE);
-		$question->setExtraSettings(['goTo' => [['optionId' => 3, 'target' => 'submit'], ['optionId' => 4, 'target' => 9]]]);
+		$question->setExtraSettings(['goTo' => [['option' => self::o(3), 'target' => 'submit'], ['option' => self::o(4), 'target' => self::q(9)]]]);
 
 		$option = new Option();
 		$option->setId(3);
@@ -2723,13 +2737,13 @@ class ApiControllerTest extends TestCase {
 			->method('removeJumpsOfMissingOptions')
 			->with($question)
 			->willReturnCallback(function (Question $question): bool {
-				$question->setExtraSettings(['goTo' => [['optionId' => 4, 'target' => 9]]]);
+				$question->setExtraSettings(['goTo' => [['option' => self::o(4), 'target' => self::q(9)]]]);
 				return true;
 			});
 		$this->questionMapper->method('findById')->with(7)->willReturn($question);
 		$this->questionMapper->expects($this->once())
 			->method('update')
-			->with($this->callback(fn (Question $updatedQuestion): bool => $updatedQuestion->getExtraSettings() === ['goTo' => [['optionId' => 4, 'target' => 9]]]));
+			->with($this->callback(fn (Question $updatedQuestion): bool => $updatedQuestion->getExtraSettings() === ['goTo' => [['option' => self::o(4), 'target' => self::q(9)]]]));
 
 		$response = $this->apiController->deleteOption(1, 7, 3);
 
@@ -2745,9 +2759,10 @@ class ApiControllerTest extends TestCase {
 
 		$question = new Question();
 		$question->setId(7);
+		$question->setCorrelationId(self::q(7));
 		$question->setFormId(1);
 		$question->setType(Constants::ANSWER_TYPE_MULTIPLEUNIQUE);
-		$question->setExtraSettings(['goTo' => [['optionId' => 4, 'target' => 9]]]);
+		$question->setExtraSettings(['goTo' => [['option' => self::o(4), 'target' => self::q(9)]]]);
 
 		$option = new Option();
 		$option->setId(3);
@@ -2773,6 +2788,7 @@ class ApiControllerTest extends TestCase {
 
 		$question = new Question();
 		$question->setId(7);
+		$question->setCorrelationId(self::q(7));
 		$question->setFormId(1);
 		$question->setOrder(1);
 		$question->setType(Constants::ANSWER_TYPE_SHORT);
@@ -2780,13 +2796,13 @@ class ApiControllerTest extends TestCase {
 		$this->formsService->method('getFormIfAllowed')->with(1, Constants::PERMISSION_EDIT)->willReturn($form);
 		$this->formsService->method('isFormArchived')->with($form)->willReturn(false);
 		$this->formsService->method('areExtraSettingsValid')->willReturn(true);
-		$this->formsService->method('areJumpsOfForm')->with(['next' => 99], [$question])->willReturn(false);
+		$this->formsService->method('areJumpsOfForm')->with(['next' => self::q(99)], [$question])->willReturn(false);
 		$this->questionMapper->method('findById')->with(7)->willReturn($question);
 		$this->questionMapper->method('findByForm')->with(1, true)->willReturn([$question]);
 		$this->questionMapper->expects($this->never())->method('update');
 
 		$this->expectException(OCSBadRequestException::class);
-		$this->apiController->updateQuestion(1, 7, ['extraSettings' => ['next' => 99]]);
+		$this->apiController->updateQuestion(1, 7, ['extraSettings' => ['next' => self::q(99)]]);
 	}
 
 	public function testUpdateQuestionRemovesJumpsOfMissingOptions(): void {
@@ -2796,11 +2812,12 @@ class ApiControllerTest extends TestCase {
 
 		$question = new Question();
 		$question->setId(7);
+		$question->setCorrelationId(self::q(7));
 		$question->setFormId(1);
 		$question->setOrder(1);
 		$question->setType(Constants::ANSWER_TYPE_MULTIPLEUNIQUE);
 
-		$extraSettings = ['goTo' => [['optionId' => 1, 'target' => 'submit'], ['optionId' => 2, 'target' => 'submit']]];
+		$extraSettings = ['goTo' => [['option' => self::o(1), 'target' => 'submit'], ['option' => self::o(2), 'target' => 'submit']]];
 		$this->formsService->method('getFormIfAllowed')->with(1, Constants::PERMISSION_EDIT)->willReturn($form);
 		$this->formsService->method('isFormArchived')->with($form)->willReturn(false);
 		$this->formsService->method('areExtraSettingsValid')->willReturn(true);
@@ -2808,14 +2825,14 @@ class ApiControllerTest extends TestCase {
 		$this->formsService->expects($this->once())
 			->method('removeJumpsOfMissingOptions')
 			->willReturnCallback(function (Question $updatedQuestion): bool {
-				$updatedQuestion->setExtraSettings(['goTo' => [['optionId' => 1, 'target' => 'submit']]]);
+				$updatedQuestion->setExtraSettings(['goTo' => [['option' => self::o(1), 'target' => 'submit']]]);
 				return true;
 			});
 		$this->questionMapper->method('findById')->with(7)->willReturn($question);
 		$this->questionMapper->method('findByForm')->with(1, true)->willReturn([$question]);
 		$this->questionMapper->expects($this->once())
 			->method('update')
-			->with($this->callback(fn (Question $updatedQuestion): bool => $updatedQuestion->getExtraSettings() === ['goTo' => [['optionId' => 1, 'target' => 'submit']]]));
+			->with($this->callback(fn (Question $updatedQuestion): bool => $updatedQuestion->getExtraSettings() === ['goTo' => [['option' => self::o(1), 'target' => 'submit']]]));
 
 		$response = $this->apiController->updateQuestion(1, 7, ['extraSettings' => $extraSettings]);
 
@@ -2828,9 +2845,10 @@ class ApiControllerTest extends TestCase {
 		$form->setOwnerId('currentUser');
 
 		$questions = [];
-		foreach ([[6, 1, ['next' => 7]], [7, 2, []], [8, 3, ['next' => 'submit']]] as [$id, $order, $extraSettings]) {
+		foreach ([[6, 1, ['next' => self::q(7)]], [7, 2, []], [8, 3, ['next' => 'submit']]] as [$id, $order, $extraSettings]) {
 			$question = new Question();
 			$question->setId($id);
+			$question->setCorrelationId(self::q($id));
 			$question->setFormId(1);
 			$question->setOrder($order);
 			$question->setExtraSettings($extraSettings);
@@ -2873,9 +2891,10 @@ class ApiControllerTest extends TestCase {
 		for ($id = 1; $id <= $last; $id++) {
 			$question = new Question();
 			$question->setId($id);
+			$question->setCorrelationId(self::q($id));
 			$question->setFormId(1);
 			$question->setOrder($id);
-			$question->setExtraSettings($id < $last ? ['next' => $last] : []);
+			$question->setExtraSettings($id < $last ? ['next' => self::q($last)] : []);
 			$questions[$id] = $question;
 		}
 
@@ -2897,13 +2916,15 @@ class ApiControllerTest extends TestCase {
 
 		$source = new Question();
 		$source->setId(7);
+		$source->setCorrelationId(self::q(7));
 		$source->setFormId(1);
 		$source->setOrder(1);
 		$source->setType(Constants::ANSWER_TYPE_SHORT);
-		$source->setExtraSettings(['next' => 9]);
+		$source->setExtraSettings(['next' => self::q(9)]);
 
 		$target = new Question();
 		$target->setId(9);
+		$target->setCorrelationId(self::q(9));
 		$target->setFormId(1);
 		$target->setOrder(2);
 		$target->setType(Constants::ANSWER_TYPE_SHORT);
@@ -2934,13 +2955,15 @@ class ApiControllerTest extends TestCase {
 
 		$source = new Question();
 		$source->setId(7);
+		$source->setCorrelationId(self::q(7));
 		$source->setFormId(1);
 		$source->setOrder(1);
 		$source->setType(Constants::ANSWER_TYPE_SHORT);
-		$source->setExtraSettings(['next' => 9]);
+		$source->setExtraSettings(['next' => self::q(9)]);
 
 		$target = new Question();
 		$target->setId(9);
+		$target->setCorrelationId(self::q(9));
 		$target->setFormId(1);
 		$target->setOrder(2);
 		$target->setType(Constants::ANSWER_TYPE_SHORT);
@@ -2961,7 +2984,7 @@ class ApiControllerTest extends TestCase {
 		$response = $this->apiController->newQuestion(1, null, null, '', 7, 2);
 
 		$this->assertSame(2, $response->getData()['order']);
-		$this->assertSame(['next' => 9], $response->getData()['extraSettings']);
+		$this->assertSame(['next' => self::q(9)], $response->getData()['extraSettings']);
 		$this->assertArrayNotHasKey('X-Forms-Adjusted', $response->getHeaders());
 	}
 
@@ -2985,6 +3008,7 @@ class ApiControllerTest extends TestCase {
 
 		$question = new Question();
 		$question->setId(7);
+		$question->setCorrelationId(self::q(7));
 		$question->setFormId(1);
 		$question->setOrder(1);
 		$question->setType($type);
@@ -3071,6 +3095,7 @@ class ApiControllerTest extends TestCase {
 
 		$question = new Question();
 		$question->setId(7);
+		$question->setCorrelationId(self::q(7));
 		$question->setFormId(1);
 		$question->setOrder(1);
 		$question->setType(Constants::ANSWER_TYPE_GRID);
@@ -3093,6 +3118,7 @@ class ApiControllerTest extends TestCase {
 
 		$question = new Question();
 		$question->setId(7);
+		$question->setCorrelationId(self::q(7));
 		$question->setFormId(1);
 		$question->setOrder(1);
 		$question->setType(Constants::ANSWER_TYPE_GRID);
@@ -3116,6 +3142,7 @@ class ApiControllerTest extends TestCase {
 
 		$question = new Question();
 		$question->setId(7);
+		$question->setCorrelationId(self::q(7));
 		$question->setFormId(1);
 		$question->setType(Constants::ANSWER_TYPE_SHORT);
 		$question->setExtraSettings(['validationType' => 'email']);
@@ -3172,6 +3199,7 @@ class ApiControllerTest extends TestCase {
 
 		$question = new Question();
 		$question->setId(7);
+		$question->setCorrelationId(self::q(7));
 		$question->setFormId(1);
 		$question->setType(Constants::ANSWER_TYPE_SHORT);
 
@@ -3204,6 +3232,7 @@ class ApiControllerTest extends TestCase {
 
 		$question = new Question();
 		$question->setId(7);
+		$question->setCorrelationId(self::q(7));
 		$question->setFormId(1);
 		$question->setType(Constants::ANSWER_TYPE_SHORT);
 
@@ -3233,6 +3262,7 @@ class ApiControllerTest extends TestCase {
 
 		$question = new Question();
 		$question->setId(7);
+		$question->setCorrelationId(self::q(7));
 		$question->setFormId(1);
 		$question->setType(Constants::ANSWER_TYPE_SHORT);
 
@@ -3277,6 +3307,7 @@ class ApiControllerTest extends TestCase {
 
 		$question = new Question();
 		$question->setId(7);
+		$question->setCorrelationId(self::q(7));
 		$question->setFormId(1);
 
 		$option = new Option();
@@ -3313,6 +3344,7 @@ class ApiControllerTest extends TestCase {
 
 		$question = new Question();
 		$question->setId(7);
+		$question->setCorrelationId(self::q(7));
 		$question->setFormId(1);
 
 		$option = new Option();
@@ -3360,6 +3392,7 @@ class ApiControllerTest extends TestCase {
 
 		$question = new Question();
 		$question->setId(7);
+		$question->setCorrelationId(self::q(7));
 		$question->setFormId(1);
 		$question->setType(Constants::ANSWER_TYPE_SHORT);
 		$question->setExtraSettings(['validationType' => 'email']);
@@ -3453,6 +3486,7 @@ class ApiControllerTest extends TestCase {
 
 		$question = new Question();
 		$question->setId(7);
+		$question->setCorrelationId(self::q(7));
 		$question->setFormId(1);
 		$question->setOrder(1);
 
@@ -3653,6 +3687,7 @@ class ApiControllerTest extends TestCase {
 		return array_map(static function (string $type, int $index): Question {
 			$question = new Question();
 			$question->setId($index + 1);
+			$question->setCorrelationId(self::q($index + 1));
 			$question->setFormId(1);
 			$question->setOrder($index + 1);
 			$question->setType($type);
@@ -3728,7 +3763,7 @@ class ApiControllerTest extends TestCase {
 	public function testNewSectionRemovesJumpsIntoItsMiddle(): void {
 		$this->allowEditingForm();
 		$questions = self::questionsOfTypes(['section', 'short', 'short']);
-		$questions[1]->setExtraSettings(['next' => 3]);
+		$questions[1]->setExtraSettings(['next' => self::q(3)]);
 		$stored = null;
 		$this->questionMapper->method('findByForm')->with(1)->willReturnCallback(function () use (&$stored, $questions) {
 			return $stored === null ? $questions : [$questions[0], $questions[1], $stored, $questions[2]];
@@ -3785,7 +3820,7 @@ class ApiControllerTest extends TestCase {
 	public function testDeleteSectionKeepsQuestionsInSections(int $deletedId, array $expectedOrders, ?string $header): void {
 		$this->allowEditingForm();
 		$questions = self::questionsOfTypes(['section', 'short', 'long', 'section', 'short']);
-		$questions[1]->setExtraSettings(['next' => 4]);
+		$questions[1]->setExtraSettings(['next' => self::q(4)]);
 		$remaining = array_values(array_filter($questions, static fn (Question $question): bool => $question->getId() !== $deletedId));
 		$this->questionMapper->method('findById')->with($deletedId)->willReturn($questions[$deletedId - 1]);
 		$this->questionMapper->method('findByForm')->with(1)->willReturn($remaining);
@@ -3804,7 +3839,7 @@ class ApiControllerTest extends TestCase {
 		ksort($orders);
 		$this->assertSame($expectedOrders, $orders);
 		$this->assertSame($header, $response->getHeaders()['X-Forms-Adjusted'] ?? null);
-		$this->assertSame($header === null ? ['next' => 4] : [], $questions[1]->getExtraSettings());
+		$this->assertSame($header === null ? ['next' => self::q(4)] : [], $questions[1]->getExtraSettings());
 		$this->assertSame(array_unique($stored), $stored);
 	}
 
@@ -3822,6 +3857,7 @@ class ApiControllerTest extends TestCase {
 
 		$question = new Question();
 		$question->setId(10);
+		$question->setCorrelationId(self::q(10));
 		$question->setFormId(7);
 		$this->questionMapper->method('findByForm')->with(7)->willReturn([$question]);
 
@@ -3849,7 +3885,7 @@ class ApiControllerTest extends TestCase {
 		$this->assertEquals(11, $clonedForm->getConfirmationEmailQuestionId());
 	}
 
-	public function testCloneFormMapsJumps(): void {
+	public function testCloneFormKeepsJumps(): void {
 		$this->configService->method('canCreateForms')->willReturn(true);
 
 		$oldForm = Form::fromParams(['id' => 7, 'title' => 'Old Form', 'ownerId' => 'currentUser']);
@@ -3858,18 +3894,20 @@ class ApiControllerTest extends TestCase {
 
 		$trigger = new Question();
 		$trigger->setId(10);
+		$trigger->setCorrelationId(self::q(10));
 		$trigger->setFormId(7);
 		$trigger->setOrder(1);
 		$trigger->setType(Constants::ANSWER_TYPE_MULTIPLEUNIQUE);
-		$trigger->setExtraSettings(['goTo' => [['optionId' => 100, 'target' => 20]]]);
+		$trigger->setExtraSettings(['goTo' => [['option' => self::o(100), 'target' => self::q(20)]]]);
 		$target = new Question();
 		$target->setId(20);
+		$target->setCorrelationId(self::q(20));
 		$target->setFormId(7);
 		$target->setOrder(2);
 		$target->setType(Constants::ANSWER_TYPE_SHORT);
 		$this->questionMapper->method('findByForm')->with(7)->willReturn([$trigger, $target]);
 
-		$option = Option::fromParams(['id' => 100, 'questionId' => 10, 'text' => 'Yes']);
+		$option = Option::fromParams(['id' => 100, 'correlationId' => self::o(100), 'questionId' => 10, 'text' => 'Yes']);
 		$this->optionMapper->method('findByQuestion')->willReturnCallback(fn (int $questionId) => $questionId === 10 ? [$option] : []);
 
 		$this->formMapper->method('insert')->willReturnCallback(function (Form $form) {
@@ -3877,19 +3915,50 @@ class ApiControllerTest extends TestCase {
 			return $form;
 		});
 		$newIds = [10 => 11, 20 => 21];
-		$this->questionMapper->method('insert')->willReturnCallback(function (Question $question) use (&$newIds) {
+		$copies = [];
+		$this->questionMapper->method('insert')->willReturnCallback(function (Question $question) use (&$newIds, &$copies) {
 			$question->setId(array_shift($newIds));
+			$copies[] = $question;
 			return $question;
 		});
 		$this->optionMapper->method('insert')->willReturnCallback(function (Option $option) {
 			$option->setId(101);
 			return $option;
 		});
+		$this->questionMapper->expects($this->never())->method('update');
+
+		$this->apiController->newForm(7);
+
+		$this->assertSame(['goTo' => [['option' => self::o(100), 'target' => self::q(20)]]], $copies[0]->getExtraSettings());
+		$this->assertSame(self::q(20), $copies[1]->getCorrelationId());
+	}
+
+	public function testCloneFormDropsJumpsToQuestionsThatAreNotCopied(): void {
+		$this->configService->method('canCreateForms')->willReturn(true);
+		$this->formsService->method('getFormIfAllowed')->with(7)->willReturn(Form::fromParams(['id' => 7, 'title' => 'Old Form', 'ownerId' => 'currentUser']));
+		$this->formsService->method('generateFormHash')->willReturn('new hash');
+
+		$question = new Question();
+		$question->setId(10);
+		$question->setCorrelationId(self::q(10));
+		$question->setFormId(7);
+		$question->setOrder(1);
+		$question->setType(Constants::ANSWER_TYPE_SHORT);
+		$question->setExtraSettings(['next' => self::q(99)]);
+		$this->questionMapper->method('findByForm')->with(7)->willReturn([$question]);
+		$this->optionMapper->method('findByQuestion')->willReturn([]);
+		$this->formMapper->method('insert')->willReturnCallback(function (Form $form) {
+			$form->setId(14);
+			return $form;
+		});
+		$this->questionMapper->method('insert')->willReturnCallback(function (Question $question) {
+			$question->setId(11);
+			return $question;
+		});
 
 		$this->questionMapper->expects($this->once())
 			->method('update')
-			->with($this->callback(fn (Question $question) => $question->getId() === 11
-				&& $question->getExtraSettings() === ['goTo' => [['optionId' => 101, 'target' => 21]]]));
+			->with($this->callback(fn (Question $copy) => $copy->getId() === 11 && $copy->getExtraSettings() === []));
 
 		$this->apiController->newForm(7);
 	}
@@ -3901,33 +3970,36 @@ class ApiControllerTest extends TestCase {
 
 		$question = new Question();
 		$question->setId(7);
+		$question->setCorrelationId(self::q(7));
 		$question->setFormId(1);
 		$question->setOrder(1);
 		$question->setType(Constants::ANSWER_TYPE_MULTIPLEUNIQUE);
-		$question->setExtraSettings(['goTo' => [['optionId' => 70, 'target' => 9]]]);
+		$question->setExtraSettings(['goTo' => [['option' => self::o(70), 'target' => self::q(9)]]]);
 
 		$this->formsService->method('getFormIfAllowed')->with(1, Constants::PERMISSION_EDIT)->willReturn($form);
 		$this->formsService->method('isFormArchived')->with($form)->willReturn(false);
 		$this->questionMapper->method('findById')->with(7)->willReturn($question);
 		$this->questionMapper->method('findByForm')->with(1)->willReturn([$question]);
-		$this->optionMapper->method('findByQuestion')->with(7)->willReturn([Option::fromParams(['id' => 70, 'questionId' => 7, 'text' => 'Yes'])]);
+		$this->optionMapper->method('findByQuestion')->with(7)->willReturn([Option::fromParams(['id' => 70, 'correlationId' => self::o(70), 'questionId' => 7, 'text' => 'Yes'])]);
 		$this->questionMapper->method('insert')->willReturnCallback(function (Question $question) {
 			$question->setId(8);
+			$question->setCorrelationId(self::q(8));
 			return $question;
 		});
 		$this->optionMapper->method('insert')->willReturnCallback(function (Option $option) {
 			$option->setId(80);
+			$option->setCorrelationId(self::o(80));
 			return $option;
 		});
 
 		$this->questionMapper->expects($this->once())
 			->method('update')
 			->with($this->callback(fn (Question $question) => $question->getId() === 8
-				&& $question->getExtraSettings() === ['goTo' => [['optionId' => 80, 'target' => 9]]]));
+				&& $question->getExtraSettings() === ['goTo' => [['option' => self::o(80), 'target' => self::q(9)]]]));
 
 		$response = $this->apiController->newQuestion(1, null, null, '', 7);
 
-		$this->assertSame(['goTo' => [['optionId' => 80, 'target' => 9]]], $response->getData()['extraSettings']);
+		$this->assertSame(['goTo' => [['option' => self::o(80), 'target' => self::q(9)]]], $response->getData()['extraSettings']);
 		$this->assertArrayNotHasKey('X-Forms-Adjusted', $response->getHeaders());
 	}
 
@@ -4832,7 +4904,7 @@ class ApiControllerTest extends TestCase {
 		$this->formsService->method('canDeleteResults')->willReturn(true);
 		$this->formsService->method('getPermissions')->willReturn([]);
 		$this->formsService->method('getQuestions')->willReturn([
-			['id' => 1, 'type' => Constants::ANSWER_TYPE_MULTIPLEUNIQUE, 'text' => 'q1', 'options' => [['id' => 10, 'text' => 'Done']], 'extraSettings' => ['goTo' => [['optionId' => 10, 'target' => 3]]]],
+			['id' => 1, 'type' => Constants::ANSWER_TYPE_MULTIPLEUNIQUE, 'text' => 'q1', 'options' => [['id' => 10, 'text' => 'Done']], 'extraSettings' => ['goTo' => [['option' => self::o(10), 'target' => self::q(3)]]]],
 			['id' => 2, 'type' => Constants::ANSWER_TYPE_SHORT, 'text' => 'q2', 'options' => [], 'extraSettings' => []],
 			['id' => 3, 'type' => Constants::ANSWER_TYPE_SHORT, 'text' => 'q3', 'options' => [], 'extraSettings' => []],
 		]);

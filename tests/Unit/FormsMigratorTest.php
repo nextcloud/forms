@@ -32,6 +32,7 @@ use Symfony\Component\Console\Output\OutputInterface;
 use Test\TestCase;
 
 class FormsMigratorTest extends TestCase {
+	use CorrelationIdsTrait;
 
 	private FormsMigrator $formsMigrator;
 	private AnswerMapper|MockObject $answerMapper;
@@ -472,10 +473,10 @@ JSON
 		$this->assertSame(['{"500":"yes","501":"maybe"}'], $insertedAnswers);
 	}
 
-	public function testImportMapsJumps(): void {
+	public function testImportKeepsJumpsWithinTheForm(): void {
 		$inputJson = '[{"title":"Link","description":"","created":1646251830,"access":{"permitAllUsers":false,"showToAllUsers":false},"expires":0,"state":0,"isAnonymous":false,"submitMultiple":false,"allowEditSubmissions":false,"showExpiration":false,"lastUpdated":123456789,'
-			. '"questions":[{"id":14,"order":1,"type":"multiple_unique","isRequired":false,"text":"Pet?","description":"","extraSettings":{"goTo":[{"optionId":35,"target":15},{"optionId":36,"target":15}],"next":"submit"},"options":[{"id":35,"text":"Yes"},{"text":"No"}]},'
-			. '{"id":15,"order":2,"type":"short","isRequired":false,"text":"Which?","description":"","extraSettings":{},"options":[]}],'
+			. '"questions":[{"id":14,"correlationId":"00000000-0000-7000-8000-000000000014","order":1,"type":"multiple_unique","isRequired":false,"text":"Pet?","description":"","extraSettings":{"goTo":[{"option":"00000000-0000-7000-8001-000000000035","target":"00000000-0000-7000-8000-000000000015"},{"option":"00000000-0000-7000-8001-000000000036","target":"00000000-0000-7000-8000-000000000015"}],"next":"submit"},"options":[{"id":35,"correlationId":"00000000-0000-7000-8001-000000000035","text":"Yes"},{"text":"No"}]},'
+			. '{"id":15,"correlationId":"00000000-0000-7000-8000-000000000015","order":2,"type":"short","isRequired":false,"text":"Which?","description":"","extraSettings":{},"options":[]}],'
 			. '"submissions":[]}]';
 
 		$user = $this->createMock(IUser::class);
@@ -497,15 +498,15 @@ JSON
 		$this->questionMapper->expects($this->once())
 			->method('update')
 			->with($this->callback(fn ($question) => $question->getId() === 100
-				&& $question->getExtraSettings() === ['goTo' => [['optionId' => 500, 'target' => 101]]]));
+				&& $question->getExtraSettings() === ['goTo' => [['option' => self::o(35), 'target' => self::q(15)]]]));
 
 		$this->formsMigrator->import($user, $importSource, $this->createMock(OutputInterface::class));
 	}
 
 	public function testImportDropsJumpsForOptionsOfOtherQuestions(): void {
 		$inputJson = '[{"title":"Link","description":"","created":1646251830,"access":{"permitAllUsers":false,"showToAllUsers":false},"expires":0,"state":0,"isAnonymous":false,"submitMultiple":false,"allowEditSubmissions":false,"showExpiration":false,"lastUpdated":123456789,'
-			. '"questions":[{"id":14,"order":1,"type":"multiple_unique","isRequired":false,"text":"Pet?","description":"","extraSettings":{"goTo":[{"optionId":35,"target":"submit"},{"optionId":36,"target":"submit"}]},"options":[{"id":35,"text":"Yes"}]},'
-			. '{"id":15,"order":2,"type":"multiple_unique","isRequired":false,"text":"Which?","description":"","extraSettings":{},"options":[{"id":36,"text":"Cat"}]}],'
+			. '"questions":[{"id":14,"correlationId":"00000000-0000-7000-8000-000000000014","order":1,"type":"multiple_unique","isRequired":false,"text":"Pet?","description":"","extraSettings":{"goTo":[{"option":"00000000-0000-7000-8001-000000000035","target":"submit"},{"option":"00000000-0000-7000-8001-000000000036","target":"submit"}]},"options":[{"id":35,"correlationId":"00000000-0000-7000-8001-000000000035","text":"Yes"}]},'
+			. '{"id":15,"correlationId":"00000000-0000-7000-8000-000000000015","order":2,"type":"multiple_unique","isRequired":false,"text":"Which?","description":"","extraSettings":{},"options":[{"id":36,"correlationId":"00000000-0000-7000-8001-000000000036","text":"Cat"}]}],'
 			. '"submissions":[]}]';
 
 		$user = $this->createMock(IUser::class);
@@ -527,7 +528,7 @@ JSON
 		$this->questionMapper->expects($this->once())
 			->method('update')
 			->with($this->callback(fn ($question) => $question->getId() === 100
-				&& $question->getExtraSettings() === ['goTo' => [['optionId' => 500, 'target' => 'submit']]]));
+				&& $question->getExtraSettings() === ['goTo' => [['option' => self::o(35), 'target' => 'submit']]]));
 
 		$this->formsMigrator->import($user, $importSource, $this->createMock(OutputInterface::class));
 	}

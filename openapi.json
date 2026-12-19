@@ -652,9 +652,8 @@
                                 "target"
                             ],
                             "properties": {
-                                "optionId": {
-                                    "type": "integer",
-                                    "format": "int64"
+                                "option": {
+                                    "type": "string"
                                 },
                                 "other": {
                                     "type": "boolean"
@@ -666,15 +665,7 @@
                                     "maximum": 10
                                 },
                                 "target": {
-                                    "oneOf": [
-                                        {
-                                            "type": "integer",
-                                            "format": "int64"
-                                        },
-                                        {
-                                            "type": "string"
-                                        }
-                                    ]
+                                    "type": "string"
                                 }
                             }
                         }
@@ -696,15 +687,7 @@
                         "format": "int64"
                     },
                     "next": {
-                        "oneOf": [
-                            {
-                                "type": "integer",
-                                "format": "int64"
-                            },
-                            {
-                                "type": "string"
-                            }
-                        ]
+                        "type": "string"
                     },
                     "numberExclude": {
                         "type": "boolean"

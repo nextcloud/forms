@@ -25,8 +25,6 @@ use OCA\Forms\Service\ConfigService;
 use OCA\Forms\Service\FormsService;
 use OCA\Forms\Service\MediaService;
 use OCA\Forms\Service\SubmissionService;
-use OCA\Forms\Vendor\Symfony\Component\Uid\NilUuid;
-use OCA\Forms\Vendor\Symfony\Component\Uid\Uuid;
 use OCP\IL10N;
 use OCP\IUser;
 use OCP\IUserManager;
@@ -180,7 +178,7 @@ class FormsMigrator implements IMigrator {
 				$correlationIds = [];
 				$questionTypeMap = [];
 				$optionIdMap = [];
-				$optionIdMaps = [];
+				$optionCorrelationIds = [];
 				$questions = [];
 				foreach ($formData['questions'] as $questionData) {
 					$question = new Question();
@@ -199,6 +197,7 @@ class FormsMigrator implements IMigrator {
 					$questionIdMap[$questionData['id']] = $question->getId();
 					$questionTypeMap[$questionData['id']] = $questionData['type'];
 					$questions[] = $question;
+					$questionOptions = [];
 
 					foreach ($questionData['options'] as $optionData) {
 						$option = new Option();
@@ -209,15 +208,16 @@ class FormsMigrator implements IMigrator {
 						$option->setOptionType($optionData['optionType'] ?? null);
 
 						$this->optionMapper->insert($option);
+						$questionOptions[] = (string)$option->getCorrelationId();
 
 						if (isset($optionData['id'])) {
 							$optionIdMap[$optionData['id']] = $option->getId();
-							$optionIdMaps[$question->getId()][$optionData['id']] = $option->getId();
 						}
 					}
+					$optionCorrelationIds[] = $questionOptions;
 				}
 
-				foreach (JumpHelper::mapJumpsOfCopies($questions, $questionIdMap, $optionIdMaps) as $question) {
+				foreach (JumpHelper::removeInvalidJumpsOfCopies($questions, $optionCorrelationIds) as $question) {
 					$this->questionMapper->update($question);
 				}
 
@@ -295,14 +295,11 @@ class FormsMigrator implements IMigrator {
 
 	/**
 	 * @param array<string, true> $seen correlation IDs already used in the imported form, extended by the returned one
-	 * @return string|null the exported correlation ID, or null so that a new one is assigned if it is no valid UUID in
-	 *                     lowercase, the nil UUID or already used in the form
+	 * @return string|null the exported correlation ID, or null so that a new one is assigned if it is no correlation ID,
+	 *                     the nil UUID or already used in the form
 	 */
 	private static function importedCorrelationId(mixed $correlationId, array &$seen): ?string {
-		if (!is_string($correlationId) || !Uuid::isValid($correlationId) || $correlationId !== strtolower($correlationId)) {
-			return null;
-		}
-		if (Uuid::fromString($correlationId) instanceof NilUuid || isset($seen[$correlationId])) {
+		if (!JumpHelper::isCorrelationId($correlationId) || $correlationId === '00000000-0000-0000-0000-000000000000' || isset($seen[$correlationId])) {
 			return null;
 		}
 		$seen[$correlationId] = true;

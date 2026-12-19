@@ -39,18 +39,30 @@ export const QUESTION_TYPES_WITH_NEXT = [
 	'time',
 ]
 
-/** The answer a jump belongs to: an option, the answer "Other", or a value of a linear scale */
-export type JumpAnswer = { optionId: number } | { other: true } | { value: number }
+/** The answer a jump belongs to: an option by correlation ID, the answer "Other", or a value of a linear scale */
+export type JumpAnswer =
+	{ option: string | undefined } | { other: true } | { value: number }
 
 /**
- * Whether the jump belongs to the answer
+ * The positions of the questions by correlation ID
+ *
+ * @param questions the questions of the form in their order
+ */
+export function getPositions(questions: FormsQuestion[]): Map<string, number> {
+	return new Map(
+		questions.map((question, position) => [question.correlationId, position]),
+	)
+}
+
+/**
+ * Whether the jump belongs to the answer; an option without correlation ID has no jump
  *
  * @param jump the jump
  * @param answer the answer
  */
 export function isJumpOf(jump: FormsJump, answer: JumpAnswer): boolean {
-	if ('optionId' in answer) {
-		return jump.optionId === answer.optionId
+	if ('option' in answer) {
+		return answer.option !== undefined && jump.option === answer.option
 	}
 	if ('value' in answer) {
 		return jump.value === answer.value
@@ -60,9 +72,10 @@ export function isJumpOf(jump: FormsJump, answer: JumpAnswer): boolean {
 
 /**
  * The jump target of a question for its answer: the target of the `goTo` entry matching the first value of the answer, else `next` on question types with `next`, else `null` for the following question.
+ * A value matches the option whose database id it is, and a jump per option through the correlation ID of that option.
  * Mirrors `SubmissionService::getJumpTarget()`.
  *
- * @param question the question
+ * @param question the question, with its options
  * @param answer the values of the answer to the question
  */
 export function getJumpTarget(
@@ -76,14 +89,16 @@ export function getJumpTarget(
 		: []
 
 	if (typeof value === 'number' || typeof value === 'string') {
+		const option = (question.options ?? []).find(
+			(option) => String(option.id) === String(value),
+		)?.correlationId
 		for (const entry of goTo) {
 			if (typeof entry !== 'object' || entry === null) {
 				continue
 			}
 			const jump = entry as Partial<Record<keyof FormsJump, unknown>>
 			if (
-				(jump.optionId !== undefined
-					&& String(jump.optionId) === String(value))
+				(jump.option !== undefined && jump.option === option)
 				|| (jump.other === true
 					&& !!extraSettings.allowOtherAnswer
 					&& typeof value === 'string'
@@ -92,18 +107,15 @@ export function getJumpTarget(
 					&& /^\d+$/.test(String(value))
 					&& Number(value) === jump.value)
 			) {
-				return typeof jump.target === 'number'
-					|| typeof jump.target === 'string'
-					? (jump.target as FormsJumpTarget)
-					: null
+				return typeof jump.target === 'string' ? jump.target : null
 			}
 		}
 	}
 
-	const next = QUESTION_TYPES_WITH_NEXT.includes(question.type)
+	const next: unknown = QUESTION_TYPES_WITH_NEXT.includes(question.type)
 		? extraSettings.next
 		: undefined
-	return typeof next === 'number' || typeof next === 'string' ? next : null
+	return typeof next === 'string' ? next : null
 }
 
 /**
@@ -113,14 +125,14 @@ export function getJumpTarget(
  * @param goTo the jumps per answer of the question
  * @param allowOtherAnswer whether the question allows the answer "Other"
  * @param position the position of the question
- * @param positions the positions by question id
+ * @param positions the positions by question correlation ID
  * @param count the number of questions
  */
 export function jumpsPastFollowingQuestion(
 	goTo: unknown,
 	allowOtherAnswer: boolean,
 	position: number,
-	positions: Map<number, number>,
+	positions: Map<string, number>,
 	count: number,
 ): boolean {
 	return (
@@ -138,7 +150,7 @@ export function jumpsPastFollowingQuestion(
 			const targetPosition =
 				target === JUMP_TARGET_SUBMIT
 					? count
-					: typeof target === 'number'
+					: typeof target === 'string'
 						? positions.get(target)
 						: undefined
 			return targetPosition !== undefined && targetPosition > position + 1
@@ -153,14 +165,14 @@ export function jumpsPastFollowingQuestion(
  * @param question the question
  * @param answer the values of the answer to the question
  * @param position the position of the question
- * @param positions the positions by question id
+ * @param positions the positions by question correlation ID
  * @param count the number of questions
  */
 function awaitsAnswer(
 	question: FormsQuestion,
 	answer: unknown,
 	position: number,
-	positions: Map<number, number>,
+	positions: Map<string, number>,
 	count: number,
 ): boolean {
 	if (
@@ -189,16 +201,14 @@ function awaitsAnswer(
  * The path ends at a question that has no answer yet and a jump per answer past the following question.
  * Mirrors `SubmissionService::getVisibleQuestions()`.
  *
- * @param questions the questions of the form in their order
+ * @param questions the questions of the form in their order, with their options
  * @param answers the answers by question id
  */
 export function getVisibleQuestions<T extends FormsQuestion>(
 	questions: T[],
 	answers: Record<number | string, unknown>,
 ): T[] {
-	const positions = new Map(
-		questions.map((question, position) => [question.id, position]),
-	)
+	const positions = getPositions(questions)
 	const visibleQuestions: T[] = []
 	let sectionNext: unknown = null
 
@@ -208,16 +218,15 @@ export function getVisibleQuestions<T extends FormsQuestion>(
 		visibleQuestions.push(question)
 		const toPosition = (target: unknown): number | undefined => {
 			const targetPosition =
-				typeof target === 'number' ? positions.get(target) : undefined
+				typeof target === 'string' ? positions.get(target) : undefined
 			return targetPosition !== undefined && targetPosition > position
 				? targetPosition
 				: undefined
 		}
 
 		if (question.type === QUESTION_TYPE_SECTION) {
-			const next = question.extraSettings?.next
-			sectionNext =
-				typeof next === 'number' || typeof next === 'string' ? next : null
+			const next: unknown = question.extraSettings?.next
+			sectionNext = typeof next === 'string' ? next : null
 		}
 		const answer = answers[question.id]
 		if (awaitsAnswer(question, answer, position, positions, questions.length)) {
@@ -282,7 +291,7 @@ function getPossibleAnswers(question: FormsQuestion): JumpAnswer[] | null {
 		return null
 	}
 	const answers: JumpAnswer[] = (question.options ?? []).map((option) => ({
-		optionId: option.id,
+		option: option.correlationId,
 	}))
 	if (
 		answers.length > 0
@@ -309,13 +318,13 @@ export function canDecideByAnswer(question: FormsQuestion): boolean {
  *
  * @param questions the questions of the form in their order
  * @param position the position of the question
- * @param positions the positions by question id
+ * @param positions the positions by question correlation ID
  * @param following the position that leaving the question without a jump leads to
  */
 function getTargetPositions(
 	questions: FormsQuestion[],
 	position: number,
-	positions: Map<number, number>,
+	positions: Map<string, number>,
 	following: number,
 ): { targets: Set<number>; brokenJumps: string[] } {
 	const question = questions[position]
@@ -331,7 +340,7 @@ function getTargetPositions(
 			return questions.length
 		}
 		const targetPosition =
-			typeof target === 'number' ? positions.get(target) : undefined
+			typeof target === 'string' ? positions.get(target) : undefined
 		if (targetPosition !== undefined && targetPosition > position) {
 			return targetPosition
 		}
@@ -381,9 +390,7 @@ function getTargetPositions(
  * @param questions the questions of the form in their order
  */
 export function getJumpIssues(questions: FormsQuestion[]): JumpIssues {
-	const positions = new Map(
-		questions.map((question, position) => [question.id, position]),
-	)
+	const positions = getPositions(questions)
 	const issues: JumpIssues = {
 		broken: new Set(),
 		brokenJumps: new Set(),
@@ -399,9 +406,9 @@ export function getJumpIssues(questions: FormsQuestion[]): JumpIssues {
 	for (let position = 0; position < questions.length; position++) {
 		const question = questions[position]
 		if (question.type === QUESTION_TYPE_SECTION) {
-			const next = question.extraSettings?.next
+			const next: unknown = question.extraSettings?.next
 			const nextPosition =
-				typeof next === 'number' ? positions.get(next) : undefined
+				typeof next === 'string' ? positions.get(next) : undefined
 			sectionNext =
 				next === JUMP_TARGET_SUBMIT
 					? questions.length
@@ -455,7 +462,7 @@ export function getJumpIssues(questions: FormsQuestion[]): JumpIssues {
 				: undefined,
 		].some((target) => {
 			const targetPosition =
-				typeof target === 'number' ? positions.get(target) : undefined
+				typeof target === 'string' ? positions.get(target) : undefined
 			return (
 				target === JUMP_TARGET_SUBMIT
 				|| (targetPosition !== undefined
@@ -498,7 +505,7 @@ export function getNewlyBrokenQuestions(
 }
 
 /**
- * The well-formed entries of `goTo`: objects with the id of a question or the end of the form as target
+ * The well-formed entries of `goTo`: objects with the correlation ID of a question or the end of the form as target
  *
  * @param extraSettings the extra settings of a question
  */
@@ -511,8 +518,7 @@ export function getJumps(
 				(jump): jump is FormsJump =>
 					typeof jump === 'object'
 					&& jump !== null
-					&& (typeof jump.target === 'number'
-						|| typeof jump.target === 'string'),
+					&& typeof jump.target === 'string',
 			)
 		: []
 }
@@ -527,14 +533,12 @@ export function getJumps(
 export function withoutDisallowedJumps<T extends FormsQuestion>(
 	questions: T[],
 ): T[] {
-	const positions = new Map(
-		questions.map((question, position) => [question.id, position]),
-	)
+	const positions = getPositions(questions)
 	const sections = getSectionIndexes(questions)
 	return questions.map((question, position) => {
 		const isDisallowed = (target: unknown): boolean => {
 			const targetPosition =
-				typeof target === 'number' ? positions.get(target) : undefined
+				typeof target === 'string' ? positions.get(target) : undefined
 			return (
 				targetPosition !== undefined
 				&& !isAllowedTarget(questions, sections, position, targetPosition)

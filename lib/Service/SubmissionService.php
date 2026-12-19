@@ -20,6 +20,7 @@ use OCA\Forms\Db\QuestionMapper;
 use OCA\Forms\Db\Submission;
 use OCA\Forms\Db\SubmissionMapper;
 use OCA\Forms\Db\UploadedFileMapper;
+use OCA\Forms\Helper\JumpHelper;
 use OCA\Forms\ResponseDefinitions;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\OCS\OCSException;
@@ -1115,13 +1116,13 @@ class SubmissionService {
 	 * Leaving a section towards the following question or the end of the form goes to the `next` target of the section instead, if it has one.
 	 * The path ends at a question that has no answer yet and a jump per answer past the following question.
 	 *
-	 * @param array $questions the questions of the form in their order
+	 * @param array $questions the questions of the form in their order, with their options
 	 * @param array $answers the answers by question id
 	 * @return list<array> the questions on the path, in their order
 	 */
 	public static function getVisibleQuestions(array $questions, array $answers): array {
 		$questions = array_values($questions);
-		$positions = array_flip(array_column($questions, 'id'));
+		$positions = array_flip(array_column($questions, 'correlationId'));
 		$visibleQuestions = [];
 		$sectionNext = null;
 
@@ -1129,11 +1130,11 @@ class SubmissionService {
 		while ($position < count($questions)) {
 			$question = $questions[$position];
 			$visibleQuestions[] = $question;
-			$toPosition = static fn (mixed $target): ?int => is_int($target) && isset($positions[$target]) && $positions[$target] > $position ? $positions[$target] : null;
+			$toPosition = static fn (mixed $target): ?int => JumpHelper::isCorrelationId($target) && isset($positions[$target]) && $positions[$target] > $position ? $positions[$target] : null;
 
 			if (($question['type'] ?? null) === Constants::ANSWER_TYPE_SECTION) {
 				$next = $question['extraSettings']['next'] ?? null;
-				$sectionNext = is_int($next) || is_string($next) ? $next : null;
+				$sectionNext = is_string($next) ? $next : null;
 			}
 			$answer = $answers[$question['id']] ?? [];
 			if (self::awaitsAnswer($question, $answer, $position, $positions, count($questions))) {
@@ -1180,7 +1181,7 @@ class SubmissionService {
 	 * @param array $question the question
 	 * @param mixed $answer the values of the answer to the question
 	 * @param int $position the position of the question
-	 * @param array<int, int> $positions the positions by question id
+	 * @param array<string, int> $positions the positions by question correlation ID
 	 * @param int $count the number of questions
 	 */
 	private static function awaitsAnswer(array $question, mixed $answer, int $position, array $positions, int $count): bool {
@@ -1196,7 +1197,7 @@ class SubmissionService {
 			$target = is_array($jump) ? ($jump['target'] ?? null) : null;
 			if ($target === Constants::JUMP_TARGET_SUBMIT) {
 				$targetPosition = $count;
-			} elseif (is_int($target) && isset($positions[$target])) {
+			} elseif (JumpHelper::isCorrelationId($target) && isset($positions[$target])) {
 				$targetPosition = $positions[$target];
 			} else {
 				continue;
@@ -1216,28 +1217,30 @@ class SubmissionService {
 	/**
 	 * The jump target of a question for its answer: the target of the `goTo` entry matching the first value of the answer, else `next` on question types with `next` other than sections
 	 *
-	 * @param array $question the question
+	 * @param array $question the question, with its options
 	 * @param mixed $answer the values of the answer to the question
-	 * @return string|int|null the target, `null` for the following question
+	 * @return ?string the target, `null` for the following question
 	 */
-	private static function getJumpTarget(array $question, mixed $answer): string|int|null {
+	private static function getJumpTarget(array $question, mixed $answer): ?string {
 		$extraSettings = $question['extraSettings'] ?? [];
 		$value = is_array($answer) && array_is_list($answer) ? ($answer[0] ?? null) : null;
 
 		if (is_int($value) || is_float($value) || is_string($value)) {
+			$options = is_array($question['options'] ?? null) ? $question['options'] : [];
+			$option = array_column($options, 'correlationId', 'id')[(string)$value] ?? null;
 			foreach (is_array($extraSettings['goTo'] ?? null) ? $extraSettings['goTo'] : [] as $jump) {
-				if ((isset($jump['optionId']) && (string)$jump['optionId'] === (string)$value)
+				if ((isset($jump['option']) && $jump['option'] === $option)
 					|| (($jump['other'] ?? false) === true && self::isOtherAnswer($question, $value))
 					|| (isset($jump['value']) && ctype_digit((string)$value) && (int)$value === $jump['value'])) {
 					$target = $jump['target'] ?? null;
-					return is_int($target) || is_string($target) ? $target : null;
+					return is_string($target) ? $target : null;
 				}
 			}
 		}
 
 		$type = (string)($question['type'] ?? '');
 		$next = $type !== Constants::ANSWER_TYPE_SECTION && isset(FormsService::getAllowedExtraSettings($type)['next']) ? ($extraSettings['next'] ?? null) : null;
-		return is_int($next) || is_string($next) ? $next : null;
+		return is_string($next) ? $next : null;
 	}
 
 	/**
