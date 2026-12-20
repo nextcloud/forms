@@ -156,6 +156,7 @@ class RespectAdminSettingsTest extends IntegrationBase {
 				'confirmationEmailBody' => null,
 				'confirmationEmailQuestionId' => null,
 				'allowComments' => false,
+				'shuffleQuestions' => false,
 			],
 		];
 	}

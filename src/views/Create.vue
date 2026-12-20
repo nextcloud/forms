@@ -146,6 +146,9 @@
 						)
 					}}
 				</NcNoteCard>
+				<NcNoteCard v-if="shuffleJumpWarning" type="warning">
+					{{ shuffleJumpWarning }}
+				</NcNoteCard>
 			</header>
 
 			<section>
@@ -159,6 +162,14 @@
 								})
 							}}
 						</span>
+						<NcIconSvgWrapper
+							v-if="
+								stuckSectionNumber !== null
+								&& shuffledSections.has(stuckSectionNumber)
+							"
+							class="section-sticky__shuffled"
+							:svg="IconShuffle"
+							:size="16" />
 						<span
 							class="section-sticky__title"
 							:title="stuckSection?.text"
@@ -297,6 +308,9 @@
 						primary
 						@addQuestion="addQuestion" />
 				</div>
+				<p class="hidden-visually" aria-live="polite">
+					{{ shuffleAnnouncement }}
+				</p>
 				<ReorderSectionsDialog
 					:open="reorderSectionsFrom !== null"
 					:sections="sections"
@@ -313,6 +327,7 @@ import type { FormsForm, FormsOption, FormsQuestion } from '../types/Entities.d.
 
 import IconPlus from '@material-symbols/svg-400/outlined/add.svg?raw'
 import IconLock from '@material-symbols/svg-400/outlined/lock.svg?raw'
+import IconShuffle from '@material-symbols/svg-400/outlined/shuffle.svg?raw'
 import axios from '@nextcloud/axios'
 import { showConfirmation, showError, showWarning } from '@nextcloud/dialogs'
 import { emit as emitEvent } from '@nextcloud/event-bus'
@@ -372,6 +387,11 @@ import {
 	withNextSectionMovedUp,
 } from '../utils/Sections.ts'
 import SetWindowTitle from '../utils/SetWindowTitle.ts'
+import {
+	getShuffleJumpWarning,
+	getShuffleParts,
+	SHUFFLED_SECTIONS_KEY,
+} from '../utils/Shuffle.ts'
 
 const formsAppName = 'forms'
 
@@ -465,6 +485,118 @@ export default defineComponent({
 		provide(
 			FORM_JUMP_ISSUES_KEY,
 			computed(() => getJumpIssues(formQuestions.value ?? [])),
+		)
+		const shuffleParts = computed(() =>
+			getShuffleParts(formQuestions.value ?? []),
+		)
+		const shuffledSections = computed(
+			() =>
+				new Set(
+					props.form.shuffleQuestions
+						? shuffleParts.value.flatMap(
+								({ sectionNumber, shuffled }) =>
+									shuffled && sectionNumber !== null
+										? [sectionNumber]
+										: [],
+							)
+						: [],
+				),
+		)
+		provide(SHUFFLED_SECTIONS_KEY, shuffledSections)
+		const shuffleJumpWarning = computed(() =>
+			props.form.shuffleQuestions
+				? getShuffleJumpWarning(shuffleParts.value)
+				: '',
+		)
+		const shuffleAnnouncement = ref('')
+		watch(
+			[() => props.form.id, shuffleParts],
+			async ([formId, parts], [oldFormId, oldParts]) => {
+				if (formId !== oldFormId || !props.form.shuffleQuestions) {
+					return
+				}
+				const before = new Map(
+					oldParts.map((part) => [part.sectionId, part]),
+				)
+				const changed = parts.filter(({ sectionId, shuffled, blocked }) => {
+					const old = before.get(sectionId)
+					return (
+						old !== undefined
+						&& old.shuffled !== shuffled
+						&& old.blocked !== blocked
+					)
+				})
+				if (changed.length === 0) {
+					return
+				}
+				const hasSections = parts.some(
+					({ sectionNumber }) => sectionNumber !== null,
+				)
+				const messages: string[] = []
+				if (
+					changed.some(
+						({ sectionNumber, shuffled }) =>
+							sectionNumber === null && !shuffled,
+					)
+				) {
+					messages.push(
+						hasSections
+							? t(
+									'forms',
+									'Questions before the first section are no longer shuffled.',
+								)
+							: t('forms', 'Questions are no longer shuffled.'),
+					)
+				}
+				if (
+					changed.some(
+						({ sectionNumber, shuffled }) =>
+							sectionNumber === null && shuffled,
+					)
+				) {
+					messages.push(
+						hasSections
+							? t(
+									'forms',
+									'Questions before the first section are shuffled again.',
+								)
+							: t('forms', 'Questions are shuffled again.'),
+					)
+				}
+				const numbers = (shuffled: boolean): string[] =>
+					changed.flatMap((part) =>
+						part.shuffled === shuffled && part.sectionNumber !== null
+							? [String(part.sectionNumber)]
+							: [],
+					)
+				const lost = numbers(false)
+				const regained = numbers(true)
+				if (lost.length > 0) {
+					messages.push(
+						n(
+							'forms',
+							'Questions in section {sections} are no longer shuffled.',
+							'Questions in sections {sections} are no longer shuffled.',
+							lost.length,
+							{ sections: formatList(lost, getLanguage()) },
+						),
+					)
+				}
+				if (regained.length > 0) {
+					messages.push(
+						n(
+							'forms',
+							'Questions in section {sections} are shuffled again.',
+							'Questions in sections {sections} are shuffled again.',
+							regained.length,
+							{ sections: formatList(regained, getLanguage()) },
+						),
+					)
+				}
+				shuffleAnnouncement.value = ''
+				await nextTick()
+				shuffleAnnouncement.value = messages.join(' ')
+			},
 		)
 		const title = ref<HTMLTextAreaElement | null>(null)
 		const description = ref<HTMLTextAreaElement | null>(null)
@@ -1769,6 +1901,10 @@ export default defineComponent({
 			questionNumbers,
 			sectionFrames,
 			sectionCount,
+			shuffledSections,
+			shuffleAnnouncement,
+			shuffleJumpWarning,
+			IconShuffle,
 			sectionSticky,
 			stuckSection,
 			stuckSectionNumber,
