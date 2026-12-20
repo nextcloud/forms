@@ -167,6 +167,16 @@
 			</NcNoteCard>
 		</NcFormGroup>
 
+		<NcFormGroup v-if="hasPages" :label="t('forms', 'Presentation')">
+			<NcFormBox>
+				<NcFormBoxSwitch
+					:modelValue="form.showProgressBar"
+					:label="t('forms', 'Show progress bar')"
+					:disabled="formArchived || locked"
+					@update:modelValue="onShowProgressBarChange" />
+			</NcFormBox>
+		</NcFormGroup>
+
 		<NcFormGroup v-if="appConfig.allowComments" :label="t('forms', 'Comments')">
 			<NcFormBox>
 				<NcFormBoxSwitch
@@ -355,6 +365,7 @@ import TransferOwnership from './TransferOwnership.vue'
 import svgLockOpen from '../../../img/lock_open.svg?raw'
 import { useShareTypes } from '../../composables/useShareTypes.ts'
 import { FormState } from '../../models/Constants.ts'
+import { getPages } from '../../utils/Sections.ts'
 import { getShuffleJumpWarning, getShuffleParts } from '../../utils/Shuffle.ts'
 
 const formsAppName = 'forms'
@@ -815,6 +826,12 @@ export default defineComponent({
 						)
 				: hint
 		})
+		const hasPages = computed<boolean>(
+			() => getPages(props.form.questions ?? []).length > 1,
+		)
+		const onShowProgressBarChange = (checked: boolean): void => {
+			emit('update:formProp', 'showProgressBar', checked)
+		}
 		const onFormOpensChange = (checked: boolean): void => {
 			let opens = 0
 			if (checked) {
@@ -978,6 +995,8 @@ export default defineComponent({
 			onShuffleQuestionsChange,
 			shuffleQuestionsHint,
 			shuffleJumpWarning,
+			hasPages,
+			onShowProgressBarChange,
 			onFormOpensChange,
 			onFormExpiresChange,
 			onShowExpirationChange,
