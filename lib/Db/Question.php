@@ -37,9 +37,9 @@ class Question extends Entity {
 	protected int $formId = 0;
 	protected ?int $order = null;
 	protected string $type = '';
-	protected ?bool $isRequired = false;
+	protected ?bool $isRequired = null;
 	protected ?string $text = null;
-	protected ?string $name = '';
+	protected ?string $name = null;
 	protected ?string $description = null;
 	protected ?string $extraSettingsJson = null;
 
