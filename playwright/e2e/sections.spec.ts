@@ -112,7 +112,7 @@ test.describe('Sections', () => {
 		})
 		await page.goto(`apps/forms/${form.hash}/submit`)
 
-		await expect(submitView.submitButton).toBeVisible()
+		await expect(submitView.nextButton).toBeVisible()
 		await submitView.checkRadio('Do you have a pet?', 'Yes')
 		await expect(submitView.getQuestion('About the pet')).toBeHidden()
 		await submitView.nextButton.click()

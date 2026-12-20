@@ -443,7 +443,7 @@
 		"visible": [1, 4, 5]
 	},
 	{
-		"name": "a section after an unanswered question with jumps is not shown yet",
+		"name": "an unanswered question with jumps before the first section leads to the first section",
 		"questions": [
 			{ "id": 1, "type": "multiple_unique", "extraSettings": { "goTo": [{ "optionId": 11, "target": 4 }] } },
 			{ "id": 2, "type": "section", "extraSettings": {} },
@@ -451,7 +451,7 @@
 			{ "id": 4, "type": "short", "extraSettings": {} }
 		],
 		"answers": {},
-		"visible": [1]
+		"visible": [1, 2, 3, 4]
 	},
 	{
 		"name": "leaving a section goes to the next target of the section",
@@ -517,5 +517,55 @@
 		],
 		"answers": {},
 		"visible": [1, 2, 5, 6]
+	},
+	{
+		"name": "an unanswered question with jumps leaves its section for the following section",
+		"questions": [
+			{"id": 1, "type": "section", "extraSettings": {}},
+			{"id": 2, "type": "multiple_unique", "extraSettings": {"goTo": [{"optionId": 21, "target": 4}]}},
+			{"id": 3, "type": "short", "extraSettings": {}},
+			{"id": 4, "type": "section", "extraSettings": {}},
+			{"id": 5, "type": "short", "extraSettings": {}}
+		],
+		"answers": {},
+		"visible": [1,  2,  4,  5]
+	},
+	{
+		"name": "an unanswered question with jumps leaves its section for the next target of the section",
+		"questions": [
+			{"id": 1, "type": "section", "extraSettings": {"next": 6}},
+			{"id": 2, "type": "multiple_unique", "extraSettings": {"goTo": [{"optionId": 21, "target": 4}]}},
+			{"id": 3, "type": "short", "extraSettings": {}},
+			{"id": 4, "type": "section", "extraSettings": {}},
+			{"id": 5, "type": "short", "extraSettings": {}},
+			{"id": 6, "type": "section", "extraSettings": {}},
+			{"id": 7, "type": "short", "extraSettings": {}}
+		],
+		"answers": {},
+		"visible": [1,  2,  6,  7]
+	},
+	{
+		"name": "an unanswered question with jumps in a section that goes to the end of the form ends the path",
+		"questions": [
+			{"id": 1, "type": "section", "extraSettings": {"next": "submit"}},
+			{"id": 2, "type": "multiple_unique", "extraSettings": {"goTo": [{"optionId": 21, "target": 4}]}},
+			{"id": 3, "type": "short", "extraSettings": {}},
+			{"id": 4, "type": "section", "extraSettings": {}},
+			{"id": 5, "type": "short", "extraSettings": {}}
+		],
+		"answers": {},
+		"visible": [1,  2]
+	},
+	{
+		"name": "an unanswered question with jumps in the last section ends the path",
+		"questions": [
+			{"id": 1, "type": "section", "extraSettings": {}},
+			{"id": 2, "type": "short", "extraSettings": {}},
+			{"id": 3, "type": "section", "extraSettings": {}},
+			{"id": 4, "type": "multiple_unique", "extraSettings": {"goTo": [{"optionId": 41, "target": "submit"}]}},
+			{"id": 5, "type": "short", "extraSettings": {}}
+		],
+		"answers": {},
+		"visible": [1,  2,  3,  4]
 	}
 ]

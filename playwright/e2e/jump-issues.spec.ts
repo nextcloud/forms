@@ -128,6 +128,25 @@ test('jump issues: an optional question whose answers all jump past a question m
 	).toEqual({ broken: [], unreachable: [2], skippable: [] })
 })
 
+test('jump issues: an optional question whose answers all jump leaves its section when left empty', () => {
+	const section = (id: number): FormsQuestion => ({
+		...short(id),
+		type: 'section',
+	})
+	const jumps = {
+		goTo: [
+			{ optionId: 11, target: 'submit' },
+			{ optionId: 12, target: 'submit' },
+		],
+	}
+	expect(
+		issues([section(1), radio(2, jumps), short(3), section(4), short(5)]),
+	).toEqual({ broken: [], unreachable: [3], skippable: [4, 5] })
+	expect(
+		issues([section(1), radio(2, jumps, true), short(3), section(4), short(5)]),
+	).toEqual({ broken: [], unreachable: [3, 4, 5], skippable: [] })
+})
+
 test('jump issues: "End of the form" after a question makes the later questions unreachable', () => {
 	expect(issues([short(1, { next: 'submit' }), short(2), short(3)])).toEqual({
 		broken: [],
