@@ -558,7 +558,7 @@ OC.L10N.register(
     "Could not create the label \"{name}\"" : "Das Label \"{name}\" konnte nicht erstellt werden",
     "Could not rename the label \"{name}\"" : "Das Label \"{name}\" konnte nicht umbenannt werden",
     "Could not delete the label \"{name}\"" : "Das Label \"{name}\" konnte nicht gelöscht werden",
-    "Could not save whether the section is collapsed" : "Es konnte nicht gespeichert werden, ob der Abschnitt eingeklappt ist",
+    "Could not save whether the section is collapsed" : "Es konnte nicht gespeichert werden, ob der Abschnitt zugeklappt ist",
     "Could not change the labels of the form" : "Die Labels des Formulars konnten nicht geändert werden",
     "Error while saving question" : "Fehler beim Speichern der Frage",
     "Error while saving question options" : "Fehler beim Speichern der Frageoptionen",
