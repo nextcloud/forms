@@ -350,10 +350,15 @@ export function useJumps(
 				),
 				formQuestions.value.length,
 			)
-			? t(
-					'forms',
-					'Respondents see the questions after this one only once they answer it. If they leave it empty, they can submit the form without the questions after it, even required ones. Make it required to prevent this.',
-				)
+			? sections.value[position.value] > 0
+				? t(
+						'forms',
+						'Respondents see the questions after this one only once they answer it. If they leave it empty, they skip the questions after it in this section, even required ones. Make it required to prevent this.',
+					)
+				: t(
+						'forms',
+						'Respondents see the questions after this one only once they answer it. If they leave it empty, they can submit the form without the questions after it, even required ones. Make it required to prevent this.',
+					)
 			: ''
 	})
 

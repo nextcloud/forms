@@ -1113,7 +1113,8 @@ class SubmissionService {
 	 * answer in `goTo`, else to its `next` target, else to the following question, until the end of the form.
 	 * A target that is not a later question of the form counts as the following question.
 	 * Leaving a section towards the following question or the end of the form goes to the `next` target of the section instead, if it has one.
-	 * The path ends at a question that has no answer yet and a jump per answer past the following question.
+	 * At a question that has no answer yet and a jump per answer past the following question, the path leaves the section:
+	 * to the `next` target of the section, else to the following section, else it ends.
 	 *
 	 * @param array $questions the questions of the form in their order
 	 * @param array $answers the answers by question id
@@ -1137,7 +1138,15 @@ class SubmissionService {
 			}
 			$answer = $answers[$question['id']] ?? [];
 			if (self::awaitsAnswer($question, $answer, $position, $positions, count($questions))) {
-				break;
+				if ($sectionNext === Constants::JUMP_TARGET_SUBMIT) {
+					break;
+				}
+				$exit = $toPosition($sectionNext) ?? self::getFollowingSection($questions, $position);
+				if ($exit === null) {
+					break;
+				}
+				$position = $exit;
+				continue;
 			}
 			$target = self::getJumpTarget($question, $answer);
 			if ($target === Constants::JUMP_TARGET_SUBMIT) {
@@ -1171,6 +1180,21 @@ class SubmissionService {
 			}
 		}
 		return self::getVisibleQuestions($questions, $answers);
+	}
+
+	/**
+	 * The position of the first section after a position, if there is one
+	 *
+	 * @param list<array> $questions the questions of the form in their order
+	 * @param int $position the position to look after
+	 */
+	private static function getFollowingSection(array $questions, int $position): ?int {
+		for ($index = $position + 1; $index < count($questions); $index++) {
+			if (($questions[$index]['type'] ?? null) === Constants::ANSWER_TYPE_SECTION) {
+				return $index;
+			}
+		}
+		return null;
 	}
 
 	/**

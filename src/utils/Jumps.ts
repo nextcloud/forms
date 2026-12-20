@@ -183,10 +183,27 @@ function awaitsAnswer(
 }
 
 /**
+ * The position of the first section after a position, if there is one
+ *
+ * @param questions the questions of the form in their order
+ * @param position the position to look after
+ */
+function getFollowingSection(
+	questions: FormsQuestion[],
+	position: number,
+): number | undefined {
+	const index = questions.findIndex(
+		(question, index) =>
+			index > position && question.type === QUESTION_TYPE_SECTION,
+	)
+	return index === -1 ? undefined : index
+}
+
+/**
  * The questions on the path of the respondent: from the first question, each question leads to the target of its answer in `goTo`, else to its `next` target, else to the following question, until the end of the form.
  * A target that is not a later question of the form counts as the following question.
  * Leaving a section towards the following question or the end of the form goes to the `next` target of the section instead, if it has one.
- * The path ends at a question that has no answer yet and a jump per answer past the following question.
+ * At a question that has no answer yet and a jump per answer past the following question, the path leaves the section: to the `next` target of the section, else to the following section, else it ends.
  * Mirrors `SubmissionService::getVisibleQuestions()`.
  *
  * @param questions the questions of the form in their order
@@ -221,7 +238,16 @@ export function getVisibleQuestions<T extends FormsQuestion>(
 		}
 		const answer = answers[question.id]
 		if (awaitsAnswer(question, answer, position, positions, questions.length)) {
-			break
+			if (sectionNext === JUMP_TARGET_SUBMIT) {
+				break
+			}
+			const exit =
+				toPosition(sectionNext) ?? getFollowingSection(questions, position)
+			if (exit === undefined) {
+				break
+			}
+			position = exit
+			continue
 		}
 		const target = getJumpTarget(question, answer)
 		if (target === JUMP_TARGET_SUBMIT) {
@@ -431,6 +457,23 @@ export function getJumpIssues(questions: FormsQuestion[]): JumpIssues {
 		if (brokenJumps.length > 0) {
 			issues.broken.add(question.id)
 			brokenJumps.forEach((jump) => issues.brokenJumps.add(jump))
+		}
+		if (
+			!question.isRequired
+			&& QUESTION_TYPES_WITH_GOTO.includes(question.type)
+			&& canDecideByAnswer(question)
+			&& jumpsPastFollowingQuestion(
+				question.extraSettings?.goTo,
+				!!question.extraSettings?.allowOtherAnswer,
+				position,
+				positions,
+				questions.length,
+			)
+		) {
+			const exit = sectionNext ?? getFollowingSection(questions, position)
+			if (exit !== undefined && exit < questions.length) {
+				targets.add(exit)
+			}
 		}
 		if (!reached.has(position)) {
 			issues.unreachable.add(question.id)
