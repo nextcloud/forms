@@ -34,14 +34,14 @@ use OCP\AppFramework\Db\Entity;
  * @method void setName(string $value)
  */
 class Question extends Entity {
-	protected $formId;
-	protected $order;
-	protected $type;
-	protected $isRequired;
-	protected $text;
-	protected $name;
-	protected $description;
-	protected $extraSettingsJson;
+	protected int $formId = 0;
+	protected ?int $order = null;
+	protected string $type = '';
+	protected ?bool $isRequired = false;
+	protected ?string $text = null;
+	protected ?string $name = '';
+	protected ?string $description = null;
+	protected ?string $extraSettingsJson = null;
 
 	public function __construct() {
 		$this->addType('formId', 'integer');
@@ -51,6 +51,7 @@ class Question extends Entity {
 		$this->addType('text', 'string');
 		$this->addType('description', 'string');
 		$this->addType('name', 'string');
+		$this->addType('extraSettingsJson', 'string');
 	}
 
 	/**

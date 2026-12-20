@@ -71,37 +71,44 @@ use OCP\AppFramework\Db\Entity;
  * @method void setShuffleQuestions(bool $value)
  */
 class Form extends Entity {
-	protected $hash;
-	protected $title;
-	protected $description;
-	protected $ownerId;
-	protected $fileId;
-	protected $fileFormat;
-	protected $accessEnum;
-	protected $created;
-	protected $expires;
-	protected $opens;
-	protected $isAnonymous;
-	protected $submitMultiple;
-	protected $allowEditSubmissions;
-	protected $showExpiration;
-	protected $submissionMessage;
-	protected $lastUpdated;
-	protected $state;
-	protected $lockedBy;
-	protected $lockedUntil;
-	protected $maxSubmissions;
-	protected $confirmationEmailEnabled;
-	protected $confirmationEmailSubject;
-	protected $confirmationEmailBody;
-	protected $confirmationEmailQuestionId;
-	protected $allowComments;
-	protected $shuffleQuestions;
+	protected string $hash = '';
+	protected ?string $title = null;
+	protected ?string $description = null;
+	protected string $ownerId = '';
+	protected ?int $fileId = null;
+	protected ?string $fileFormat = null;
+	protected ?int $accessEnum = null;
+	protected ?int $created = null;
+	protected ?int $expires = 0;
+	protected int $opens = 0;
+	protected ?bool $isAnonymous = false;
+	protected ?bool $submitMultiple = false;
+	protected ?bool $allowEditSubmissions = false;
+	protected ?bool $showExpiration = false;
+	protected ?string $submissionMessage = null;
+	protected ?int $lastUpdated = 0;
+	protected int $state = 0;
+	protected ?string $lockedBy = null;
+	protected ?int $lockedUntil = null;
+	protected ?int $maxSubmissions = null;
+	protected ?bool $confirmationEmailEnabled = false;
+	protected ?string $confirmationEmailSubject = null;
+	protected ?string $confirmationEmailBody = null;
+	protected ?int $confirmationEmailQuestionId = null;
+	protected ?bool $allowComments = false;
+	protected ?bool $shuffleQuestions = false;
 
 	/**
 	 * Form constructor.
 	 */
 	public function __construct() {
+		$this->addType('hash', 'string');
+		$this->addType('title', 'string');
+		$this->addType('description', 'string');
+		$this->addType('ownerId', 'string');
+		$this->addType('fileId', 'integer');
+		$this->addType('fileFormat', 'string');
+		$this->addType('accessEnum', 'integer');
 		$this->addType('created', 'integer');
 		$this->addType('expires', 'integer');
 		$this->addType('opens', 'integer');
@@ -115,6 +122,8 @@ class Form extends Entity {
 		$this->addType('lockedUntil', 'integer');
 		$this->addType('maxSubmissions', 'integer');
 		$this->addType('confirmationEmailEnabled', 'boolean');
+		$this->addType('confirmationEmailSubject', 'string');
+		$this->addType('confirmationEmailBody', 'string');
 		$this->addType('confirmationEmailQuestionId', 'integer');
 		$this->addType('allowComments', 'boolean');
 		$this->addType('shuffleQuestions', 'boolean');

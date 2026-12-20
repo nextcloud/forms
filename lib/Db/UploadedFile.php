@@ -26,12 +26,12 @@ use OCP\AppFramework\Db\Entity;
  * @method void setCreated(int $value)
  */
 class UploadedFile extends Entity {
-	protected $formId;
+	protected int $formId = 0;
 	protected ?int $questionId = null;
 	protected ?string $uploadToken = null;
-	protected $originalFileName;
-	protected $fileId;
-	protected $created;
+	protected string $originalFileName = '';
+	protected ?int $fileId = null;
+	protected ?int $created = null;
 
 	/**
 	 * Answer constructor.
