@@ -44,8 +44,6 @@ final class ShareReviewSourceTest extends TestCase {
 	private ShareReviewSource $source;
 
 	protected function setUp(): void {
-		parent::setUp();
-
 		$this->shareMapper = $this->createMock(ShareMapper::class);
 		$this->formMapper = $this->createMock(FormMapper::class);
 		$this->uploadedFilesShareService = $this->createMock(UploadedFilesShareService::class);
