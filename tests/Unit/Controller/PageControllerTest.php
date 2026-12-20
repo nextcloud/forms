@@ -79,7 +79,7 @@ class PageControllerTest extends TestCase {
 	public function testIndexProvidesLabelLimits() {
 		$initialStates = [];
 		$this->initialState->method('provideInitialState')
-			->willReturnCallback(function (string $key, $value) use (&$initialStates) {
+			->willReturnCallback(function (string $key, $value) use (&$initialStates): void {
 				$initialStates[$key] = $value;
 			});
 
@@ -182,7 +182,7 @@ class PageControllerTest extends TestCase {
 		$this->userSession->method('isLoggedIn')->willReturn(true);
 		$initialStates = [];
 		$this->initialState->method('provideInitialState')
-			->willReturnCallback(function (string $key, $value) use (&$initialStates) {
+			->willReturnCallback(function (string $key, $value) use (&$initialStates): void {
 				$initialStates[$key] = $value;
 			});
 
@@ -202,7 +202,7 @@ class PageControllerTest extends TestCase {
 		$this->userSession->method('isLoggedIn')->willReturn(true);
 		$initialStates = [];
 		$this->initialState->method('provideInitialState')
-			->willReturnCallback(function (string $key, $value) use (&$initialStates) {
+			->willReturnCallback(function (string $key, $value) use (&$initialStates): void {
 				$initialStates[$key] = $value;
 			});
 
@@ -262,7 +262,7 @@ class PageControllerTest extends TestCase {
 			->willReturn('/apps/forms/s/abcdefghijklmnop/summary');
 		$initialStates = [];
 		$this->initialState->method('provideInitialState')
-			->willReturnCallback(function (string $key, $value) use (&$initialStates) {
+			->willReturnCallback(function (string $key, $value) use (&$initialStates): void {
 				$initialStates[$key] = $value;
 			});
 
@@ -285,7 +285,7 @@ class PageControllerTest extends TestCase {
 		$this->userSession->method('isLoggedIn')->willReturn(true);
 		$initialStates = [];
 		$this->initialState->method('provideInitialState')
-			->willReturnCallback(function (string $key, $value) use (&$initialStates) {
+			->willReturnCallback(function (string $key, $value) use (&$initialStates): void {
 				$initialStates[$key] = $value;
 			});
 
@@ -313,7 +313,7 @@ class PageControllerTest extends TestCase {
 			->willReturn('/apps/forms/s/abcdefghijklmnop');
 		$initialStates = [];
 		$this->initialState->method('provideInitialState')
-			->willReturnCallback(function (string $key, $value) use (&$initialStates) {
+			->willReturnCallback(function (string $key, $value) use (&$initialStates): void {
 				$initialStates[$key] = $value;
 			});
 
@@ -358,7 +358,7 @@ class PageControllerTest extends TestCase {
 			->willReturn('/apps/forms/embed/abcdefghijklmnop');
 		$initialStates = [];
 		$this->initialState->method('provideInitialState')
-			->willReturnCallback(function (string $key, $value) use (&$initialStates) {
+			->willReturnCallback(function (string $key, $value) use (&$initialStates): void {
 				$initialStates[$key] = $value;
 			});
 
@@ -398,7 +398,7 @@ class PageControllerTest extends TestCase {
 			->willReturn('/apps/forms/embed/abcdefghijklmnop/summary');
 		$initialStates = [];
 		$this->initialState->method('provideInitialState')
-			->willReturnCallback(function (string $key, $value) use (&$initialStates) {
+			->willReturnCallback(function (string $key, $value) use (&$initialStates): void {
 				$initialStates[$key] = $value;
 			});
 
