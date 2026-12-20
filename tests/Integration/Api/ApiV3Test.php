@@ -446,6 +446,7 @@ class ApiV3Test extends IntegrationBase {
 					'confirmationEmailQuestionId' => null,
 					'allowComments' => false,
 					'shuffleQuestions' => false,
+					'showProgressBar' => false,
 				]
 			]
 		];
@@ -586,6 +587,7 @@ class ApiV3Test extends IntegrationBase {
 					'confirmationEmailQuestionId' => null,
 					'allowComments' => false,
 					'shuffleQuestions' => false,
+					'showProgressBar' => false,
 				]
 			]
 		];

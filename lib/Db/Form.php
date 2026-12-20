@@ -69,6 +69,8 @@ use OCP\AppFramework\Db\Entity;
  * @method void setAllowComments(bool $value)
  * @method bool getShuffleQuestions()
  * @method void setShuffleQuestions(bool $value)
+ * @method bool getShowProgressBar()
+ * @method void setShowProgressBar(bool $value)
  */
 class Form extends Entity {
 	protected string $hash = '';
@@ -97,6 +99,7 @@ class Form extends Entity {
 	protected ?int $confirmationEmailQuestionId = null;
 	protected ?bool $allowComments = false;
 	protected ?bool $shuffleQuestions = false;
+	protected ?bool $showProgressBar = false;
 
 	/**
 	 * Form constructor.
@@ -127,6 +130,7 @@ class Form extends Entity {
 		$this->addType('confirmationEmailQuestionId', 'integer');
 		$this->addType('allowComments', 'boolean');
 		$this->addType('shuffleQuestions', 'boolean');
+		$this->addType('showProgressBar', 'boolean');
 	}
 
 	// JSON-Decoding of access-column.
@@ -208,6 +212,7 @@ class Form extends Entity {
 	 *   confirmationEmailQuestionId: ?int,
 	 *   allowComments: bool,
 	 *   shuffleQuestions: bool,
+	 *   showProgressBar: bool,
 	 *  }
 	 */
 	public function read() {
@@ -239,6 +244,7 @@ class Form extends Entity {
 			'confirmationEmailQuestionId' => $this->getConfirmationEmailQuestionId(),
 			'allowComments' => (bool)$this->getAllowComments(),
 			'shuffleQuestions' => (bool)$this->getShuffleQuestions(),
+			'showProgressBar' => (bool)$this->getShowProgressBar(),
 		];
 	}
 }

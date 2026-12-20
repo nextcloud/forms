@@ -126,7 +126,8 @@
                     "confirmationEmailBody",
                     "confirmationEmailQuestionId",
                     "allowComments",
-                    "shuffleQuestions"
+                    "shuffleQuestions",
+                    "showProgressBar"
                 ],
                 "properties": {
                     "id": {
@@ -264,6 +265,9 @@
                         "type": "boolean"
                     },
                     "shuffleQuestions": {
+                        "type": "boolean"
+                    },
+                    "showProgressBar": {
                         "type": "boolean"
                     }
                 }
