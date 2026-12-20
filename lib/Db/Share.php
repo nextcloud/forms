@@ -23,10 +23,10 @@ use OCP\AppFramework\Db\Entity;
  * @method void setShareWith(string $value)
  */
 class Share extends Entity {
-	protected $formId;
-	protected $shareType;
-	protected $shareWith;
-	protected $permissionsJson;
+	protected int $formId = 0;
+	protected ?int $shareType = null;
+	protected ?string $shareWith = null;
+	protected ?string $permissionsJson = null;
 
 	/**
 	 * Option constructor.
@@ -35,6 +35,7 @@ class Share extends Entity {
 		$this->addType('formId', 'integer');
 		$this->addType('shareType', 'integer');
 		$this->addType('shareWith', 'string');
+		$this->addType('permissionsJson', 'string');
 	}
 
 	/**

@@ -20,15 +20,16 @@ use OCP\AppFramework\Db\Entity;
  * @method void setTimestamp(integer $value)
  */
 class Submission extends Entity {
-	protected $formId;
-	protected $userId;
-	protected $timestamp;
+	protected int $formId = 0;
+	protected string $userId = '';
+	protected ?int $timestamp = null;
 
 	/**
 	 * Submission constructor.
 	 */
 	public function __construct() {
 		$this->addType('formId', 'integer');
+		$this->addType('userId', 'string');
 		$this->addType('timestamp', 'integer');
 	}
 

@@ -24,10 +24,10 @@ use OCP\AppFramework\Db\Entity;
  * @method void setText(string $value)
  */
 class Answer extends Entity {
-	protected $submissionId;
-	protected $questionId;
-	protected $fileId;
-	protected $text;
+	protected int $submissionId = 0;
+	protected int $questionId = 0;
+	protected ?int $fileId = null;
+	protected ?string $text = null;
 
 	/**
 	 * Answer constructor.
@@ -36,6 +36,7 @@ class Answer extends Entity {
 		$this->addType('submissionId', 'integer');
 		$this->addType('questionId', 'integer');
 		$this->addType('fileId', 'integer');
+		$this->addType('text', 'string');
 	}
 
 	/**

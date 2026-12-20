@@ -20,6 +20,7 @@ use OCA\Forms\Service\ConfigService;
 use OCA\Forms\Service\FormsService;
 use OCA\Forms\Service\MediaService;
 use OCA\Forms\Service\SubmissionService;
+use OCP\AppFramework\Db\Entity;
 use OCP\IL10N;
 use OCP\IUser;
 use OCP\IUserManager;
@@ -48,11 +49,19 @@ class FormsMigratorTest extends TestCase {
 	public function setUp(): void {
 		parent::setUp();
 
+		$nextId = 1;
+		$assignId = function (Entity $entity) use (&$nextId) {
+			$entity->setId($nextId++);
+			return $entity;
+		};
 		$this->answerMapper = $this->createMock(AnswerMapper::class);
 		$this->formMapper = $this->createMock(FormMapper::class);
+		$this->formMapper->method('insert')->willReturnCallback($assignId);
 		$this->optionMapper = $this->createMock(OptionMapper::class);
 		$this->questionMapper = $this->createMock(QuestionMapper::class);
+		$this->questionMapper->method('insert')->willReturnCallback($assignId);
 		$this->submissionMapper = $this->createMock(SubmissionMapper::class);
+		$this->submissionMapper->method('insert')->willReturnCallback($assignId);
 		$this->formsService = $this->createMock(FormsService::class);
 		$this->mediaService = $this->createMock(MediaService::class);
 		$this->mediaService->method('withDetectedType')->willReturnArgument(0);

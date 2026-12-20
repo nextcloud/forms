@@ -1160,6 +1160,7 @@ class ApiControllerTest extends TestCase {
 			->willReturn(100);
 
 		$folder = $this->createMock(Folder::class);
+		$folder->method('getNonExistingName')->willReturnArgument(0);
 		$folder->expects($refused ? $this->never() : $this->once())
 			->method('newFile')
 			->willReturn($file);
