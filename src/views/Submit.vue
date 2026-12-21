@@ -328,6 +328,7 @@
 <script lang="ts">
 import type {
 	DatePollVote,
+	FileAnswerValue,
 	FormsOption,
 	FormsQuestion,
 	GridQuestionValues,
@@ -412,7 +413,7 @@ import {
 const formsAppName = 'forms'
 
 type DatePollVotes = Record<string, DatePollVote>
-type AnswerValue = string[] | GridQuestionValues | DatePollVotes
+type AnswerValue = string[] | FileAnswerValue[] | GridQuestionValues | DatePollVotes
 type AnswersMap = Record<number, AnswerValue>
 
 /**
@@ -425,6 +426,20 @@ function hasValues(value: AnswerValue | undefined): boolean {
 		value !== undefined
 		&& (Array.isArray(value) ? value.length > 0 : Object.keys(value).length > 0)
 	)
+}
+
+/**
+ * The values of an answer for the draft. Stored files are left out, as a new submission can't reuse them.
+ *
+ * @param value the values of the answer
+ */
+function toDraftValue(value: AnswerValue): AnswerValue {
+	if (!Array.isArray(value)) {
+		return value
+	}
+	return (value as (string | FileAnswerValue)[]).filter(
+		(item) => typeof item !== 'object' || !('fileId' in item),
+	) as AnswerValue
 }
 
 /**
@@ -456,6 +471,7 @@ interface SubmitQuestion extends FormsQuestion {
 interface LoadedSubmissionAnswer {
 	id: number
 	questionId: number | string
+	fileId: number | null
 	text: string
 }
 
@@ -1187,7 +1203,7 @@ export default defineComponent({
 			const state = {
 				...(getFormValuesFromLocalStorage() ?? {}),
 				[`${question.id}`]: {
-					value: answers.value[question.id],
+					value: toDraftValue(answers.value[question.id]),
 					type: answerTypes[question.type].component.name,
 				},
 			}
@@ -1204,7 +1220,8 @@ export default defineComponent({
 			}
 			const state: StoredAnswersMap = {}
 			for (const question of validQuestions.value) {
-				const value = answers.value[question.id]
+				const answer = answers.value[question.id]
+				const value = answer === undefined ? undefined : toDraftValue(answer)
 				if (
 					value === undefined
 					|| (Array.isArray(value)
@@ -1332,13 +1349,12 @@ export default defineComponent({
 					} else if (question.type === 'datepoll') {
 						loaded[questionId] = parseDatePollVotes(text)
 					} else if (question.type === 'file') {
-						// File answers cannot be restored when editing a submission —
-						// the uploaded file has already been moved to permanent storage
-						// and the temporary uploadedFileId no longer exists.
-						// The user must re-upload files if needed.
-						logger.debug(
-							`Skipping file answer for question ${questionId} — cannot restore uploaded files`,
-						)
+						if (answer.fileId !== null) {
+							;(loaded[questionId] as FileAnswerValue[]).push({
+								fileId: answer.fileId,
+								fileName: text,
+							})
+						}
 					} else {
 						questionAnswers.push(text)
 					}

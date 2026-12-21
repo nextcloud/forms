@@ -186,6 +186,11 @@ export type GridQuestionValues = Record<
 	number | string | (number | string)[] | Record<number, number | string>
 >
 
+/** A file in a file answer: a new upload, or a stored file when editing */
+export type FileAnswerValue =
+	| { fileName: string; uploadedFileId: number | string; uploadToken: string }
+	| { fileName: string; fileId: number }
+
 /** Statistics for a single option in a countable question (e.g., multiple choice, checkboxes) */
 export interface OptionStats extends Omit<FormsOption, 'correlationId'> {
 	count: number

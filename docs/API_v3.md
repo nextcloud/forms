@@ -1311,6 +1311,9 @@ Update an existing submission (only allowed when `allowEditSubmissions` is set o
     - Only the user who created the submission may update it.
     - Answers are validated the same way as on submit.
     - The answers replace all stored answers of the submission; answers to questions the [jumps](DataStructure.md#jumps) skip are not stored.
+    - A file answer lists every file the question should have: new uploads (`uploadedFileId`, `uploadToken`) and stored files to keep (`fileId`, from [Get a specific submission](#get-a-specific-submission)), e.g. `[{"fileId": 157}, {"uploadedFileId": 42, "uploadToken": "a1b2c3d4e5f6..."}]`. `[]` removes all its files. A `fileId` that is not a stored file of that question, or whose file is gone, is rejected with **400 Bad Request**.
+    - A file question left out of `answers` keeps its stored files, except those that no longer exist.
+    - Removed files, including those of questions the jumps skip, go to the form owner's trash.
 - Response: **Status-Code OK**, as well as the id of the updated submission.
 
 ```

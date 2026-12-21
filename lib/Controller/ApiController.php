@@ -2031,14 +2031,14 @@ class ApiController extends OCSController {
 		}
 
 		$questions = $this->formsService->getQuestions($formId);
+		$previousAnswers = $this->answerMapper->findBySubmission($submissionId);
 		try {
 			// Is the submission valid. Exclude this submission so its current yes votes are not counted twice.
-			$answers = $this->submissionService->validateSubmission($questions, $answers, $form->getOwnerId(), $formId, $submissionId);
+			$answers = $this->submissionService->validateSubmission($questions, $answers, $form->getOwnerId(), $formId, $submissionId, $previousAnswers);
 		} catch (\InvalidArgumentException $e) {
 			throw new OCSBadRequestException($e->getMessage());
 		}
 
-		$previousAnswers = $this->answerMapper->findBySubmission($submissionId);
 		$previousTimestamp = $submission->getTimestamp();
 
 		$submission->setTimestamp(time());
@@ -2070,6 +2070,8 @@ class ApiController extends OCSController {
 			$this->restoreAnswers($submission, $previousAnswers, $previousTimestamp);
 			throw $e;
 		}
+
+		$this->deleteRemovedFiles($form, $submissionId, $questions, $previousAnswers, $answers);
 
 		$this->auditLogger->log(Operation::SubmissionUpdated, 'Submission %s of form %s by "%s" was updated', [
 			'submissionId' => $submissionId,
@@ -2378,15 +2380,76 @@ class ApiController extends OCSController {
 	private function restoreAnswers(Submission $submission, array $previousAnswers, int $previousTimestamp): void {
 		$this->answerMapper->deleteBySubmission($submission->getId());
 		foreach ($previousAnswers as $previous) {
-			$answer = new Answer();
-			$answer->setSubmissionId($submission->getId());
-			$answer->setQuestionId($previous->getQuestionId());
-			$answer->setFileId($previous->getFileId());
-			$answer->setText($previous->getText());
-			$this->answerMapper->insert($answer);
+			$this->insertAnswerCopy($submission->getId(), $previous);
 		}
 		$submission->setTimestamp($previousTimestamp);
 		$this->submissionMapper->update($submission);
+	}
+
+	/**
+	 * Copy an answer into a submission
+	 *
+	 * @param int $submissionId the submission id
+	 * @param Answer $previous the answer to copy
+	 */
+	private function insertAnswerCopy(int $submissionId, Answer $previous): void {
+		$answer = new Answer();
+		$answer->setSubmissionId($submissionId);
+		$answer->setQuestionId($previous->getQuestionId());
+		$answer->setFileId($previous->getFileId());
+		$answer->setText($previous->getText());
+		$this->answerMapper->insert($answer);
+	}
+
+	/**
+	 * Move the files an update dropped to the trash. Only the submission's own folder is touched;
+	 * files of deleted questions go with their question folders.
+	 *
+	 * @param Form $form the form
+	 * @param int $submissionId the submission id
+	 * @param array $questions the questions of the form
+	 * @param Answer[] $previousAnswers the answers before the update
+	 * @param array $answers the stored answers by question id; kept files are their stored Answer
+	 */
+	private function deleteRemovedFiles(Form $form, int $submissionId, array $questions, array $previousAnswers, array $answers): void {
+		$keptFileIds = [];
+		foreach ($answers as $answerArray) {
+			foreach ($answerArray as $answer) {
+				if ($answer instanceof Answer) {
+					$keptFileIds[$answer->getFileId()] = true;
+				}
+			}
+		}
+
+		$questionIds = array_flip(array_column($questions, 'id'));
+		$removedFileIds = [];
+		foreach ($previousAnswers as $previous) {
+			$fileId = $previous->getFileId();
+			if ($fileId !== null && !isset($keptFileIds[$fileId]) && isset($questionIds[$previous->getQuestionId()])) {
+				$removedFileIds[] = $fileId;
+			}
+		}
+		if ($removedFileIds === []) {
+			return;
+		}
+
+		try {
+			$submissionFolder = $this->filePathHelper->getSubmissionFolder($form, $submissionId);
+			if ($submissionFolder === null) {
+				return;
+			}
+			foreach ($removedFileIds as $fileId) {
+				foreach ($submissionFolder->getById($fileId) as $node) {
+					$node->delete();
+				}
+			}
+		} catch (\Throwable $e) {
+			$this->logger->warning('Failed to delete removed files of submission: {error}', [
+				'error' => $e->getMessage(),
+				'submissionId' => $submissionId,
+				'formId' => $form->getId(),
+			]);
+		}
 	}
 
 	/**
@@ -2395,7 +2458,7 @@ class ApiController extends OCSController {
 	 * @param Form $form
 	 * @param int $submissionId
 	 * @param array $question
-	 * @param string[]|array<array{uploadedFileId: string, fileName?: string, uploadToken: string}> $answerArray
+	 * @param string[]|array<array{uploadedFileId: string, fileName?: string, uploadToken: string}|Answer> $answerArray the validated answers; kept files are their stored Answer
 	 */
 	private function storeAnswersForQuestion(Form $form, $submissionId, array $question, array $answerArray): void {
 		if ($question['type'] === Constants::ANSWER_TYPE_GRID || $question['type'] === Constants::ANSWER_TYPE_RANKING || $question['type'] === Constants::ANSWER_TYPE_DATEPOLL) {
@@ -2415,6 +2478,11 @@ class ApiController extends OCSController {
 		}
 
 		foreach ($answerArray as $answer) {
+			if ($answer instanceof Answer) {
+				$this->insertAnswerCopy($submissionId, $answer);
+				continue;
+			}
+
 			$answerEntity = new Answer();
 			$answerEntity->setSubmissionId($submissionId);
 			$answerEntity->setQuestionId($question['id']);
