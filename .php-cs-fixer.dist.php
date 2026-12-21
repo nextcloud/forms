@@ -19,5 +19,6 @@ $config
 	->notPath('node_modules')
 	->notPath('src')
 	->notPath('vendor')
+	->notPath('lib/Vendor')
 	->in(__DIR__);
 return $config;

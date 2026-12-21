@@ -3933,6 +3933,71 @@ class ApiControllerTest extends TestCase {
 		$this->assertArrayNotHasKey('X-Forms-Adjusted', $response->getHeaders());
 	}
 
+	public function testCloneFormKeepsCorrelationIds(): void {
+		$this->configService->method('canCreateForms')->willReturn(true);
+		$this->formsService->method('getFormIfAllowed')->with(7)->willReturn(Form::fromParams(['id' => 7, 'title' => 'Old Form', 'ownerId' => 'currentUser']));
+		$this->formsService->method('generateFormHash')->willReturn('new hash');
+
+		$question = Question::fromParams(['id' => 10, 'correlationId' => '01936b7e-0000-7000-8000-000000000001', 'formId' => 7, 'type' => Constants::ANSWER_TYPE_MULTIPLE]);
+		$this->questionMapper->method('findByForm')->with(7)->willReturn([$question]);
+		$this->optionMapper->method('findByQuestion')->with(10)->willReturn([
+			Option::fromParams(['id' => 100, 'correlationId' => '01936b7e-0000-7000-8000-000000000011', 'questionId' => 10, 'text' => 'Yes']),
+		]);
+		$this->formMapper->method('insert')->willReturnCallback(function (Form $form) {
+			$form->setId(14);
+			return $form;
+		});
+
+		$this->questionMapper->expects($this->once())
+			->method('insert')
+			->willReturnCallback(function (Question $newQuestion) {
+				$this->assertSame('01936b7e-0000-7000-8000-000000000001', $newQuestion->getCorrelationId());
+				$newQuestion->setId(11);
+				return $newQuestion;
+			});
+		$this->optionMapper->expects($this->once())
+			->method('insert')
+			->willReturnCallback(function (Option $newOption) {
+				$this->assertSame('01936b7e-0000-7000-8000-000000000011', $newOption->getCorrelationId());
+				$newOption->setId(101);
+				return $newOption;
+			});
+
+		$this->apiController->newForm(7);
+	}
+
+	public function testCloneQuestionGetsNewCorrelationIds(): void {
+		$form = new Form();
+		$form->setId(1);
+		$form->setOwnerId('currentUser');
+
+		$question = Question::fromParams(['id' => 7, 'correlationId' => '01936b7e-0000-7000-8000-000000000001', 'formId' => 1, 'order' => 1, 'type' => Constants::ANSWER_TYPE_MULTIPLE]);
+		$this->formsService->method('getFormIfAllowed')->with(1, Constants::PERMISSION_EDIT)->willReturn($form);
+		$this->formsService->method('isFormArchived')->with($form)->willReturn(false);
+		$this->questionMapper->method('findById')->with(7)->willReturn($question);
+		$this->questionMapper->method('findByForm')->with(1)->willReturn([$question]);
+		$this->optionMapper->method('findByQuestion')->with(7)->willReturn([
+			Option::fromParams(['id' => 70, 'correlationId' => '01936b7e-0000-7000-8000-000000000011', 'questionId' => 7, 'text' => 'Yes']),
+		]);
+
+		$this->questionMapper->expects($this->once())
+			->method('insert')
+			->willReturnCallback(function (Question $newQuestion) {
+				$this->assertNull($newQuestion->getCorrelationId());
+				$newQuestion->setId(8);
+				return $newQuestion;
+			});
+		$this->optionMapper->expects($this->once())
+			->method('insert')
+			->willReturnCallback(function (Option $newOption) {
+				$this->assertNull($newOption->getCorrelationId());
+				$newOption->setId(80);
+				return $newOption;
+			});
+
+		$this->apiController->newQuestion(1, null, null, '', 7);
+	}
+
 	public function testTransferOwnerNotOwner() {
 		$form = new Form();
 		$form->setId(1);

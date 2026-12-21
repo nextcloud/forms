@@ -10,6 +10,7 @@ namespace OCA\Forms\Tests\Integration;
 
 use OCA\Forms\AppInfo\Application;
 use OCA\Forms\Constants;
+use OCA\Forms\Vendor\Symfony\Component\Uid\Uuid;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IAppConfig;
 use OCP\IDBConnection;
@@ -20,6 +21,8 @@ use Test\TestCase;
  * @group DB
  */
 class IntegrationBase extends TestCase {
+	protected const UUID_V7 = '/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/';
+
 	protected array $testForms = [];
 
 	/**
@@ -75,8 +78,13 @@ class IntegrationBase extends TestCase {
 
 			// Insert Questions into DB
 			foreach (($form['questions'] ?? []) as $qIndex => $question) {
+				if (!array_key_exists('correlationId', $question)) {
+					$question['correlationId'] = Uuid::v7()->toRfc4122();
+					$this->testForms[$index]['questions'][$qIndex]['correlationId'] = $question['correlationId'];
+				}
 				$qb->insert('forms_v2_questions')
 					->values([
+						'correlation_id' => $qb->createNamedParameter($question['correlationId'], IQueryBuilder::PARAM_STR),
 						'form_id' => $qb->createNamedParameter($formId, IQueryBuilder::PARAM_INT),
 						'order' => $qb->createNamedParameter($question['order'], IQueryBuilder::PARAM_INT),
 						'type' => $qb->createNamedParameter($question['type'], IQueryBuilder::PARAM_STR),
@@ -92,8 +100,13 @@ class IntegrationBase extends TestCase {
 
 				// Insert Options into DB
 				foreach ($question['options'] as $oIndex => $option) {
+					if (!array_key_exists('correlationId', $option)) {
+						$option['correlationId'] = Uuid::v7()->toRfc4122();
+						$this->testForms[$index]['questions'][$qIndex]['options'][$oIndex]['correlationId'] = $option['correlationId'];
+					}
 					$qb->insert('forms_v2_options')
 						->values([
+							'correlation_id' => $qb->createNamedParameter($option['correlationId'], IQueryBuilder::PARAM_STR),
 							'question_id' => $qb->createNamedParameter($questionId, IQueryBuilder::PARAM_INT),
 							'text' => $qb->createNamedParameter($option['text'], IQueryBuilder::PARAM_STR),
 							'order' => $qb->createNamedParameter($option['order'], IQueryBuilder::PARAM_INT)

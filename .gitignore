@@ -4,6 +4,7 @@
 node_modules/
 vendor/
 /vendor-bin/*/vendor
+/lib/Vendor/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*

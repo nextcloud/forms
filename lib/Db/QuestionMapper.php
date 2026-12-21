@@ -8,6 +8,7 @@
 namespace OCA\Forms\Db;
 
 use OCP\AppFramework\Db\DoesNotExistException;
+use OCP\AppFramework\Db\Entity;
 use OCP\AppFramework\Db\QBMapper;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IDBConnection;
@@ -21,6 +22,18 @@ class QuestionMapper extends QBMapper {
 		private readonly OptionMapper $optionMapper,
 	) {
 		parent::__construct($db, 'forms_v2_questions', Question::class);
+	}
+
+	/**
+	 * Inserts the question, with a new correlation ID unless it already has one
+	 *
+	 * @param Question $entity
+	 * @return Question
+	 */
+	#[\Override]
+	public function insert(Entity $entity): Entity {
+		$entity->assignCorrelationId();
+		return parent::insert($entity);
 	}
 
 	/**
