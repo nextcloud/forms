@@ -11,6 +11,7 @@ export interface FormsOption {
 	order?: number
 	questionId: number
 	optionType: string
+	media?: FormsMedia | null
 }
 
 export interface FormsShare {
@@ -86,7 +87,7 @@ export interface FormsHeaderImage {
 	editable?: boolean
 }
 
-/** One image, video or audio item of a question; the server sets `type` from `url` */
+/** One image, video or audio item of a question, or the image of an option; the server sets `type` from `url` */
 export interface FormsMedia {
 	url?: string | null
 	alt?: string | null
