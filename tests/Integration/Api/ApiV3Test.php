@@ -1134,6 +1134,30 @@ class ApiV3Test extends IntegrationBase {
 		$this->assertSame($question['options'][0]['correlationId'], $data['questions'][1]['options'][0]['correlationId']);
 	}
 
+	public function testJumpsUseCorrelationIdsAndSurviveFormCopy(): void {
+		$formId = $this->testForms[0]['id'];
+		$question = $this->testForms[0]['questions'][1];
+		$goTo = [['option' => $question['options'][0]['correlationId'], 'target' => $this->testForms[0]['questions'][2]['correlationId']]];
+		$url = "api/v3/forms/{$formId}/questions/{$question['id']}";
+
+		foreach ([[['option' => $question['options'][0]['id'], 'target' => 'submit']], [['option' => $question['options'][0]['correlationId'], 'target' => $this->testForms[0]['questions'][2]['id']]]] as $databaseIds) {
+			$resp = $this->http->request('PATCH', $url, [
+				'json' => ['keyValuePairs' => ['extraSettings' => ['goTo' => $databaseIds]]],
+				'http_errors' => false,
+			]);
+			$this->assertEquals(400, $resp->getStatusCode());
+		}
+
+		$resp = $this->http->request('PATCH', $url, [
+			'json' => ['keyValuePairs' => ['extraSettings' => ['goTo' => $goTo]]],
+		]);
+		$this->assertEquals(200, $resp->getStatusCode());
+
+		$copy = $this->OcsResponse2Data($this->http->request('POST', "api/v3/forms?fromId={$formId}"));
+		$this->testForms[] = $copy;
+		$this->assertSame($goTo, $copy['questions'][1]['extraSettings']['goTo']);
+	}
+
 	public function testUpdateQuestionRejectsSubtypeChange(): void {
 		$resp = $this->http->request('POST', "api/v3/forms/{$this->testForms[0]['id']}/questions", [
 			'json' => [
