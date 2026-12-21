@@ -21,6 +21,7 @@ OC.L10N.register(
     "never" : "james",
     "Set expiration date" : "Lakaat un deizat termen",
     "Expiration date" : "Deizat termen",
+    "Presentation" : "Kinnigadenn",
     "Group" : "Stollad",
     "Share link" : "Lodañ al liamm",
     "Add link" : "Ouzhpnna ul liamm",
@@ -39,7 +40,6 @@ OC.L10N.register(
     "Date" : "Deiz",
     "Title" : "Titl",
     "Color" : "Liv",
-    "Presentation" : "Kinnigadenn",
     "Phone number" : "Niverenn bellgomz",
     "URL" : "URL"
 },

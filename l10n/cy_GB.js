@@ -20,6 +20,7 @@ OC.L10N.register(
     "never" : "byth",
     "Set expiration date" : "Gosod dyddiad dod i ben",
     "Expiration date" : "Dyddiad dod i ben",
+    "Presentation" : "Cyflwyniad",
     "Group" : "Grŵp",
     "Share link" : "Rhannu dolen",
     "Copy embedding code" : "Copïo cod mewnosod",
@@ -34,7 +35,6 @@ OC.L10N.register(
     "Pick a date" : "Dewiswch ddyddiad",
     "Time" : "Amser",
     "Pick a time" : "Dewiswch amser",
-    "Presentation" : "Cyflwyniad",
     "Email address" : "Cyfeiriad e-bost",
     "URL" : "URL"
 },

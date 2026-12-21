@@ -39,6 +39,7 @@ OC.L10N.register(
     "Availability" : "Availability",
     "Set expiration date" : "Set expiration date",
     "Expiration date" : "Expiration date",
+    "Presentation" : "Presentation",
     "Group" : "Group",
     "Permissions" : "Permissions",
     "Share link" : "Share link",
@@ -67,7 +68,6 @@ OC.L10N.register(
     "Pick a time" : "Pick a time",
     "Color" : "Color",
     "Image" : "Image",
-    "Presentation" : "Presentation",
     "Phone number" : "Phone number",
     "Email address" : "Email address",
     "URL" : "URL"

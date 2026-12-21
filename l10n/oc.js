@@ -31,6 +31,7 @@ OC.L10N.register(
     "Availability" : "Disponibilitat",
     "Set expiration date" : "Especificar una data d'expiracion",
     "Expiration date" : "Data d'expiracion",
+    "Presentation" : "Presentacion",
     "Group" : "Grop",
     "Permissions" : "Autorizacions",
     "Share link" : "Partejar lo ligam",
@@ -56,7 +57,6 @@ OC.L10N.register(
     "Title" : "Títol",
     "Color" : "Color",
     "Document" : "Document",
-    "Presentation" : "Presentacion",
     "Phone number" : "Numèro de telefòn",
     "Email address" : "Adreça mail",
     "URL" : "URL"

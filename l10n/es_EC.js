@@ -111,6 +111,7 @@ OC.L10N.register(
     "Show expiration date on form" : "Mostrar fecha de caducidad en el formulario",
     "Store responses anonymously" : "Almacenar respuestas de forma anónima",
     "Allow multiple responses per person" : "Permitir múltiples respuestas por persona",
+    "Presentation" : "Presentación",
     "Group" : "Grupo",
     "Permissions" : "Permisos",
     "View responses" : "Ver respuestas",
@@ -199,7 +200,6 @@ OC.L10N.register(
     "Date poll" : "Encuesta de fechas",
     "Image" : "Imagen",
     "Document" : "Documento",
-    "Presentation" : "Presentación",
     "Phone number" : "Número telefónico",
     "Email address" : "Dirección de correo electrónico",
     "Maybe" : "Tal vez"
