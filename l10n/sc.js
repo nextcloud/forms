@@ -83,6 +83,7 @@ OC.L10N.register(
     "Set expiration date" : "Cunfigura una data de iscadèntzia",
     "Expiration date" : "Data de iscadèntzia",
     "Allow multiple responses per person" : "Permite rispostas mùltiplas pro persone",
+    "Presentation" : "Presentatzione",
     "Group" : "Grupu",
     "Permissions" : "Permissos",
     "Share link" : "Cumpartzi ligòngiu",
@@ -154,7 +155,6 @@ OC.L10N.register(
     "Date poll" : "Sondàgiu subra datas",
     "Image" : "Immàgine",
     "Document" : "Documentu",
-    "Presentation" : "Presentatzione",
     "Phone number" : "Nùmeru de telèfonu",
     "Email address" : "Indiritzu de posta eletrònica",
     "URL" : "URL"

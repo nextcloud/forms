@@ -40,6 +40,7 @@ OC.L10N.register(
     "never" : "kurrë",
     "Set expiration date" : "Caktoni datë skadimi",
     "Expiration date" : "Datë skadimi",
+    "Presentation" : "Paraqitje",
     "Group" : "Grup",
     "Permissions" : "Lejet",
     "Share link" : "Lidhje ndarjeje",
@@ -63,7 +64,6 @@ OC.L10N.register(
     "Title" : "Titulli",
     "Color" : "Ngjyrë ",
     "Document" : "Dokument",
-    "Presentation" : "Paraqitje",
     "Spreadsheet" : "Fletëllogaritje",
     "Phone number" : "Numri i telefonit",
     "URL" : "URL"
