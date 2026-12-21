@@ -630,6 +630,39 @@ JSON
 		$this->assertSame(!$valid, in_array('Ignoring the header image of form "Link"', $lines, true));
 	}
 
+	public static function dataImportDropsInvalidQuestionMedia(): array {
+		return [
+			'address no string' => [['url' => 5]],
+			'unknown key' => [['url' => 'https://cloud.example/s/Ab12Cd34', 'size' => 3]],
+			'script address' => [['url' => 'javascript:alert(1)']],
+			'not an object' => ['https://cloud.example/s/Ab12Cd34'],
+		];
+	}
+
+	/**
+	 * @dataProvider dataImportDropsInvalidQuestionMedia
+	 */
+	public function testImportDropsInvalidQuestionMedia(mixed $media): void {
+		$inputJson = json_encode([[
+			'title' => 'Link', 'description' => '', 'created' => 1646251830, 'access' => ['permitAllUsers' => false, 'showToAllUsers' => false],
+			'expires' => 0, 'state' => 0, 'isAnonymous' => false, 'submitMultiple' => false, 'allowEditSubmissions' => false, 'showExpiration' => false, 'lastUpdated' => 123456789,
+			'questions' => [['id' => 14, 'order' => 1, 'type' => 'short', 'isRequired' => false, 'text' => 'Name?', 'description' => '', 'extraSettings' => ['media' => $media, 'validationType' => 'text'], 'options' => []]],
+			'submissions' => [],
+		]]);
+
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('someUser');
+		$importSource = $this->createMock(IImportSource::class);
+		$importSource->method('getMigratorVersion')->willReturn(1);
+		$importSource->method('getFileContents')->willReturn($inputJson);
+		$this->questionMapper->expects($this->once())
+			->method('insert')
+			->with($this->callback(fn ($question) => $question->getExtraSettings() === ['validationType' => 'text']))
+			->willReturnArgument(0);
+
+		$this->formsMigrator->import($user, $importSource, $this->createMock(OutputInterface::class));
+	}
+
 	public function testImportSkipsFormsWhenUserMayNotCreateForms(): void {
 		$user = $this->createMock(IUser::class);
 		$importSource = $this->createMock(IImportSource::class);

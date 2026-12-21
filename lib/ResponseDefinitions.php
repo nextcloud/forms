@@ -8,6 +8,12 @@
 namespace OCA\Forms;
 
 /**
+ * @psalm-type FormsMedia = array{
+ *   url?: ?string,
+ *   alt?: ?string,
+ *   type?: null|'image'|'video'|'audio',
+ * }
+ *
  * @psalm-type FormsOption = array{
  *   id: int,
  *   correlationId: string,
@@ -34,6 +40,7 @@ namespace OCA\Forms;
  *   lengthMin?: int,
  *   maxAllowedFilesCount?: int,
  *   maxFileSize?: int,
+ *   media?: ?FormsMedia,
  *   next?: string,
  *   numberExclude?: bool,
  *   numberInteger?: bool,

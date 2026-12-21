@@ -46,6 +46,8 @@ class MediaServiceTest extends TestCase {
 		$this->preview = $this->createMock(IPreview::class);
 		$this->preview->method('isAvailable')
 			->willReturnCallback(static fn (File $file): bool => in_array($file->getMimetype(), ['image/png', 'image/jpeg'], true));
+		$this->preview->method('isMimeSupported')
+			->willReturnCallback(static fn (string $mimeType): bool => in_array($mimeType, ['image/jpeg', 'image/png'], true));
 
 		$this->mediaService = $this->createMediaService('192.0.2.1');
 	}
@@ -158,6 +160,7 @@ class MediaServiceTest extends TestCase {
 	public static function dataDetectTypeOfShares(): array {
 		return [
 			'image' => ['image/jpeg', [], 'image'],
+			'image without preview' => ['image/svg+xml', [], null],
 			'video' => ['video/webm', [], 'video'],
 			'audio' => ['audio/mpeg', [], 'audio'],
 			'document' => ['application/pdf', [], null],
@@ -216,6 +219,47 @@ class MediaServiceTest extends TestCase {
 			->willReturn($share);
 
 		$this->assertSame($token === null ? null : 'image', $this->mediaService->detectType($url));
+	}
+
+	public function testCurrentTypeOfARemovedShareIsNullAndNotThrottled(): void {
+		$this->shareManager->expects($this->once())->method('getShareByToken')->willThrowException(new ShareNotFound());
+		$this->throttler->expects($this->never())->method('sleepDelayOrThrowOnMax');
+		$this->throttler->expects($this->never())->method('registerAttempt');
+
+		$this->assertSame(
+			['url' => 'https://cloud.example.com/nextcloud/s/Ab12Cd34', 'alt' => 'A cat', 'type' => null],
+			$this->mediaService->withCurrentType(['url' => 'https://cloud.example.com/nextcloud/s/Ab12Cd34', 'alt' => 'A cat', 'type' => 'image']),
+		);
+	}
+
+	public function testCurrentTypeOfAShareThatBecamePublicIsDetectedOncePerRequest(): void {
+		$file = $this->createMock(File::class);
+		$file->method('getMimetype')->willReturn('image/png');
+		$share = $this->createMock(IShare::class);
+		$share->method('getNode')->willReturn($file);
+		$share->method('getShareType')->willReturn(IShare::TYPE_LINK);
+		$share->method('getPermissions')->willReturn(Constants::PERMISSION_READ);
+		$this->shareManager->expects($this->once())->method('getShareByToken')->willReturn($share);
+		$this->throttler->expects($this->never())->method('registerAttempt');
+		$media = ['url' => 'https://cloud.example.com/nextcloud/s/Ab12Cd34', 'alt' => 'A cat', 'type' => null];
+
+		$this->assertSame([...$media, 'type' => 'image'], $this->mediaService->withCurrentType($media));
+		$this->assertSame([...$media, 'type' => 'image'], $this->mediaService->withCurrentType($media));
+	}
+
+	public function testCurrentTypeOfMediaWithoutAddressIsKept(): void {
+		$this->shareManager->expects($this->never())->method('getShareByToken');
+
+		$this->assertSame(['url' => null, 'alt' => 'A cat', 'type' => null], $this->mediaService->withCurrentType(['url' => null, 'alt' => 'A cat', 'type' => null]));
+	}
+
+	public function testCurrentTypeOfAVideoPlayerAddressIsVideoWithoutLookup(): void {
+		$this->shareManager->expects($this->never())->method('getShareByToken');
+
+		$this->assertSame(
+			['url' => 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'alt' => 'A talk', 'type' => 'video'],
+			$this->mediaService->withCurrentType(['url' => 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'alt' => 'A talk', 'type' => null]),
+		);
 	}
 
 	public function testDetectTypeOfMissingShare(): void {
@@ -337,6 +381,18 @@ class MediaServiceTest extends TestCase {
 		$this->assertSame(
 			['media' => ['url' => 'https://cloud.example.com/nextcloud/s/Ab12Cd34', 'alt' => 'A picture', 'type' => 'image'], 'next' => 'submit'],
 			$this->mediaService->withDetectedType(['media' => ['url' => 'https://cloud.example.com/nextcloud/s/Ab12Cd34', 'alt' => 'A picture', 'type' => 'video'], 'next' => 'submit'], $stored),
+		);
+	}
+
+	public function testWithDetectedTypeDetectsAnUnchangedAddressWithoutTypeAgainWithoutThrottling(): void {
+		$this->mockShare('image/png');
+		$this->throttler->expects($this->never())->method('sleepDelayOrThrowOnMax');
+		$this->throttler->expects($this->never())->method('registerAttempt');
+		$stored = ['media' => ['url' => 'https://cloud.example.com/nextcloud/s/Ab12Cd34', 'alt' => null, 'type' => null]];
+
+		$this->assertSame(
+			['media' => ['url' => 'https://cloud.example.com/nextcloud/s/Ab12Cd34', 'alt' => null, 'type' => 'image']],
+			$this->mediaService->withDetectedType(['media' => ['url' => 'https://cloud.example.com/nextcloud/s/Ab12Cd34', 'alt' => null, 'type' => null]], $stored),
 		);
 	}
 

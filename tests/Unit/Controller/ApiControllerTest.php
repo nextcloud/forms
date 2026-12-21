@@ -125,6 +125,7 @@ class ApiControllerTest extends TestCase {
 		$this->confirmationEmailService = $this->createMock(ConfirmationEmailService::class);
 		$this->configService = $this->createMock(ConfigService::class);
 		$this->formsService = $this->createMock(FormsService::class);
+		$this->formsService->method('withCurrentMediaTypes')->willReturnArgument(0);
 		$this->filePathHelper = $this->createMock(FilePathHelper::class);
 		$this->mediaService = $this->createMock(MediaService::class);
 		$this->mediaService->method('withEditableShares')->willReturnArgument(0);

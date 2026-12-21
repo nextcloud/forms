@@ -552,7 +552,7 @@ class ApiController extends OCSController {
 			throw new OCSForbiddenException('This form is not yet open');
 		}
 
-		$questionData = $this->formsService->getQuestions($formId);
+		$questionData = $this->formsService->withCurrentMediaTypes($this->formsService->getQuestions($formId));
 		if ($this->formsService->canEditForm($form)) {
 			$questionData = $this->mediaService->withEditableShares($questionData);
 		}
@@ -609,6 +609,7 @@ class ApiController extends OCSController {
 		if ($question['formId'] !== $formId) {
 			throw new OCSBadRequestException('Question doesn\'t belong to given form');
 		}
+		[$question] = $this->formsService->withCurrentMediaTypes([$question]);
 
 		if ($this->formsService->canEditForm($form)) {
 			[$question] = $this->mediaService->withEditableShares([$question]);
@@ -2802,7 +2803,7 @@ class ApiController extends OCSController {
 	 */
 	private function getResultsQuestions(int $formId): array {
 		$questions = array_filter(
-			$this->formsService->getQuestions($formId),
+			$this->formsService->withCurrentMediaTypes($this->formsService->getQuestions($formId)),
 			static fn (array $question) => !in_array($question['type'], Constants::ANSWER_TYPES_DISPLAY_ONLY, true),
 		);
 		return array_values(array_map(static function (array $question) {

@@ -52,6 +52,7 @@ use OCA\Forms\Service\CirclesService;
 use OCA\Forms\Service\ConfigService;
 use OCA\Forms\Service\ConfirmationEmailService;
 use OCA\Forms\Service\FormsService;
+use OCA\Forms\Service\MediaService;
 use OCA\Forms\Tests\Unit\CorrelationIdsTrait;
 use OCA\Forms\Tests\Unit\UserFolderMockTrait;
 use OCP\AppFramework\Db\DoesNotExistException;
@@ -113,6 +114,7 @@ class FormsServiceTest extends TestCase {
 	private $formLabelMapper;
 
 	private AuditLogger&MockObject $auditLogger;
+	private MediaService&MockObject $mediaService;
 
 	public function setUp(): void {
 		parent::setUp();
@@ -129,6 +131,9 @@ class FormsServiceTest extends TestCase {
 		$this->favoriteMapper = $this->createMock(FavoriteMapper::class);
 		$this->formLabelMapper = $this->createMock(FormLabelMapper::class);
 		$this->auditLogger = $this->createMock(AuditLogger::class);
+		$this->mediaService = $this->createMock(MediaService::class);
+		$this->mediaService->method('withCurrentType')
+			->willReturnCallback(static fn (array $media): array => str_ends_with($media['url'] ?? '', '/removed') ? [...$media, 'type' => null] : $media);
 		$this->groupManager = $this->createMock(IGroupManager::class);
 		$this->userManager = $this->createMock(IUserManager::class);
 		$this->secureRandom = $this->createMock(ISecureRandom::class);
@@ -179,6 +184,7 @@ class FormsServiceTest extends TestCase {
 			$this->favoriteMapper,
 			$this->formLabelMapper,
 			$this->auditLogger,
+			$this->mediaService,
 		);
 	}
 
@@ -209,6 +215,7 @@ class FormsServiceTest extends TestCase {
 				$this->favoriteMapper,
 				$this->formLabelMapper,
 				$this->auditLogger,
+				$this->mediaService,
 			])
 			->getMock();
 	}
@@ -923,6 +930,7 @@ class FormsServiceTest extends TestCase {
 			$this->favoriteMapper,
 			$this->formLabelMapper,
 			$this->auditLogger,
+			$this->mediaService,
 		);
 
 		$form = new Form();
@@ -958,6 +966,7 @@ class FormsServiceTest extends TestCase {
 			$this->favoriteMapper,
 			$this->formLabelMapper,
 			$this->auditLogger,
+			$this->mediaService,
 		);
 		$this->favoriteMapper->expects($this->never())->method('findFormIdsByUser');
 		$this->formLabelMapper->expects($this->never())->method('findLabelIdsByUser');
@@ -1277,6 +1286,7 @@ class FormsServiceTest extends TestCase {
 			$this->favoriteMapper,
 			$this->formLabelMapper,
 			$this->auditLogger,
+			$this->mediaService,
 		);
 
 		$this->assertEquals(true, $formsService->canSubmit($form));
@@ -1327,6 +1337,7 @@ class FormsServiceTest extends TestCase {
 			$this->favoriteMapper,
 			$this->formLabelMapper,
 			$this->auditLogger,
+			$this->mediaService,
 		);
 
 		$this->assertFalse($formsService->canSubmit($form));
@@ -1498,6 +1509,7 @@ class FormsServiceTest extends TestCase {
 			$this->favoriteMapper,
 			$this->formLabelMapper,
 			$this->auditLogger,
+			$this->mediaService,
 		);
 
 		$form = new Form();
@@ -2231,6 +2243,7 @@ class FormsServiceTest extends TestCase {
 				$this->favoriteMapper,
 				$this->formLabelMapper,
 				$this->auditLogger,
+				$this->mediaService,
 			])
 			->getMock();
 
@@ -3506,6 +3519,18 @@ class FormsServiceTest extends TestCase {
 		$this->assertEquals('text', $result[0]['type']);
 		$this->assertEquals(Constants::ANSWER_TYPE_FILE, $result[1]['type']);
 		$this->assertEquals(['image/*', 'x-office/document', '.pdf'], $result[1]['accept']);
+	}
+
+	public function testWithCurrentMediaTypes(): void {
+		$result = $this->formsService->withCurrentMediaTypes([
+			['id' => 1, 'type' => 'text', 'extraSettings' => ['media' => ['url' => 'https://cloud.example/s/removed', 'type' => 'image']], 'options' => []],
+			['id' => 2, 'type' => 'text', 'extraSettings' => ['media' => ['url' => 'https://cloud.example/s/Ab12Cd34', 'type' => 'image']], 'options' => []],
+			['id' => 3, 'type' => 'text', 'extraSettings' => ['media' => null], 'options' => []],
+		]);
+
+		$this->assertSame(['url' => 'https://cloud.example/s/removed', 'type' => null], $result[0]['extraSettings']['media']);
+		$this->assertSame(['url' => 'https://cloud.example/s/Ab12Cd34', 'type' => 'image'], $result[1]['extraSettings']['media']);
+		$this->assertNull($result[2]['extraSettings']['media']);
 	}
 
 	public function testGetQuestionsHandlesDoesNotExistException(): void {

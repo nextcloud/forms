@@ -329,6 +329,28 @@
                     }
                 }
             },
+            "Media": {
+                "type": "object",
+                "properties": {
+                    "url": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "alt": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "type": {
+                        "type": "string",
+                        "nullable": true,
+                        "enum": [
+                            "image",
+                            "video",
+                            "audio"
+                        ]
+                    }
+                }
+            },
             "OCSMeta": {
                 "type": "object",
                 "required": [
@@ -720,6 +742,14 @@
                     "maxFileSize": {
                         "type": "integer",
                         "format": "int64"
+                    },
+                    "media": {
+                        "nullable": true,
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/Media"
+                            }
+                        ]
                     },
                     "next": {
                         "type": "string"

@@ -26,14 +26,15 @@ use OCP\Share\IShare;
 
 /**
  * @psalm-import-type FormsHeaderImage from ResponseDefinitions
+ * @psalm-import-type FormsMedia from ResponseDefinitions
  */
 class MediaService {
 	public const THROTTLE_ACTION = 'forms_media_share_link';
 	private const WRITE_PERMISSIONS = OCPConstants::PERMISSION_UPDATE | OCPConstants::PERMISSION_CREATE
 		| OCPConstants::PERMISSION_DELETE;
 
-	/** @var array<string, bool> */
-	private array $editableShares = [];
+	/** @var array<string, ?IShare> the share of each stored address looked up in this request */
+	private array $storedShares = [];
 
 	public function __construct(
 		private readonly IShareManager $shareManager,
@@ -46,7 +47,9 @@ class MediaService {
 	}
 
 	/**
-	 * Set the type of the media in the extra settings from its address, keeping the stored type while the address is unchanged
+	 * Set the type of the media in the extra settings from its address, keeping a stored type while the address is unchanged.
+	 * An unchanged address without a stored type is detected again without counting towards the throttle, as it was
+	 * counted when it was saved.
 	 *
 	 * @param array<string, mixed> $extraSettings the extra settings of a question, with a valid structure
 	 * @param array<string, mixed> $storedExtraSettings the extra settings stored for the question so far
@@ -60,9 +63,10 @@ class MediaService {
 		unset($extraSettings['media']['editable']);
 		$url = $extraSettings['media']['url'] ?? null;
 		$stored = $storedExtraSettings['media'] ?? null;
-		$extraSettings['media']['type'] = is_array($stored) && ($stored['url'] ?? null) === $url
-			? $stored['type'] ?? null
-			: $this->detectType($url);
+		$unchanged = is_array($stored) && ($stored['url'] ?? null) === $url;
+		$extraSettings['media']['type'] = $unchanged && ($stored['type'] ?? null) !== null
+			? $stored['type']
+			: $this->detectType($url, !$unchanged);
 		return $extraSettings;
 	}
 
@@ -89,8 +93,30 @@ class MediaService {
 		if ($url === ($stored['url'] ?? null)) {
 			return true;
 		}
-		return $this->getSharedFile($url, fn (File $file): bool => self::getMediaType($file) === Constants::MEDIA_TYPE_IMAGE
+		return $this->getSharedFile($url, fn (File $file): bool => $this->getMediaType($file) === Constants::MEDIA_TYPE_IMAGE
 			&& $this->preview->isAvailable($file)) !== null;
+	}
+
+	/**
+	 * Detect the type of a media item again, so an item whose share was removed or is no longer public loses
+	 * its type and an item whose share became public gets it. The lookup is not throttled, as the address was
+	 * stored by an editor and not sent by the requesting user, and its result is kept for the request.
+	 *
+	 * @param FormsMedia $media the media item
+	 * @return FormsMedia the media item with its current type
+	 */
+	public function withCurrentType(array $media): array {
+		$url = $media['url'] ?? null;
+		if ($url === null || $url === '') {
+			return $media;
+		}
+		if (self::isVideoPlayerUrl($url)) {
+			$media['type'] = Constants::MEDIA_TYPE_VIDEO;
+		} else {
+			$share = $this->getStoredShare($url);
+			$media['type'] = $share === null ? null : $this->getMediaType($share->getNode());
+		}
+		return $media;
 	}
 
 	/**
@@ -98,9 +124,10 @@ class MediaService {
 	 * public share link of this instance that can be downloaded without a password, see {@see getSharedFile()}
 	 *
 	 * @param ?string $url the address
-	 * @return ?string one of {@see Constants::MEDIA_TYPES}, or null for an address that is shown as a link
+	 * @param bool $throttled whether a lookup of a share link counts towards the throttle of the requesting address
+	 * @return null|'image'|'video'|'audio' one of {@see Constants::MEDIA_TYPES}, or null for an address that is shown as a link
 	 */
-	public function detectType(?string $url): ?string {
+	public function detectType(?string $url, bool $throttled = true): ?string {
 		if ($url === null || $url === '') {
 			return null;
 		}
@@ -108,8 +135,8 @@ class MediaService {
 			return Constants::MEDIA_TYPE_VIDEO;
 		}
 
-		$share = $this->getSharedFile($url, self::isMediaFile(...));
-		return $share === null ? null : self::getMediaType($share->getNode());
+		$share = $this->getSharedFile($url, $this->isMediaFile(...), $throttled);
+		return $share === null ? null : $this->getMediaType($share->getNode());
 	}
 
 	/**
@@ -154,27 +181,44 @@ class MediaService {
 		if ($url === null || $url === '') {
 			return false;
 		}
-		if (!array_key_exists($url, $this->editableShares)) {
-			$share = $this->getSharedFile($url, self::isMediaFile(...), false);
-			$this->editableShares[$url] = $share !== null && ($share->getPermissions() & self::WRITE_PERMISSIONS) !== 0;
+		$share = $this->getStoredShare($url);
+		return $share !== null && ($share->getPermissions() & self::WRITE_PERMISSIONS) !== 0;
+	}
+
+	/**
+	 * Get the share of an address that an editor stored, see {@see getSharedFile()}. The lookup does not count
+	 * towards the throttle of the requesting address, and its result is kept for the request.
+	 *
+	 * @param string $url the address
+	 * @return ?IShare the share of the shown file, or null for any other address
+	 */
+	private function getStoredShare(string $url): ?IShare {
+		if (!array_key_exists($url, $this->storedShares)) {
+			$this->storedShares[$url] = $this->getSharedFile($url, $this->isMediaFile(...), false);
 		}
-		return $this->editableShares[$url];
+		return $this->storedShares[$url];
 	}
 
 	/**
 	 * @param File $file the file
-	 * @return bool whether the file is an image, video or audio file
+	 * @return bool whether the file is an image this instance can preview, a video or an audio file
 	 */
-	private static function isMediaFile(File $file): bool {
-		return in_array(self::getMediaType($file), Constants::MEDIA_TYPES, true);
+	private function isMediaFile(File $file): bool {
+		return $this->getMediaType($file) !== null;
 	}
 
 	/**
 	 * @param File $file the file
-	 * @return string the media type of the file's mime type, such as `image`
+	 * @return null|'image'|'video'|'audio' the media type of the file, one of {@see Constants::MEDIA_TYPES}, or null for another file
+	 *                                      or an image this instance cannot preview
 	 */
-	private static function getMediaType(File $file): string {
-		return explode('/', $file->getMimetype(), 2)[0];
+	private function getMediaType(File $file): ?string {
+		$mimeType = $file->getMimetype();
+		$type = explode('/', $mimeType, 2)[0];
+		if ($type === Constants::MEDIA_TYPE_IMAGE && !$this->preview->isMimeSupported($mimeType)) {
+			return null;
+		}
+		return in_array($type, Constants::MEDIA_TYPES, true) ? $type : null;
 	}
 
 	/**

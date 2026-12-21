@@ -85,6 +85,7 @@ class FormsService {
 		private readonly FavoriteMapper $favoriteMapper,
 		private readonly FormLabelMapper $formLabelMapper,
 		private readonly AuditLogger $auditLogger,
+		private readonly MediaService $mediaService,
 	) {
 		$this->currentUser = $userSession->getUser();
 	}
@@ -199,6 +200,22 @@ class FormsService {
 	}
 
 	/**
+	 * Detect the type of the media of questions again before they are shown, so media whose share was removed
+	 * or is no longer public lose their type and are not loaded from their share
+	 *
+	 * @param list<FormsQuestion> $questions
+	 * @return list<FormsQuestion>
+	 */
+	public function withCurrentMediaTypes(array $questions): array {
+		return array_map(function (array $question): array {
+			if (is_array($question['extraSettings'] ?? null) && is_array($question['extraSettings']['media'] ?? null)) {
+				$question['extraSettings']['media'] = $this->mediaService->withCurrentType($question['extraSettings']['media']);
+			}
+			return $question;
+		}, $questions);
+	}
+
+	/**
 	 * Load shares corresponding to form
 	 *
 	 * @param integer $formId
@@ -230,7 +247,7 @@ class FormsService {
 		$result = $form->read();
 		$shares = $this->shareMapper->findByForm($form->getId());
 		$permissions = $this->getPermissions($form, $shares);
-		$result['questions'] = $this->canSeeQuestions($form, $permissions) ? $this->getQuestions($form->getId()) : [];
+		$result['questions'] = $this->canSeeQuestions($form, $permissions) ? $this->withCurrentMediaTypes($this->getQuestions($form->getId())) : [];
 		$result['shares'] = $withShares && in_array(Constants::PERMISSION_EDIT, $permissions, true) ? $this->getShares($form->getId(), $shares) : [];
 
 		// Append permissions for current user.
@@ -1424,7 +1441,7 @@ class FormsService {
 	 *
 	 * @param array<array-key, mixed> $media the extra setting `media`
 	 */
-	private static function isMediaValid(array $media): bool {
+	public static function isMediaValid(array $media): bool {
 		foreach ($media as $key => $value) {
 			if (!isset(Constants::EXTRA_SETTINGS_MEDIA[$key]) || !in_array(gettype($value), Constants::EXTRA_SETTINGS_MEDIA[$key], true)) {
 				return false;
