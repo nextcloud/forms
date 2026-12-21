@@ -13,6 +13,7 @@ use OCA\Forms\ResponseDefinitions;
 use OCP\AppFramework\Db\Entity;
 
 /**
+ * @psalm-import-type FormsMedia from ResponseDefinitions
  * @psalm-import-type FormsOption from ResponseDefinitions
  * @method int|float getQuestionId()
  * @method void setQuestionId(int|float $value)
@@ -22,6 +23,8 @@ use OCP\AppFramework\Db\Entity;
  * @method void setOrder(int $value)
  * @method string getOptionType()
  * @method void setOptionType(string $value)
+ * @method ?string getMediaJson()
+ * @method void setMediaJson(?string $value)
  */
 class Option extends Entity {
 	use CorrelationIdTrait;
@@ -31,6 +34,7 @@ class Option extends Entity {
 	protected ?string $text;
 	protected ?int $order;
 	protected ?string $optionType;
+	protected ?string $mediaJson;
 
 	/**
 	 * Option constructor.
@@ -40,10 +44,34 @@ class Option extends Entity {
 		$this->text = null;
 		$this->order = null;
 		$this->optionType = null;
+		$this->mediaJson = null;
 		$this->addType('questionId', 'integer');
 		$this->addType('order', 'integer');
 		$this->addType('text', 'string');
 		$this->addType('optionType', 'string');
+		$this->addType('mediaJson', 'string');
+	}
+
+	/**
+	 * The image shown with the option, or null for none or if it is not a valid JSON object
+	 *
+	 * @return ?FormsMedia
+	 */
+	public function getMedia(): ?array {
+		try {
+			$media = json_decode($this->getMediaJson() ?? 'null', true, 512, JSON_THROW_ON_ERROR);
+		} catch (\JsonException) {
+			return null;
+		}
+		return is_array($media) && $media !== [] && !array_is_list($media) ? $media : null;
+	}
+
+	/**
+	 * @param ?FormsMedia $media
+	 */
+	public function setMedia(?array $media): void {
+		$this->setMediaJson($media === null ? null : json_encode($media, JSON_THROW_ON_ERROR | JSON_FORCE_OBJECT));
+		$this->markFieldUpdated('mediaJson');
 	}
 
 	public function read(): array {
@@ -54,6 +82,7 @@ class Option extends Entity {
 			'order' => $this->getOrder(),
 			'text' => (string)$this->getText(),
 			'optionType' => $this->getOptionType(),
+			'media' => $this->getMedia(),
 		];
 	}
 }

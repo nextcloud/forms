@@ -218,6 +218,10 @@ class FormsMigrator implements IMigrator {
 						$option->setText($optionData['text']);
 						$option->setOrder($optionData['order'] ?? null);
 						$option->setOptionType($optionData['optionType'] ?? null);
+						$media = $optionData['media'] ?? null;
+						if (is_array($media) && FormsService::isMediaValid($media) && in_array($questionData['type'], Constants::ANSWER_TYPES_OPTION_MEDIA, true)) {
+							$option->setMedia($this->mediaService->withDetectedType(['media' => $media])['media']);
+						}
 
 						$this->optionMapper->insert($option);
 						$questionOptions[] = (string)$option->getCorrelationId();

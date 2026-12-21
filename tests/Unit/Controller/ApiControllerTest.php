@@ -125,7 +125,7 @@ class ApiControllerTest extends TestCase {
 		$this->confirmationEmailService = $this->createMock(ConfirmationEmailService::class);
 		$this->configService = $this->createMock(ConfigService::class);
 		$this->formsService = $this->createMock(FormsService::class);
-		$this->formsService->method('withCurrentMediaTypes')->willReturnArgument(0);
+		$this->formsService->method('withMediaShownToUser')->willReturnArgument(0);
 		$this->filePathHelper = $this->createMock(FilePathHelper::class);
 		$this->mediaService = $this->createMock(MediaService::class);
 		$this->mediaService->method('withEditableShares')->willReturnArgument(0);
@@ -359,6 +359,9 @@ class ApiControllerTest extends TestCase {
 			->method('getQuestions')
 			->with(1)
 			->willReturn($questions);
+		$this->formsService->expects($this->once())
+			->method('withMediaShownToUser')
+			->with($questions, false);
 
 		$this->submissionMapper->expects($this->once())
 			->method('countSubmissions')
@@ -410,6 +413,12 @@ class ApiControllerTest extends TestCase {
 				['id' => 6, 'type' => Constants::ANSWER_TYPE_SECTION, 'name' => '', 'extraSettings' => []],
 				['id' => 7, 'type' => Constants::ANSWER_TYPE_SHORT, 'name' => 'q', 'extraSettings' => []],
 			]);
+		$this->formsService->method('canEditForm')
+			->with($form)
+			->willReturn(false);
+		$this->formsService->expects($this->once())
+			->method('withMediaShownToUser')
+			->with($this->anything(), false);
 
 		$summaries = [['questionId' => 7, 'noResponse' => 0, 'answers' => [['text' => 'Hi']]]];
 		$this->submissionService->expects($this->once())
@@ -470,6 +479,9 @@ class ApiControllerTest extends TestCase {
 		$this->formsService->method('getQuestions')
 			->with(1)
 			->willReturn($questions);
+		$this->formsService->expects($this->once())
+			->method('withMediaShownToUser')
+			->with($questions, false);
 		$this->submissionService->expects($this->once())
 			->method('getSummary')
 			->with(1, null, $expectedQuestionIds, true)
@@ -535,6 +547,9 @@ class ApiControllerTest extends TestCase {
 				['id' => 8, 'name' => 'name', 'type' => Constants::ANSWER_TYPE_SHORT, 'extraSettings' => ['shuffleOptions' => false]],
 				['id' => 9, 'name' => 'cv', 'type' => Constants::ANSWER_TYPE_FILE, 'extraSettings' => ['shuffleOptions' => false]],
 			]);
+		$this->formsService->expects($this->once())
+			->method('withMediaShownToUser')
+			->with($this->anything(), false);
 		$this->submissionService->expects($this->once())
 			->method('getSubmissions')
 			->with(1, null, null, 1000, 40)
@@ -574,7 +589,10 @@ class ApiControllerTest extends TestCase {
 		$this->formsService->expects($this->once())
 			->method('getPermissions')
 			->with($form)
-			->willReturn([Constants::PERMISSION_RESULTS]);
+			->willReturn([Constants::PERMISSION_RESULTS, Constants::PERMISSION_EDIT]);
+		$this->formsService->expects($this->once())
+			->method('withMediaShownToUser')
+			->with($this->anything(), true);
 
 		// An overly large limit must be clamped to SUBMISSIONS_LIMIT_MAX
 		$this->submissionService->expects($this->once())
@@ -3419,6 +3437,79 @@ class ApiControllerTest extends TestCase {
 		$this->assertEquals(new DataResponse(3), $this->apiController->updateOption(1, 7, 3, ['Text' => 'New text']));
 	}
 
+	private function optionMediaSetup(string $questionType, ?array $storedMedia = null): Option {
+		$form = new Form();
+		$form->setId(1);
+		$form->setOwnerId('currentUser');
+
+		$question = new Question();
+		$question->setId(7);
+		$question->setFormId(1);
+		$question->setType($questionType);
+
+		$option = new Option();
+		$option->setId(3);
+		$option->setQuestionId(7);
+		$option->setMedia($storedMedia);
+
+		$this->formsService->method('getFormIfAllowed')->with(1, Constants::PERMISSION_EDIT)->willReturn($form);
+		$this->formsService->method('isFormArchived')->willReturn(false);
+		$this->optionMapper->method('findById')->with(3)->willReturn($option);
+		$this->questionMapper->method('findById')->with(7)->willReturn($question);
+		return $option;
+	}
+
+	public function testUpdateOptionStoresMediaWithDetectedType(): void {
+		$stored = ['url' => 'https://old.example/a.png', 'alt' => null, 'type' => null];
+		$this->optionMediaSetup(Constants::ANSWER_TYPE_MULTIPLEUNIQUE, $stored);
+		$media = ['url' => 'https://cloud.example/s/abc', 'alt' => 'A cat', 'type' => null];
+		$this->mediaService->expects($this->once())
+			->method('withDetectedType')
+			->with(['media' => $media], ['media' => $stored])
+			->willReturn(['media' => ['url' => $media['url'], 'alt' => 'A cat', 'type' => 'image']]);
+		$this->optionMapper->expects($this->once())
+			->method('update')
+			->with($this->callback(fn (Option $updated): bool => $updated->getMedia() === ['url' => $media['url'], 'alt' => 'A cat', 'type' => 'image']));
+
+		$response = $this->apiController->updateOption(1, 7, 3, ['media' => $media]);
+
+		$this->assertSame('media-type=(7)', $response->getHeaders()['X-Forms-Adjusted']);
+	}
+
+	public function testUpdateOptionRemovesMedia(): void {
+		$this->optionMediaSetup(Constants::ANSWER_TYPE_MULTIPLE, ['url' => 'https://cloud.example/s/abc', 'type' => 'image']);
+		$this->mediaService->expects($this->never())->method('withDetectedType');
+		$this->optionMapper->expects($this->once())
+			->method('update')
+			->with($this->callback(fn (Option $updated): bool => $updated->getMedia() === null && isset($updated->getUpdatedFields()['mediaJson'])));
+
+		$response = $this->apiController->updateOption(1, 7, 3, ['media' => null]);
+
+		$this->assertArrayNotHasKey('X-Forms-Adjusted', $response->getHeaders());
+	}
+
+	public static function dataUpdateOptionRejectsMedia(): array {
+		return [
+			'not a choice question' => [Constants::ANSWER_TYPE_DROPDOWN, ['url' => 'https://cloud.example/s/abc'], 'Only options of checkbox and radio questions can have media'],
+			'unknown key' => [Constants::ANSWER_TYPE_MULTIPLE, ['url' => 'https://cloud.example/s/abc', 'foo' => 'bar'], 'Invalid media, will not update'],
+			'not an object' => [Constants::ANSWER_TYPE_MULTIPLE, 'https://cloud.example/s/abc', 'Invalid media, will not update'],
+			'not http' => [Constants::ANSWER_TYPE_MULTIPLE, ['url' => 'javascript:alert(1)'], 'Invalid media, will not update'],
+		];
+	}
+
+	/**
+	 * @dataProvider dataUpdateOptionRejectsMedia
+	 */
+	public function testUpdateOptionRejectsMedia(string $questionType, mixed $media, string $message): void {
+		$this->optionMediaSetup($questionType);
+		$this->optionMapper->expects($this->never())->method('update');
+
+		$this->expectException(OCSBadRequestException::class);
+		$this->expectExceptionMessage($message);
+
+		$this->apiController->updateOption(1, 7, 3, ['media' => $media]);
+	}
+
 	public static function dataUpdateQuestionKeepsConfirmationEmailQuestionId(): array {
 		return [
 			'email validation sent again' => [['extraSettings' => ['validationType' => 'email']]],
@@ -4599,6 +4690,12 @@ class ApiControllerTest extends TestCase {
 			->method('getQuestions')
 			->with(1)
 			->willReturn([['id' => 2, 'extraSettings' => ['a' => 'b']]]);
+		$this->formsService->method('canEditForm')
+			->with($form)
+			->willReturn(false);
+		$this->formsService->expects($this->once())
+			->method('withMediaShownToUser')
+			->with([['id' => 2, 'extraSettings' => ['a' => 'b']]], false);
 
 		$this->assertEquals(
 			new DataResponse([['id' => 2, 'extraSettings' => ['a' => 'b']]]),
@@ -4623,9 +4720,10 @@ class ApiControllerTest extends TestCase {
 		$this->formsService->method('hasUserAccess')->with($form)->willReturn(true);
 		$this->formsService->method('canSeeQuestions')->with($form)->willReturn(true);
 		$this->formsService->method('canEditForm')->with($form)->willReturn($canEdit);
-		$this->formsService->method('getQuestions')->with(1)->willReturn([['id' => 2, 'formId' => 1, 'extraSettings' => ['media' => ['url' => 'https://example.com']]]]);
-		$this->formsService->method('getQuestion')->with(2)->willReturn(['id' => 2, 'formId' => 1, 'extraSettings' => ['media' => ['url' => 'https://example.com']]]);
-		$this->mediaService->expects($canEdit ? $this->exactly(2) : $this->never())->method('withEditableShares');
+		$question = ['id' => 2, 'formId' => 1, 'extraSettings' => ['media' => ['url' => 'https://example.com']], 'options' => [['id' => 3, 'media' => ['url' => 'https://example.com']]]];
+		$this->formsService->method('getQuestions')->with(1)->willReturn([$question]);
+		$this->formsService->method('getQuestion')->with(2)->willReturn($question);
+		$this->mediaService->expects($canEdit ? $this->exactly(2) : $this->never())->method('withEditableShares')->with([$question]);
 
 		$this->apiController->getQuestions(1);
 		$this->apiController->getQuestion(1, 2);
@@ -4658,6 +4756,52 @@ class ApiControllerTest extends TestCase {
 		$data = $this->apiController->getForm(1)->getData();
 
 		$this->assertSame($marked, array_key_exists('editable', $data['headerImage']));
+	}
+
+	/**
+	 * @dataProvider dataGetQuestionsMarksEditableMediaForEditors
+	 */
+	public function testGetFormMarksEditableMediaForEditors(bool $canEdit): void {
+		$form = new Form();
+		$form->setId(1);
+		$question = ['id' => 2, 'formId' => 1, 'extraSettings' => [], 'options' => [['id' => 3, 'media' => ['url' => 'https://example.com']]]];
+		$formData = [
+			'id' => 1,
+			'permissions' => $canEdit ? [Constants::PERMISSION_EDIT, Constants::PERMISSION_SUBMIT] : [Constants::PERMISSION_SUBMIT],
+			'headerImage' => null,
+			'questions' => [$question],
+		];
+		$this->formsService->method('getFormIfAllowed')->with(1, Constants::PERMISSION_SUBMIT)->willReturn($form);
+		$this->formsService->method('getForm')->with($form)->willReturn($formData);
+		$this->mediaService->expects($canEdit ? $this->once() : $this->never())->method('withEditableShares')->with([$question]);
+
+		$this->assertEquals(new DataResponse($formData), $this->apiController->getForm(1));
+	}
+
+	public function testGetQuestionShowsOnlyTheOptionMediaOfTheUser(): void {
+		$form = new Form();
+		$form->setId(1);
+		$this->formMapper->method('findById')
+			->with(1)
+			->willReturn($form);
+		$this->formsService->method('hasUserAccess')
+			->with($form)
+			->willReturn(true);
+		$this->formsService->method('canSeeQuestions')
+			->with($form)
+			->willReturn(true);
+		$question = ['id' => 2, 'formId' => 1, 'extraSettings' => ['a' => 'b'], 'options' => []];
+		$this->formsService->method('getQuestion')
+			->with(2)
+			->willReturn($question);
+		$this->formsService->method('canEditForm')
+			->with($form)
+			->willReturn(true);
+		$this->formsService->expects($this->once())
+			->method('withMediaShownToUser')
+			->with([$question], true);
+
+		$this->assertEquals(new DataResponse($question), $this->apiController->getQuestion(1, 2));
 	}
 
 	public function testGetDeletedQuestion(): void {

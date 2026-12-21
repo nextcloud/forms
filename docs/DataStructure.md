@@ -134,14 +134,15 @@ The `correlationId` of questions and options identifies an element only within o
 
 Options are predefined answer-possibilities corresponding to questions with appropriate question-type.
 
-| Property      | Type                          | Restrictions                  | Description                                                                                             |
-| ------------- | ----------------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------- |
-| id            | Integer                       | unique                        | An instance-wide unique id of the option                                                                |
-| correlationId | String                        | unique within form; read-only | UUID v7 identifying the option across form copies and exports; new for the options of a copied question |
-| questionId    | Integer                       |                               | The id of the question, the option belongs to                                                           |
-| order         | Integer                       |                               | The order of the option                                                                                 |
-| text          | String                        | max. 1024 ch.                 | The option-text                                                                                         |
-| optionType    | [Option Types](#option-types) |                               | The visual/semantic type of the option.                                                                 |
+| Property      | Type                          | Restrictions                  | Description                                                                                              |
+| ------------- | ----------------------------- | ----------------------------- | -------------------------------------------------------------------------------------------------------- |
+| id            | Integer                       | unique                        | An instance-wide unique id of the option                                                                 |
+| correlationId | String                        | unique within form; read-only | UUID v7 identifying the option across form copies and exports; new for the options of a copied question  |
+| questionId    | Integer                       |                               | The id of the question, the option belongs to                                                            |
+| order         | Integer                       |                               | The order of the option                                                                                  |
+| text          | String                        | max. 1024 ch.                 | The option-text                                                                                          |
+| optionType    | [Option Types](#option-types) |                               | The visual/semantic type of the option.                                                                  |
+| media         | Object / null                 |                               | The image shown with the option, see [Media](#media); only on `multiple` and `multiple_unique` questions |
 
 ```
 {
@@ -150,7 +151,8 @@ Options are predefined answer-possibilities corresponding to questions with appr
   "questionId": 1,
   "order": 1,
   "text": "Option 1",
-  "optionType": "choice"
+  "optionType": "choice",
+  "media": null
 }
 ```
 
@@ -397,6 +399,8 @@ The extra setting `media` of a question of any type holds one image, video or au
 - `editable` is only part of `media` in the form and questions sent to users who can edit the form: `true` when the share link of the shown file also allows changing, adding or deleting files, `false` otherwise. The server checks it with the current permissions of the share whenever it sends the questions, so it follows later changes of the share; everyone who can see the form can use such a link, so the editor warns about it. It is not stored, and a value sent with `media` is ignored.
 - Clients show shared images from their public preview (`/apps/files_sharing/publicpreview/<token>`) and other shared files from their download address (`/s/<token>/download`) without preloading them, load YouTube (`www.youtube-nocookie.com`) and Vimeo (`player.vimeo.com`, do not track) players only after the respondent agrees, and show other addresses as a link. The pages showing a form allow these two player origins as frames.
 - Other keys in `media`, values of other types and other media types are rejected with 400 "Invalid extraSettings".
+
+An option of a `multiple` or `multiple_unique` question holds the same object in its property `media`, set with [Update option properties](API_v3.md#update-option-properties). The server sets its `type` and, for users who can edit the form, its `editable` the same way. Clients show it only when `type` is `image`, below the text of the option and in the results summary; other addresses are kept but not shown to respondents: only users who can edit the form receive the `media` of an option whose `type` is not `image`, everyone else gets `null`. Results and exports keep the text of the option. `media` on options of other question types, other keys, values of other types and other media types are rejected with 400.
 
 ### Option Types
 

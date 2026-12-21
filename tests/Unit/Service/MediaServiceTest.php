@@ -340,6 +340,46 @@ class MediaServiceTest extends TestCase {
 		);
 	}
 
+	/**
+	 * @dataProvider dataWithEditableShares
+	 */
+	public function testWithEditableSharesMarksOptionMedia(int $permissions, bool $editable): void {
+		$file = $this->createMock(File::class);
+		$file->method('getMimetype')->willReturn('image/png');
+		$share = $this->createMock(IShare::class);
+		$share->method('getNode')->willReturn($file);
+		$share->method('getShareType')->willReturn(IShare::TYPE_LINK);
+		$share->method('getPermissions')->willReturn($permissions);
+		$this->shareManager->expects($this->once())->method('getShareByToken')->with('Ab12Cd34')->willReturn($share);
+		$this->throttler->expects($this->never())->method('sleepDelayOrThrowOnMax');
+		$media = ['url' => 'https://cloud.example.com/nextcloud/s/Ab12Cd34', 'type' => 'image'];
+
+		$this->assertSame(
+			[
+				['id' => 1, 'extraSettings' => ['media' => [...$media, 'editable' => $editable]], 'options' => [
+					['id' => 1, 'media' => [...$media, 'editable' => $editable]],
+					['id' => 2, 'media' => [...$media, 'editable' => $editable]],
+					['id' => 3, 'media' => null],
+				]],
+				['id' => 2, 'extraSettings' => [], 'options' => [
+					['id' => 4, 'media' => [...$media, 'editable' => $editable]],
+					['id' => 5, 'media' => ['url' => 'https://example.com/cat.png', 'type' => null, 'editable' => false]],
+				]],
+			],
+			$this->mediaService->withEditableShares([
+				['id' => 1, 'extraSettings' => ['media' => $media], 'options' => [
+					['id' => 1, 'media' => $media],
+					['id' => 2, 'media' => $media],
+					['id' => 3, 'media' => null],
+				]],
+				['id' => 2, 'extraSettings' => [], 'options' => [
+					['id' => 4, 'media' => $media],
+					['id' => 5, 'media' => ['url' => 'https://example.com/cat.png', 'type' => null]],
+				]],
+			]),
+		);
+	}
+
 	public function testWithEditableSharesDoesNotCountAMissingShare(): void {
 		$this->shareManager->method('getShareByToken')->willThrowException(new ShareNotFound());
 		$this->throttler->expects($this->never())->method('sleepDelayOrThrowOnMax');

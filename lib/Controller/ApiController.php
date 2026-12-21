@@ -552,8 +552,9 @@ class ApiController extends OCSController {
 			throw new OCSForbiddenException('This form is not yet open');
 		}
 
-		$questionData = $this->formsService->withCurrentMediaTypes($this->formsService->getQuestions($formId));
-		if ($this->formsService->canEditForm($form)) {
+		$canEdit = $this->formsService->canEditForm($form);
+		$questionData = $this->formsService->withMediaShownToUser($this->formsService->getQuestions($formId), $canEdit);
+		if ($canEdit) {
 			$questionData = $this->mediaService->withEditableShares($questionData);
 		}
 		$questionData = array_map(static function (array $question) {
@@ -609,9 +610,10 @@ class ApiController extends OCSController {
 		if ($question['formId'] !== $formId) {
 			throw new OCSBadRequestException('Question doesn\'t belong to given form');
 		}
-		[$question] = $this->formsService->withCurrentMediaTypes([$question]);
+		$canEdit = $this->formsService->canEditForm($form);
+		[$question] = $this->formsService->withMediaShownToUser([$question], $canEdit);
 
-		if ($this->formsService->canEditForm($form)) {
+		if ($canEdit) {
 			[$question] = $this->mediaService->withEditableShares([$question]);
 		}
 
@@ -1269,13 +1271,17 @@ class ApiController extends OCSController {
 	/**
 	 * Writes the given key-value pairs into Database
 	 *
+	 * The server sets `media.type` from `media.url`; when it differs from the type sent, the header `X-Forms-Adjusted` holds `media-type` with the id of the question.
+	 *
 	 * @param int $formId id of form
 	 * @param int $questionId id of question
 	 * @param int $optionId id of option to update
 	 * @param array<string, mixed> $keyValuePairs Array of key=>value pairs to update.
-	 * @return DataResponse<Http::STATUS_OK, int, array{}> Returns the id of the updated option
+	 * @return DataResponse<Http::STATUS_OK, int, array{X-Forms-Adjusted?: string, Access-Control-Expose-Headers?: string}> Returns the id of the updated option
 	 * @throws OCSBadRequestException Duplicate key provided
 	 * @throws OCSBadRequestException The given option id doesn't match the question or form
+	 * @throws OCSBadRequestException Invalid media, will not update
+	 * @throws OCSBadRequestException Only options of checkbox and radio questions can have media
 	 * @throws OCSBadRequestException A datepoll option must be a Unix timestamp in seconds, or a date YYYY-MM-DD in a poll of whole days
 	 * @throws OCSBadRequestException This date and time is already an option
 	 * @throws OCSBadRequestException This date is already an option
@@ -1344,6 +1350,19 @@ class ApiController extends OCSController {
 			$this->assertDatePollSlotsAreUnique($questionId, [(string)$keyValuePairs['text']], $allDay, $optionId);
 		}
 
+		$mediaTypeChanged = false;
+		if (array_key_exists('media', $keyValuePairs) && $keyValuePairs['media'] !== null) {
+			if (!is_array($keyValuePairs['media']) || !FormsService::isMediaValid($keyValuePairs['media'])) {
+				throw new OCSBadRequestException('Invalid media, will not update');
+			}
+			if (!in_array($question->getType(), Constants::ANSWER_TYPES_OPTION_MEDIA, true)) {
+				throw new OCSBadRequestException('Only options of checkbox and radio questions can have media');
+			}
+			$sentType = $keyValuePairs['media']['type'] ?? null;
+			$keyValuePairs['media'] = $this->mediaService->withDetectedType(['media' => $keyValuePairs['media']], ['media' => $option->getMedia()])['media'];
+			$mediaTypeChanged = $keyValuePairs['media']['type'] !== $sentType;
+		}
+
 		// Create OptionEntity with given Params & Id.
 		$option = Option::fromParams($keyValuePairs);
 		$option->setId($optionId);
@@ -1357,7 +1376,8 @@ class ApiController extends OCSController {
 
 		$this->formMapper->update($form);
 
-		return new DataResponse($option->getId());
+		$headers = $mediaTypeChanged ? ['X-Forms-Adjusted' => 'media-type=(' . $questionId . ')', 'Access-Control-Expose-Headers' => 'X-Forms-Adjusted'] : [];
+		return new DataResponse($option->getId(), Http::STATUS_OK, $headers);
 	}
 
 	/**
@@ -1608,7 +1628,7 @@ class ApiController extends OCSController {
 			$submissions = $this->submissionService->getSubmissions($formId, $userId, $query, $limit, $offset, $before, $after);
 			$filteredSubmissionsCount = $this->submissionMapper->countSubmissions($formId, $userId, $query, $before, $after);
 		}
-		$questions = $this->getResultsQuestions($formId);
+		$questions = $this->getResultsQuestions($formId, in_array(Constants::PERMISSION_EDIT, $permissions, true));
 		$questionNames = array_column($questions, 'name', 'id');
 
 		// Append Display Names
@@ -1658,7 +1678,7 @@ class ApiController extends OCSController {
 		$summary = $this->submissionService->getSummary($formId, $canSeeAllSubmissions ? null : $this->currentUser->getUID());
 
 		return new DataResponse([
-			'questions' => $this->getResultsQuestions($formId),
+			'questions' => $this->getResultsQuestions($formId, $this->formsService->canEditForm($form)),
 			'submissionsCount' => $summary['submissionsCount'],
 			'summaries' => $summary['summaries'],
 		]);
@@ -1697,7 +1717,7 @@ class ApiController extends OCSController {
 			return $response;
 		}
 
-		$questions = $this->getResultsQuestions($formId);
+		$questions = $this->getResultsQuestions($formId, false);
 		$hiddenQuestionIds = $this->getPublicResultsHiddenQuestionIds($questions, $share);
 		$questionIds = array_values(array_filter(array_column($questions, 'id'), static fn (int $id) => !isset($hiddenQuestionIds[$id])));
 		$summary = $this->submissionService->getSummary($formId, null, $questionIds, true);
@@ -1755,7 +1775,7 @@ class ApiController extends OCSController {
 			return $response;
 		}
 
-		$questions = $this->getResultsQuestions($formId);
+		$questions = $this->getResultsQuestions($formId, false);
 		$hiddenQuestionIds = $this->getPublicResultsHiddenQuestionIds($questions, $share);
 		$questionNames = array_column($questions, 'name', 'id');
 		$limit = max(1, min($limit, Constants::SUBMISSIONS_LIMIT_MAX));
@@ -2797,13 +2817,16 @@ class ApiController extends OCSController {
 	}
 
 	/**
-	 * The answerable questions of a form for the results, with empty extra settings as an object
+	 * The answerable questions of a form for the results, with empty extra settings as an object and with the media
+	 * shown to the current user, see {@see FormsService::withMediaShownToUser()}
 	 *
+	 * @param int $formId the id of the form
+	 * @param bool $canEdit whether the current user can edit the form
 	 * @return list<FormsQuestion>
 	 */
-	private function getResultsQuestions(int $formId): array {
+	private function getResultsQuestions(int $formId, bool $canEdit): array {
 		$questions = array_filter(
-			$this->formsService->withCurrentMediaTypes($this->formsService->getQuestions($formId)),
+			$this->formsService->withMediaShownToUser($this->formsService->getQuestions($formId), $canEdit),
 			static fn (array $question) => !in_array($question['type'], Constants::ANSWER_TYPES_DISPLAY_ONLY, true),
 		);
 		return array_values(array_map(static function (array $question) {

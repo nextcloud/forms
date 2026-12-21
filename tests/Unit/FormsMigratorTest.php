@@ -630,6 +630,28 @@ JSON
 		$this->assertSame(!$valid, in_array('Ignoring the header image of form "Link"', $lines, true));
 	}
 
+	public function testImportKeepsTheMediaOfOptions(): void {
+		$inputJson = '[{"title":"Link","description":"","created":1646251830,"access":{"permitAllUsers":false,"showToAllUsers":false},"expires":0,"state":0,"isAnonymous":false,"submitMultiple":false,"allowEditSubmissions":false,"showExpiration":false,"lastUpdated":123456789,'
+			. '"questions":[{"id":14,"order":1,"type":"multiple_unique","isRequired":false,"text":"Pet?","description":"","extraSettings":{},"options":[{"id":35,"text":"Cat","media":{"url":"https://cloud.example/s/Ab12Cd34","alt":"A cat","type":"image"}},{"id":36,"text":"Dog","media":null}]}],'
+			. '"submissions":[]}]';
+
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('someUser');
+		$importSource = $this->createMock(IImportSource::class);
+		$importSource->method('getMigratorVersion')->willReturn(1);
+		$importSource->method('getFileContents')->willReturn($inputJson);
+		$this->questionMapper->method('insert')->willReturnArgument(0);
+		$media = [];
+		$this->optionMapper->method('insert')->willReturnCallback(function ($option) use (&$media) {
+			$media[$option->getText()] = $option->getMedia();
+			return $option;
+		});
+
+		$this->formsMigrator->import($user, $importSource, $this->createMock(OutputInterface::class));
+
+		$this->assertSame(['Cat' => ['url' => 'https://cloud.example/s/Ab12Cd34', 'alt' => 'A cat', 'type' => 'image'], 'Dog' => null], $media);
+	}
+
 	public static function dataImportDropsInvalidQuestionMedia(): array {
 		return [
 			'address no string' => [['url' => 5]],
@@ -658,6 +680,40 @@ JSON
 		$this->questionMapper->expects($this->once())
 			->method('insert')
 			->with($this->callback(fn ($question) => $question->getExtraSettings() === ['validationType' => 'text']))
+			->willReturnArgument(0);
+
+		$this->formsMigrator->import($user, $importSource, $this->createMock(OutputInterface::class));
+	}
+
+	public static function dataImportDropsInvalidOptionMedia(): array {
+		return [
+			'address no string' => ['multiple_unique', ['url' => 5]],
+			'unknown key' => ['multiple_unique', ['url' => 'https://cloud.example/s/Ab12Cd34', 'size' => 3]],
+			'script address' => ['multiple', ['url' => 'javascript:alert(1)']],
+			'dropdown option' => ['dropdown', ['url' => 'https://cloud.example/s/Ab12Cd34']],
+		];
+	}
+
+	/**
+	 * @dataProvider dataImportDropsInvalidOptionMedia
+	 */
+	public function testImportDropsInvalidOptionMedia(string $type, array $media): void {
+		$inputJson = json_encode([[
+			'title' => 'Link', 'description' => '', 'created' => 1646251830, 'access' => ['permitAllUsers' => false, 'showToAllUsers' => false],
+			'expires' => 0, 'state' => 0, 'isAnonymous' => false, 'submitMultiple' => false, 'allowEditSubmissions' => false, 'showExpiration' => false, 'lastUpdated' => 123456789,
+			'questions' => [['id' => 14, 'order' => 1, 'type' => $type, 'isRequired' => false, 'text' => 'Pet?', 'description' => '', 'extraSettings' => [], 'options' => [['id' => 35, 'text' => 'Cat', 'media' => $media]]]],
+			'submissions' => [],
+		]]);
+
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('someUser');
+		$importSource = $this->createMock(IImportSource::class);
+		$importSource->method('getMigratorVersion')->willReturn(1);
+		$importSource->method('getFileContents')->willReturn($inputJson);
+		$this->questionMapper->method('insert')->willReturnArgument(0);
+		$this->optionMapper->expects($this->once())
+			->method('insert')
+			->with($this->callback(fn ($option) => $option->getMedia() === null))
 			->willReturnArgument(0);
 
 		$this->formsMigrator->import($user, $importSource, $this->createMock(OutputInterface::class));

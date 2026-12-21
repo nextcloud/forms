@@ -140,18 +140,25 @@ class MediaService {
 	}
 
 	/**
-	 * Mark the media of questions with `editable`: whether the share link of the file it shows also allows
-	 * changing, adding or deleting files. The lookups do not count towards the throttle of the requesting address,
-	 * as an editor stored the addresses, and their results are kept for the request.
+	 * Mark the media of questions and of their options with `editable`: whether the share link of the file it shows
+	 * also allows changing, adding or deleting files. The lookups do not count towards the throttle of the requesting
+	 * address, as an editor stored the addresses, and their results are kept for the request.
 	 *
 	 * @template T of array
-	 * @param list<T> $questions the questions, with the extra settings as stored
-	 * @return list<T> the questions, with `extraSettings.media.editable` set on each media
+	 * @param list<T> $questions the questions, with the extra settings and options as stored
+	 * @return list<T> the questions, with `editable` set on each media of `extraSettings.media` and `options[].media`
 	 */
 	public function withEditableShares(array $questions): array {
 		return array_map(function (array $question): array {
 			if (is_array($question['extraSettings'] ?? null) && is_array($question['extraSettings']['media'] ?? null)) {
 				$question['extraSettings']['media']['editable'] = $this->isEditableShare($question['extraSettings']['media']['url'] ?? null);
+			}
+			if (is_array($question['options'] ?? null)) {
+				foreach ($question['options'] as $key => $option) {
+					if (is_array($option) && is_array($option['media'] ?? null)) {
+						$question['options'][$key]['media']['editable'] = $this->isEditableShare($option['media']['url'] ?? null);
+					}
+				}
 			}
 			return $question;
 		}, $questions);

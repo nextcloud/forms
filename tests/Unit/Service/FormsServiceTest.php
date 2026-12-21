@@ -272,6 +272,7 @@ class FormsServiceTest extends TestCase {
 								'text' => 'Option 1',
 								'order' => null,
 								'optionType' => null,
+								'media' => null,
 							],
 							[
 								'id' => 2,
@@ -280,6 +281,7 @@ class FormsServiceTest extends TestCase {
 								'text' => 'Option 2',
 								'order' => null,
 								'optionType' => null,
+								'media' => null,
 							]
 						],
 						'accept' => [],
@@ -3521,16 +3523,88 @@ class FormsServiceTest extends TestCase {
 		$this->assertEquals(['image/*', 'x-office/document', '.pdf'], $result[1]['accept']);
 	}
 
-	public function testWithCurrentMediaTypes(): void {
-		$result = $this->formsService->withCurrentMediaTypes([
+	public function testWithMediaShownToUserDetectsTheTypeOfQuestionMediaAgain(): void {
+		$result = $this->formsService->withMediaShownToUser([
 			['id' => 1, 'type' => 'text', 'extraSettings' => ['media' => ['url' => 'https://cloud.example/s/removed', 'type' => 'image']], 'options' => []],
 			['id' => 2, 'type' => 'text', 'extraSettings' => ['media' => ['url' => 'https://cloud.example/s/Ab12Cd34', 'type' => 'image']], 'options' => []],
 			['id' => 3, 'type' => 'text', 'extraSettings' => ['media' => null], 'options' => []],
-		]);
+		], false);
 
 		$this->assertSame(['url' => 'https://cloud.example/s/removed', 'type' => null], $result[0]['extraSettings']['media']);
 		$this->assertSame(['url' => 'https://cloud.example/s/Ab12Cd34', 'type' => 'image'], $result[1]['extraSettings']['media']);
 		$this->assertNull($result[2]['extraSettings']['media']);
+	}
+
+	public static function dataGetFormShowsOnlyImagesOfOptionsToRespondents(): array {
+		return [
+			'respondent' => ['someOtherUser', [['url' => 'https://cloud.example/s/Ab12Cd34', 'alt' => 'A cat', 'type' => 'image'], null, null, null]],
+			'owner' => ['currentUser', [
+				['url' => 'https://cloud.example/s/Ab12Cd34', 'alt' => 'A cat', 'type' => 'image'],
+				['url' => 'https://cloud.example/s/removed', 'alt' => 'A dog', 'type' => null],
+				['url' => 'https://intranet.example/x.png', 'alt' => null, 'type' => null],
+				null,
+			]],
+		];
+	}
+
+	/**
+	 * @dataProvider dataGetFormShowsOnlyImagesOfOptionsToRespondents
+	 */
+	public function testGetFormShowsOnlyImagesOfOptionsToRespondents(string $ownerId, array $expected): void {
+		$form = new Form();
+		$form->setId(42);
+		$form->setOwnerId($ownerId);
+		$form->setAccess(['permitAllUsers' => true, 'showToAllUsers' => true]);
+		$form->setExpires(0);
+		$form->setOpens(0);
+		$form->setSubmitMultiple(true);
+		$this->shareMapper->method('findByForm')->willReturn([]);
+		$this->questionMapper->method('findByForm')->willReturn([
+			$this->createQuestionEntity(['id' => 7, 'type' => Constants::ANSWER_TYPE_MULTIPLEUNIQUE, 'extraSettings' => []]),
+		]);
+		$options = [];
+		foreach ([
+			['url' => 'https://cloud.example/s/Ab12Cd34', 'alt' => 'A cat', 'type' => 'image'],
+			['url' => 'https://cloud.example/s/removed', 'alt' => 'A dog', 'type' => 'image'],
+			['url' => 'https://intranet.example/x.png', 'alt' => null, 'type' => null],
+			null,
+		] as $index => $media) {
+			$option = new Option();
+			$option->setId($index + 1);
+			$option->setQuestionId(7);
+			$option->setText('Option ' . $index);
+			$option->setMedia($media);
+			$options[] = $option;
+		}
+		$this->optionMapper->method('findByQuestions')->willReturn($options);
+
+		$result = $this->formsService->getForm($form);
+
+		$this->assertSame($expected, array_column($result['questions'][0]['options'], 'media'));
+	}
+
+	public static function dataWithMediaShownToUser(): array {
+		return [
+			'respondent' => [false, null, null],
+			'editor' => [true, ['url' => 'https://intranet.example/x.png', 'alt' => null, 'type' => null], ['url' => 'https://cloud.example/s/removed', 'alt' => 'A dog', 'type' => null]],
+		];
+	}
+
+	/**
+	 * @dataProvider dataWithMediaShownToUser
+	 */
+	public function testWithMediaShownToUser(bool $canEdit, ?array $expectedLink, ?array $expectedRemoved): void {
+		$image = ['url' => 'https://cloud.example/s/Ab12Cd34', 'alt' => 'A cat', 'type' => 'image'];
+		$questions = [['id' => 7, 'extraSettings' => [], 'options' => [
+			['id' => 1, 'media' => $image],
+			['id' => 2, 'media' => ['url' => 'https://intranet.example/x.png', 'alt' => null, 'type' => null]],
+			['id' => 3, 'media' => ['url' => 'https://cloud.example/s/removed', 'alt' => 'A dog', 'type' => 'image']],
+			['id' => 4, 'media' => null],
+		]]];
+
+		$result = $this->formsService->withMediaShownToUser($questions, $canEdit);
+
+		$this->assertSame([$image, $expectedLink, $expectedRemoved, null], array_column($result[0]['options'], 'media'));
 	}
 
 	public function testGetQuestionsHandlesDoesNotExistException(): void {

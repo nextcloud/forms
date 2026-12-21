@@ -348,6 +348,9 @@
                             "video",
                             "audio"
                         ]
+                    },
+                    "editable": {
+                        "type": "boolean"
                     }
                 }
             },
@@ -418,6 +421,14 @@
                             "choice",
                             "row",
                             "column"
+                        ]
+                    },
+                    "media": {
+                        "nullable": true,
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/Media"
+                            }
                         ]
                     }
                 }
@@ -3908,7 +3919,7 @@
             "patch": {
                 "operationId": "api-update-option",
                 "summary": "Writes the given key-value pairs into Database",
-                "description": "Returns the id of the updated option\nThis endpoint allows CORS requests",
+                "description": "The server sets `media.type` from `media.url`; when it differs from the type sent, the header `X-Forms-Adjusted` holds `media-type` with the id of the question.\nReturns the id of the updated option\nThis endpoint allows CORS requests",
                 "tags": [
                     "api"
                 ],
@@ -3984,6 +3995,18 @@
                 "responses": {
                     "200": {
                         "description": "the id of the updated option",
+                        "headers": {
+                            "X-Forms-Adjusted": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "Access-Control-Expose-Headers": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
                         "content": {
                             "application/json": {
                                 "schema": {

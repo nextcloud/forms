@@ -265,6 +265,15 @@ class Constants {
 		'text',
 		'order',
 		'optionType',
+		'media',
+	];
+
+	/**
+	 * Question types whose options may show an image
+	 */
+	public const ANSWER_TYPES_OPTION_MEDIA = [
+		self::ANSWER_TYPE_MULTIPLE,
+		self::ANSWER_TYPE_MULTIPLEUNIQUE,
 	];
 
 	// Allowed short input types

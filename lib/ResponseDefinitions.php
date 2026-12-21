@@ -12,6 +12,7 @@ namespace OCA\Forms;
  *   url?: ?string,
  *   alt?: ?string,
  *   type?: null|'image'|'video'|'audio',
+ *   editable?: bool,
  * }
  *
  * @psalm-type FormsOption = array{
@@ -20,7 +21,8 @@ namespace OCA\Forms;
  *   questionId: int|float,
  *   text: string,
  *   order: ?int,
- *   optionType?: "choice"|"row"|"column"
+ *   optionType?: "choice"|"row"|"column",
+ *   media?: ?FormsMedia,
  * }
  *
  * @psalm-type FormsOrder = array{
