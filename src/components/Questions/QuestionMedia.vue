@@ -137,12 +137,12 @@ import type { PropType } from 'vue'
 import type { FormsMedia } from '../../types/Entities.d.ts'
 
 import { t } from '@nextcloud/l10n'
-import { generateUrl, getRootUrl } from '@nextcloud/router'
 import { computed, defineComponent, nextTick, onDeactivated, ref, watch } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import { useMediaAddressInput } from '../../composables/useMediaAddressInput.ts'
+import { toMediaSrc } from '../../utils/MediaSrc.ts'
 
 /**
  * Get the privacy-friendly player of a YouTube or Vimeo video address
@@ -186,39 +186,6 @@ function toPlayer(address: string): { provider: string; src: string } | null {
 	}
 
 	return null
-}
-
-/**
- * Get the address that serves the file itself for the link of a public share, which the
- * server only detects on trusted domains: the share's preview on this instance for an
- * image, its download address otherwise
- *
- * @param address the address entered for the item
- * @param type the type of the media
- * @return the address of the file for a public share link, otherwise the address itself
- */
-function toMediaSrc(address: string, type: string | null): string {
-	let parsed: URL
-	try {
-		parsed = new URL(address)
-	} catch {
-		return address
-	}
-	if (!parsed.pathname.startsWith(getRootUrl() + '/')) {
-		return address
-	}
-	const token = parsed.pathname
-		.slice(getRootUrl().length)
-		.match(
-			/^(?:\/index\.php)?\/s\/([A-Za-z0-9-]+)(?:\/download(?:\/[^/]+)?)?\/?$/,
-		)?.[1]
-	if (!token) {
-		return address
-	}
-	return type === 'image'
-		? generateUrl('/apps/files_sharing/publicpreview/{token}', { token })
-				+ '?x=1280&y=800&a=1'
-		: generateUrl('/s/{token}/download', { token })
 }
 
 export default defineComponent({
