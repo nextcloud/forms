@@ -559,6 +559,7 @@
     "Other questions of this section jump out of it as well. Respondents follow the first of these jumps on their path." : "أسئلة أخرى في هذا القسم تقفز خارجه أيضًا. يتبع المستجيبون أول هذه القفزات في مسارهم.",
     "No respondent reaches this section, because the jumps of the questions before it always skip it." : "لا يصل أي مستجيب إلى هذا القسم، لأن قفزات الأسئلة التي قبله تتخطاه دائمًا.",
     "No respondent reaches this question, because the jumps of the questions before it always skip it." : "لا يصل أي مستجيب إلى هذا السؤال، لأن قفزات الأسئلة التي قبله تتخطاه دائمًا.",
+    "Respondents see the questions after this one only once they answer it. If they leave it empty, they skip the questions after it in this section, even required ones. Make it required to prevent this." : "لا يرى المستجيبون الأسئلة التي تلي هذا السؤال إلا بعد الإجابة عليه. إذا تركوه فارغًا، يتخطّون الأسئلة التي تليه في هذا القسم، حتى المطلوبة منها. اجعله مطلوبًا لمنع ذلك.",
     "Respondents see the questions after this one only once they answer it. If they leave it empty, they can submit the form without the questions after it, even required ones. Make it required to prevent this." : "لا يرى المستجيبون الأسئلة التي تلي هذا السؤال إلا بعد الإجابة عليه. إذا تركوه فارغًا، يمكنهم إرسال النموذج دون الأسئلة التي تليه، حتى المطلوبة منها. اجعله مطلوبًا لمنع ذلك.",
     "Label names cannot be empty" : "لا يمكن أن تكون أسماء التسميات فارغة",
     "Label names can have at most {count} characters" : "يمكن أن تتكون أسماء التسميات من {count} حرفًا كحد أقصى",

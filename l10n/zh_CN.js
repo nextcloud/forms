@@ -561,6 +561,7 @@ OC.L10N.register(
     "Other questions of this section jump out of it as well. Respondents follow the first of these jumps on their path." : "此部分的其他问题也会跳出此部分。答复者将遵循其路径上的第一个跳转。",
     "No respondent reaches this section, because the jumps of the questions before it always skip it." : "没有答复者能到达此部分，因为其前面问题的跳转总是会跳过它。",
     "No respondent reaches this question, because the jumps of the questions before it always skip it." : "没有答复者能到达此问题，因为其前面问题的跳转总是会跳过它。",
+    "Respondents see the questions after this one only once they answer it. If they leave it empty, they skip the questions after it in this section, even required ones. Make it required to prevent this." : "答复者只有在回答此问题后才能看到其后的问题。如果留空，他们将跳过此部分中的后续问题（即使是必填问题）。将此问题设为必填可防止这种情况。",
     "Respondents see the questions after this one only once they answer it. If they leave it empty, they can submit the form without the questions after it, even required ones. Make it required to prevent this." : "答复者只有在回答此问题后才能看到其后的问题。如果留空，他们即可在不回答后续问题（即使是必填问题）的情况下提交表单。将此问题设为必填可防止这种情况。",
     "Label names cannot be empty" : "标签名称不能为空",
     "Label names can have at most {count} characters" : "标签名称最多可以有 {count} 个字符",
