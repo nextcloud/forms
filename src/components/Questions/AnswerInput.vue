@@ -26,7 +26,6 @@
 				:class="{ 'question__input--shifted': !isDropdown }"
 				:maxlength="maxOptionLength"
 				type="text"
-				dir="auto"
 				@input="debounceOnInput"
 				@keydown.delete="deleteEntry"
 				@keydown.enter.prevent="onEnter"
@@ -676,7 +675,14 @@ export default defineComponent({
 		width: calc(100% - var(--default-clickable-area));
 		position: relative;
 		inset-inline-start: -12px;
+		unicode-bidi: plaintext;
+		/* stylelint-disable-next-line csstools/use-logical */
+		text-align: left;
 		margin-inline-end: -12px !important;
+
+		&:dir(rtl) {
+			text-align: right;
+		}
 
 		&--shifted {
 			inset-inline-start: calc(-1 * var(--default-clickable-area));
