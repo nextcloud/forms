@@ -202,7 +202,7 @@ import {
 
 type DatePollExtraSettings = {
 	allowMaybe?: boolean
-	defaultVotes?: Partial<Record<string, DatePollVote>>
+	defaultValue?: Partial<Record<string, DatePollVote>>
 	yesLimitPerPerson?: number | null
 	yesLimitPerSlot?: number | null
 	timeZone?: string
@@ -310,7 +310,7 @@ export default defineComponent({
 			),
 		)
 
-		const defaultVotes = computed(() => extraSettings.value.defaultVotes ?? {})
+		const defaultValue = computed(() => extraSettings.value.defaultValue ?? {})
 
 		/**
 		 * The default votes to store. Without any, the setting is left out.
@@ -330,7 +330,7 @@ export default defineComponent({
 		const defaultsWithout = (
 			removed: DatePollVote,
 		): Partial<Record<string, DatePollVote>> | undefined => {
-			const defaults = { ...defaultVotes.value }
+			const defaults = { ...defaultValue.value }
 			for (const [slotId, vote] of Object.entries(defaults)) {
 				if (vote === removed) {
 					delete defaults[slotId]
@@ -347,7 +347,7 @@ export default defineComponent({
 		const dropExtraYesDefaults = (
 			limit: number,
 		): Partial<Record<string, DatePollVote>> | undefined => {
-			const defaults = { ...defaultVotes.value }
+			const defaults = { ...defaultValue.value }
 			const yesIds = savedSlots.value
 				.map((slot) => String(slot.id))
 				.filter((slotId) => defaults[slotId] === 'yes')
@@ -369,7 +369,7 @@ export default defineComponent({
 			vote: DatePollVote | null,
 		): void => {
 			const defaults: Partial<Record<string, DatePollVote>> = {
-				...defaultVotes.value,
+				...defaultValue.value,
 			}
 			const id = String(optionId)
 			if (vote === null) {
@@ -397,7 +397,7 @@ export default defineComponent({
 				}
 			}
 			question.onExtraSettingsChange({
-				defaultVotes: storedDefaults(defaults),
+				defaultValue: storedDefaults(defaults),
 			})
 		}
 
@@ -405,7 +405,7 @@ export default defineComponent({
 			if (answer.local) {
 				return null
 			}
-			return defaultVotes.value[String(answer.id)] ?? null
+			return defaultValue.value[String(answer.id)] ?? null
 		}
 
 		const onCreateSlot = async (
@@ -424,13 +424,13 @@ export default defineComponent({
 
 		const deleteSlot = (option: FormsOption): void => {
 			questionMultiple.deleteOption(option)
-			if (!option.id || !defaultVotes.value[String(option.id)]) {
+			if (!option.id || !defaultValue.value[String(option.id)]) {
 				return
 			}
-			const defaults = { ...defaultVotes.value }
+			const defaults = { ...defaultValue.value }
 			delete defaults[String(option.id)]
 			question.onExtraSettingsChange({
-				defaultVotes: storedDefaults(defaults),
+				defaultValue: storedDefaults(defaults),
 			})
 		}
 
@@ -534,16 +534,14 @@ export default defineComponent({
 		})
 
 		/**
-		 * Votes the person has chosen. A slot they have not voted on shows its default vote.
+		 * Votes the person has chosen. A slot without a vote has no answer selected.
 		 */
 		const answeredVotes = computed<Record<string, DatePollVote>>(() => {
 			const result: Record<string, DatePollVote> = {}
 			for (const slot of savedSlots.value) {
-				const slotId = String(slot.id)
-				const stored = storedVotes.value[slotId]
-				const vote = stored ?? defaultVotes.value[slotId]
-				if (vote && allowedVotes.value.includes(vote)) {
-					result[slotId] = vote
+				const stored = storedVotes.value[String(slot.id)]
+				if (stored && allowedVotes.value.includes(stored)) {
+					result[String(slot.id)] = stored
 				}
 			}
 			return result
@@ -552,7 +550,7 @@ export default defineComponent({
 		watch(
 			answeredVotes,
 			(validVotes) => {
-				if (!props.readOnly) {
+				if (!props.readOnly || Object.keys(storedVotes.value).length === 0) {
 					return
 				}
 				const stored = storedVotes.value
@@ -669,7 +667,7 @@ export default defineComponent({
 			}
 			question.onExtraSettingsChange({
 				allowMaybe,
-				defaultVotes: defaultsWithout('maybe'),
+				defaultValue: defaultsWithout('maybe'),
 			})
 		}
 
@@ -694,13 +692,13 @@ export default defineComponent({
 			if (key === 'yesLimitPerPerson') {
 				question.onExtraSettingsChange({
 					yesLimitPerPerson: parsed,
-					defaultVotes: dropExtraYesDefaults(parsed),
+					defaultValue: dropExtraYesDefaults(parsed),
 				})
 				return
 			}
 			question.onExtraSettingsChange({
 				yesLimitPerSlot: parsed,
-				defaultVotes: defaultsWithout('yes'),
+				defaultValue: defaultsWithout('yes'),
 			})
 		}
 

@@ -130,21 +130,21 @@ final class JumpHelper {
 	 * @return array the extra settings of the copy
 	 */
 	public static function mapDefaultVotes(array $extraSettings, array $optionIdMap): array {
-		if (!is_array($extraSettings['defaultVotes'] ?? null)) {
+		if (!is_array($extraSettings['defaultValue'] ?? null)) {
 			return $extraSettings;
 		}
 
-		$defaultVotes = [];
-		foreach ($extraSettings['defaultVotes'] as $optionId => $vote) {
+		$defaultValue = [];
+		foreach ($extraSettings['defaultValue'] as $optionId => $vote) {
 			$newId = is_numeric($optionId) ? ($optionIdMap[(int)$optionId] ?? null) : null;
 			if ($newId !== null && is_string($vote)) {
-				$defaultVotes[(string)$newId] = $vote;
+				$defaultValue[(string)$newId] = $vote;
 			}
 		}
-		if ($defaultVotes === []) {
-			unset($extraSettings['defaultVotes']);
+		if ($defaultValue === []) {
+			unset($extraSettings['defaultValue']);
 		} else {
-			$extraSettings['defaultVotes'] = $defaultVotes;
+			$extraSettings['defaultValue'] = $defaultValue;
 		}
 		return $extraSettings;
 	}
@@ -161,7 +161,7 @@ final class JumpHelper {
 		$copiesWithJumps = [];
 		foreach ($questions as $question) {
 			$extraSettings = $question->getExtraSettings();
-			$hasDefaults = is_array($extraSettings['defaultVotes'] ?? null);
+			$hasDefaults = is_array($extraSettings['defaultValue'] ?? null);
 			if (array_key_exists('goTo', $extraSettings) || array_key_exists('next', $extraSettings) || $hasDefaults) {
 				$allowed = FormsService::getAllowedExtraSettings($question->getType());
 				if (!isset($allowed['goTo'])) {

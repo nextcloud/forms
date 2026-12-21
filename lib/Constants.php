@@ -307,7 +307,7 @@ class Constants {
 
 	public const EXTRA_SETTINGS_DATEPOLL = [
 		'allowMaybe' => ['boolean'],
-		'defaultVotes' => ['array'],
+		'defaultValue' => ['array'],
 		'yesLimitPerPerson' => ['integer', 'NULL'],
 		'yesLimitPerSlot' => ['integer', 'NULL'],
 		'timeZone' => ['string'],

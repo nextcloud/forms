@@ -1054,6 +1054,69 @@ export default defineComponent({
 		)
 
 		/**
+		 * Default votes of a date poll for slots the question still offers.
+		 * A vote the poll no longer allows is left out.
+		 *
+		 * @param question the date poll
+		 */
+		function datePollDefaultValue(
+			question: SubmitQuestion,
+		): DatePollVotes {
+			const defaults = question.extraSettings?.defaultValue
+			if (!defaults || Array.isArray(defaults) || typeof defaults !== 'object') {
+				return {}
+			}
+			const optionIds = new Set(
+				(question.options ?? []).map((option) => String(option.id)),
+			)
+			const allowMaybe = !!question.extraSettings?.allowMaybe
+			const allowYes = typeof question.extraSettings?.yesLimitPerSlot !== 'number'
+			const votes: DatePollVotes = {}
+			for (const [slotId, vote] of Object.entries(
+				defaults as Record<string, unknown>,
+			)) {
+				if (
+					!optionIds.has(slotId)
+					|| (vote !== 'yes' && vote !== 'no' && vote !== 'maybe')
+					|| (vote === 'maybe' && !allowMaybe)
+					|| (vote === 'yes' && !allowYes)
+				) {
+					continue
+				}
+				votes[slotId] = vote
+			}
+			return votes
+		}
+
+		/**
+		 * Pre-fill date poll defaults on a new response.
+		 * A saved response and a draft keep the answers already stored.
+		 */
+		function applyDefaultAnswers(): void {
+			if (submissionId.value || getFormValuesFromLocalStorage()) {
+				return
+			}
+			const next = { ...answers.value }
+			let changed = false
+			for (const question of validQuestions.value) {
+				if (question.type !== 'datepoll' || hasValues(next[question.id])) {
+					continue
+				}
+				const defaults = datePollDefaultValue(question)
+				if (Object.keys(defaults).length > 0) {
+					next[question.id] = defaults
+					changed = true
+				}
+			}
+			if (changed) {
+				answers.value = next
+				// Keep the prefilled votes in the draft, so answering another
+				// question and reloading does not drop them.
+				saveAllAnswersToLocalStorage()
+			}
+		}
+
+		/**
 		 * Initialize answers from saved state in LocalStorage
 		 */
 		function initFromLocalStorage(): void {
@@ -1690,6 +1753,7 @@ export default defineComponent({
 		function onResetSubmission(): void {
 			deleteFormFieldFromLocalStorage()
 			resetData()
+			applyDefaultAnswers()
 		}
 
 		/**
@@ -1748,6 +1812,7 @@ export default defineComponent({
 					return
 				}
 				initFromLocalStorage()
+				applyDefaultAnswers()
 				SetWindowTitle(viewForm.formTitle.value)
 			},
 		)
@@ -1762,6 +1827,7 @@ export default defineComponent({
 			} else {
 				initFromLocalStorage()
 			}
+			applyDefaultAnswers()
 		})
 
 		// Navigation guards only work inside the routed Forms app, not the public submit entry.
@@ -1822,6 +1888,7 @@ export default defineComponent({
 					initFromLocalStorage()
 				}
 			}
+			applyDefaultAnswers()
 
 			SetWindowTitle(viewForm.formTitle.value)
 		})

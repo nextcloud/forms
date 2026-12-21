@@ -72,7 +72,7 @@ test('Date poll slots offer their default vote to the respondent', async ({
 	const question = created!.section
 
 	// The default chosen for a new slot is stored once the slot is saved
-	const yesSaved = extraSettingsSaved(page, '"defaultVotes":{')
+	const yesSaved = extraSettingsSaved(page, '"defaultValue":{')
 	await addSlot(question, '2027-01-18T10:00', 'Yes')
 	await yesSaved
 	await addSlot(question, '2027-01-19T10:00', null)

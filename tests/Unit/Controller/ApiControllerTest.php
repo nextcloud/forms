@@ -2559,7 +2559,7 @@ class ApiControllerTest extends TestCase {
 		$question->setId(7);
 		$question->setFormId(1);
 		$question->setType(Constants::ANSWER_TYPE_DATEPOLL);
-		$question->setExtraSettings(['defaultVotes' => ['3' => 'yes', '4' => 'no']]);
+		$question->setExtraSettings(['defaultValue' => ['3' => 'yes', '4' => 'no']]);
 
 		$option = new Option();
 		$option->setId(3);
@@ -2574,13 +2574,13 @@ class ApiControllerTest extends TestCase {
 			->method('removeDatePollDefaultsOfMissingOptions')
 			->with($question)
 			->willReturnCallback(function (Question $question): bool {
-				$question->setExtraSettings(['defaultVotes' => ['4' => 'no']]);
+				$question->setExtraSettings(['defaultValue' => ['4' => 'no']]);
 				return true;
 			});
 		$this->questionMapper->method('findById')->with(7)->willReturn($question);
 		$this->questionMapper->expects($this->once())
 			->method('update')
-			->with($this->callback(fn (Question $updatedQuestion): bool => $updatedQuestion->getExtraSettings() === ['defaultVotes' => ['4' => 'no']]));
+			->with($this->callback(fn (Question $updatedQuestion): bool => $updatedQuestion->getExtraSettings() === ['defaultValue' => ['4' => 'no']]));
 
 		$response = $this->apiController->deleteOption(1, 7, 3);
 
@@ -3747,7 +3747,7 @@ class ApiControllerTest extends TestCase {
 		$question->setFormId(1);
 		$question->setOrder(1);
 		$question->setType(Constants::ANSWER_TYPE_DATEPOLL);
-		$question->setExtraSettings(['defaultVotes' => ['70' => 'yes', '71' => 'no']]);
+		$question->setExtraSettings(['defaultValue' => ['70' => 'yes', '71' => 'no']]);
 
 		$this->formsService->method('getFormIfAllowed')->with(1, Constants::PERMISSION_EDIT)->willReturn($form);
 		$this->formsService->method('isFormArchived')->with($form)->willReturn(false);
@@ -3769,11 +3769,11 @@ class ApiControllerTest extends TestCase {
 		$this->questionMapper->expects($this->once())
 			->method('update')
 			->with($this->callback(fn (Question $question) => $question->getId() === 8
-				&& $question->getExtraSettings() === ['defaultVotes' => ['80' => 'yes', '81' => 'no']]));
+				&& $question->getExtraSettings() === ['defaultValue' => ['80' => 'yes', '81' => 'no']]));
 
 		$response = $this->apiController->newQuestion(1, null, null, '', 7);
 
-		$this->assertSame(['defaultVotes' => ['80' => 'yes', '81' => 'no']], $response->getData()['extraSettings']);
+		$this->assertSame(['defaultValue' => ['80' => 'yes', '81' => 'no']], $response->getData()['extraSettings']);
 	}
 
 	public function testTransferOwnerNotOwner() {

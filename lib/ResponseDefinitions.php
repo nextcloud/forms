@@ -28,7 +28,7 @@ namespace OCA\Forms;
  *   dateMax?: string|int,
  *   dateMin?: string|int,
  *   dateRange?: bool,
- *   defaultVotes?: array<string, "yes"|"no"|"maybe">,
+ *   defaultValue?: array<string, "yes"|"no"|"maybe">,
  *   goTo?: list<array{optionId?: int, other?: bool, value?: int<0, 10>, target: int|string}>,
  *   lengthMax?: int,
  *   lengthMin?: int,

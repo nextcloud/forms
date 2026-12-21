@@ -1252,11 +1252,11 @@ class FormsService {
 	 * @param array<string, mixed> $extraSettings the extra settings of a date poll
 	 */
 	private static function areDatePollDefaultVotesValid(array $extraSettings): bool {
-		if (!array_key_exists('defaultVotes', $extraSettings)) {
+		if (!array_key_exists('defaultValue', $extraSettings)) {
 			return true;
 		}
 
-		$defaults = $extraSettings['defaultVotes'];
+		$defaults = $extraSettings['defaultValue'];
 		if (!is_array($defaults) || ($defaults !== [] && array_is_list($defaults))) {
 			return false;
 		}
@@ -1293,7 +1293,7 @@ class FormsService {
 		}
 
 		$extraSettings = $question->getExtraSettings();
-		$defaults = $extraSettings['defaultVotes'] ?? null;
+		$defaults = $extraSettings['defaultValue'] ?? null;
 		if (!is_array($defaults) || $defaults === []) {
 			return false;
 		}
@@ -1310,9 +1310,9 @@ class FormsService {
 		}
 
 		if ($kept === []) {
-			unset($extraSettings['defaultVotes']);
+			unset($extraSettings['defaultValue']);
 		} else {
-			$extraSettings['defaultVotes'] = $kept;
+			$extraSettings['defaultValue'] = $kept;
 		}
 		$question->setExtraSettings($extraSettings);
 		return true;

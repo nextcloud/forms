@@ -2818,14 +2818,14 @@ class FormsServiceTest extends TestCase {
 			'valid-datepoll-default-votes' => [
 				'extraSettings' => [
 					'allowMaybe' => true,
-					'defaultVotes' => ['12' => 'yes', '13' => 'maybe'],
+					'defaultValue' => ['12' => 'yes', '13' => 'maybe'],
 				],
 				'questionType' => Constants::ANSWER_TYPE_DATEPOLL,
 				'expected' => true
 			],
 			'valid-datepoll-default-votes-empty' => [
 				'extraSettings' => [
-					'defaultVotes' => [],
+					'defaultValue' => [],
 				],
 				'questionType' => Constants::ANSWER_TYPE_DATEPOLL,
 				'expected' => true
@@ -2833,7 +2833,7 @@ class FormsServiceTest extends TestCase {
 			'invalid-datepoll-default-maybe' => [
 				'extraSettings' => [
 					'allowMaybe' => false,
-					'defaultVotes' => [12 => 'maybe'],
+					'defaultValue' => [12 => 'maybe'],
 				],
 				'questionType' => Constants::ANSWER_TYPE_DATEPOLL,
 				'expected' => false
@@ -2841,7 +2841,7 @@ class FormsServiceTest extends TestCase {
 			'invalid-datepoll-default-yes-limit' => [
 				'extraSettings' => [
 					'yesLimitPerPerson' => 1,
-					'defaultVotes' => [12 => 'yes', 13 => 'yes'],
+					'defaultValue' => [12 => 'yes', 13 => 'yes'],
 				],
 				'questionType' => Constants::ANSWER_TYPE_DATEPOLL,
 				'expected' => false
@@ -2849,7 +2849,7 @@ class FormsServiceTest extends TestCase {
 			'invalid-datepoll-default-yes-with-slot-limit' => [
 				'extraSettings' => [
 					'yesLimitPerSlot' => 2,
-					'defaultVotes' => ['12' => 'yes'],
+					'defaultValue' => ['12' => 'yes'],
 				],
 				'questionType' => Constants::ANSWER_TYPE_DATEPOLL,
 				'expected' => false
@@ -2857,14 +2857,14 @@ class FormsServiceTest extends TestCase {
 			'valid-datepoll-default-no-with-slot-limit' => [
 				'extraSettings' => [
 					'yesLimitPerSlot' => 2,
-					'defaultVotes' => ['12' => 'no'],
+					'defaultValue' => ['12' => 'no'],
 				],
 				'questionType' => Constants::ANSWER_TYPE_DATEPOLL,
 				'expected' => true
 			],
 			'invalid-datepoll-default-list' => [
 				'extraSettings' => [
-					'defaultVotes' => ['yes'],
+					'defaultValue' => ['yes'],
 				],
 				'questionType' => Constants::ANSWER_TYPE_DATEPOLL,
 				'expected' => false
@@ -3111,14 +3111,14 @@ class FormsServiceTest extends TestCase {
 
 	public static function dataRemoveDatePollDefaultsOfMissingOptions(): array {
 		return [
-			'options of the question' => [['defaultVotes' => ['11' => 'yes', '12' => 'no']], null],
+			'options of the question' => [['defaultValue' => ['11' => 'yes', '12' => 'no']], null],
 			'no default votes' => [['allowMaybe' => true], null],
 			'an option that no longer exists' => [
-				['allowMaybe' => true, 'defaultVotes' => ['11' => 'yes', '13' => 'maybe']],
-				['allowMaybe' => true, 'defaultVotes' => ['11' => 'yes']],
+				['allowMaybe' => true, 'defaultValue' => ['11' => 'yes', '13' => 'maybe']],
+				['allowMaybe' => true, 'defaultValue' => ['11' => 'yes']],
 			],
 			'only options that no longer exist' => [
-				['allowMaybe' => true, 'defaultVotes' => ['13' => 'no']],
+				['allowMaybe' => true, 'defaultValue' => ['13' => 'no']],
 				['allowMaybe' => true],
 			],
 		];
@@ -3146,11 +3146,11 @@ class FormsServiceTest extends TestCase {
 		$question = new Question();
 		$question->setId(1);
 		$question->setType(Constants::ANSWER_TYPE_MULTIPLEUNIQUE);
-		$question->setExtraSettings(['defaultVotes' => ['13' => 'yes']]);
+		$question->setExtraSettings(['defaultValue' => ['13' => 'yes']]);
 		$this->optionMapper->expects($this->never())->method('findByQuestion');
 
 		$this->assertFalse($this->formsService->removeDatePollDefaultsOfMissingOptions($question));
-		$this->assertSame(['defaultVotes' => ['13' => 'yes']], $question->getExtraSettings());
+		$this->assertSame(['defaultValue' => ['13' => 'yes']], $question->getExtraSettings());
 	}
 
 	public static function dataCountQuestionsOutsideSections(): array {

@@ -852,7 +852,7 @@ class ApiController extends OCSController {
 		}
 
 		if ($question->getType() === Constants::ANSWER_TYPE_DATEPOLL
-			&& is_array($keyValuePairs['extraSettings']['defaultVotes'] ?? null)) {
+			&& is_array($keyValuePairs['extraSettings']['defaultValue'] ?? null)) {
 			$updatedQuestion = clone $question;
 			$updatedQuestion->setExtraSettings($keyValuePairs['extraSettings']);
 			$this->formsService->removeDatePollDefaultsOfMissingOptions($updatedQuestion);

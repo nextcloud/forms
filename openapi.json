@@ -534,7 +534,7 @@
                     "dateRange": {
                         "type": "boolean"
                     },
-                    "defaultVotes": {
+                    "defaultValue": {
                         "type": "object",
                         "additionalProperties": {
                             "type": "string",
