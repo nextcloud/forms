@@ -238,6 +238,7 @@ class Constants {
 		'confirmationEmailQuestionId',
 		'allowComments',
 		'shuffleQuestions',
+		'showProgressBar',
 		'state',
 		'lockedUntil',
 		'ownerId',

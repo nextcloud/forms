@@ -121,6 +121,7 @@ class FormsMigratorTest extends TestCase {
 	"confirmationEmailQuestionId": null,
 	"allowComments": false,
 	"shuffleQuestions": false,
+	"showProgressBar": false,
 	"questions": [
       {
         "id": 14,

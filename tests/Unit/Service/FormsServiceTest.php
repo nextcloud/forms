@@ -317,6 +317,7 @@ class FormsServiceTest extends TestCase {
 				'confirmationEmailQuestionId' => null,
 				'allowComments' => false,
 				'shuffleQuestions' => false,
+				'showProgressBar' => false,
 			]]
 		];
 	}
@@ -727,6 +728,7 @@ class FormsServiceTest extends TestCase {
 				'confirmationEmailEnabled' => false,
 				'allowComments' => false,
 				'shuffleQuestions' => false,
+				'showProgressBar' => false,
 			]]
 		];
 	}

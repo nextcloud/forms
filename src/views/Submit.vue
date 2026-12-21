@@ -197,6 +197,22 @@
 					</KeepAlive>
 				</ul>
 				<div class="form-buttons">
+					<div v-if="showProgress" class="form-progress">
+						<span :id="progressLabelId">
+							{{
+								t('forms', 'Page {current} of {total}', {
+									current: pageIndex + 1,
+									total: pages.length,
+								})
+							}}
+						</span>
+						<NcProgressBar
+							class="form-progress__bar"
+							:ariaLabelledby="progressLabelId"
+							:value="
+								Math.round(((pageIndex + 1) / pages.length) * 100)
+							" />
+					</div>
 					<NcButton
 						alignment="center-reverse"
 						class="submit-button"
@@ -341,6 +357,7 @@ import {
 	onMounted,
 	onUnmounted,
 	ref,
+	useId,
 	watch,
 } from 'vue'
 import { defineComponent } from 'vue'
@@ -356,6 +373,7 @@ import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
+import NcProgressBar from '@nextcloud/vue/components/NcProgressBar'
 import NcRichText from '@nextcloud/vue/components/NcRichText'
 import PublicTopBar from '../components/PublicTopBar.vue'
 import Question from '../components/Questions/Question.vue'
@@ -477,6 +495,7 @@ export default defineComponent({
 		NcLoadingIcon,
 		NcIconSvgWrapper,
 		NcNoteCard,
+		NcProgressBar,
 		NcRichText,
 		PublicTopBar,
 		SeeResultsButton,
@@ -674,6 +693,14 @@ export default defineComponent({
 		const isLastPage = computed<boolean>(
 			() => pageIndex.value >= pages.value.length - 1,
 		)
+		const showProgress = computed<boolean>(
+			() =>
+				!!props.form.showProgressBar
+				&& getPages(validQuestions.value).filter(
+					(page) => !page.every(isEmptySection),
+				).length > 1,
+		)
+		const progressLabelId = `form-progress-${useId()}`
 
 		const submittedAnswers = computed<AnswersMap>(() => {
 			return Object.fromEntries(
@@ -1926,6 +1953,9 @@ export default defineComponent({
 			goToPage,
 			isLastPage,
 			pageIndex,
+			pages,
+			progressLabelId,
+			showProgress,
 			pageQuestionIds,
 			IconArrowBackSvg: IconArrowBack,
 			IconArrowForwardSvg: IconArrowForward,
@@ -2028,13 +2058,25 @@ export default defineComponent({
 
 		.form-buttons {
 			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
 			justify-content: flex-end;
+			gap: calc(var(--default-grid-baseline) * 2);
+			padding-inline: var(--default-clickable-area);
+			margin-block-end: 160px;
 		}
 
-		.submit-button {
-			margin: 5px;
-			margin-block-end: 160px;
-			padding-inline-start: 20px;
+		.form-progress {
+			display: flex;
+			flex: 1 1 calc(var(--default-grid-baseline) * 60);
+			align-items: center;
+			gap: calc(var(--default-grid-baseline) * 3);
+			min-height: var(--default-clickable-area);
+			color: var(--color-text-maxcontrast);
+
+			&__bar {
+				flex: 1 1 auto;
+			}
 		}
 	}
 }
