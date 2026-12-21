@@ -138,6 +138,12 @@ namespace OCA\Forms;
  *   summaries: list<FormsQuestionSummary>
  * }
  *
+ * @psalm-type FormsHeaderImage = array{
+ *   url: string,
+ *   alt?: ?string,
+ *   editable?: bool,
+ * }
+ *
  * @psalm-type FormsAccess = array{
  *   permitAllUsers?: bool,
  *   showToAllUsers?: bool
@@ -213,6 +219,7 @@ namespace OCA\Forms;
  *   allowComments: bool,
  *   shuffleQuestions: bool,
  *   showProgressBar: bool,
+ *   headerImage: ?FormsHeaderImage,
  * }
  *
  * @psalm-type FormsUploadedFile = array{

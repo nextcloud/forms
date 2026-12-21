@@ -158,6 +158,7 @@ class RespectAdminSettingsTest extends IntegrationBase {
 				'allowComments' => false,
 				'shuffleQuestions' => false,
 				'showProgressBar' => false,
+				'headerImage' => null,
 			],
 		];
 	}

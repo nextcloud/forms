@@ -40,6 +40,7 @@ This document describes the Object-Structure, that is used within the Forms App 
 | showExpiration              | Boolean                              |                                         | If the expiration date will be shown on the form                                                                                 |
 | shuffleQuestions            | Boolean                              |                                         | If respondents get the questions in a random order, see [Shuffled question order](#shuffled-question-order)                      |
 | showProgressBar             | Boolean                              |                                         | If respondents see which page of their path they are on, see [Progress bar](#progress-bar)                                       |
+| headerImage                 | Object / null                        |                                         | The image shown above the title, see [Header image](#header-image)                                                               |
 | canSubmit                   | Boolean                              |                                         | If the user can Submit to the form, i.e. calculated information out of `submitMultiple` and existing submissions.                |
 | permissions                 | Array of [Permissions](#permissions) | Array of permissions regarding the form |
 | questions                   | Array of [Questions](#question)      |                                         | Array of questions belonging to the form                                                                                         |
@@ -69,6 +70,7 @@ This document describes the Object-Structure, that is used within the Forms App 
   "showExpiration": false,
   "shuffleQuestions": false,
   "showProgressBar": false,
+  "headerImage": null,
   "canSubmit": true,
   "permissions": [
     "edit",
@@ -292,6 +294,24 @@ With `shuffleQuestions` set, the submit page shows each respondent the questions
 ### Progress bar
 
 With `showProgressBar` set, the submit page of a form with sections shows "Page X of Y" and a progress bar next to its buttons. Each page is one section of the respondent's path: sections that jumps skip do not count, so the number of pages follows the answers. A form without sections has a single page and shows no progress bar; the setting is kept for when sections are added again.
+
+### Header image
+
+`headerImage` of a form holds the image shown above its title to respondents, on public share links and in embedded forms, and in the editor:
+
+```json
+"headerImage": {
+  "url": "https://cloud.example.com/s/Ab12Cd34",
+  "alt": "Our team at the summer party"
+}
+```
+
+- `url` is the public share link of an image file on this instance (or its download address) that can be downloaded without a password, as for an image in [Media](#media), that the instance can make previews of (for example PNG, JPEG or WebP, but not SVG; it is shown as a still preview, so an animated GIF shows its first frame). The server checks it whenever `headerImage` is saved with a new `url` and keeps the stored `url` without checking it again.
+- `alt` is the description for screen readers, a string or `null`; without it the image counts as decorative.
+- `editable` is only part of `headerImage` in the form sent to users who can edit the form: `true` when the share link of the image also allows changing, adding or deleting files, `false` otherwise. Like `editable` in [Media](#media), the server checks it with the current permissions of the share whenever it sends the form; it is not stored, and a value sent with `headerImage` is ignored.
+- `null` removes the header image. Other keys, values of other types, a `url` longer than 2048 or an `alt` longer than 1024 characters, and any other address are rejected with 400 "Invalid headerImage".
+- Like the share pages, the server counts share links of this instance that lead to no such image per requesting address, and rejects further ones with 429 once the address reaches the limit of the instance.
+- A copy of the form keeps the header image; the results and the exports do not show it.
 
 ## Extra Settings
 

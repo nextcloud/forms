@@ -318,6 +318,7 @@ class FormsServiceTest extends TestCase {
 				'allowComments' => false,
 				'shuffleQuestions' => false,
 				'showProgressBar' => false,
+				'headerImage' => null,
 			]]
 		];
 	}
@@ -729,6 +730,7 @@ class FormsServiceTest extends TestCase {
 				'allowComments' => false,
 				'shuffleQuestions' => false,
 				'showProgressBar' => false,
+				'headerImage' => null,
 			]]
 		];
 	}

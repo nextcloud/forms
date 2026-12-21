@@ -13,6 +13,7 @@ use OCP\Constants;
 use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\Files\NotFoundException;
+use OCP\IPreview;
 use OCP\IRequest;
 use OCP\IURLGenerator;
 use OCP\Security\Bruteforce\IThrottler;
@@ -26,6 +27,7 @@ use Test\TestCase;
 
 class MediaServiceTest extends TestCase {
 	private MediaService $mediaService;
+	private IPreview|MockObject $preview;
 	private IShareManager|MockObject $shareManager;
 	private IThrottler|MockObject $throttler;
 	private ITrustedDomainHelper|MockObject $trustedDomainHelper;
@@ -41,6 +43,9 @@ class MediaServiceTest extends TestCase {
 		$this->urlGenerator = $this->createMock(IURLGenerator::class);
 		$this->urlGenerator->method('getWebroot')->willReturn('/nextcloud');
 		$this->throttler = $this->createMock(IThrottler::class);
+		$this->preview = $this->createMock(IPreview::class);
+		$this->preview->method('isAvailable')
+			->willReturnCallback(static fn (File $file): bool => in_array($file->getMimetype(), ['image/png', 'image/jpeg'], true));
 
 		$this->mediaService = $this->createMediaService('192.0.2.1');
 	}
@@ -48,7 +53,7 @@ class MediaServiceTest extends TestCase {
 	private function createMediaService(string $remoteAddress): MediaService {
 		$request = $this->createMock(IRequest::class);
 		$request->method('getRemoteAddress')->willReturn($remoteAddress);
-		return new MediaService($this->shareManager, $this->trustedDomainHelper, $this->urlGenerator, $this->throttler, $request);
+		return new MediaService($this->shareManager, $this->trustedDomainHelper, $this->urlGenerator, $this->throttler, $request, $this->preview);
 	}
 
 	private function mockShare(string $mimeType, ?string $password = null): void {
@@ -302,6 +307,29 @@ class MediaServiceTest extends TestCase {
 		);
 	}
 
+	/**
+	 * @dataProvider dataWithEditableShares
+	 */
+	public function testWithEditableHeaderImage(int $permissions, bool $editable): void {
+		$file = $this->createMock(File::class);
+		$file->method('getMimetype')->willReturn('image/png');
+		$share = $this->createMock(IShare::class);
+		$share->method('getNode')->willReturn($file);
+		$share->method('getShareType')->willReturn(IShare::TYPE_LINK);
+		$share->method('getPermissions')->willReturn($permissions);
+		$this->shareManager->expects($this->once())->method('getShareByToken')->with('Ab12Cd34')->willReturn($share);
+		$this->throttler->expects($this->never())->method('sleepDelayOrThrowOnMax');
+		$headerImage = ['url' => 'https://cloud.example.com/nextcloud/s/Ab12Cd34', 'alt' => 'Our team'];
+
+		$this->assertSame([...$headerImage, 'editable' => $editable], $this->mediaService->withEditableHeaderImage($headerImage));
+	}
+
+	public function testWithEditableHeaderImageWithoutAnImage(): void {
+		$this->shareManager->expects($this->never())->method('getShareByToken');
+
+		$this->assertNull($this->mediaService->withEditableHeaderImage(null));
+	}
+
 	public function testWithDetectedTypeKeepsTheStoredTypeOfAnUnchangedAddress(): void {
 		$this->shareManager->expects($this->never())->method('getShareByToken');
 		$stored = ['media' => ['url' => 'https://cloud.example.com/nextcloud/s/Ab12Cd34', 'alt' => null, 'type' => 'image']];
@@ -319,5 +347,87 @@ class MediaServiceTest extends TestCase {
 			['media' => ['url' => 'https://vimeo.com/76979871', 'type' => 'video']],
 			$this->mediaService->withDetectedType(['media' => ['url' => 'https://vimeo.com/76979871', 'type' => 'image']], $stored),
 		);
+	}
+
+	public static function dataIsHeaderImageValid(): array {
+		$url = 'https://cloud.example.com/nextcloud/s/Ab12Cd34';
+		return [
+			'none' => [null, 'image/png', true],
+			'image share' => [['url' => $url], 'image/png', true],
+			'image share with a description' => [['url' => $url, 'alt' => 'Our team'], 'image/png', true],
+			'image share without a description' => [['url' => $url, 'alt' => null], 'image/png', true],
+			'video share' => [['url' => $url], 'video/mp4', false],
+			'image without previews' => [['url' => $url], 'image/svg+xml', false],
+			'video player' => [['url' => 'https://vimeo.com/76979871'], 'image/png', false],
+			'other site' => [['url' => 'https://example.com/photo.png'], 'image/png', false],
+			'no address' => [['alt' => 'Our team'], 'image/png', false],
+			'empty address' => [['url' => ''], 'image/png', false],
+			'address too long' => [['url' => $url . '/download/' . str_repeat('a', 2048 - strlen($url . '/download/') + 1)], 'image/png', false],
+			'longest address' => [['url' => $url . '/download/' . str_repeat('a', 2048 - strlen($url . '/download/'))], 'image/png', true],
+			'description too long' => [['url' => $url, 'alt' => str_repeat('a', 1025)], 'image/png', false],
+			'description not a string' => [['url' => $url, 'alt' => 1], 'image/png', false],
+			'unknown key' => [['url' => $url, 'type' => 'image'], 'image/png', false],
+			'list' => [[$url], 'image/png', false],
+			'not an array' => [$url, 'image/png', false],
+		];
+	}
+
+	/**
+	 * @dataProvider dataIsHeaderImageValid
+	 */
+	public function testIsHeaderImageValid(mixed $headerImage, string $mimeType, bool $expected): void {
+		$this->mockShare($mimeType);
+
+		$this->assertSame($expected, $this->mediaService->isHeaderImageValid($headerImage));
+	}
+
+	public static function dataIsHeaderImageValidCountsAnUnusableShare(): array {
+		return [
+			'video' => ['video/mp4'],
+			'image without previews' => ['image/svg+xml'],
+		];
+	}
+
+	/**
+	 * @dataProvider dataIsHeaderImageValidCountsAnUnusableShare
+	 */
+	public function testIsHeaderImageValidCountsAnUnusableShare(string $mimeType): void {
+		$this->mockShare($mimeType);
+		$this->throttler->expects($this->once())->method('registerAttempt')
+			->with(MediaService::THROTTLE_ACTION, '192.0.2.1', ['token' => 'Ab12Cd34']);
+
+		$this->assertFalse($this->mediaService->isHeaderImageValid(['url' => 'https://cloud.example.com/nextcloud/s/Ab12Cd34']));
+	}
+
+	public function testIsHeaderImageValidDoesNotCountAnImage(): void {
+		$this->mockShare('image/png');
+		$this->throttler->expects($this->once())->method('sleepDelayOrThrowOnMax')
+			->with('192.0.2.1', MediaService::THROTTLE_ACTION);
+		$this->throttler->expects($this->never())->method('registerAttempt');
+
+		$this->assertTrue($this->mediaService->isHeaderImageValid(['url' => 'https://cloud.example.com/nextcloud/s/Ab12Cd34']));
+	}
+
+	public function testIsHeaderImageValidKeepsAnUnchangedAddress(): void {
+		$this->shareManager->expects($this->never())->method('getShareByToken');
+		$url = 'https://cloud.example.com/nextcloud/s/Ab12Cd34';
+
+		$this->assertTrue($this->mediaService->isHeaderImageValid(['url' => $url, 'alt' => 'Our team'], ['url' => $url, 'alt' => null]));
+	}
+
+	public function testIsHeaderImageValidRejectsAChangedAddressOfAPasswordProtectedShare(): void {
+		$file = $this->createMock(File::class);
+		$file->method('getMimetype')->willReturn('image/png');
+		$share = $this->createMock(IShare::class);
+		$share->method('getNode')->willReturn($file);
+		$share->method('getShareType')->willReturn(IShare::TYPE_LINK);
+		$share->method('getPassword')->willReturn('secret');
+		$share->method('getPermissions')->willReturn(Constants::PERMISSION_READ);
+		$this->shareManager->expects($this->once())->method('getShareByToken')->with('Ef56Gh78')->willReturn($share);
+
+		$this->assertFalse($this->mediaService->isHeaderImageValid(
+			['url' => 'https://cloud.example.com/nextcloud/s/Ef56Gh78'],
+			['url' => 'https://cloud.example.com/nextcloud/s/Ab12Cd34'],
+		));
 	}
 }

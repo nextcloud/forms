@@ -315,6 +315,7 @@ class ApiController extends OCSController {
 	 * @throws OCSBadRequestException Invalid state
 	 * @throws OCSBadRequestException Invalid opening or expiration date, or opening date not before expiration date
 	 * @throws OCSBadRequestException Duplicate key provided
+	 * @throws OCSBadRequestException Invalid header image, or its address is not the public share link of an image
 	 * @throws OCSBadRequestException Could not find new form owner
 	 * @throws OCSForbiddenException This form is archived and can not be modified
 	 * @throws OCSForbiddenException Empty keyValuePairs provided
@@ -381,6 +382,14 @@ class ApiController extends OCSController {
 		}
 
 		$this->checkDatesUpdate($form, $keyValuePairs);
+
+		if (is_array($keyValuePairs['headerImage'] ?? null)) {
+			unset($keyValuePairs['headerImage']['editable']);
+		}
+		if (array_key_exists('headerImage', $keyValuePairs)
+			&& !$this->mediaService->isHeaderImageValid($keyValuePairs['headerImage'], $form->getHeaderImage())) {
+			throw new OCSBadRequestException('Invalid headerImage, will not update.');
+		}
 
 		$previousAccess = $form->getAccess();
 		$previousState = $form->getState();
@@ -2772,14 +2781,15 @@ class ApiController extends OCSController {
 	}
 
 	/**
-	 * Mark the media of the form's questions with whether their share link allows editing, for users who can edit
-	 * the form, see {@see MediaService::withEditableShares()}
+	 * Mark the header image and the media of the form's questions with whether their share link allows editing, for
+	 * users who can edit the form, see {@see MediaService::withEditableShares()}
 	 *
 	 * @param FormsForm $formData the form
-	 * @return FormsForm the form, with `extraSettings.media.editable` set for editors
+	 * @return FormsForm the form, with `headerImage.editable` and `extraSettings.media.editable` set for editors
 	 */
 	private function withEditableMedia(array $formData): array {
 		if (in_array(Constants::PERMISSION_EDIT, $formData['permissions'], true)) {
+			$formData['headerImage'] = $this->mediaService->withEditableHeaderImage($formData['headerImage']);
 			$formData['questions'] = $this->mediaService->withEditableShares($formData['questions']);
 		}
 		return $formData;

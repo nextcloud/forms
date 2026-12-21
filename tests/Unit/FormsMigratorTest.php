@@ -122,6 +122,7 @@ class FormsMigratorTest extends TestCase {
 	"allowComments": false,
 	"shuffleQuestions": false,
 	"showProgressBar": false,
+	"headerImage": null,
 	"questions": [
       {
         "id": 14,
@@ -577,6 +578,56 @@ JSON
 			$this->configService,
 		);
 		$migrator->import($user, $importSource, $this->createMock(OutputInterface::class));
+	}
+
+	public static function dataImportKeepsOnlyAValidHeaderImage(): array {
+		return [
+			'valid' => [true, ['url' => 'https://cloud.example.com/s/Ab12Cd34', 'alt' => 'Our team']],
+			'invalid' => [false, null],
+		];
+	}
+
+	/**
+	 * @dataProvider dataImportKeepsOnlyAValidHeaderImage
+	 */
+	public function testImportKeepsOnlyAValidHeaderImage(bool $valid, ?array $expected): void {
+		$headerImage = ['url' => 'https://cloud.example.com/s/Ab12Cd34', 'alt' => 'Our team'];
+		$inputJson = '[{"title":"Link","description":"","created":1646251830,"access":{"permitAllUsers":false,"showToAllUsers":false},"expires":0,"state":0,"isAnonymous":false,"submitMultiple":false,"allowEditSubmissions":false,"showExpiration":false,"lastUpdated":123456789,'
+			. '"headerImage":' . json_encode($headerImage) . ',"questions":[],"submissions":[]}]';
+
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('someUser');
+		$importSource = $this->createMock(IImportSource::class);
+		$importSource->method('getMigratorVersion')->willReturn(1);
+		$importSource->method('getFileContents')->willReturn($inputJson);
+		$mediaService = $this->createMock(MediaService::class);
+		$mediaService->expects($this->once())->method('isHeaderImageValid')->with($headerImage)->willReturn($valid);
+		$this->formMapper->expects($this->once())
+			->method('insert')
+			->with($this->callback(fn ($form) => $form->getHeaderImage() === $expected))
+			->willReturnArgument(0);
+		$lines = [];
+		$output = $this->createMock(OutputInterface::class);
+		$output->method('writeln')->willReturnCallback(function (string $line) use (&$lines): void {
+			$lines[] = $line;
+		});
+
+		$migrator = new FormsMigrator(
+			$this->answerMapper,
+			$this->formMapper,
+			$this->optionMapper,
+			$this->questionMapper,
+			$this->submissionMapper,
+			$this->formsService,
+			$mediaService,
+			$this->submissionService,
+			$this->l10n,
+			$this->userManager,
+			$this->configService,
+		);
+		$migrator->import($user, $importSource, $output);
+
+		$this->assertSame(!$valid, in_array('Ignoring the header image of form "Link"', $lines, true));
 	}
 
 	public function testImportSkipsFormsWhenUserMayNotCreateForms(): void {

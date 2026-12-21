@@ -63,6 +63,8 @@ class Constants {
 		'optionText' => 1024,
 		'answerText' => 4096,
 		'labelName' => 64,
+		'headerImageUrl' => 2048,
+		'headerImageAlt' => 1024,
 	];
 
 	/**
@@ -239,6 +241,7 @@ class Constants {
 		'allowComments',
 		'shuffleQuestions',
 		'showProgressBar',
+		'headerImage',
 		'state',
 		'lockedUntil',
 		'ownerId',

@@ -943,6 +943,7 @@ class ApiControllerTest extends TestCase {
 				'allowComments' => false,
 				'shuffleQuestions' => false,
 				'showProgressBar' => false,
+				'headerImage' => null,
 			]]
 		];
 	}
@@ -1994,6 +1995,45 @@ class ApiControllerTest extends TestCase {
 		$this->assertEquals(new DataResponse(1), $this->apiController->updateForm(1, ['confirmationEmailQuestionId' => 7]));
 		$this->assertSame(7, $form->getConfirmationEmailQuestionId());
 		$this->assertAuditLogged([]);
+	}
+
+	public function testUpdateFormStoresAValidHeaderImage(): void {
+		$stored = ['url' => 'https://cloud.example.com/s/Ab12Cd34', 'alt' => null];
+		$headerImage = ['url' => 'https://cloud.example.com/s/Ef56Gh78', 'alt' => 'Our team'];
+		$form = new Form();
+		$form->setId(1);
+		$form->setOwnerId('currentUser');
+		$form->setHeaderImage($stored);
+
+		$this->formsService->method('getFormIfAllowed')->with(1, Constants::PERMISSION_EDIT)->willReturn($form);
+		$this->mediaService->expects($this->once())
+			->method('isHeaderImageValid')
+			->with($headerImage, $stored)
+			->willReturn(true);
+		$this->formMapper->expects($this->once())->method('update')->with($form);
+
+		$this->assertEquals(new DataResponse(1), $this->apiController->updateForm(1, ['headerImage' => [...$headerImage, 'editable' => true]]));
+		$this->assertSame($headerImage, $form->getHeaderImage());
+		$this->assertSame($headerImage, $form->read()['headerImage']);
+	}
+
+	public function testUpdateFormRejectsAnInvalidHeaderImage(): void {
+		$form = new Form();
+		$form->setId(1);
+		$form->setOwnerId('currentUser');
+
+		$this->formsService->method('getFormIfAllowed')->with(1, Constants::PERMISSION_EDIT)->willReturn($form);
+		$this->formsService->method('getPermissions')->willReturn([Constants::PERMISSION_EDIT, Constants::PERMISSION_RESULTS]);
+		$this->mediaService->method('isHeaderImageValid')->willReturn(false);
+		$this->submissionService->expects($this->never())->method('writeFileToCloud');
+		$this->formMapper->expects($this->never())->method('update');
+
+		$this->expectException(OCSBadRequestException::class);
+		$this->apiController->updateForm(1, [
+			'headerImage' => ['url' => 'https://example.com/photo.png'],
+			'path' => '/Exports',
+			'fileFormat' => 'csv',
+		]);
 	}
 
 	public static function dataUpdateFormRejectsForbiddenKeys(): array {
@@ -4588,6 +4628,35 @@ class ApiControllerTest extends TestCase {
 
 		$this->apiController->getQuestions(1);
 		$this->apiController->getQuestion(1, 2);
+	}
+
+	public static function dataGetFormMarksAnEditableHeaderImageForEditors(): array {
+		return [
+			'editor' => [[Constants::PERMISSION_EDIT, Constants::PERMISSION_SUBMIT], true],
+			'respondent' => [[Constants::PERMISSION_SUBMIT], false],
+		];
+	}
+
+	/**
+	 * @dataProvider dataGetFormMarksAnEditableHeaderImageForEditors
+	 */
+	public function testGetFormMarksAnEditableHeaderImageForEditors(array $permissions, bool $marked): void {
+		$form = new Form();
+		$form->setId(1);
+		$this->formsService->method('getFormIfAllowed')->with(1, Constants::PERMISSION_SUBMIT)->willReturn($form);
+		$this->formsService->method('getForm')->with($form)->willReturn([
+			'id' => 1,
+			'permissions' => $permissions,
+			'headerImage' => ['url' => 'https://cloud.example.com/s/Ab12Cd34', 'alt' => null],
+			'questions' => [],
+		]);
+		$this->mediaService->expects($marked ? $this->once() : $this->never())
+			->method('withEditableHeaderImage')
+			->willReturnCallback(fn (?array $headerImage): ?array => [...$headerImage, 'editable' => true]);
+
+		$data = $this->apiController->getForm(1)->getData();
+
+		$this->assertSame($marked, array_key_exists('editable', $data['headerImage']));
 	}
 
 	public function testGetDeletedQuestion(): void {

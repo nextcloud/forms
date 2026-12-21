@@ -15,6 +15,7 @@ use OCP\AppFramework\Db\Entity;
 
 /**
  * @psalm-import-type FormsAccess from ResponseDefinitions
+ * @psalm-import-type FormsHeaderImage from ResponseDefinitions
  * @method string getHash()
  * @method void setHash(string $value)
  * @method string getTitle()
@@ -71,6 +72,8 @@ use OCP\AppFramework\Db\Entity;
  * @method void setShuffleQuestions(bool $value)
  * @method bool getShowProgressBar()
  * @method void setShowProgressBar(bool $value)
+ * @method string|null getHeaderImageJson()
+ * @method void setHeaderImageJson(string|null $value)
  */
 class Form extends Entity {
 	protected string $hash = '';
@@ -100,6 +103,7 @@ class Form extends Entity {
 	protected ?bool $allowComments = false;
 	protected ?bool $shuffleQuestions = false;
 	protected ?bool $showProgressBar = false;
+	protected ?string $headerImageJson = null;
 
 	/**
 	 * Form constructor.
@@ -131,6 +135,22 @@ class Form extends Entity {
 		$this->addType('allowComments', 'boolean');
 		$this->addType('shuffleQuestions', 'boolean');
 		$this->addType('showProgressBar', 'boolean');
+		$this->addType('headerImageJson', 'string');
+	}
+
+	/**
+	 * @return ?FormsHeaderImage the header image, or null for none
+	 */
+	public function getHeaderImage(): ?array {
+		$json = $this->getHeaderImageJson();
+		return $json ? json_decode($json, true, 512, JSON_THROW_ON_ERROR) : null;
+	}
+
+	/**
+	 * @param ?FormsHeaderImage $headerImage the header image, or null for none
+	 */
+	public function setHeaderImage(?array $headerImage): void {
+		$this->setHeaderImageJson($headerImage === null ? null : json_encode($headerImage, JSON_THROW_ON_ERROR));
 	}
 
 	// JSON-Decoding of access-column.
@@ -213,6 +233,7 @@ class Form extends Entity {
 	 *   allowComments: bool,
 	 *   shuffleQuestions: bool,
 	 *   showProgressBar: bool,
+	 *   headerImage: ?FormsHeaderImage,
 	 *  }
 	 */
 	public function read() {
@@ -245,6 +266,7 @@ class Form extends Entity {
 			'allowComments' => (bool)$this->getAllowComments(),
 			'shuffleQuestions' => (bool)$this->getShuffleQuestions(),
 			'showProgressBar' => (bool)$this->getShowProgressBar(),
+			'headerImage' => $this->getHeaderImage(),
 		];
 	}
 }
