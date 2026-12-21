@@ -13,7 +13,10 @@ use OCP\Constants;
 use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\Files\NotFoundException;
+use OCP\IRequest;
 use OCP\IURLGenerator;
+use OCP\Security\Bruteforce\IThrottler;
+use OCP\Security\Bruteforce\MaxDelayReached;
 use OCP\Security\ITrustedDomainHelper;
 use OCP\Share\Exceptions\ShareNotFound;
 use OCP\Share\IManager as IShareManager;
@@ -24,18 +27,101 @@ use Test\TestCase;
 class MediaServiceTest extends TestCase {
 	private MediaService $mediaService;
 	private IShareManager|MockObject $shareManager;
+	private IThrottler|MockObject $throttler;
+	private ITrustedDomainHelper|MockObject $trustedDomainHelper;
+	private IURLGenerator|MockObject $urlGenerator;
 
 	public function setUp(): void {
 		parent::setUp();
 
 		$this->shareManager = $this->createMock(IShareManager::class);
-		$trustedDomainHelper = $this->createMock(ITrustedDomainHelper::class);
-		$trustedDomainHelper->method('isTrustedUrl')
+		$this->trustedDomainHelper = $this->createMock(ITrustedDomainHelper::class);
+		$this->trustedDomainHelper->method('isTrustedUrl')
 			->willReturnCallback(static fn (string $url): bool => parse_url($url, PHP_URL_HOST) === 'cloud.example.com');
-		$urlGenerator = $this->createMock(IURLGenerator::class);
-		$urlGenerator->method('getWebroot')->willReturn('/nextcloud');
+		$this->urlGenerator = $this->createMock(IURLGenerator::class);
+		$this->urlGenerator->method('getWebroot')->willReturn('/nextcloud');
+		$this->throttler = $this->createMock(IThrottler::class);
 
-		$this->mediaService = new MediaService($this->shareManager, $trustedDomainHelper, $urlGenerator);
+		$this->mediaService = $this->createMediaService('192.0.2.1');
+	}
+
+	private function createMediaService(string $remoteAddress): MediaService {
+		$request = $this->createMock(IRequest::class);
+		$request->method('getRemoteAddress')->willReturn($remoteAddress);
+		return new MediaService($this->shareManager, $this->trustedDomainHelper, $this->urlGenerator, $this->throttler, $request);
+	}
+
+	private function mockShare(string $mimeType, ?string $password = null): void {
+		$file = $this->createMock(File::class);
+		$file->method('getMimetype')->willReturn($mimeType);
+		$share = $this->createMock(IShare::class);
+		$share->method('getNode')->willReturn($file);
+		$share->method('getShareType')->willReturn(IShare::TYPE_LINK);
+		$share->method('getPassword')->willReturn($password);
+		$share->method('getPermissions')->willReturn(Constants::PERMISSION_READ);
+		$this->shareManager->method('getShareByToken')->willReturn($share);
+	}
+
+	public function testDetectTypeWaitsForTheThrottleWithoutCountingAShownShare(): void {
+		$this->mockShare('image/png');
+		$this->throttler->expects($this->once())->method('sleepDelayOrThrowOnMax')
+			->with('192.0.2.1', MediaService::THROTTLE_ACTION);
+		$this->throttler->expects($this->never())->method('registerAttempt');
+
+		$this->assertSame('image', $this->mediaService->detectType('https://cloud.example.com/nextcloud/s/Ab12Cd34'));
+	}
+
+	public static function dataDetectTypeCountsAFailedLookup(): array {
+		return [
+			'missing share' => [null, null],
+			'password protected' => ['image/png', 'secret'],
+			'no media file' => ['application/pdf', null],
+		];
+	}
+
+	/**
+	 * @dataProvider dataDetectTypeCountsAFailedLookup
+	 */
+	public function testDetectTypeCountsAFailedLookup(?string $mimeType, ?string $password): void {
+		if ($mimeType === null) {
+			$this->shareManager->method('getShareByToken')->willThrowException(new ShareNotFound());
+		} else {
+			$this->mockShare($mimeType, $password);
+		}
+		$this->throttler->expects($this->once())->method('sleepDelayOrThrowOnMax')
+			->with('192.0.2.1', MediaService::THROTTLE_ACTION);
+		$this->throttler->expects($this->once())->method('registerAttempt')
+			->with(MediaService::THROTTLE_ACTION, '192.0.2.1', ['token' => 'Ab12Cd34']);
+
+		$this->assertNull($this->mediaService->detectType('https://cloud.example.com/nextcloud/s/Ab12Cd34'));
+	}
+
+	public function testDetectTypeStopsAtTheMaximumDelay(): void {
+		$this->throttler->method('sleepDelayOrThrowOnMax')->willThrowException(new MaxDelayReached());
+		$this->shareManager->expects($this->never())->method('getShareByToken');
+
+		$this->expectException(MaxDelayReached::class);
+		$this->mediaService->detectType('https://cloud.example.com/nextcloud/s/Ab12Cd34');
+	}
+
+	public static function dataDetectTypeDoesNotThrottle(): array {
+		return [
+			'other site' => ['192.0.2.1', 'https://example.com/s/Ab12Cd34'],
+			'no share link' => ['192.0.2.1', 'https://cloud.example.com/nextcloud/apps/files/'],
+			'video player' => ['192.0.2.1', 'https://vimeo.com/76979871'],
+			'without a request' => ['', 'https://cloud.example.com/nextcloud/s/Ab12Cd34'],
+		];
+	}
+
+	/**
+	 * @dataProvider dataDetectTypeDoesNotThrottle
+	 */
+	public function testDetectTypeDoesNotThrottle(string $remoteAddress, string $url): void {
+		$this->shareManager->method('getShareByToken')->willThrowException(new ShareNotFound());
+		$this->throttler->expects($this->never())->method('sleepDelayOrThrowOnMax');
+		$this->throttler->expects($this->never())->method('registerAttempt');
+
+		$this->createMediaService($remoteAddress)->detectType($url);
 	}
 
 	public static function dataDetectTypeOfVideoPlayers(): array {
