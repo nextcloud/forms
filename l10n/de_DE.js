@@ -378,7 +378,7 @@ OC.L10N.register(
     "Recipient field" : "Empfängerfeld",
     "Select an email field" : "Ein E-Mail-Feld auswählen",
     "Available placeholders:" : "Verfügbare Platzhalter:",
-    "and field labels." : "und Feld-Label.",
+    "and field labels." : "und Feld-Labels.",
     "Thank you for your {formTitle} submission" : "Vielen Dank für Ihre {formTitle} Einreichung",
     "Email subject" : "E-Mail-Betreff",
     "Email body" : "E-Mail-Text",
