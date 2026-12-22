@@ -560,9 +560,6 @@ export default defineComponent({
 				margin: auto !important;
 
 				&__input {
-					position: relative;
-					inset-inline-start: -12px;
-					margin-inline-end: -12px !important;
 					padding-inline-start: 10px !important;
 				}
 			}
@@ -587,7 +584,6 @@ export default defineComponent({
 				min-height: 1.5em;
 				border-width: 2px;
 				position: relative;
-				inset-inline-start: -12px;
 				padding-block: 4px;
 				padding-inline: 10px;
 				resize: none;
@@ -612,7 +608,6 @@ export default defineComponent({
 
 			&__preview {
 				position: relative;
-				inset-inline-start: -12px;
 				padding-block: 4px;
 				padding-inline: 10px;
 				border: 2px solid var(--color-border-maxcontrast);
@@ -625,6 +620,15 @@ export default defineComponent({
 				}
 			}
 		}
+	}
+
+	&--editable &__header__title {
+		margin-inline-start: -12px;
+	}
+
+	&--editable &__header__description {
+		position: relative;
+		inset-inline-start: -12px;
 	}
 }
 </style>

@@ -10,6 +10,10 @@ html {
 	scroll-padding-top: calc(var(--header-height) + 60px);
 }
 
+[dir='auto']:placeholder-shown {
+	direction: inherit;
+}
+
 .icon-forms {
 	background-image: url(../img/forms-dark.svg);
 	filter: var(--background-invert-if-dark);
