@@ -76,6 +76,11 @@ class ConfigController extends ApiController {
 			return new DataResponse('Invalid value for ' . $configKey, Http::STATUS_BAD_REQUEST);
 		}
 
+		if ($configKey === Constants::CONFIG_KEY_TRASHRETENTIONDAYS
+			&& ($configValue < Constants::TRASH_RETENTION_DAYS_MIN || $configValue > Constants::TRASH_RETENTION_DAYS_MAX)) {
+			return new DataResponse('Invalid value for ' . $configKey, Http::STATUS_BAD_REQUEST);
+		}
+
 		// Set on DB with typed setters
 		try {
 			switch (Constants::CONFIG_KEY_TYPES[$configKey]) {

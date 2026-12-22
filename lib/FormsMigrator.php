@@ -41,6 +41,7 @@ class FormsMigrator implements IMigrator {
 
 	private const PATH_ROOT = Application::APP_ID . '/';
 	private const PATH_MYAPP_FILE = FormsMigrator::PATH_ROOT . 'forms.json';
+	private const PATH_TRASH_FILE = FormsMigrator::PATH_ROOT . 'trash.json';
 
 	public function __construct(
 		private AnswerMapper $answerMapper,
@@ -58,7 +59,7 @@ class FormsMigrator implements IMigrator {
 	}
 
 	/**
-	 * Export user data
+	 * Export user data: the forms in forms.json, the forms in the trash with their `deletedAt` in trash.json
 	 *
 	 * @throws UserMigrationException
 	 */
@@ -67,63 +68,77 @@ class FormsMigrator implements IMigrator {
 		$output->writeln('Exporting forms information in ' . FormsMigrator::PATH_MYAPP_FILE . '…');
 
 		try {
-			$data = [];
-
-			$forms = $this->formMapper->findAllByOwnerId($user->getUID());
-			foreach ($forms as $form) {
-				$formData = $form->read();
-				$formData['questions'] = $this->formsService->getQuestions($formData['id']);
-				$formData['submissions'] = $this->submissionService->getSubmissions($formData['id']);
-
-				// Unset ids and hash as we will anyways create new ones on import. UID is known through export.
-				unset($formData['id']);
-				unset($formData['hash']);
-				unset($formData['ownerId']);
-				foreach ($formData['questions'] as $qKey => $question) {
-					// Do NOT unset ID of question here, as it is necessary for answers.
-					unset($formData['questions'][$qKey]['formId']);
-					foreach ($question['options'] as $oKey => $option) {
-						unset($formData['questions'][$qKey]['options'][$oKey]['questionId']);
-					}
-				}
-				foreach ($formData['submissions'] as $sKey => $submission) {
-					unset($formData['submissions'][$sKey]['id']);
-					unset($formData['submissions'][$sKey]['formId']);
-					foreach ($submission['answers'] as $aKey => $answer) {
-						// Do NOT unset questionId here, it is necessary to identify question/answers.
-						unset($formData['submissions'][$sKey]['answers'][$aKey]['id']);
-						unset($formData['submissions'][$sKey]['answers'][$aKey]['submissionId']);
-					}
-				}
-
-				// Mark userIds with instance.
-				foreach ($formData['submissions'] as $sKey => $submission) {
-					// Anonymous submission or already migrated, just keep it.
-					if (str_starts_with($submission['userId'], 'anon-user-')
-						|| str_starts_with($submission['userId'], 'unknown~')) {
-						continue;
-					}
-
-					// Try loading federated UserId, otherwise just mark userId as unknown.
-					$exportId = '';
-					$userEntity = $this->userManager->get($submission['userId']);
-					if ($userEntity instanceof IUser) {
-						$exportId = $userEntity->getCloudId();
-					} else {
-						// Fallback, should not occur regularly.
-						$exportId = 'unknown~' . $submission['userId'];
-					}
-					$formData['submissions'][$sKey]['userId'] = $exportId;
-				}
-
-				// Add to catalog
-				$data[] = $formData;
-			}
-
-			$exportDestination->addFileContents(FormsMigrator::PATH_MYAPP_FILE, json_encode($data));
+			$forms = $this->formMapper->findAllByOwnerId($user->getUID(), null, true);
+			$exportDestination->addFileContents(FormsMigrator::PATH_MYAPP_FILE, json_encode($this->exportForms(
+				array_filter($forms, fn (Form $form): bool => $form->getDeletedAt() === null),
+			)));
+			$exportDestination->addFileContents(FormsMigrator::PATH_TRASH_FILE, json_encode($this->exportForms(
+				array_filter($forms, fn (Form $form): bool => $form->getDeletedAt() !== null),
+			)));
 		} catch (Throwable $e) {
 			throw new UserMigrationException('Could not export forms', 0, $e);
 		}
+	}
+
+	/**
+	 * @param Form[] $forms
+	 * @return list<array<string, mixed>> the forms with their questions and submissions, without ids
+	 */
+	private function exportForms(array $forms): array {
+		$data = [];
+		foreach ($forms as $form) {
+			$formData = $form->read();
+			$formData['questions'] = $this->formsService->getQuestions($formData['id']);
+			$formData['submissions'] = $this->submissionService->getSubmissions($formData['id']);
+
+			// Unset ids and hash as we will anyways create new ones on import. UID is known through export.
+			unset($formData['id']);
+			unset($formData['hash']);
+			unset($formData['ownerId']);
+			if ($formData['deletedAt'] === null) {
+				unset($formData['deletedAt']);
+			}
+			foreach ($formData['questions'] as $qKey => $question) {
+				// Do NOT unset ID of question here, as it is necessary for answers.
+				unset($formData['questions'][$qKey]['formId']);
+				foreach ($question['options'] as $oKey => $option) {
+					unset($formData['questions'][$qKey]['options'][$oKey]['questionId']);
+				}
+			}
+			foreach ($formData['submissions'] as $sKey => $submission) {
+				unset($formData['submissions'][$sKey]['id']);
+				unset($formData['submissions'][$sKey]['formId']);
+				foreach ($submission['answers'] as $aKey => $answer) {
+					// Do NOT unset questionId here, it is necessary to identify question/answers.
+					unset($formData['submissions'][$sKey]['answers'][$aKey]['id']);
+					unset($formData['submissions'][$sKey]['answers'][$aKey]['submissionId']);
+				}
+			}
+
+			// Mark userIds with instance.
+			foreach ($formData['submissions'] as $sKey => $submission) {
+				// Anonymous submission or already migrated, just keep it.
+				if (str_starts_with($submission['userId'], 'anon-user-')
+					|| str_starts_with($submission['userId'], 'unknown~')) {
+					continue;
+				}
+
+				// Try loading federated UserId, otherwise just mark userId as unknown.
+				$exportId = '';
+				$userEntity = $this->userManager->get($submission['userId']);
+				if ($userEntity instanceof IUser) {
+					$exportId = $userEntity->getCloudId();
+				} else {
+					// Fallback, should not occur regularly.
+					$exportId = 'unknown~' . $submission['userId'];
+				}
+				$formData['submissions'][$sKey]['userId'] = $exportId;
+			}
+
+			// Add to catalog
+			$data[] = $formData;
+		}
+		return $data;
 	}
 
 	/**
@@ -146,6 +161,9 @@ class FormsMigrator implements IMigrator {
 		$output->writeln('Importing forms information from ' . FormsMigrator::PATH_MYAPP_FILE . '…');
 
 		$data = json_decode($importSource->getFileContents(FormsMigrator::PATH_MYAPP_FILE), true, 512, JSON_THROW_ON_ERROR);
+		if ($importSource->pathExists(FormsMigrator::PATH_TRASH_FILE)) {
+			$data = array_merge($data, json_decode($importSource->getFileContents(FormsMigrator::PATH_TRASH_FILE), true, 512, JSON_THROW_ON_ERROR));
+		}
 		try {
 			foreach ($data as $formData) {
 				$form = new Form();
@@ -173,6 +191,7 @@ class FormsMigrator implements IMigrator {
 				$form->setAllowComments($formData['allowComments'] ?? false);
 				$form->setShuffleQuestions($formData['shuffleQuestions'] ?? false);
 				$form->setShowProgressBar($formData['showProgressBar'] ?? false);
+				$form->setDeletedAt(isset($formData['deletedAt']) ? (int)$formData['deletedAt'] : null);
 				$headerImage = $formData['headerImage'] ?? null;
 				if ($headerImage !== null && !$this->mediaService->isHeaderImageValid($headerImage)) {
 					$output->writeln('Ignoring the header image of form "' . $formData['title'] . '"');

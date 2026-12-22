@@ -71,6 +71,32 @@ class ConfigService {
 	}
 
 	/**
+	 * Whether deleting a form moves it to the trash instead of deleting it permanently
+	 */
+	public function getAllowTrash(): bool {
+		return $this->appConfig->getAppValueBool(Constants::CONFIG_KEY_ALLOWTRASH, true);
+	}
+
+	/**
+	 * Whether users may delete a form permanently without moving it to the trash first, always true while the trash is turned off
+	 */
+	public function getAllowPermanentDelete(): bool {
+		return !$this->getAllowTrash()
+			|| $this->appConfig->getAppValueBool(Constants::CONFIG_KEY_ALLOWPERMANENTDELETE, true);
+	}
+
+	/**
+	 * Days a form stays in the trash before it is deleted permanently: the default for a value below the minimum or not a number, the maximum for a value above it
+	 */
+	public function getTrashRetentionDays(): int {
+		$days = $this->appConfig->getAppValueInt(Constants::CONFIG_KEY_TRASHRETENTIONDAYS, Constants::TRASH_RETENTION_DAYS_DEFAULT);
+		if ($days < Constants::TRASH_RETENTION_DAYS_MIN) {
+			return Constants::TRASH_RETENTION_DAYS_DEFAULT;
+		}
+		return min(Constants::TRASH_RETENTION_DAYS_MAX, $days);
+	}
+
+	/**
 	 * Whether shares of disabled accounts are hidden, a sharing setting of Nextcloud that is enabled by default
 	 */
 	public function getHideDisabledUserShares(): bool {
@@ -92,6 +118,9 @@ class ConfigService {
 			Constants::CONFIG_KEY_CONFIRMATIONEMAILRATELIMIT => $this->getConfirmationEmailRateLimit(),
 			'isMailConfigured' => $this->isMailConfigured(),
 			Constants::CONFIG_KEY_ALLOWCOMMENTS => $this->getAllowComments(),
+			Constants::CONFIG_KEY_ALLOWTRASH => $this->getAllowTrash(),
+			Constants::CONFIG_KEY_TRASHRETENTIONDAYS => $this->getTrashRetentionDays(),
+			Constants::CONFIG_KEY_ALLOWPERMANENTDELETE => $this->appConfig->getAppValueBool(Constants::CONFIG_KEY_ALLOWPERMANENTDELETE, true),
 
 			// Additional, calculated information out of Config
 			'canCreateForms' => $this->canCreateForms()

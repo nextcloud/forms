@@ -155,6 +155,35 @@ class ConfigControllerTest extends TestCase {
 		);
 	}
 
+	public static function dataInvalidTrashRetentionDays(): array {
+		return [
+			'zero' => [0],
+			'too many' => [3651],
+			'string' => ['30'],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('dataInvalidTrashRetentionDays')]
+	public function testUpdateAppConfigRejectsInvalidTrashRetentionDays(mixed $value): void {
+		$this->config->expects($this->never())
+			->method('setAppValueInt');
+		$this->eventDispatcher->expects($this->never())
+			->method('dispatchTyped');
+
+		$this->assertEquals(
+			new DataResponse('Invalid value for trashRetentionDays', 400),
+			$this->configController->updateAppConfig('trashRetentionDays', $value)
+		);
+	}
+
+	public function testUpdateAppConfigTrashRetentionDays(): void {
+		$this->config->expects($this->once())
+			->method('setAppValueInt')
+			->with('trashRetentionDays', 14);
+
+		$this->assertEquals(new DataResponse(), $this->configController->updateAppConfig('trashRetentionDays', 14));
+	}
+
 	public function testUpdateAppConfig_unknownKey() {
 		$this->logger->expects($this->once())
 			->method('debug');

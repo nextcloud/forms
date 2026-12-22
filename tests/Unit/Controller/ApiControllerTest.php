@@ -963,6 +963,7 @@ class ApiControllerTest extends TestCase {
 				'shuffleQuestions' => false,
 				'showProgressBar' => false,
 				'headerImage' => null,
+				'deletedAt' => null,
 			]]
 		];
 	}
@@ -4276,20 +4277,191 @@ class ApiControllerTest extends TestCase {
 		$this->assertEquals(new DataResponse('newOwner'), $this->apiController->updateForm(1, ['ownerId' => 'newOwner']));
 	}
 
-	public function testDeleteForm(): void {
+	public function testDeleteFormMovesItToTheTrash(): void {
 		$form = new Form();
 		$form->setId(1);
 		$form->setOwnerId('formOwner');
+		$this->configService->method('getAllowTrash')->willReturn(true);
 
 		$this->formsService->expects($this->once())
 			->method('getFormIfAllowed')
-			->with(1)
+			->with(1, 'all', false)
 			->willReturn($form);
+		$this->formsService->expects($this->once())
+			->method('moveFormToTrash')
+			->with($form);
+		$this->formsService->expects($this->never())
+			->method('deleteForm');
+
+		$this->assertEquals(new DataResponse(1), $this->apiController->deleteForm(1));
+	}
+
+	public function testDeleteFormWithoutTrash(): void {
+		$form = new Form();
+		$form->setId(1);
+		$form->setOwnerId('formOwner');
+		$this->configService->method('getAllowTrash')->willReturn(false);
+		$this->configService->method('getAllowPermanentDelete')->willReturn(true);
+
+		$this->formsService->expects($this->once())
+			->method('getFormIfAllowed')
+			->with(1, 'all', false)
+			->willReturn($form);
+		$this->formsService->expects($this->never())
+			->method('moveFormToTrash');
+		$this->formsService->expects($this->once())
+			->method('checkFormLock')
+			->with($form);
 		$this->formsService->expects($this->once())
 			->method('deleteForm')
 			->with($form);
 
 		$this->assertEquals(new DataResponse(1), $this->apiController->deleteForm(1));
+	}
+
+	public function testDeleteFormRefusesWhenTrashWasExpectedButIsOff(): void {
+		$form = new Form();
+		$form->setId(1);
+		$this->configService->method('getAllowTrash')->willReturn(false);
+		$this->formsService->method('getFormIfAllowed')->willReturn($form);
+		$this->formsService->expects($this->never())
+			->method('deleteForm');
+
+		$this->assertEquals(
+			new DataResponse('The trash is turned off', Http::STATUS_PRECONDITION_FAILED),
+			$this->apiController->deleteForm(1, false, true),
+		);
+	}
+
+	public function testDeleteFormPermanently(): void {
+		$form = new Form();
+		$form->setId(1);
+		$form->setOwnerId('formOwner');
+		$form->setDeletedAt(1000);
+		$this->configService->method('getAllowTrash')->willReturn(true);
+
+		$this->formsService->expects($this->once())
+			->method('getFormIfAllowed')
+			->with(1, 'all', true)
+			->willReturn($form);
+		$this->formsService->expects($this->never())
+			->method('moveFormToTrash');
+		$this->formsService->expects($this->once())
+			->method('deleteForm')
+			->with($form);
+
+		$this->assertEquals(new DataResponse(1), $this->apiController->deleteForm(1, true));
+	}
+
+	public function testDeleteFormPermanentlyWithoutTheTrash(): void {
+		$form = new Form();
+		$form->setId(1);
+		$form->setOwnerId('formOwner');
+		$this->configService->method('getAllowTrash')->willReturn(true);
+		$this->configService->method('getAllowPermanentDelete')->willReturn(true);
+		$this->formsService->method('getFormIfAllowed')->willReturn($form);
+		$this->formsService->expects($this->never())
+			->method('moveFormToTrash');
+		$this->formsService->expects($this->once())
+			->method('deleteForm')
+			->with($form);
+
+		$this->assertEquals(new DataResponse(1), $this->apiController->deleteForm(1, true));
+	}
+
+	public function testDeleteFormPermanentlyRefusedWhenTurnedOff(): void {
+		$form = new Form();
+		$form->setId(1);
+		$form->setOwnerId('formOwner');
+		$this->configService->method('getAllowTrash')->willReturn(true);
+		$this->configService->method('getAllowPermanentDelete')->willReturn(false);
+		$this->formsService->method('getFormIfAllowed')->willReturn($form);
+		$this->formsService->expects($this->never())
+			->method('deleteForm');
+
+		$this->expectException(OCSForbiddenException::class);
+		$this->apiController->deleteForm(1, true);
+	}
+
+	public function testDeleteFormPermanentlyFromTheTrashWhenTurnedOff(): void {
+		$form = new Form();
+		$form->setId(1);
+		$form->setOwnerId('formOwner');
+		$form->setDeletedAt(1000);
+		$this->configService->method('getAllowTrash')->willReturn(true);
+		$this->configService->method('getAllowPermanentDelete')->willReturn(false);
+		$this->formsService->method('getFormIfAllowed')->willReturn($form);
+		$this->formsService->expects($this->once())
+			->method('deleteForm')
+			->with($form);
+
+		$this->assertEquals(new DataResponse(1), $this->apiController->deleteForm(1, true));
+	}
+
+	public function testDeleteFormPermanentlyLockedByOtherUser(): void {
+		$form = new Form();
+		$form->setId(1);
+		$this->formsService->method('getFormIfAllowed')->willReturn($form);
+		$this->formsService->method('checkFormLock')
+			->willThrowException(new OCSForbiddenException('Form is currently locked by another user.'));
+		$this->formsService->expects($this->never())
+			->method('deleteForm');
+
+		$this->expectException(OCSForbiddenException::class);
+		$this->apiController->deleteForm(1, true);
+	}
+
+	public function testRestoreForm(): void {
+		$form = new Form();
+		$form->setId(1);
+		$form->setDeletedAt(1000);
+		$partial = ['id' => 1, 'deletedAt' => null];
+
+		$this->formsService->expects($this->once())
+			->method('getFormIfAllowed')
+			->with(1, 'all', true)
+			->willReturn($form);
+		$this->formsService->expects($this->once())
+			->method('restoreForm')
+			->with($form);
+		$this->formsService->method('getPartialFormArrays')->with([$form])->willReturn([$partial]);
+
+		$this->assertEquals(new DataResponse($partial), $this->apiController->restoreForm(1));
+	}
+
+	public function testRestoreFormNotInTrash(): void {
+		$form = new Form();
+		$form->setId(1);
+		$this->formsService->method('getFormIfAllowed')->willReturn($form);
+		$this->formsService->expects($this->never())
+			->method('restoreForm');
+
+		$this->expectException(OCSBadRequestException::class);
+		$this->apiController->restoreForm(1);
+	}
+
+	public function testRestoreFormNotAllowed(): void {
+		$this->formsService->method('getFormIfAllowed')
+			->willThrowException(new NoSuchFormException('This form is not owned by the current user', Http::STATUS_FORBIDDEN));
+		$this->formsService->expects($this->never())
+			->method('restoreForm');
+
+		$this->expectException(NoSuchFormException::class);
+		$this->apiController->restoreForm(1);
+	}
+
+	public function testGetTrashedForms(): void {
+		$form = new Form();
+		$form->setId(1);
+		$form->setDeletedAt(1000);
+		$this->configService->method('getTrashRetentionDays')->willReturn(30);
+		$this->formMapper->expects($this->once())
+			->method('findTrashedByOwnerId')
+			->with('currentUser', $this->callback(fn (int $notBefore): bool => abs(time() - 30 * 86400 - $notBefore) <= 5))
+			->willReturn([$form]);
+		$this->formsService->method('getPartialFormArrays')->with([$form])->willReturn([['id' => 1, 'deletedAt' => 1000]]);
+
+		$this->assertEquals(new DataResponse([['id' => 1, 'deletedAt' => 1000]]), $this->apiController->getForms('trashed'));
 	}
 
 	public function testAddFavorite(): void {
@@ -4342,7 +4514,7 @@ class ApiControllerTest extends TestCase {
 	public function testDeleteFormNotAllowed(): void {
 		$this->formsService->expects($this->once())
 			->method('getFormIfAllowed')
-			->with(1)
+			->with(1, 'all', false)
 			->willThrowException(new NoSuchFormException('This form is not owned by the current user', Http::STATUS_FORBIDDEN));
 		$this->formMapper->expects($this->never())
 			->method('deleteForm');

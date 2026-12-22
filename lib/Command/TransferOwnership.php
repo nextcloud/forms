@@ -43,7 +43,7 @@ class TransferOwnership extends Command {
 		}
 
 		try {
-			$form = $this->formMapper->findById($formId);
+			$form = $this->formMapper->findById($formId, true);
 		} catch (DoesNotExistException) {
 			$output->writeln('<error>Form not found</error>');
 			return self::FAILURE;

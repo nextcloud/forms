@@ -34,6 +34,7 @@ use OCP\AppFramework\Db\IMapperException;
 use OCP\AppFramework\Db\MultipleObjectsReturnedException;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\OCS\OCSForbiddenException;
+use OCP\AppFramework\OCS\OCSNotFoundException;
 use OCP\BackgroundJob\IJobList;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\Config\IUserMountCache;
@@ -86,6 +87,7 @@ class FormsService {
 		private readonly FormLabelMapper $formLabelMapper,
 		private readonly AuditLogger $auditLogger,
 		private readonly MediaService $mediaService,
+		private readonly UploadedFilesShareService $uploadedFilesShareService,
 	) {
 		$this->currentUser = $userSession->getUser();
 	}
@@ -359,6 +361,7 @@ class FormsService {
 				'lockedUntil' => $form->getLockedUntil(),
 				'favorite' => isset($favoriteFormIds[$form->getId()]),
 				'labels' => $labelIds[$form->getId()] ?? [],
+				'deletedAt' => $form->getDeletedAt(),
 			];
 
 			if (in_array(Constants::PERMISSION_RESULTS, $permissions)) {
@@ -419,12 +422,18 @@ class FormsService {
 	 * Helper that retrieves a form if the current user is allowed to edit it
 	 * This throws an exception in case either the form is not found or permissions are missing.
 	 * @param int $formId The form ID to retrieve
+	 * @param bool $includeTrashed whether a form in the trash is returned too
 	 * @throws NoSuchFormException If the form was not found or the current user has no permission to edit
 	 */
-	public function getFormIfAllowed(int $formId, string $permissions = 'all'): Form {
+	public function getFormIfAllowed(int $formId, string $permissions = 'all', bool $includeTrashed = false): Form {
 		try {
-			$form = $this->formMapper->findById($formId);
+			$form = $this->formMapper->findById($formId, $includeTrashed);
 		} catch (IMapperException) {
+			$this->logger->debug('Could not find form');
+			throw new NoSuchFormException('Could not find form');
+		}
+
+		if ($form->getDeletedAt() !== null && !$this->canEditForm($form)) {
 			$this->logger->debug('Could not find form');
 			throw new NoSuchFormException('Could not find form');
 		}
@@ -479,7 +488,7 @@ class FormsService {
 		}
 		$share = $this->shareMapper->findPublicShareByHash($hash);
 		if ($this->configService->getHideDisabledUserShares()) {
-			$ownerId = $this->formMapper->findById($share->getFormId())->getOwnerId();
+			$ownerId = $this->formMapper->findById($share->getFormId(), true)->getOwnerId();
 			if ($this->userManager->get($ownerId)?->isEnabled() === false) {
 				throw new DoesNotExistException('The owner of the form is disabled');
 			}
@@ -556,12 +565,11 @@ class FormsService {
 	}
 
 	/**
-	 * Locks the given form for the current user for a duration of 15 minutes.
+	 * Throws if another user holds an unexpired or permanent lock on the form
 	 *
-	 * @param Form $form The form instance to lock.
+	 * @throws OCSForbiddenException if the form is locked by another user
 	 */
-	public function obtainFormLock(Form $form): void {
-		// Only lock if not locked or locked by current user, or lock has expired
+	public function checkFormLock(Form $form): void {
 		if (
 			$form->getLockedBy() !== null
 			&& $form->getLockedBy() !== $this->currentUser->getUID()
@@ -569,6 +577,15 @@ class FormsService {
 		) {
 			throw new OCSForbiddenException('Form is currently locked by another user.');
 		}
+	}
+
+	/**
+	 * Locks the given form for the current user for a duration of 15 minutes.
+	 *
+	 * @param Form $form The form instance to lock.
+	 */
+	public function obtainFormLock(Form $form): void {
+		$this->checkFormLock($form);
 
 		$form->setLockedBy($this->currentUser->getUID());
 		$form->setLockedUntil(time() + 15 * 60);
@@ -816,14 +833,77 @@ class FormsService {
 	}
 
 	/**
-	 * Delete a form with its questions, shares, submissions and uploaded files
+	 * Delete a form permanently with its questions, shares, submissions and uploaded files
+	 *
+	 * @param string $cause who deleted it: `user` (also an admin on the command line), `owner_deleted` (deleted with its owner) or `retention` (the trash purge job)
 	 */
-	public function deleteForm(Form $form): void {
+	public function deleteForm(Form $form, string $cause = Constants::FORM_DELETE_CAUSE_USER): void {
 		$this->formMapper->deleteForm($form);
+		if ($cause === Constants::FORM_DELETE_CAUSE_RETENTION) {
+			$this->auditLogger->log(Operation::FormDeleted, 'Form %s of "%s" was deleted permanently after %s days in the trash', [
+				'formId' => $form->getId(),
+				'ownerId' => $form->getOwnerId(),
+				'days' => $this->configService->getTrashRetentionDays(),
+				'cause' => $cause,
+			]);
+			return;
+		}
 		$this->auditLogger->log(Operation::FormDeleted, 'Form %s of "%s" was deleted', [
 			'formId' => $form->getId(),
 			'ownerId' => $form->getOwnerId(),
+			'cause' => $cause,
 		]);
+	}
+
+	/**
+	 * Move a form to the trash, from which it is deleted permanently after the configured retention
+	 *
+	 * @throws OCSForbiddenException if the form is locked by another user
+	 */
+	public function moveFormToTrash(Form $form): void {
+		$this->checkFormLock($form);
+		$form->setDeletedAt(time());
+		$this->formMapper->update($form);
+		$this->uploadedFilesShareService->removeAllForForm($form);
+		$this->auditLogger->log(Operation::FormTrashed, 'Form %s of "%s" was moved to the trash', [
+			'formId' => $form->getId(),
+			'ownerId' => $form->getOwnerId(),
+			'deletedPermanentlyAfter' => $this->getPermanentDeletionTime($form),
+		]);
+	}
+
+	/**
+	 * Take a form out of the trash and share its uploaded files again with everyone who may see its results
+	 *
+	 * @throws OCSForbiddenException if the form is locked by another user
+	 * @throws OCSNotFoundException if the form is not in the trash any more, or due for permanent deletion
+	 */
+	public function restoreForm(Form $form): void {
+		$this->checkFormLock($form);
+		$deletedAt = $form->getDeletedAt();
+		$notBefore = time() - $this->configService->getTrashRetentionDays() * 86400;
+		if ($deletedAt === null || !$this->formMapper->restoreFromTrash($form->getId(), $deletedAt, $notBefore)) {
+			throw new OCSNotFoundException('Form not found');
+		}
+		$form->setDeletedAt(null);
+		$form->setLastUpdated(time());
+		foreach ($this->shareMapper->findByForm($form->getId()) as $share) {
+			if (in_array(Constants::PERMISSION_RESULTS, $share->getPermissions(), true)) {
+				$this->uploadedFilesShareService->addForCollaborator($form, $share);
+			}
+		}
+		$this->auditLogger->log(Operation::FormRestored, 'Form %s of "%s" was restored from the trash', [
+			'formId' => $form->getId(),
+			'ownerId' => $form->getOwnerId(),
+		]);
+	}
+
+	/**
+	 * The time after which the purge job deletes a form in the trash permanently, null if it is not in the trash
+	 */
+	public function getPermanentDeletionTime(Form $form): ?int {
+		$deletedAt = $form->getDeletedAt();
+		return $deletedAt === null ? null : $deletedAt + $this->configService->getTrashRetentionDays() * 86400;
 	}
 
 	/**

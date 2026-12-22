@@ -76,7 +76,8 @@
                         "type": "object",
                         "required": [
                             "version",
-                            "apiVersions"
+                            "apiVersions",
+                            "trash"
                         ],
                         "properties": {
                             "version": {
@@ -86,6 +87,26 @@
                                 "type": "array",
                                 "items": {
                                     "type": "string"
+                                }
+                            },
+                            "trash": {
+                                "type": "object",
+                                "required": [
+                                    "enabled",
+                                    "retentionDays",
+                                    "permanentDelete"
+                                ],
+                                "properties": {
+                                    "enabled": {
+                                        "type": "boolean"
+                                    },
+                                    "retentionDays": {
+                                        "type": "integer",
+                                        "format": "int64"
+                                    },
+                                    "permanentDelete": {
+                                        "type": "boolean"
+                                    }
                                 }
                             }
                         }
@@ -128,7 +149,8 @@
                     "allowComments",
                     "shuffleQuestions",
                     "showProgressBar",
-                    "headerImage"
+                    "headerImage",
+                    "deletedAt"
                 ],
                 "properties": {
                     "id": {
@@ -278,6 +300,11 @@
                                 "$ref": "#/components/schemas/HeaderImage"
                             }
                         ]
+                    },
+                    "deletedAt": {
+                        "type": "integer",
+                        "format": "int64",
+                        "nullable": true
                     }
                 }
             },
@@ -460,7 +487,8 @@
                     "lockedUntil",
                     "favorite",
                     "labels",
-                    "maxSubmissions"
+                    "maxSubmissions",
+                    "deletedAt"
                 ],
                 "properties": {
                     "id": {
@@ -517,6 +545,11 @@
                         }
                     },
                     "maxSubmissions": {
+                        "type": "integer",
+                        "format": "int64",
+                        "nullable": true
+                    },
+                    "deletedAt": {
                         "type": "integer",
                         "format": "int64",
                         "nullable": true
@@ -1244,7 +1277,7 @@
                     {
                         "name": "type",
                         "in": "query",
-                        "description": "The type of forms to retrieve. Defaults to `owned`. Possible values: - `owned`: Forms owned by the user. - `shared`: Forms shared with the user.",
+                        "description": "The type of forms to retrieve. Defaults to `owned`. Possible values: - `owned`: Forms owned by the user. - `shared`: Forms shared with the user. - `trashed`: Forms of the user in the trash, most recently trashed first.",
                         "schema": {
                             "type": "string",
                             "default": "owned"
@@ -1490,7 +1523,7 @@
             "get": {
                 "operationId": "api-get-form",
                 "summary": "Read all information to edit a Form (form, questions, options, except submissions/answers)",
-                "description": "This endpoint allows CORS requests",
+                "description": "A form in the trash is only returned to its owner and users who may edit it, with `deletedAt` set.\nThis endpoint allows CORS requests",
                 "tags": [
                     "api"
                 ],
@@ -1850,7 +1883,7 @@
             "delete": {
                 "operationId": "api-delete-form",
                 "summary": "Delete a form",
-                "description": "This endpoint allows CORS requests",
+                "description": "Moves the form to the trash if the trash is enabled, otherwise deletes it permanently. Without `permanent`, a form already in the trash is not found.\nThis endpoint allows CORS requests",
                 "tags": [
                     "api"
                 ],
@@ -1868,6 +1901,24 @@
                         "schema": {
                             "type": "integer",
                             "format": "int64"
+                        }
+                    },
+                    {
+                        "name": "permanent",
+                        "in": "query",
+                        "description": "whether to delete the form permanently, also if it is in the trash",
+                        "schema": {
+                            "type": "boolean",
+                            "default": false
+                        }
+                    },
+                    {
+                        "name": "trash",
+                        "in": "query",
+                        "description": "whether to refuse deleting permanently because the client expects the trash",
+                        "schema": {
+                            "type": "boolean",
+                            "default": false
                         }
                     },
                     {
@@ -1913,8 +1964,38 @@
                             }
                         }
                     },
+                    "412": {
+                        "description": "the trash is turned off and `trash` was requested, nothing was deleted",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "type": "string"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
                     "403": {
-                        "description": "User is not allowed to delete the form",
+                        "description": "Deleting forms permanently without the trash is turned off",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -1943,6 +2024,187 @@
                     },
                     "404": {
                         "description": "Form not found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {}
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Current user is not logged in",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {}
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/ocs/v2.php/apps/forms/api/v3/forms/{formId}/restore": {
+            "post": {
+                "operationId": "api-restore-form",
+                "summary": "Restore a form from the trash",
+                "description": "This endpoint allows CORS requests",
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "basic_auth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "formId",
+                        "in": "path",
+                        "description": "the form id",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    },
+                    {
+                        "name": "OCS-APIRequest",
+                        "in": "header",
+                        "description": "Required to be true for the API request to pass",
+                        "required": true,
+                        "schema": {
+                            "type": "boolean",
+                            "default": true
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "the restored form",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "$ref": "#/components/schemas/PartialForm"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Form is not in the trash",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {}
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Form is currently locked by another user",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {}
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Form not found, or its time in the trash is over",
                         "content": {
                             "application/json": {
                                 "schema": {

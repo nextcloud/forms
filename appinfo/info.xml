@@ -17,7 +17,7 @@
 - **🙋 Get involved!** We have lots of stuff planned like more question types, collaboration on forms, [and much more](https://github.com/nextcloud/forms/milestones)!
 	]]></description>
 
-	<version>6.0.0-dev.9</version>
+	<version>6.0.0-dev.10</version>
 	<licence>AGPL-3.0-or-later</licence>
 
 	<author>Affan Hussain</author>
@@ -67,6 +67,7 @@
 
 	<background-jobs>
 		<job>OCA\Forms\BackgroundJob\CleanupUploadedFilesJob</job>
+		<job>OCA\Forms\BackgroundJob\PurgeTrashJob</job>
 	</background-jobs>
 
 	<commands>

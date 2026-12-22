@@ -27,6 +27,7 @@ use OCP\IUser;
 use OCP\IUserManager;
 use OCP\UserMigration\IExportDestination;
 use OCP\UserMigration\IImportSource;
+use OCP\UserMigration\UserMigrationException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -247,7 +248,7 @@ JSON
 
 		$this->formMapper->expects($this->once())
 			->method('findAllByOwnerId')
-			->with('someUser')
+			->with('someUser', null, true)
 			->willReturn([$form]);
 
 		$any_user = $this->createMock(IUser::class);
@@ -260,12 +261,105 @@ JSON
 			->with('anyUser')
 			->willReturn($any_user);
 
-		$exportDestination->expects($this->once())
+		$files = [];
+		$exportDestination->expects($this->exactly(2))
 			->method('addFileContents')
-			->will($this->returnCallback(function ($path, $jsonData) use ($expectedJson): void {
-				$this->assertJsonStringEqualsJsonString($expectedJson, $jsonData);
-			}));
+			->willReturnCallback(function (string $path, string $jsonData) use (&$files): void {
+				$files[$path] = $jsonData;
+			});
 		$this->formsMigrator->export($user, $exportDestination, $output);
+
+		$this->assertJsonStringEqualsJsonString($expectedJson, $files['forms/forms.json']);
+		$this->assertJsonStringEqualsJsonString('[]', $files['forms/trash.json']);
+	}
+
+	public function testExportPutsTrashedFormsIntoTheTrashFile(): void {
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('someUser');
+		$live = Form::fromParams(['id' => 1, 'title' => 'Live', 'ownerId' => 'someUser', 'access' => ['permitAllUsers' => false, 'showToAllUsers' => false], 'deletedAt' => null]);
+		$trashed = Form::fromParams(['id' => 2, 'title' => 'Trashed', 'ownerId' => 'someUser', 'access' => ['permitAllUsers' => false, 'showToAllUsers' => false], 'deletedAt' => 1700000000]);
+		$this->formMapper->method('findAllByOwnerId')->with('someUser', null, true)->willReturn([$live, $trashed]);
+		$this->formsService->method('getQuestions')->willReturn([]);
+		$this->submissionService->method('getSubmissions')->willReturn([]);
+
+		$files = [];
+		$exportDestination = $this->createMock(IExportDestination::class);
+		$exportDestination->method('addFileContents')
+			->willReturnCallback(function (string $path, string $jsonData) use (&$files): void {
+				$files[$path] = json_decode($jsonData, true);
+			});
+		$this->formsMigrator->export($user, $exportDestination, $this->createMock(OutputInterface::class));
+
+		$this->assertSame(['Live'], array_column($files['forms/forms.json'], 'title'));
+		$this->assertArrayNotHasKey('deletedAt', $files['forms/forms.json'][0]);
+		$this->assertSame(['Trashed'], array_column($files['forms/trash.json'], 'title'));
+		$this->assertSame(1700000000, $files['forms/trash.json'][0]['deletedAt']);
+	}
+
+	public function testExportKeepsAnonymousAndMarksUnknownSubmitters(): void {
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('someUser');
+		$form = Form::fromParams(['id' => 1, 'title' => 'Form', 'ownerId' => 'someUser', 'access' => ['permitAllUsers' => false, 'showToAllUsers' => false]]);
+		$this->formMapper->method('findAllByOwnerId')->willReturn([$form]);
+		$this->formsService->method('getQuestions')->willReturn([]);
+		$this->submissionService->method('getSubmissions')->willReturn([
+			['id' => 1, 'formId' => 1, 'userId' => 'anon-user-abc', 'timestamp' => 1, 'answers' => []],
+			['id' => 2, 'formId' => 1, 'userId' => 'unknown~gone', 'timestamp' => 2, 'answers' => []],
+			['id' => 3, 'formId' => 1, 'userId' => 'deletedUser', 'timestamp' => 3, 'answers' => []],
+		]);
+		$this->userManager->expects($this->once())
+			->method('get')
+			->with('deletedUser')
+			->willReturn(null);
+
+		$files = [];
+		$exportDestination = $this->createMock(IExportDestination::class);
+		$exportDestination->method('addFileContents')
+			->willReturnCallback(function (string $path, string $jsonData) use (&$files): void {
+				$files[$path] = json_decode($jsonData, true);
+			});
+		$this->formsMigrator->export($user, $exportDestination, $this->createMock(OutputInterface::class));
+
+		$this->assertSame(
+			['anon-user-abc', 'unknown~gone', 'unknown~deletedUser'],
+			array_column($files['forms/forms.json'][0]['submissions'], 'userId'),
+		);
+	}
+
+	public function testExportWrapsFailures(): void {
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('someUser');
+		$this->formMapper->method('findAllByOwnerId')->willThrowException(new \RuntimeException('db down'));
+
+		$this->expectException(UserMigrationException::class);
+		$this->expectExceptionMessage('Could not export forms');
+		$this->formsMigrator->export($user, $this->createMock(IExportDestination::class), $this->createMock(OutputInterface::class));
+	}
+
+	public function testImportPutsTrashedFormsBackIntoTheTrash(): void {
+		$form = ['description' => '', 'created' => 1646251830, 'access' => ['permitAllUsers' => false, 'showToAllUsers' => false], 'expires' => 0, 'state' => 0, 'isAnonymous' => false, 'submitMultiple' => false, 'allowEditSubmissions' => false, 'showExpiration' => false, 'lastUpdated' => 123456789, 'questions' => [], 'submissions' => []];
+		$importSource = $this->createMock(IImportSource::class);
+		$importSource->method('getMigratorVersion')->willReturn(1);
+		$importSource->method('pathExists')->with('forms/trash.json')->willReturn(true);
+		$importSource->method('getFileContents')->willReturnMap([
+			['forms/forms.json', json_encode([['title' => 'Live'] + $form])],
+			['forms/trash.json', json_encode([['title' => 'Trashed', 'deletedAt' => 1700000000] + $form])],
+		]);
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('someUser');
+		$this->formsService->method('generateFormHash')->willReturn('abcdefg');
+
+		$inserted = [];
+		$this->formMapper->expects($this->exactly(2))
+			->method('insert')
+			->willReturnCallback(function (Form $form) use (&$inserted): Form {
+				$inserted[$form->getTitle()] = $form->getDeletedAt();
+				return $form;
+			});
+
+		$this->formsMigrator->import($user, $importSource, $this->createMock(OutputInterface::class));
+
+		$this->assertSame(['Live' => null, 'Trashed' => 1700000000], $inserted);
 	}
 
 	public static function dataImport() {

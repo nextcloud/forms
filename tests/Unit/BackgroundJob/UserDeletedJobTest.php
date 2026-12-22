@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OCA\Forms\Tests\Unit\BackgroundJob;
 
 use OCA\Forms\BackgroundJob\UserDeletedJob;
+use OCA\Forms\Constants;
 use OCA\Forms\Db\Form;
 use OCA\Forms\Db\FormMapper;
 use OCA\Forms\Service\FormsService;
@@ -36,13 +37,13 @@ class UserDeletedJobTest extends TestCase {
 		$form = $this->createMock(Form::class);
 		$this->formMapper->expects($this->once())
 			->method('findAllByOwnerId')
-			->with('someUser')
+			->with('someUser', null, true)
 			->willReturn([$form, $form, $form]);
 		$this->formMapper->expects($this->never())
 			->method('deleteForm');
 		$this->formsService->expects($this->exactly(3))
 			->method('deleteForm')
-			->with($form);
+			->with($form, Constants::FORM_DELETE_CAUSE_OWNER_DELETED);
 
 		$this->userDeletedJob->run(['owner_id' => 'someUser']);
 	}

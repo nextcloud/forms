@@ -41,6 +41,7 @@ This document describes the Object-Structure, that is used within the Forms App 
 | shuffleQuestions            | Boolean                              |                                         | If respondents get the questions in a random order, see [Shuffled question order](#shuffled-question-order)                      |
 | showProgressBar             | Boolean                              |                                         | If respondents see which page of their path they are on, see [Progress bar](#progress-bar)                                       |
 | headerImage                 | Object / null                        |                                         | The image shown above the title, see [Header image](#header-image)                                                               |
+| deletedAt                   | unix timestamp / null                |                                         | When the form was moved to the trash, `null` if it is not in the trash, see [Trash](#trash)                                      |
 | canSubmit                   | Boolean                              |                                         | If the user can Submit to the form, i.e. calculated information out of `submitMultiple` and existing submissions.                |
 | permissions                 | Array of [Permissions](#permissions) | Array of permissions regarding the form |
 | questions                   | Array of [Questions](#question)      |                                         | Array of questions belonging to the form                                                                                         |
@@ -87,6 +88,10 @@ This document describes the Object-Structure, that is used within the Forms App 
   "submissionMessage": "string"
 }
 ```
+
+#### Trash
+
+Deleting a form moves it to its owner's trash, unless an admin turned the trash off in the Forms admin settings (`allowTrash`). A form in the trash keeps its state, questions, shares and submissions, but it is not listed, not found by the API and its share links show "Form not found", except to its owner and users who may edit it, who get a notice instead. Only the owner can restore it, or delete it permanently. The owner can also delete a form permanently without moving it to the trash first, unless an admin turned that off (`allowPermanentDelete`, on by default and always on while the trash is off). A background job deletes it permanently `trashRetentionDays` days (default 30) after `deletedAt` (1 to 3650 days; a larger value counts as 3650, a smaller value or one that is not a number as 30); the setting is read on every run, so changing it also applies to forms already in the trash. A user data export (`user_migration`) carries the forms in the trash with their `deletedAt` in `forms/trash.json`, apart from the other forms in `forms/forms.json`; importing it puts them back into the trash with the time they had left. Versions before Forms 6.0 do not read that file and leave them out.
 
 #### Form state
 

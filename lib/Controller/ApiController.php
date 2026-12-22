@@ -138,6 +138,7 @@ class ApiController extends OCSController {
 	 *                     Possible values:
 	 *                     - `owned`: Forms owned by the user.
 	 *                     - `shared`: Forms shared with the user.
+	 *                     - `trashed`: Forms of the user in the trash, most recently trashed first.
 	 * @return DataResponse<Http::STATUS_OK, list<FormsPartialForm>, array{}>
 	 * @throws OCSBadRequestException wrong form type supplied
 	 *
@@ -151,6 +152,11 @@ class ApiController extends OCSController {
 			$forms = $this->formMapper->findAllByOwnerId($this->currentUser->getUID());
 		} elseif ($type === 'shared') {
 			$forms = $this->formsService->getSharedForms($this->currentUser);
+		} elseif ($type === 'trashed') {
+			$forms = $this->formMapper->findTrashedByOwnerId(
+				$this->currentUser->getUID(),
+				time() - $this->configService->getTrashRetentionDays() * 86400,
+			);
 		} else {
 			throw new OCSBadRequestException('wrong form type supplied');
 		}
@@ -289,6 +295,8 @@ class ApiController extends OCSController {
 	/**
 	 * Read all information to edit a Form (form, questions, options, except submissions/answers)
 	 *
+	 * A form in the trash is only returned to its owner and users who may edit it, with `deletedAt` set.
+	 *
 	 * @param int $formId Id of the form
 	 * @return DataResponse<Http::STATUS_OK, FormsForm, array{}>
 	 * @throws OCSBadRequestException Could not find form
@@ -301,7 +309,7 @@ class ApiController extends OCSController {
 	#[BruteForceProtection(action: 'form')]
 	#[ApiRoute(verb: 'GET', url: '/api/v3/forms/{formId}')]
 	public function getForm(int $formId): DataResponse {
-		$form = $this->formsService->getFormIfAllowed($formId, Constants::PERMISSION_SUBMIT);
+		$form = $this->formsService->getFormIfAllowed($formId, Constants::PERMISSION_SUBMIT, true);
 
 		return new DataResponse($this->withEditableMedia($this->formsService->getForm($form)));
 	}
@@ -456,26 +464,73 @@ class ApiController extends OCSController {
 	/**
 	 * Delete a form
 	 *
+	 * Moves the form to the trash if the trash is enabled, otherwise deletes it permanently.
+	 * Without `permanent`, a form already in the trash is not found.
+	 *
 	 * @param int $formId the form id
-	 * @return DataResponse<Http::STATUS_OK, int, array{}>
+	 * @param bool $permanent whether to delete the form permanently, also if it is in the trash
+	 * @param bool $trash whether to refuse deleting permanently because the client expects the trash
+	 * @return DataResponse<Http::STATUS_OK, int, array{}>|DataResponse<Http::STATUS_PRECONDITION_FAILED, string, array{}>
 	 * @throws OCSForbiddenException User is not allowed to delete the form
+	 * @throws OCSForbiddenException Form is currently locked by another user
+	 * @throws OCSForbiddenException Deleting forms permanently without the trash is turned off
 	 * @throws OCSNotFoundException Form not found
 	 *
 	 * 200: the id of the deleted form
+	 * 412: the trash is turned off and `trash` was requested, nothing was deleted
 	 */
 	#[CORS()]
 	#[NoAdminRequired()]
 	#[BruteForceProtection(action: 'form')]
 	#[ApiRoute(verb: 'DELETE', url: '/api/v3/forms/{formId}')]
-	public function deleteForm(int $formId): DataResponse {
+	public function deleteForm(int $formId, bool $permanent = false, bool $trash = false): DataResponse {
 		$this->logger->debug('Delete Form: {formId}', [
 			'formId' => $formId,
 		]);
 
-		$form = $this->formsService->getFormIfAllowed($formId);
+		$form = $this->formsService->getFormIfAllowed($formId, 'all', $permanent);
+		if (!$permanent && $this->configService->getAllowTrash()) {
+			$this->formsService->moveFormToTrash($form);
+			return new DataResponse($formId);
+		}
+		if ($trash && !$permanent) {
+			return new DataResponse('The trash is turned off', Http::STATUS_PRECONDITION_FAILED);
+		}
+		if ($form->getDeletedAt() === null && !$this->configService->getAllowPermanentDelete()) {
+			throw new OCSForbiddenException('Deleting forms permanently without the trash is turned off');
+		}
+
+		$this->formsService->checkFormLock($form);
 		$this->formsService->deleteForm($form);
 
 		return new DataResponse($formId);
+	}
+
+	/**
+	 * Restore a form from the trash
+	 *
+	 * @param int $formId the form id
+	 * @return DataResponse<Http::STATUS_OK, FormsPartialForm, array{}>
+	 * @throws OCSBadRequestException Form is not in the trash
+	 * @throws OCSForbiddenException User is not allowed to restore the form
+	 * @throws OCSForbiddenException Form is currently locked by another user
+	 * @throws OCSNotFoundException Form not found, or its time in the trash is over
+	 *
+	 * 200: the restored form
+	 */
+	#[CORS()]
+	#[NoAdminRequired()]
+	#[BruteForceProtection(action: 'form')]
+	#[ApiRoute(verb: 'POST', url: '/api/v3/forms/{formId}/restore')]
+	public function restoreForm(int $formId): DataResponse {
+		$form = $this->formsService->getFormIfAllowed($formId, 'all', true);
+		if ($form->getDeletedAt() === null) {
+			throw new OCSBadRequestException('Form is not in the trash');
+		}
+
+		$this->formsService->restoreForm($form);
+
+		return new DataResponse($this->formsService->getPartialFormArrays([$form])[0]);
 	}
 
 	/**

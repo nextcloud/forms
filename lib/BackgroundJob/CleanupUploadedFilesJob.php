@@ -54,7 +54,7 @@ class CleanupUploadedFilesJob extends TimedJob {
 			]);
 
 			try {
-				$form = $this->formMapper->findById($uploadedFile->getFormId());
+				$form = $this->formMapper->findById($uploadedFile->getFormId(), true);
 			} catch (DoesNotExistException) {
 				$this->logger->warning('Could not find form {formId} for uploaded file deletion.', [
 					'formId' => $uploadedFile->getFormId(),

@@ -27,7 +27,7 @@ class DeleteForm extends Command {
 	#[\Override]
 	protected function configure(): void {
 		$this->setName('forms:delete')
-			->setDescription('Delete a form with its questions, shares, submissions and uploaded files')
+			->setDescription('Delete a form permanently, also from the trash, with its questions, shares, submissions and uploaded files')
 			->addArgument('form-id', InputArgument::REQUIRED, 'ID of the form');
 	}
 
@@ -40,7 +40,7 @@ class DeleteForm extends Command {
 		}
 
 		try {
-			$form = $this->formMapper->findById($formId);
+			$form = $this->formMapper->findById($formId, true);
 		} catch (DoesNotExistException) {
 			$output->writeln('<error>Form not found</error>');
 			return self::FAILURE;

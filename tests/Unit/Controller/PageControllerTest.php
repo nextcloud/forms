@@ -91,6 +91,19 @@ class PageControllerTest extends TestCase {
 		], $initialStates['maxLabels']);
 	}
 
+	public function testListViewLoadsNoForm(): void {
+		$initialStates = [];
+		$this->initialState->method('provideInitialState')
+			->willReturnCallback(function (string $key, $value) use (&$initialStates): void {
+				$initialStates[$key] = $value;
+			});
+		$this->formMapper->expects($this->never())->method('findByHash');
+
+		$this->pageController->listView();
+
+		$this->assertArrayNotHasKey('formId', $initialStates);
+	}
+
 	public function testSetEmbeddedCSP() {
 		/** @var MockObject */
 		$response = $this->createMock(TemplateResponse::class);
@@ -428,5 +441,131 @@ class PageControllerTest extends TestCase {
 		$response = $this->pageController->$view('abcdefghijklmnop');
 
 		$this->assertTrue($response->isThrottled());
+	}
+
+	private function mockTrashedSharedForm(bool $loggedIn, bool $canEdit): void {
+		$share = new Share();
+		$share->setFormId(5);
+		$share->setPermissions([Constants::PERMISSION_SUBMIT, Constants::PERMISSION_EMBED, Constants::PERMISSION_RESULTS_SUMMARY]);
+		$form = new Form();
+		$form->setId(5);
+		$form->setHash('formhashformhash');
+		$form->setDeletedAt(1000);
+		$this->formsService->method('getPublicShare')->with('abcdefghijklmnop')->willReturn($share);
+		$this->formMapper->method('findById')
+			->willReturnCallback(fn (int $id, bool $includeTrashed = false): Form => $includeTrashed
+				? $form
+				: throw new DoesNotExistException('Form is in the trash'));
+		$this->formsService->method('canEditForm')->with($form)->willReturn($canEdit);
+		$this->formsService->method('getPermanentDeletionTime')->with($form)->willReturn(1000 + 30 * 86400);
+		$this->formsService->expects($this->never())->method('getPublicForm');
+		$this->userSession->method('isLoggedIn')->willReturn($loggedIn);
+		$this->urlGenerator->method('linkToRoute')
+			->with('forms.page.views', ['hash' => 'formhashformhash', 'view' => 'submit'])
+			->willReturn('/apps/forms/formhashformhash/submit');
+	}
+
+	public static function dataTrashedSharedFormViews(): array {
+		return [
+			'link' => ['publicLinkView'],
+			'embedded' => ['embeddedFormView'],
+			'summary' => ['publicSummaryView'],
+			'embedded summary' => ['embeddedSummaryView'],
+		];
+	}
+
+	#[DataProvider('dataTrashedSharedFormViews')]
+	public function testTrashedSharedFormShowsNoticeToEditors(string $view): void {
+		$this->mockTrashedSharedForm(true, true);
+		$initialStates = [];
+		$this->initialState->method('provideInitialState')
+			->willReturnCallback(function (string $key, $value) use (&$initialStates): void {
+				$initialStates[$key] = $value;
+			});
+
+		$response = $this->pageController->$view('abcdefghijklmnop');
+
+		$this->assertFalse($response->isThrottled());
+		$this->assertSame([
+			'deletedPermanentlyAfter' => 1000 + 30 * 86400,
+			'formUrl' => '/apps/forms/formhashformhash/submit',
+			'renderAs' => Constants::EMPTY_TRASHED,
+		], $initialStates);
+	}
+
+	#[DataProvider('dataTrashedSharedFormViews')]
+	public function testTrashedSharedFormIsNotFoundForOthers(string $view): void {
+		$this->mockTrashedSharedForm(true, false);
+		$initialStates = [];
+		$this->initialState->method('provideInitialState')
+			->willReturnCallback(function (string $key, $value) use (&$initialStates): void {
+				$initialStates[$key] = $value;
+			});
+
+		$response = $this->pageController->$view('abcdefghijklmnop');
+
+		$this->assertTrue($response->isThrottled());
+		$this->assertSame(['renderAs' => Constants::EMPTY_NOTFOUND], $initialStates);
+	}
+
+	#[DataProvider('dataTrashedSharedFormViews')]
+	public function testTrashedSharedFormIsNotFoundWhenLoggedOut(string $view): void {
+		$this->mockTrashedSharedForm(false, false);
+		$initialStates = [];
+		$this->initialState->method('provideInitialState')
+			->willReturnCallback(function (string $key, $value) use (&$initialStates): void {
+				$initialStates[$key] = $value;
+			});
+
+		$response = $this->pageController->$view('abcdefghijklmnop');
+
+		$this->assertTrue($response->isThrottled());
+		$this->assertSame(['renderAs' => Constants::EMPTY_NOTFOUND], $initialStates);
+	}
+
+	#[DataProvider('dataTrashedSharedFormViews')]
+	public function testSharedFormGoneIsNotFound(string $view): void {
+		$share = new Share();
+		$share->setFormId(5);
+		$share->setPermissions([Constants::PERMISSION_SUBMIT, Constants::PERMISSION_EMBED, Constants::PERMISSION_RESULTS_SUMMARY]);
+		$this->formsService->method('getPublicShare')->with('abcdefghijklmnop')->willReturn($share);
+		$this->formMapper->method('findById')->willThrowException(new DoesNotExistException('Form gone'));
+		$this->formsService->expects($this->never())->method('canEditForm');
+		$this->userSession->method('isLoggedIn')->willReturn(true);
+		$initialStates = [];
+		$this->initialState->method('provideInitialState')
+			->willReturnCallback(function (string $key, $value) use (&$initialStates): void {
+				$initialStates[$key] = $value;
+			});
+
+		$response = $this->pageController->$view('abcdefghijklmnop');
+
+		$this->assertTrue($response->isThrottled());
+		$this->assertSame(['renderAs' => Constants::EMPTY_NOTFOUND], $initialStates);
+	}
+
+	public static function dataIndexWithTrashedForm(): array {
+		return [
+			'editor' => [true, 5],
+			'other user' => [false, 'invalid'],
+		];
+	}
+
+	#[DataProvider('dataIndexWithTrashedForm')]
+	public function testIndexWithTrashedForm(bool $canEdit, int|string $formId): void {
+		$form = new Form();
+		$form->setId(5);
+		$form->setDeletedAt(1000);
+		$this->formMapper->method('findByHash')->with('formhashformhash', true)->willReturn($form);
+		$this->formsService->method('canEditForm')->with($form)->willReturn($canEdit);
+		$initialStates = [];
+		$this->initialState->method('provideInitialState')
+			->willReturnCallback(function (string $key, $value) use (&$initialStates): void {
+				$initialStates[$key] = $value;
+			});
+
+		$this->pageController->index('formhashformhash');
+
+		$this->assertSame($formId, $initialStates['formId']);
 	}
 }

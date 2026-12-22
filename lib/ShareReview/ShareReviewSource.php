@@ -93,7 +93,7 @@ class ShareReviewSource implements IShareReviewSource {
 
 		try {
 			$share = $this->shareMapper->findById($numericShareId);
-			$form = $this->formMapper->findById($share->getFormId());
+			$form = $this->formMapper->findById($share->getFormId(), true);
 		} catch (IMapperException) {
 			return false;
 		}
