@@ -32,7 +32,6 @@
     "extends @nextcloud/browserslist-config"
   ],
   "dependencies": {
-    "@material-symbols/svg-400": "^0.51.0",
     "@nextcloud/auth": "^2.6.0",
     "@nextcloud/axios": "^2.6.0",
     "@nextcloud/dialogs": "^8.0.0",

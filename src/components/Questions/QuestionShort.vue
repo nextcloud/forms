@@ -114,7 +114,6 @@ import type {
 	RestrictionSettings,
 } from '../../composables/useRestrictions.ts'
 
-import IconRegex from '@material-symbols/svg-400/outlined/regular_expression.svg?raw'
 import { t } from '@nextcloud/l10n'
 import debounce from 'debounce'
 import { computed, defineComponent, onDeactivated, ref } from 'vue'
@@ -125,6 +124,7 @@ import NcActions from '@nextcloud/vue/components/NcActions'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import AnswerRestrictions from './AnswerRestrictions.vue'
 import Question from './Question.vue'
+import IconRegex from '../../../img/symbols/regular_expression.svg?raw'
 import {
 	QUESTION_EMITS,
 	QUESTION_PROPS,

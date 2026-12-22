@@ -56,8 +56,6 @@ import type {
 	FormsSubmission,
 } from '../../types/Entities.d.ts'
 
-import IconDelete from '@material-symbols/svg-400/outlined/delete.svg?raw'
-import IconPencil from '@material-symbols/svg-400/outlined/edit.svg?raw'
 import { t } from '@nextcloud/l10n'
 import moment from '@nextcloud/moment'
 import { generateUrl } from '@nextcloud/router'
@@ -67,6 +65,8 @@ import NcActionRouter from '@nextcloud/vue/components/NcActionRouter'
 import NcActions from '@nextcloud/vue/components/NcActions'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import Answer from './Answer.vue'
+import IconDelete from '../../../img/symbols/delete.svg?raw'
+import IconPencil from '../../../img/symbols/edit.svg?raw'
 import { OptionType } from '../../models/Constants.ts'
 import {
 	compareDatePollSlots,

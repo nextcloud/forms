@@ -174,14 +174,14 @@ import type {
 	RestrictionSettings,
 } from '../../composables/useRestrictions.ts'
 
-import IconAdd from '@material-symbols/svg-400/outlined/add.svg?raw'
-import IconClose from '@material-symbols/svg-400/outlined/close.svg?raw'
 import { n, t } from '@nextcloud/l10n'
 import { computed, defineComponent, nextTick, ref, watch } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
+import IconAdd from '../../../img/symbols/add.svg?raw'
+import IconClose from '../../../img/symbols/close.svg?raw'
 import {
 	numberRestriction,
 	numberRestrictionSettings,

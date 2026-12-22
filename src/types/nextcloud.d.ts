@@ -18,11 +18,6 @@ declare module '*.svg' {
 	export default content
 }
 
-declare module '@material-symbols/*' {
-	const content: string
-	export default content
-}
-
 interface NextcloudOCConfig {
 	'sharing.maxAutocompleteResults'?: string | number
 	'sharing.minSearchStringLength'?: string | number

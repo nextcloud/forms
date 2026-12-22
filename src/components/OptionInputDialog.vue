@@ -27,13 +27,13 @@
 </template>
 
 <script lang="ts">
-import IconCheck from '@material-symbols/svg-400/outlined/check.svg?raw'
 import { showError } from '@nextcloud/dialogs'
 import { t } from '@nextcloud/l10n'
 import { computed, defineComponent, ref } from 'vue'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcTextArea from '@nextcloud/vue/components/NcTextArea'
+import IconCheck from '../../img/symbols/check.svg?raw'
 
 export default defineComponent({
 	name: 'OptionInputDialog',

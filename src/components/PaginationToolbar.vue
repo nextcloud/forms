@@ -64,15 +64,15 @@
 </template>
 
 <script lang="ts">
-import IconChevronLeft from '@material-symbols/svg-400/outlined/chevron_left.svg?raw'
-import IconChevronRight from '@material-symbols/svg-400/outlined/chevron_right.svg?raw'
-import PageFirstIcon from '@material-symbols/svg-400/outlined/first_page.svg?raw'
-import PageLastIcon from '@material-symbols/svg-400/outlined/last_page.svg?raw'
 import { t } from '@nextcloud/l10n'
 import { computed, defineComponent } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
+import IconChevronLeft from '../../img/symbols/chevron_left.svg?raw'
+import IconChevronRight from '../../img/symbols/chevron_right.svg?raw'
+import PageFirstIcon from '../../img/symbols/first_page.svg?raw'
+import PageLastIcon from '../../img/symbols/last_page.svg?raw'
 
 export default defineComponent({
 	name: 'PaginationToolbar',

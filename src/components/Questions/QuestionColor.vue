@@ -47,13 +47,13 @@
 </template>
 
 <script lang="ts">
-import IconClose from '@material-symbols/svg-400/outlined/close.svg?raw'
 import { t } from '@nextcloud/l10n'
 import { computed, defineComponent, ref } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcColorPicker from '@nextcloud/vue/components/NcColorPicker'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import Question from './Question.vue'
+import IconClose from '../../../img/symbols/close.svg?raw'
 import {
 	QUESTION_EMITS,
 	QUESTION_PROPS,

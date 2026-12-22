@@ -87,15 +87,15 @@
 <script lang="ts">
 import type { PropType } from 'vue'
 
-import IconDragIndicator from '@material-symbols/svg-400/outlined/drag_indicator.svg?raw'
-import IconArrowDown from '@material-symbols/svg-400/outlined/keyboard_arrow_down.svg?raw'
-import IconArrowUp from '@material-symbols/svg-400/outlined/keyboard_arrow_up.svg?raw'
 import { t } from '@nextcloud/l10n'
 import { computed, defineComponent, nextTick, ref, watch } from 'vue'
 import { VueDraggable } from 'vue-draggable-plus'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
+import IconDragIndicator from '../../img/symbols/drag_indicator.svg?raw'
+import IconArrowDown from '../../img/symbols/keyboard_arrow_down.svg?raw'
+import IconArrowUp from '../../img/symbols/keyboard_arrow_up.svg?raw'
 
 interface Section {
 	id: number

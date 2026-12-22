@@ -120,10 +120,10 @@ import NcActionInput from '@nextcloud/vue/components/NcActionInput'
 import NcDateTimePicker from '@nextcloud/vue/components/NcDateTimePicker'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import Question from './Question.vue'
-import svgClockLoader20 from '../../../img/clock_loader_20.svg?raw'
-import svgClockLoader80 from '../../../img/clock_loader_80.svg?raw'
-import svgEventIcon from '../../../img/event.svg?raw'
-import svgTodayIcon from '../../../img/today.svg?raw'
+import svgClockLoader20 from '../../../img/symbols/clock_loader_20.svg?raw'
+import svgClockLoader80 from '../../../img/symbols/clock_loader_80.svg?raw'
+import svgEventIcon from '../../../img/symbols/event.svg?raw'
+import svgTodayIcon from '../../../img/symbols/today.svg?raw'
 import {
 	QUESTION_EMITS,
 	QUESTION_PROPS,

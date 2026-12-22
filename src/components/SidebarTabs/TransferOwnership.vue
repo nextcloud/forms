@@ -90,7 +90,6 @@
 import type { PropType } from 'vue'
 import type { FormsForm } from '../../types/Entities.d.ts'
 
-import IconSwapHoriz from '@material-symbols/svg-400/outlined/swap_horiz.svg?raw'
 import axios from '@nextcloud/axios'
 import { showError, showSuccess } from '@nextcloud/dialogs'
 import { emit } from '@nextcloud/event-bus'
@@ -102,6 +101,7 @@ import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcSelectUsers from '@nextcloud/vue/components/NcSelectUsers'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
+import IconSwapHoriz from '../../../img/symbols/swap_horiz.svg?raw'
 import { useUserSearch } from '../../composables/useUserSearch.ts'
 import logger from '../../utils/Logger.ts'
 

@@ -46,7 +46,6 @@
 </template>
 
 <script lang="ts">
-import IconClose from '@material-symbols/svg-400/outlined/close.svg?raw'
 import { t } from '@nextcloud/l10n'
 import { computed, defineComponent } from 'vue'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
@@ -56,6 +55,7 @@ import NcActions from '@nextcloud/vue/components/NcActions'
 import NcActionSeparator from '@nextcloud/vue/components/NcActionSeparator'
 import NcAvatar from '@nextcloud/vue/components/NcAvatar'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
+import IconClose from '../../../img/symbols/close.svg?raw'
 import { useShareTypes } from '../../composables/useShareTypes.ts'
 import { PERMISSION_TYPES } from '../../models/Permissions.ts'
 

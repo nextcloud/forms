@@ -21,8 +21,6 @@
 </template>
 
 <script lang="ts">
-import IconCheck from '@material-symbols/svg-400/outlined/check.svg?raw'
-import IconSchedule from '@material-symbols/svg-400/outlined/schedule.svg?raw'
 import { loadState } from '@nextcloud/initial-state'
 import { getCanonicalLocale, t } from '@nextcloud/l10n'
 import { computed, defineComponent } from 'vue'
@@ -32,6 +30,8 @@ import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import SeeResultsButton from './components/SeeResultsButton.vue'
 import FormsIcon from '../img/forms-dark.svg?raw'
+import IconCheck from '../img/symbols/check.svg?raw'
+import IconSchedule from '../img/symbols/schedule.svg?raw'
 
 const formsAppName = 'forms'
 

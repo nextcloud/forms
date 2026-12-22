@@ -118,7 +118,6 @@ import type {
 	FormsSummary,
 } from '../types/Entities.d.ts'
 
-import IconInsertChartFill from '@material-symbols/svg-400/outlined/insert_chart-fill.svg?raw'
 import axios from '@nextcloud/axios'
 import { n, t } from '@nextcloud/l10n'
 import { generateOcsUrl } from '@nextcloud/router'
@@ -131,6 +130,7 @@ import PaginationToolbar from '../components/PaginationToolbar.vue'
 import PublicTopBar from '../components/PublicTopBar.vue'
 import ResultsSummaryList from '../components/Results/ResultsSummaryList.vue'
 import Submission from '../components/Results/Submission.vue'
+import IconInsertChartFill from '../../img/symbols/insert_chart-fill.svg?raw'
 import { formatDateAnswers, formatDateSummaries } from '../utils/DateAnswers.ts'
 import logger from '../utils/Logger.ts'
 import OcsResponse2Data from '../utils/OcsResponse2Data.ts'

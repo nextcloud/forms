@@ -159,12 +159,6 @@
 </template>
 
 <script lang="ts">
-import IconChevronLeft from '@material-symbols/svg-400/outlined/chevron_left.svg?raw'
-import IconDelete from '@material-symbols/svg-400/outlined/delete.svg?raw'
-import IconFile from '@material-symbols/svg-400/outlined/draft.svg?raw'
-import IconFileDocumentAlert from '@material-symbols/svg-400/outlined/quick_reference.svg?raw'
-import IconUpload from '@material-symbols/svg-400/outlined/upload.svg?raw'
-import IconUploadMultiple from '@material-symbols/svg-400/outlined/upload_file.svg?raw'
 import axios from '@nextcloud/axios'
 import { showError } from '@nextcloud/dialogs'
 import { formatFileSize } from '@nextcloud/files'
@@ -181,6 +175,12 @@ import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcListItem from '@nextcloud/vue/components/NcListItem'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import Question from './Question.vue'
+import IconChevronLeft from '../../../img/symbols/chevron_left.svg?raw'
+import IconDelete from '../../../img/symbols/delete.svg?raw'
+import IconFile from '../../../img/symbols/draft.svg?raw'
+import IconFileDocumentAlert from '../../../img/symbols/quick_reference.svg?raw'
+import IconUpload from '../../../img/symbols/upload.svg?raw'
+import IconUploadMultiple from '../../../img/symbols/upload_file.svg?raw'
 import {
 	QUESTION_EMITS,
 	QUESTION_PROPS,
