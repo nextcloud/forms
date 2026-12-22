@@ -8,6 +8,7 @@
 namespace OCA\Forms\BackgroundJob;
 
 use OCA\Forms\Db\FormMapper;
+use OCA\Forms\Service\FormsService;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\QueuedJob;
 use Psr\Log\LoggerInterface;
@@ -16,6 +17,7 @@ class UserDeletedJob extends QueuedJob {
 
 	public function __construct(
 		private readonly FormMapper $formMapper,
+		private readonly FormsService $formsService,
 		ITimeFactory $time,
 		private readonly LoggerInterface $logger,
 	) {
@@ -34,7 +36,7 @@ class UserDeletedJob extends QueuedJob {
 
 		$forms = $this->formMapper->findAllByOwnerId($ownerId);
 		foreach ($forms as $form) {
-			$this->formMapper->deleteForm($form);
+			$this->formsService->deleteForm($form);
 		}
 	}
 }
