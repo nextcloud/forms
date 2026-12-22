@@ -2215,9 +2215,7 @@ export default defineComponent({
 			display: flex;
 			align-items: center;
 			align-self: flex-start;
-
-			// To align with text
-			margin-inline-start: var(--default-clickable-area);
+			margin-inline-start: 44px;
 		}
 	}
 }
