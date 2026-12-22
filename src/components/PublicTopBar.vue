@@ -27,17 +27,17 @@
 <script lang="ts">
 import type { PropType } from 'vue'
 
-import IconInsertChartFill from '@material-symbols/svg-400/outlined/insert_chart-fill.svg?raw'
-import IconInsertChart from '@material-symbols/svg-400/outlined/insert_chart.svg?raw'
-import IconListAltFill from '@material-symbols/svg-400/outlined/list_alt-fill.svg?raw'
-import IconListAlt from '@material-symbols/svg-400/outlined/list_alt.svg?raw'
-import IconVisibilityFill from '@material-symbols/svg-400/outlined/visibility-fill.svg?raw'
-import IconVisibility from '@material-symbols/svg-400/outlined/visibility.svg?raw'
 import { t } from '@nextcloud/l10n'
 import { useIsSmallMobile } from '@nextcloud/vue'
 import { computed, defineComponent } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
+import IconInsertChartFill from '../../img/symbols/insert_chart-fill.svg?raw'
+import IconInsertChart from '../../img/symbols/insert_chart.svg?raw'
+import IconListAltFill from '../../img/symbols/list_alt-fill.svg?raw'
+import IconListAlt from '../../img/symbols/list_alt.svg?raw'
+import IconVisibilityFill from '../../img/symbols/visibility-fill.svg?raw'
+import IconVisibility from '../../img/symbols/visibility.svg?raw'
 
 type PublicViewId = 'form' | 'summary' | 'responses'
 

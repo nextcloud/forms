@@ -131,8 +131,6 @@
 import type { PropType } from 'vue'
 import type { AnswerTypeConfig } from '../models/AnswerTypes.ts'
 
-import IconPlus from '@material-symbols/svg-400/outlined/add.svg?raw'
-import IconChevronLeft from '@material-symbols/svg-400/outlined/chevron_left.svg?raw'
 import { t } from '@nextcloud/l10n'
 import { computed, defineComponent, ref, watch } from 'vue'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
@@ -141,6 +139,8 @@ import NcActions from '@nextcloud/vue/components/NcActions'
 import NcActionSeparator from '@nextcloud/vue/components/NcActionSeparator'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
+import IconPlus from '../../img/symbols/add.svg?raw'
+import IconChevronLeft from '../../img/symbols/chevron_left.svg?raw'
 import {
 	directQuestionTypes,
 	questionMenuCategories,

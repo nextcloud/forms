@@ -273,9 +273,6 @@
 import type { RestrictionSettings } from '../../composables/useRestrictions.ts'
 import type { FormsOption } from '../../types/Entities.d.ts'
 
-import IconCheckboxBlankOutline from '@material-symbols/svg-400/outlined/check_box_outline_blank.svg?raw'
-import IconContentPaste from '@material-symbols/svg-400/outlined/content_paste.svg?raw'
-import IconRadioboxBlank from '@material-symbols/svg-400/outlined/radio_button_unchecked.svg?raw'
 import { showError } from '@nextcloud/dialogs'
 import { n, t } from '@nextcloud/l10n'
 import {
@@ -300,6 +297,9 @@ import AnswerInput from './AnswerInput.vue'
 import AnswerRestrictions from './AnswerRestrictions.vue'
 import JumpTargetSelect from './JumpTargetSelect.vue'
 import Question from './Question.vue'
+import IconCheckboxBlankOutline from '../../../img/symbols/check_box_outline_blank.svg?raw'
+import IconContentPaste from '../../../img/symbols/content_paste.svg?raw'
+import IconRadioboxBlank from '../../../img/symbols/radio_button_unchecked.svg?raw'
 import {
 	QUESTION_EMITS,
 	QUESTION_PROPS,

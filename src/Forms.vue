@@ -255,12 +255,6 @@
 import type { ComponentPublicInstance } from 'vue'
 import type { FormsForm, FormsLabel } from './types/Entities.d.ts'
 
-import IconArchive from '@material-symbols/svg-400/outlined/archive.svg?raw'
-import IconArrowBack from '@material-symbols/svg-400/outlined/arrow_back.svg?raw'
-import IconArrowDown from '@material-symbols/svg-400/outlined/arrow_downward.svg?raw'
-import IconArrowUp from '@material-symbols/svg-400/outlined/arrow_upward.svg?raw'
-import IconDelete from '@material-symbols/svg-400/outlined/delete.svg?raw'
-import IconPencil from '@material-symbols/svg-400/outlined/edit.svg?raw'
 import axios, { isAxiosError } from '@nextcloud/axios'
 import { getDialogBuilder, showError } from '@nextcloud/dialogs'
 import { emit, subscribe, unsubscribe } from '@nextcloud/event-bus'
@@ -296,6 +290,12 @@ import ArchivedFormsModal from './components/ArchivedFormsModal.vue'
 import Sidebar from './views/Sidebar.vue'
 import FormsIcon from '../img/forms-dark.svg?raw'
 import FormsAddIcon from '../img/forms_add.svg?raw'
+import IconArchive from '../img/symbols/archive.svg?raw'
+import IconArrowBack from '../img/symbols/arrow_back.svg?raw'
+import IconArrowDown from '../img/symbols/arrow_downward.svg?raw'
+import IconArrowUp from '../img/symbols/arrow_upward.svg?raw'
+import IconDelete from '../img/symbols/delete.svg?raw'
+import IconPencil from '../img/symbols/edit.svg?raw'
 import {
 	nameMaxLength as labelNameMaxLength,
 	useLabels,

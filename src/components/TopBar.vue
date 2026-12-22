@@ -32,13 +32,6 @@
 </template>
 
 <script lang="ts">
-import IconEditFill from '@material-symbols/svg-400/outlined/edit-fill.svg?raw'
-import IconEdit from '@material-symbols/svg-400/outlined/edit.svg?raw'
-import IconInsertChartFill from '@material-symbols/svg-400/outlined/insert_chart-fill.svg?raw'
-import IconInsertChart from '@material-symbols/svg-400/outlined/insert_chart.svg?raw'
-import IconPersonAdd from '@material-symbols/svg-400/outlined/person_add.svg?raw'
-import IconVisibilityFill from '@material-symbols/svg-400/outlined/visibility-fill.svg?raw'
-import IconVisibility from '@material-symbols/svg-400/outlined/visibility.svg?raw'
 import { t } from '@nextcloud/l10n'
 import { useIsMobile } from '@nextcloud/vue'
 import { computed, defineComponent } from 'vue'
@@ -46,6 +39,13 @@ import { useRoute, useRouter } from 'vue-router'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import PillMenu from './PillMenu.vue'
+import IconEditFill from '../../img/symbols/edit-fill.svg?raw'
+import IconEdit from '../../img/symbols/edit.svg?raw'
+import IconInsertChartFill from '../../img/symbols/insert_chart-fill.svg?raw'
+import IconInsertChart from '../../img/symbols/insert_chart.svg?raw'
+import IconPersonAdd from '../../img/symbols/person_add.svg?raw'
+import IconVisibilityFill from '../../img/symbols/visibility-fill.svg?raw'
+import IconVisibility from '../../img/symbols/visibility.svg?raw'
 import { PERMISSION_TYPES } from '../models/Permissions.ts'
 import logger from '../utils/Logger.ts'
 

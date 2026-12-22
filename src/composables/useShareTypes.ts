@@ -3,11 +3,11 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import IconChatSvg from '@material-symbols/svg-400/outlined/chat_bubble.svg?raw'
-import IconCircleSvg from '@material-symbols/svg-400/outlined/circle.svg?raw'
-import IconGroupSvg from '@material-symbols/svg-400/outlined/group.svg?raw'
-import IconMailSvg from '@material-symbols/svg-400/outlined/mail.svg?raw'
-import IconUserSvg from '@material-symbols/svg-400/outlined/person.svg?raw'
+import IconChatSvg from '../../img/symbols/chat_bubble.svg?raw'
+import IconCircleSvg from '../../img/symbols/circle.svg?raw'
+import IconGroupSvg from '../../img/symbols/group.svg?raw'
+import IconMailSvg from '../../img/symbols/mail.svg?raw'
+import IconUserSvg from '../../img/symbols/person.svg?raw'
 
 const FALLBACK_SHARE_TYPES = {
 	SHARE_TYPE_USER: 0,

@@ -214,11 +214,6 @@
 <script lang="ts">
 import type { FormsOption } from '../../types/Entities.d.ts'
 
-import IconClose from '@material-symbols/svg-400/outlined/close.svg?raw'
-import IconContentPaste from '@material-symbols/svg-400/outlined/content_paste.svg?raw'
-import IconDragIndicator from '@material-symbols/svg-400/outlined/drag_indicator.svg?raw'
-import IconArrowDown from '@material-symbols/svg-400/outlined/keyboard_arrow_down.svg?raw'
-import IconArrowUp from '@material-symbols/svg-400/outlined/keyboard_arrow_up.svg?raw'
 import { t } from '@nextcloud/l10n'
 import { computed, defineComponent, nextTick, ref, watch } from 'vue'
 import { VueDraggable as Draggable } from 'vue-draggable-plus'
@@ -231,6 +226,11 @@ import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import OptionInputDialog from '../OptionInputDialog.vue'
 import AnswerInput from './AnswerInput.vue'
 import Question from './Question.vue'
+import IconClose from '../../../img/symbols/close.svg?raw'
+import IconContentPaste from '../../../img/symbols/content_paste.svg?raw'
+import IconDragIndicator from '../../../img/symbols/drag_indicator.svg?raw'
+import IconArrowDown from '../../../img/symbols/keyboard_arrow_down.svg?raw'
+import IconArrowUp from '../../../img/symbols/keyboard_arrow_up.svg?raw'
 import {
 	QUESTION_EMITS,
 	QUESTION_PROPS,

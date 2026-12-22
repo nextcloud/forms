@@ -13,11 +13,11 @@
 </template>
 
 <script lang="ts">
-import IconInsertChart from '@material-symbols/svg-400/outlined/insert_chart.svg?raw'
 import { t } from '@nextcloud/l10n'
 import { defineComponent } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
+import IconInsertChart from '../../img/symbols/insert_chart.svg?raw'
 
 export default defineComponent({
 	name: 'SeeResultsButton',

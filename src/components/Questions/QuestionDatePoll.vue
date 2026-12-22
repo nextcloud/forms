@@ -170,8 +170,6 @@
 <script lang="ts">
 import type { DatePollVote, FormsOption } from '../../types/Entities.d.ts'
 
-import IconArrowDown from '@material-symbols/svg-400/outlined/keyboard_arrow_down.svg?raw'
-import IconTimeZone from '@material-symbols/svg-400/outlined/public.svg?raw'
 import { n, t } from '@nextcloud/l10n'
 import { computed, defineComponent, nextTick, ref, watch } from 'vue'
 import NcActionCheckbox from '@nextcloud/vue/components/NcActionCheckbox'
@@ -182,6 +180,8 @@ import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
 import AnswerInputDatePoll from './AnswerInputDatePoll.vue'
 import Question from './Question.vue'
+import IconArrowDown from '../../../img/symbols/keyboard_arrow_down.svg?raw'
+import IconTimeZone from '../../../img/symbols/public.svg?raw'
 import {
 	QUESTION_EMITS,
 	QUESTION_PROPS,

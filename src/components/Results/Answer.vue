@@ -79,11 +79,11 @@
 import type { PropType } from 'vue'
 import type { FormsOption } from '../../types/Entities.d.ts'
 
-import IconFile from '@material-symbols/svg-400/outlined/draft.svg?raw'
 import { defineComponent } from 'vue'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcHighlight from '@nextcloud/vue/components/NcHighlight'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
+import IconFile from '../../../img/symbols/draft.svg?raw'
 
 export default defineComponent({
 	// eslint-disable-next-line vue/multi-word-component-names

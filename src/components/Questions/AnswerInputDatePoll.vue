@@ -49,8 +49,6 @@
 import type { PropType } from 'vue'
 import type { FormsOption } from '../../types/Entities.d.ts'
 
-import IconPlus from '@material-symbols/svg-400/outlined/add.svg?raw'
-import IconDelete from '@material-symbols/svg-400/outlined/delete.svg?raw'
 import axios from '@nextcloud/axios'
 import { showError } from '@nextcloud/dialogs'
 import { t } from '@nextcloud/l10n'
@@ -60,6 +58,8 @@ import PQueue from 'p-queue'
 import { computed, defineComponent, markRaw, ref, useId, watch } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
+import IconPlus from '../../../img/symbols/add.svg?raw'
+import IconDelete from '../../../img/symbols/delete.svg?raw'
 import { INPUT_DEBOUNCE_MS } from '../../models/Constants.ts'
 import {
 	datePollInputToTimestamp,

@@ -3,13 +3,13 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import IconHeartFilled from '@material-symbols/svg-400/outlined/favorite-fill.svg?raw'
-import IconHeart from '@material-symbols/svg-400/outlined/favorite.svg?raw'
-import IconStarFilled from '@material-symbols/svg-400/outlined/star-fill.svg?raw'
-import IconStar from '@material-symbols/svg-400/outlined/star.svg?raw'
-import IconThumbFilled from '@material-symbols/svg-400/outlined/thumb_up-fill.svg?raw'
-import IconThumb from '@material-symbols/svg-400/outlined/thumb_up.svg?raw'
 import { t } from '@nextcloud/l10n'
+import IconHeartFilled from '../../img/symbols/favorite-fill.svg?raw'
+import IconHeart from '../../img/symbols/favorite.svg?raw'
+import IconStarFilled from '../../img/symbols/star-fill.svg?raw'
+import IconStar from '../../img/symbols/star.svg?raw'
+import IconThumbFilled from '../../img/symbols/thumb_up-fill.svg?raw'
+import IconThumb from '../../img/symbols/thumb_up.svg?raw'
 
 export interface RatingIcon {
 	id: 'star' | 'heart' | 'thumb'

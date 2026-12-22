@@ -120,7 +120,6 @@
 <script lang="ts">
 import type { FormsOption } from '../../types/Entities.d.ts'
 
-import IconContentPaste from '@material-symbols/svg-400/outlined/content_paste.svg?raw'
 import { t } from '@nextcloud/l10n'
 import { computed, defineComponent, nextTick, ref } from 'vue'
 import { VueDraggable as Draggable } from 'vue-draggable-plus'
@@ -133,6 +132,7 @@ import OptionInputDialog from '../OptionInputDialog.vue'
 import AnswerInput from './AnswerInput.vue'
 import JumpTargetSelect from './JumpTargetSelect.vue'
 import Question from './Question.vue'
+import IconContentPaste from '../../../img/symbols/content_paste.svg?raw'
 import {
 	QUESTION_EMITS,
 	QUESTION_PROPS,

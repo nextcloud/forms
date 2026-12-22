@@ -44,10 +44,10 @@
 </template>
 
 <script setup lang="ts">
-import IconChevron from '@material-symbols/svg-400/outlined/keyboard_arrow_up.svg?raw'
 import { useId, useTemplateRef } from 'vue'
 import NcActions from '@nextcloud/vue/components/NcActions'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
+import IconChevron from '../../img/symbols/keyboard_arrow_up.svg?raw'
 
 defineProps<{
 	/** Name of the section, also the accessible name of its list */

@@ -209,7 +209,6 @@
 <script lang="ts">
 import type { RatingIcon } from '../../models/RatingIcons.ts'
 
-import IconPencil from '@material-symbols/svg-400/outlined/edit.svg?raw'
 import { t } from '@nextcloud/l10n'
 import { computed, defineComponent, nextTick, onMounted, ref } from 'vue'
 import NcActionInput from '@nextcloud/vue/components/NcActionInput'
@@ -218,6 +217,7 @@ import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcTextArea from '@nextcloud/vue/components/NcTextArea'
 import JumpTargetSelect from './JumpTargetSelect.vue'
 import Question from './Question.vue'
+import IconPencil from '../../../img/symbols/edit.svg?raw'
 import {
 	QUESTION_EMITS,
 	QUESTION_PROPS,

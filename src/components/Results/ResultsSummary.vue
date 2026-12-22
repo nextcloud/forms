@@ -336,13 +336,13 @@ import type {
 	OptionStats,
 } from '../../types/Entities.d.ts'
 
-import IconFile from '@material-symbols/svg-400/outlined/draft.svg?raw'
 import { getCanonicalLocale, isRTL, n, t } from '@nextcloud/l10n'
 import { generateUrl } from '@nextcloud/router'
 import { computed, defineComponent } from 'vue'
 import NcAvatar from '@nextcloud/vue/components/NcAvatar'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import QuestionMedia from '../Questions/QuestionMedia.vue'
+import IconFile from '../../../img/symbols/draft.svg?raw'
 import answerTypes from '../../models/AnswerTypes.ts'
 import {
 	getLinearScaleDefaultLabels,

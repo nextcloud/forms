@@ -3,13 +3,13 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import IconNumeric from '@material-symbols/svg-400/outlined/123.svg?raw'
-import IconPhone from '@material-symbols/svg-400/outlined/call.svg?raw'
-import IconLink from '@material-symbols/svg-400/outlined/link.svg?raw'
-import IconEMail from '@material-symbols/svg-400/outlined/mail.svg?raw'
-import IconRegex from '@material-symbols/svg-400/outlined/regular_expression.svg?raw'
-import IconTextShort from '@material-symbols/svg-400/outlined/short_text.svg?raw'
 import { t } from '@nextcloud/l10n'
+import IconNumeric from '../../img/symbols/123.svg?raw'
+import IconPhone from '../../img/symbols/call.svg?raw'
+import IconLink from '../../img/symbols/link.svg?raw'
+import IconEMail from '../../img/symbols/mail.svg?raw'
+import IconRegex from '../../img/symbols/regular_expression.svg?raw'
+import IconTextShort from '../../img/symbols/short_text.svg?raw'
 
 export interface ValidationOptions {
 	pattern?: string
