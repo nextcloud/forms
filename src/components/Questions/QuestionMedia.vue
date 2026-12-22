@@ -90,10 +90,13 @@
 					)
 				"
 				placeholder="https://"
-				:modelValue="url"
-				@update:modelValue="onUrlChange" />
+				:modelValue="urlInput"
+				@update:modelValue="onUrlInput"
+				@paste="address.onPaste"
+				@blur="address.commit()"
+				@keydown.enter="address.commit()" />
 			<NcTextField
-				v-if="url"
+				v-if="urlInput"
 				:label="
 					showsFile
 						? t('forms', 'Description for screen readers')
@@ -131,6 +134,7 @@ import { computed, defineComponent, nextTick, onDeactivated, ref, watch } from '
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
+import { useMediaAddressInput } from '../../composables/useMediaAddressInput.ts'
 
 /**
  * Get the privacy-friendly player of a YouTube or Vimeo video address
@@ -266,8 +270,10 @@ export default defineComponent({
 		const playerLoaded = ref(false)
 		const playerFrame = ref<HTMLIFrameElement | null>(null)
 		const urlField = ref<{ focus: () => void } | null>(null)
+		const urlInput = ref(url.value)
 		const mediaFailed = ref(false)
 		watch(url, () => {
+			urlInput.value = url.value
 			playerLoaded.value = false
 			mediaFailed.value = false
 		})
@@ -285,21 +291,33 @@ export default defineComponent({
 		}
 
 		/**
-		 * Save a new address; its type is unknown until the server has detected it
-		 *
-		 * @param value the new address
+		 * Save the entered address once it differs from the saved one; its type is unknown until the server has
+		 * detected it
 		 */
-		function onUrlChange(value: string | number): void {
+		function commitUrl(): void {
+			if (urlInput.value === url.value) {
+				return
+			}
 			emit(
 				'update:media',
-				String(value) || alt.value
+				urlInput.value || alt.value
 					? {
-							url: String(value) || null,
+							url: urlInput.value || null,
 							alt: alt.value || null,
 							type: null,
 						}
 					: null,
 			)
+		}
+
+		const address = useMediaAddressInput(commitUrl)
+
+		/**
+		 * @param value the new address
+		 */
+		function onUrlInput(value: string | number): void {
+			urlInput.value = String(value)
+			address.onInput(urlInput.value)
 		}
 
 		/**
@@ -317,13 +335,14 @@ export default defineComponent({
 		})
 
 		return {
+			address,
 			alt,
 			mediaType,
 			link,
 			mediaFailed,
 			mediaSrc,
 			onAltChange,
-			onUrlChange,
+			onUrlInput,
 			player,
 			playerFrame,
 			playerLoaded,
@@ -332,6 +351,7 @@ export default defineComponent({
 			t,
 			url,
 			urlField,
+			urlInput,
 		}
 	},
 })

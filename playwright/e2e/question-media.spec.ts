@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+import type { Request } from '@playwright/test'
+
 import { expect, mergeTests } from '@playwright/test'
 import { test as formTest } from '../support/fixtures/form.ts'
 import { test as appNavigationTest } from '../support/fixtures/navigation.ts'
@@ -55,6 +57,23 @@ test.describe('Media on questions', () => {
 		await page.getByRole('button', { name: ADD_MEDIA }).click()
 		const address = question.section.getByRole('textbox', { name: ADDRESS })
 		await expect(address).toBeFocused()
+		let saves = 0
+		const countSave = (request: Request) => {
+			if (request.method() === 'PATCH') {
+				saves++
+			}
+		}
+		page.on('request', countSave)
+		await address.fill(link.slice(0, -2))
+		await page.waitForTimeout(2000)
+		page.off('request', countSave)
+		expect(saves).toBe(0)
+		const typedSave = await page.waitForResponse(
+			(response) => response.request().method() === 'PATCH',
+		)
+		expect(
+			typedSave.request().postDataJSON().keyValuePairs.extraSettings.media.url,
+		).toBe(link.slice(0, -2))
 		await question.fillMediaField(ADDRESS, link)
 		await question.fillMediaField(
 			'Description for screen readers',

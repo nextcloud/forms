@@ -30,6 +30,11 @@ export enum FormState {
 export const INPUT_DEBOUNCE_MS = 400
 
 /**
+ * The time in milliseconds without typing after which a typed media address is saved
+ */
+export const MEDIA_URL_DEBOUNCE_MS = 5000
+
+/**
  * A constant representing the prefix used for identifying "other" answers
  */
 export const QUESTION_EXTRASETTINGS_OTHER_PREFIX = 'system-other-answer:'

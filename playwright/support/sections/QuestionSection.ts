@@ -59,7 +59,9 @@ export class QuestionSection {
 	 */
 	async fillMediaField(label: string, value: string): Promise<void> {
 		const saved = waitForApiResponse(this.page, 'PATCH')
-		await this.section.getByRole('textbox', { name: label }).fill(value)
+		const field = this.section.getByRole('textbox', { name: label })
+		await field.fill(value)
+		await field.press('Enter')
 		await saved
 	}
 
