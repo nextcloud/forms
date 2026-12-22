@@ -120,6 +120,47 @@ class MediaService {
 	}
 
 	/**
+	 * The most frequent colour of the image a stored address shares, counting colours that differ only in their
+	 * lower four bits per channel as one and leaving out transparent pixels
+	 *
+	 * @param string $url the address of a stored header image
+	 * @return ?string the average of the most frequent colours as `#rrggbb`, or null if the image cannot be read
+	 */
+	public function getDominantColor(string $url): ?string {
+		try {
+			$file = $this->getStoredShare($url)?->getNode();
+			if (!$file instanceof File) {
+				return null;
+			}
+			$image = @imagecreatefromstring($this->preview->getPreview($file, 32, 32)->getContent());
+		} catch (\Throwable) {
+			return null;
+		}
+		if ($image === false || !imagepalettetotruecolor($image)) {
+			return null;
+		}
+		$counts = [];
+		$sums = [];
+		for ($x = imagesx($image) - 1; $x >= 0; $x--) {
+			for ($y = imagesy($image) - 1; $y >= 0; $y--) {
+				$pixel = imagecolorat($image, $x, $y);
+				if ($pixel === false || ($pixel >> 24) === 127) {
+					continue;
+				}
+				$rgb = [($pixel >> 16) & 0xff, ($pixel >> 8) & 0xff, $pixel & 0xff];
+				$bucket = ($rgb[0] >> 4) << 8 | ($rgb[1] >> 4) << 4 | $rgb[2] >> 4;
+				$counts[$bucket] = ($counts[$bucket] ?? 0) + 1;
+				$sums[$bucket] = array_map(fn (int $sum, int $value): int => $sum + $value, $sums[$bucket] ?? [0, 0, 0], $rgb);
+			}
+		}
+		if ($counts === []) {
+			return null;
+		}
+		$bucket = array_search(max($counts), $counts, true);
+		return vsprintf('#%02x%02x%02x', array_map(fn (int $sum): int => intdiv($sum, $counts[$bucket]), $sums[$bucket]));
+	}
+
+	/**
 	 * Detect what an address shows: a YouTube or Vimeo video, or the image, video or audio file of a
 	 * public share link of this instance that can be downloaded without a password, see {@see getSharedFile()}
 	 *

@@ -76,6 +76,8 @@ use OCP\AppFramework\Db\Entity;
  * @method void setHeaderImageJson(string|null $value)
  * @method int|null getDeletedAt()
  * @method void setDeletedAt(int|null $value)
+ * @method string|null getColor()
+ * @method void setColor(string|null $value)
  */
 class Form extends Entity {
 	protected string $hash = '';
@@ -107,6 +109,7 @@ class Form extends Entity {
 	protected ?bool $showProgressBar = false;
 	protected ?string $headerImageJson = null;
 	protected ?int $deletedAt = null;
+	protected ?string $color = null;
 
 	/**
 	 * Form constructor.
@@ -140,6 +143,7 @@ class Form extends Entity {
 		$this->addType('showProgressBar', 'boolean');
 		$this->addType('headerImageJson', 'string');
 		$this->addType('deletedAt', 'integer');
+		$this->addType('color', 'string');
 	}
 
 	/**
@@ -239,6 +243,7 @@ class Form extends Entity {
 	 *   showProgressBar: bool,
 	 *   headerImage: ?FormsHeaderImage,
 	 *   deletedAt: ?int,
+	 *   color: ?string,
 	 *  }
 	 */
 	public function read() {
@@ -273,6 +278,7 @@ class Form extends Entity {
 			'showProgressBar' => (bool)$this->getShowProgressBar(),
 			'headerImage' => $this->getHeaderImage(),
 			'deletedAt' => $this->getDeletedAt(),
+			'color' => $this->getColor(),
 		];
 	}
 }

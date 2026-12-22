@@ -331,7 +331,9 @@ class ApiV3Test extends IntegrationBase {
 						'lockedUntil' => null,
 						'favorite' => false,
 						'labels' => [],
+						'headerImage' => null,
 						'deletedAt' => null,
+						'color' => null,
 					],
 					[
 						'hash' => 'zyxwvutsrq654321',
@@ -347,7 +349,9 @@ class ApiV3Test extends IntegrationBase {
 						'lockedUntil' => null,
 						'favorite' => false,
 						'labels' => [],
+						'headerImage' => null,
 						'deletedAt' => null,
+						'color' => null,
 					]
 				]
 			]
@@ -363,6 +367,7 @@ class ApiV3Test extends IntegrationBase {
 
 		$data = $this->OcsResponse2Data($resp);
 		$data = $this->arrayUnsetId($data);
+		usort($data, fn (array $a, array $b): int => strcmp($a['hash'], $b['hash']));
 
 		$this->assertEquals(200, $resp->getStatusCode());
 		$this->assertEquals($expected, $data);
@@ -388,7 +393,9 @@ class ApiV3Test extends IntegrationBase {
 						'lockedUntil' => null,
 						'favorite' => false,
 						'labels' => [],
+						'headerImage' => null,
 						'deletedAt' => null,
+						'color' => null,
 						'submissionCount' => 1,
 					],
 				]
@@ -452,6 +459,7 @@ class ApiV3Test extends IntegrationBase {
 					'showProgressBar' => false,
 					'headerImage' => null,
 					'deletedAt' => null,
+					'color' => '#c37285',
 				]
 			]
 		];
@@ -598,6 +606,7 @@ class ApiV3Test extends IntegrationBase {
 					'showProgressBar' => false,
 					'headerImage' => null,
 					'deletedAt' => null,
+					'color' => null,
 				]
 			]
 		];
@@ -654,6 +663,7 @@ class ApiV3Test extends IntegrationBase {
 		$fullFormExpected = self::dataGetFullForm()['getFullForm']['expected'];
 		// Compared to full form expected, update changed properties
 		$fullFormExpected['title'] = 'Title of a Form - Copy';
+		$fullFormExpected['color'] = '#b8be68';
 		$fullFormExpected['shares'] = [];
 		$fullFormExpected['submissionCount'] = 0;
 		// Compared to full form expected, unset unpredictable properties. These will be checked logically.
@@ -725,6 +735,7 @@ class ApiV3Test extends IntegrationBase {
 	public static function dataUpdateFormProperties() {
 		$fullFormExpected = self::dataGetFullForm()['getFullForm']['expected'];
 		$fullFormExpected['title'] = 'This is my NEW Title!';
+		$fullFormExpected['color'] = '#499aa2';
 		$fullFormExpected['access'] = [
 			'permitAllUsers' => true,
 			'showToAllUsers' => true

@@ -160,6 +160,7 @@ class RespectAdminSettingsTest extends IntegrationBase {
 				'showProgressBar' => false,
 				'headerImage' => null,
 				'deletedAt' => null,
+				'color' => null,
 			],
 		];
 	}

@@ -150,7 +150,8 @@
                     "shuffleQuestions",
                     "showProgressBar",
                     "headerImage",
-                    "deletedAt"
+                    "deletedAt",
+                    "color"
                 ],
                 "properties": {
                     "id": {
@@ -304,6 +305,10 @@
                     "deletedAt": {
                         "type": "integer",
                         "format": "int64",
+                        "nullable": true
+                    },
+                    "color": {
+                        "type": "string",
                         "nullable": true
                     }
                 }
@@ -488,7 +493,10 @@
                     "favorite",
                     "labels",
                     "maxSubmissions",
-                    "deletedAt"
+                    "lastUpdated",
+                    "headerImage",
+                    "deletedAt",
+                    "color"
                 ],
                 "properties": {
                     "id": {
@@ -549,9 +557,25 @@
                         "format": "int64",
                         "nullable": true
                     },
+                    "lastUpdated": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "headerImage": {
+                        "nullable": true,
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/HeaderImage"
+                            }
+                        ]
+                    },
                     "deletedAt": {
                         "type": "integer",
                         "format": "int64",
+                        "nullable": true
+                    },
+                    "color": {
+                        "type": "string",
                         "nullable": true
                     }
                 }

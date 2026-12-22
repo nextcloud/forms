@@ -336,6 +336,7 @@ class FormsServiceTest extends TestCase {
 				'showProgressBar' => false,
 				'headerImage' => null,
 				'deletedAt' => null,
+				'color' => null,
 			]]
 		];
 	}
@@ -455,7 +456,9 @@ class FormsServiceTest extends TestCase {
 				'lockedUntil' => null,
 				'favorite' => false,
 				'labels' => [],
+				'headerImage' => null,
 				'deletedAt' => null,
+				'color' => null,
 			]]
 		];
 	}
@@ -501,7 +504,9 @@ class FormsServiceTest extends TestCase {
 				'lockedUntil' => null,
 				'favorite' => false,
 				'labels' => [],
+				'headerImage' => null,
 				'deletedAt' => null,
+				'color' => null,
 			]]
 		];
 	}
@@ -563,7 +568,9 @@ class FormsServiceTest extends TestCase {
 			'lockedUntil' => null,
 			'favorite' => false,
 			'labels' => [],
+			'headerImage' => null,
 			'deletedAt' => null,
+			'color' => null,
 		];
 
 		$form = new Form();
@@ -677,7 +684,9 @@ class FormsServiceTest extends TestCase {
 				'favorite' => false,
 				'labels' => [],
 				'submissionCount' => 7,
+				'headerImage' => null,
 				'deletedAt' => null,
+				'color' => null,
 			],
 			[
 				'id' => 43,
@@ -693,7 +702,9 @@ class FormsServiceTest extends TestCase {
 				'lockedUntil' => null,
 				'favorite' => true,
 				'labels' => [5, 7],
+				'headerImage' => null,
 				'deletedAt' => null,
+				'color' => null,
 			],
 		];
 
@@ -754,6 +765,7 @@ class FormsServiceTest extends TestCase {
 				'showProgressBar' => false,
 				'headerImage' => null,
 				'deletedAt' => null,
+				'color' => null,
 			]]
 		];
 	}
