@@ -197,7 +197,11 @@ class FormsMigrator implements IMigrator {
 					$question->setIsRequired($questionData['isRequired']);
 					$question->setText($questionData['text']);
 					$question->setDescription($questionData['description']);
-					$question->setExtraSettings($this->mediaService->withDetectedType($questionData['extraSettings']));
+					$extraSettings = $questionData['extraSettings'];
+					if (array_key_exists('media', $extraSettings) && !(is_array($extraSettings['media']) && FormsService::isMediaValid($extraSettings['media']))) {
+						unset($extraSettings['media']);
+					}
+					$question->setExtraSettings($this->mediaService->withDetectedType($extraSettings));
 
 					$this->questionMapper->insert($question);
 
@@ -214,6 +218,10 @@ class FormsMigrator implements IMigrator {
 						$option->setText($optionData['text']);
 						$option->setOrder($optionData['order'] ?? null);
 						$option->setOptionType($optionData['optionType'] ?? null);
+						$media = $optionData['media'] ?? null;
+						if (is_array($media) && FormsService::isMediaValid($media) && in_array($questionData['type'], Constants::ANSWER_TYPES_OPTION_MEDIA, true)) {
+							$option->setMedia($this->mediaService->withDetectedType(['media' => $media])['media']);
+						}
 
 						$this->optionMapper->insert($option);
 						$questionOptions[] = (string)$option->getCorrelationId();

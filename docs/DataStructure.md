@@ -134,14 +134,15 @@ The `correlationId` of questions and options identifies an element only within o
 
 Options are predefined answer-possibilities corresponding to questions with appropriate question-type.
 
-| Property      | Type                          | Restrictions                  | Description                                                                                             |
-| ------------- | ----------------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------- |
-| id            | Integer                       | unique                        | An instance-wide unique id of the option                                                                |
-| correlationId | String                        | unique within form; read-only | UUID v7 identifying the option across form copies and exports; new for the options of a copied question |
-| questionId    | Integer                       |                               | The id of the question, the option belongs to                                                           |
-| order         | Integer                       |                               | The order of the option                                                                                 |
-| text          | String                        | max. 1024 ch.                 | The option-text                                                                                         |
-| optionType    | [Option Types](#option-types) |                               | The visual/semantic type of the option.                                                                 |
+| Property      | Type                          | Restrictions                  | Description                                                                                              |
+| ------------- | ----------------------------- | ----------------------------- | -------------------------------------------------------------------------------------------------------- |
+| id            | Integer                       | unique                        | An instance-wide unique id of the option                                                                 |
+| correlationId | String                        | unique within form; read-only | UUID v7 identifying the option across form copies and exports; new for the options of a copied question  |
+| questionId    | Integer                       |                               | The id of the question, the option belongs to                                                            |
+| order         | Integer                       |                               | The order of the option                                                                                  |
+| text          | String                        | max. 1024 ch.                 | The option-text                                                                                          |
+| optionType    | [Option Types](#option-types) |                               | The visual/semantic type of the option.                                                                  |
+| media         | Object / null                 |                               | The image shown with the option, see [Media](#media); only on `multiple` and `multiple_unique` questions |
 
 ```
 {
@@ -150,7 +151,8 @@ Options are predefined answer-possibilities corresponding to questions with appr
   "questionId": 1,
   "order": 1,
   "text": "Option 1",
-  "optionType": "choice"
+  "optionType": "choice",
+  "media": null
 }
 ```
 
@@ -393,10 +395,12 @@ The extra setting `media` of a question of any type holds one image, video or au
 ```
 
 - `url` is the `http` or `https` address of the item, `alt` its description for screen readers (images, and the players of shared videos and audio) or the text of the link to it (YouTube and Vimeo videos and other addresses). Both are strings or `null`; `media` itself may be `null` for a question without an item, such as a `content` block with only title and description.
-- `type` is `image`, `video`, `audio` or `null`, and the server sets it from `url` whenever `media` is saved with a new `url`, whatever the request sent, and keeps the stored type while `url` is unchanged: `video` for a YouTube or Vimeo video, the type of the file for a public share link of this instance (or its download address) to an image, video or audio file that can be downloaded without a password, and `null` for any other address. The server does not fetch other addresses. Like the share pages, the server counts share links of this instance that lead to no such file per requesting address, and rejects further ones with 429 once the address reaches the limit of the instance. When the stored type differs from the type sent, the response header `X-Forms-Adjusted` holds `media-type` with the id of the question, see [Adjustments by the server](API_v3.md#adjustments-by-the-server).
+- `type` is `image`, `video`, `audio` or `null`, and the server sets it from `url` whenever `media` is saved with a new `url`, whatever the request sent, and keeps a stored type while `url` is unchanged, detecting it again when none is stored, such as after the share was made public: `video` for a YouTube or Vimeo video, the type of the file for a public share link of this instance (or its download address) to an image, video or audio file that can be downloaded without a password, an image only in a format this instance can preview, and `null` for any other address. The server does not fetch other addresses. Like the share pages, the server counts share links of this instance that lead to no such file per requesting address, and rejects further ones with 429 once the address reaches the limit of the instance. Whenever it returns questions to be shown, the server detects the type again, without counting towards that limit, as it does for an unchanged `url` without a type, so an item whose share was deleted, protected by a password or hidden from download comes with `type` `null`, and an item whose share was made public since comes with its type. When the stored type differs from the type sent, the response header `X-Forms-Adjusted` holds `media-type` with the id of the question, see [Adjustments by the server](API_v3.md#adjustments-by-the-server).
 - `editable` is only part of `media` in the form and questions sent to users who can edit the form: `true` when the share link of the shown file also allows changing, adding or deleting files, `false` otherwise. The server checks it with the current permissions of the share whenever it sends the questions, so it follows later changes of the share; everyone who can see the form can use such a link, so the editor warns about it. It is not stored, and a value sent with `media` is ignored.
 - Clients show shared images from their public preview (`/apps/files_sharing/publicpreview/<token>`) and other shared files from their download address (`/s/<token>/download`) without preloading them, load YouTube (`www.youtube-nocookie.com`) and Vimeo (`player.vimeo.com`, do not track) players only after the respondent agrees, and show other addresses as a link. The pages showing a form allow these two player origins as frames.
 - Other keys in `media`, values of other types and other media types are rejected with 400 "Invalid extraSettings".
+
+An option of a `multiple` or `multiple_unique` question holds the same object in its property `media`, set with [Update option properties](API_v3.md#update-option-properties). The server sets its `type` and, for users who can edit the form, its `editable` the same way. Clients show it only when `type` is `image`, below the text of the option and in the results summary; other addresses are kept but not shown to respondents: only users who can edit the form receive the `media` of an option whose `type` is not `image`, everyone else gets `null`. Results and exports keep the text of the option. `media` on options of other question types, other keys, values of other types and other media types are rejected with 400.
 
 ### Option Types
 

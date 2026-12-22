@@ -85,6 +85,7 @@ class FormsService {
 		private readonly FavoriteMapper $favoriteMapper,
 		private readonly FormLabelMapper $formLabelMapper,
 		private readonly AuditLogger $auditLogger,
+		private readonly MediaService $mediaService,
 	) {
 		$this->currentUser = $userSession->getUser();
 	}
@@ -199,6 +200,51 @@ class FormsService {
 	}
 
 	/**
+	 * Detect the type of the media of questions and their options again before they are shown, so media whose
+	 * share was removed or is no longer public lose their type and are not loaded from their share
+	 *
+	 * @param list<FormsQuestion> $questions
+	 * @return list<FormsQuestion>
+	 */
+	private function withCurrentMediaTypes(array $questions): array {
+		return array_map(function (array $question): array {
+			if (is_array($question['extraSettings'] ?? null) && is_array($question['extraSettings']['media'] ?? null)) {
+				$question['extraSettings']['media'] = $this->mediaService->withCurrentType($question['extraSettings']['media']);
+			}
+			foreach ($question['options'] as $index => $option) {
+				if (is_array($option['media'] ?? null)) {
+					$question['options'][$index]['media'] = $this->mediaService->withCurrentType($option['media']);
+				}
+			}
+			return $question;
+		}, $questions);
+	}
+
+	/**
+	 * Prepare the media of questions to be shown to the current user: detect their type again, see
+	 * {@see withCurrentMediaTypes()}, and remove the media of options that respondents are not shown, as only
+	 * images are shown with options, unless the user can edit the form
+	 *
+	 * @param list<FormsQuestion> $questions
+	 * @param bool $canEdit whether the current user can edit the form of the questions
+	 * @return list<FormsQuestion>
+	 */
+	public function withMediaShownToUser(array $questions, bool $canEdit): array {
+		$questions = $this->withCurrentMediaTypes($questions);
+		if ($canEdit) {
+			return $questions;
+		}
+		return array_map(static function (array $question): array {
+			foreach ($question['options'] as $index => $option) {
+				if (($option['media']['type'] ?? null) !== Constants::MEDIA_TYPE_IMAGE) {
+					$question['options'][$index]['media'] = null;
+				}
+			}
+			return $question;
+		}, $questions);
+	}
+
+	/**
 	 * Load shares corresponding to form
 	 *
 	 * @param integer $formId
@@ -230,7 +276,9 @@ class FormsService {
 		$result = $form->read();
 		$shares = $this->shareMapper->findByForm($form->getId());
 		$permissions = $this->getPermissions($form, $shares);
-		$result['questions'] = $this->canSeeQuestions($form, $permissions) ? $this->getQuestions($form->getId()) : [];
+		$result['questions'] = $this->canSeeQuestions($form, $permissions)
+			? $this->withMediaShownToUser($this->getQuestions($form->getId()), in_array(Constants::PERMISSION_EDIT, $permissions, true))
+			: [];
 		$result['shares'] = $withShares && in_array(Constants::PERMISSION_EDIT, $permissions, true) ? $this->getShares($form->getId(), $shares) : [];
 
 		// Append permissions for current user.
@@ -1420,11 +1468,11 @@ class FormsService {
 	}
 
 	/**
-	 * Whether the extra setting `media` has only known keys, values of the allowed types and a known media type
+	 * Whether the media of a question or option has only known keys, values of the allowed types and a known media type
 	 *
-	 * @param array<array-key, mixed> $media the extra setting `media`
+	 * @param array<array-key, mixed> $media the extra setting `media` of a question, or the `media` of an option
 	 */
-	private static function isMediaValid(array $media): bool {
+	public static function isMediaValid(array $media): bool {
 		foreach ($media as $key => $value) {
 			if (!isset(Constants::EXTRA_SETTINGS_MEDIA[$key]) || !in_array(gettype($value), Constants::EXTRA_SETTINGS_MEDIA[$key], true)) {
 				return false;

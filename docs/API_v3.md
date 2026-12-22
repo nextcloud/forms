@@ -38,7 +38,7 @@ Some requests succeed with their usual status, and their payload keeps its shape
 | Key | Value | Set by | Meaning |
 |-----|-------|--------|---------|
 | `removed-jumps` | Inner list of question ids, e.g. `(3 7)` | Updating, reordering and copying questions; inserting a section; deleting the first section of a form; deleting options; changing the bounds of a linear scale | Jumps to the question itself, to an earlier question or into the middle of another section, jumps of the deleted option or of options that are not options of the question, or jumps for values outside the scale, were removed from the `extraSettings` of these questions, see [Jumps](DataStructure.md#jumps) |
-| `media-type` | Inner list of question ids, e.g. `(4)` | Updating a question with `extraSettings.media` | The server set `extraSettings.media.type` of these questions to another value than the request sent, see [Media](DataStructure.md#media) |
+| `media-type` | Inner list of question ids, e.g. `(4)` | Updating a question with `extraSettings.media`; updating an option with `media` | The server set `extraSettings.media.type` of these questions, or `media.type` of the updated option of these questions, to another value than the request sent, see [Media](DataStructure.md#media) |
 
 ```
 X-Forms-Adjusted: removed-jumps=(3 7)
@@ -778,7 +778,8 @@ Contains only manipulative question-endpoints. To retrieve options, request the 
     "questionId": 1,
     "order": 1,
     "text": "test",
-    "optionType": "choice"
+    "optionType": "choice",
+    "media": null
   }
 ]
 ```
@@ -799,9 +800,10 @@ Update a single or all properties of an option-object
   | Parameter | Type | Description |
   |-----------|---------|-------------|
   | _keyValuePairs_ | Array | Array of key-value pairs to update |
-- Restrictions: Allowed keys are _text, order, optionType_; any other key is rejected with **Status-Code FORBIDDEN**.
+- Restrictions: Allowed keys are _text, order, optionType, media_; any other key is rejected with **Status-Code FORBIDDEN**.
   For a `datepoll` question, a new `text` must be a Unix timestamp in seconds, or a date `YYYY-MM-DD` when `extraSettings.allDay` is `true`, that is not already a slot of the question, otherwise `400` is returned. The slots are ordered by time again after the update.
-- Response: **Status-Code OK**, as well as the id of the updated option.
+  `media` is an image object or `null` (see [Media](DataStructure.md#media)) and only allowed on options of `multiple` and `multiple_unique` questions; otherwise, or with an invalid object, `400` is returned.
+- Response: **Status-Code OK**, as well as the id of the updated option. The server sets `media.type` from `media.url`; when it differs from the type sent, the header `X-Forms-Adjusted` holds `media-type=(<question id>)` (see [Adjustments by the server](#adjustments-by-the-server)).
 
 ```
 "data": 7

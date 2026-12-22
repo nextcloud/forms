@@ -529,16 +529,19 @@ class ApiV3Test extends IntegrationBase {
 									'text' => 'Option 1',
 									'order' => 1,
 									'optionType' => 'choice',
+									'media' => null,
 								],
 								[
 									'text' => 'Option 2',
 									'order' => 2,
 									'optionType' => 'choice',
+									'media' => null,
 								],
 								[
 									'text' => '',
 									'order' => 3,
 									'optionType' => 'choice',
+									'media' => null,
 								]
 							],
 							'accept' => [],
@@ -1377,6 +1380,7 @@ class ApiV3Test extends IntegrationBase {
 					// Non-grid questions default to the 'choice' option type
 					// when none is provided.
 					'optionType' => 'choice',
+					'media' => null,
 				]
 			]
 		];

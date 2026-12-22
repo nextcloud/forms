@@ -8,13 +8,21 @@
 namespace OCA\Forms;
 
 /**
+ * @psalm-type FormsMedia = array{
+ *   url?: ?string,
+ *   alt?: ?string,
+ *   type?: null|'image'|'video'|'audio',
+ *   editable?: bool,
+ * }
+ *
  * @psalm-type FormsOption = array{
  *   id: int,
  *   correlationId: string,
  *   questionId: int|float,
  *   text: string,
  *   order: ?int,
- *   optionType?: "choice"|"row"|"column"
+ *   optionType?: "choice"|"row"|"column",
+ *   media?: ?FormsMedia,
  * }
  *
  * @psalm-type FormsOrder = array{
@@ -34,6 +42,7 @@ namespace OCA\Forms;
  *   lengthMin?: int,
  *   maxAllowedFilesCount?: int,
  *   maxFileSize?: int,
+ *   media?: ?FormsMedia,
  *   next?: string,
  *   numberExclude?: bool,
  *   numberInteger?: bool,

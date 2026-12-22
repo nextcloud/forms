@@ -221,6 +221,19 @@
 							{{ t('forms', '(top result)') }}
 						</span>
 					</span>
+					<img
+						v-if="option.media?.url && option.media.type === 'image'"
+						:src="
+							toMediaSrc(option.media.url, 'image', { x: 640, y: 400 })
+						"
+						:alt="option.media.alt || ''"
+						class="question-summary__statistic-image"
+						referrerpolicy="no-referrer"
+						loading="lazy"
+						@error="
+							($event.target as HTMLImageElement).style.display =
+								'none'
+						" />
 				</label>
 				<meter
 					:id="`option-${option.questionId}-${option.id}`"
@@ -359,6 +372,7 @@ import {
 	formatDatePollSlot,
 	parseDatePollVotes,
 } from '../../utils/DatePoll.ts'
+import { toMediaSrc } from '../../utils/MediaSrc.ts'
 
 const RATING_ICON_SIZE = 28
 /**
@@ -1070,6 +1084,7 @@ export default defineComponent({
 		return {
 			IconFile,
 			answerTypes,
+			toMediaSrc,
 			numericStats,
 			promoterBreakdown,
 			questionTypeLabel,
@@ -1200,6 +1215,15 @@ export default defineComponent({
 
 			.question-summary__statistic-percentage {
 				color: var(--color-text-maxcontrast);
+			}
+
+			.question-summary__statistic-image {
+				display: block;
+				max-width: 100%;
+				max-height: 96px;
+				margin-block-start: 4px;
+				border-radius: var(--border-radius);
+				object-fit: contain;
 			}
 
 			meter {

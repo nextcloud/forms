@@ -9,6 +9,8 @@
 		:class="{
 			'question__item--menu-open': isMenuOpen,
 			'question__item--with-target': !!$slots.default,
+			'question__item--with-media-button': allowMedia && !answer.local,
+			'question__item--with-media': showMedia,
 		}"
 		@focusout="handleTabbing">
 		<div class="question__field">
@@ -33,6 +35,19 @@
 				@compositionend="onCompositionEnd" />
 			<!-- Actions for reordering the option  -->
 			<div v-if="!answer.local" class="option__actions option__actions--move">
+				<NcButton
+					v-if="allowMedia"
+					:aria-label="
+						t('forms', 'Image for option {index}', { index: index + 1 })
+					"
+					:aria-pressed="showMedia ? 'true' : 'false'"
+					variant="tertiary"
+					@click="showMedia ? removeMedia() : addMedia()">
+					<template #icon>
+						<NcIconSvgWrapper
+							:svg="showMedia ? IconRemoveMedia : IconAddMedia" />
+					</template>
+				</NcButton>
 				<NcActions
 					:id="optionDragMenuId"
 					v-model:open="isMenuOpen"
@@ -86,12 +101,66 @@
 				</template>
 			</NcButton>
 		</div>
+		<div
+			v-if="showMedia"
+			class="option__media"
+			role="group"
+			:aria-label="
+				t('forms', 'Image of option {index}', { index: index + 1 })
+			">
+			<img
+				v-if="mediaSrc && !mediaFailed"
+				:src="mediaSrc"
+				:alt="media?.alt || ''"
+				class="option__media-image"
+				referrerpolicy="no-referrer"
+				loading="lazy"
+				@error="mediaFailed = true" />
+			<NcTextField
+				ref="mediaUrlField"
+				:label="t('forms', 'Address of an image')"
+				:helperText="
+					t(
+						'forms',
+						'Images shared publicly from this instance are shown below the option.',
+					)
+				"
+				placeholder="https://"
+				:modelValue="mediaUrlInput"
+				@update:modelValue="onMediaUrlInput"
+				@paste="mediaAddress.onPaste"
+				@blur="mediaAddress.commit()"
+				@keydown.enter="mediaAddress.commit()" />
+			<NcTextField
+				v-if="mediaUrlInput"
+				:label="t('forms', 'Description for screen readers')"
+				:modelValue="media?.alt || ''"
+				@update:modelValue="onMediaAltChange" />
+			<NcNoteCard v-if="media?.editable" type="warning" showAlert>
+				{{
+					t(
+						'forms',
+						'Everyone who can open this form can use this share link to change or delete the file. To prevent this, share the file with a link that only allows viewing.',
+					)
+				}}
+			</NcNoteCard>
+			<div role="status">
+				<NcNoteCard v-if="isMediaHidden" type="warning">
+					{{
+						t(
+							'forms',
+							'This address is not an image shared publicly from this instance, so respondents only see the text of the option.',
+						)
+					}}
+				</NcNoteCard>
+			</div>
+		</div>
 	</li>
 </template>
 
 <script lang="ts">
 import type { PropType } from 'vue'
-import type { FormsOption } from '../../types/Entities.d.ts'
+import type { FormsMedia, FormsOption } from '../../types/Entities.d.ts'
 
 import axios from '@nextcloud/axios'
 import { showError } from '@nextcloud/dialogs'
@@ -104,18 +173,24 @@ import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 import NcActions from '@nextcloud/vue/components/NcActions'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
+import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
+import NcTextField from '@nextcloud/vue/components/NcTextField'
 import IconPlus from '../../../img/symbols/add.svg?raw'
+import IconAddMedia from '../../../img/symbols/add_photo_alternate.svg?raw'
 import IconCheckboxBlankOutline from '../../../img/symbols/check_box_outline_blank.svg?raw'
 import IconDelete from '../../../img/symbols/delete.svg?raw'
 import IconDragIndicator from '../../../img/symbols/drag_indicator.svg?raw'
+import IconRemoveMedia from '../../../img/symbols/hide_image.svg?raw'
 import IconArrowDown from '../../../img/symbols/keyboard_arrow_down.svg?raw'
 import IconArrowUp from '../../../img/symbols/keyboard_arrow_up.svg?raw'
 import IconRadioboxBlank from '../../../img/symbols/radio_button_unchecked.svg?raw'
 import IconTableColumn from '../../../img/symbols/view_column.svg?raw'
 import IconTableRow from '../../../img/symbols/view_stream.svg?raw'
+import { useMediaAddressInput } from '../../composables/useMediaAddressInput.ts'
 import { INPUT_DEBOUNCE_MS, OptionType } from '../../models/Constants.ts'
 import focusActionItem from '../../utils/FocusActionItem.ts'
 import logger from '../../utils/Logger.ts'
+import { toMediaSrc } from '../../utils/MediaSrc.ts'
 import OcsResponse2Data from '../../utils/OcsResponse2Data.ts'
 
 export default defineComponent({
@@ -126,6 +201,8 @@ export default defineComponent({
 		NcActions,
 		NcActionButton,
 		NcButton,
+		NcNoteCard,
+		NcTextField,
 	},
 
 	props: {
@@ -155,6 +232,14 @@ export default defineComponent({
 		},
 
 		isRanking: {
+			type: Boolean,
+			default: false,
+		},
+
+		/**
+		 * Whether the option may show an image
+		 */
+		allowMedia: {
 			type: Boolean,
 			default: false,
 		},
@@ -195,6 +280,32 @@ export default defineComponent({
 		const isMenuOpen = ref(false)
 		const answer = computed(() => props.answer)
 		const localText = ref(answer.value.text ?? '')
+		const media = ref<FormsMedia | null>(answer.value.media ?? null)
+		const mediaAdded = ref(!!answer.value.media?.url)
+		const mediaPending = ref(false)
+		const mediaFailed = ref(false)
+		const mediaUrlField = ref<{ focus: () => void } | null>(null)
+		const mediaUrlInput = ref(media.value?.url ?? '')
+		watch(
+			() => media.value?.url,
+			(url) => {
+				mediaUrlInput.value = url ?? ''
+			},
+		)
+		const showMedia = computed(
+			() => props.allowMedia && (mediaAdded.value || !!media.value?.url),
+		)
+		const mediaSrc = computed(() =>
+			media.value?.url && media.value.type === 'image'
+				? toMediaSrc(media.value.url, 'image', { x: 640, y: 400 })
+				: '',
+		)
+		const isMediaHidden = computed(
+			() =>
+				!!media.value?.url
+				&& !mediaPending.value
+				&& (media.value.type !== 'image' || mediaFailed.value),
+		)
 
 		const getInputTarget = (
 			event: Event | { target: EventTarget | null },
@@ -293,6 +404,9 @@ export default defineComponent({
 			() => props.answer,
 			(newVal: FormsOption) => {
 				localText.value = newVal?.text ?? ''
+				if (!mediaPending.value) {
+					media.value = newVal?.media ?? null
+				}
 			},
 			{ deep: true },
 		)
@@ -508,6 +622,110 @@ export default defineComponent({
 			}
 		}
 
+		const debounceSaveMedia = debounce(() => {
+			void queue.value.add(saveMedia)
+		}, INPUT_DEBOUNCE_MS)
+
+		/**
+		 * Save the entered address of the image once it differs from the saved one
+		 */
+		function commitMediaUrl(): void {
+			const url = mediaUrlInput.value
+			if (url === (media.value?.url ?? '')) {
+				return
+			}
+			mediaFailed.value = false
+			media.value =
+				url || media.value?.alt
+					? { url: url || null, alt: media.value?.alt ?? null, type: null }
+					: null
+			mediaPending.value = true
+			debounceSaveMedia()
+		}
+
+		const mediaAddress = useMediaAddressInput(commitMediaUrl)
+
+		/**
+		 * Show the fields for an image and move the focus to its address
+		 */
+		async function addMedia(): Promise<void> {
+			mediaAdded.value = true
+			await nextTick()
+			mediaUrlField.value?.focus()
+		}
+
+		/**
+		 * Hide the fields for an image and remove the saved image
+		 */
+		function removeMedia(): void {
+			mediaAdded.value = false
+			mediaAddress.cancel()
+			if (media.value) {
+				media.value = null
+				mediaPending.value = true
+				debounceSaveMedia()
+				debounceSaveMedia.flush()
+			}
+		}
+
+		/**
+		 * @param value the new address of the image
+		 */
+		function onMediaUrlInput(value: string | number): void {
+			mediaUrlInput.value = String(value)
+			mediaAddress.onInput(mediaUrlInput.value)
+		}
+
+		/**
+		 * @param value the new description of the image
+		 */
+		function onMediaAltChange(value: string | number): void {
+			media.value = { ...media.value, alt: String(value) || null }
+			mediaPending.value = true
+			debounceSaveMedia()
+		}
+
+		/**
+		 * Save the image of the option and take over the type the server detected for its address
+		 */
+		async function saveMedia(): Promise<void> {
+			const saved = media.value
+			const url = generateOcsUrl(
+				'apps/forms/api/v3/forms/{id}/questions/{questionId}',
+				{ id: props.formId, questionId: answer.value.questionId },
+			)
+			try {
+				const response = await axios.patch(
+					url + '/options/' + answer.value.id,
+					{ keyValuePairs: { media: saved } },
+				)
+				let stored = saved
+				if (response.headers['x-forms-adjusted']) {
+					const question = OcsResponse2Data<{ options: FormsOption[] }>(
+						await axios.get(url),
+					)
+					stored =
+						question.options.find(({ id }) => id === answer.value.id)
+							?.media ?? saved
+				}
+				if (media.value === saved) {
+					media.value = stored
+					mediaPending.value = false
+				}
+				emit('update:answer', props.index, {
+					...answer.value,
+					text: input.value?.value || answer.value.text,
+					media: stored,
+				})
+			} catch (error) {
+				logger.error('Error while saving the image of the option', {
+					error,
+				})
+				showError(t('forms', 'Error while saving the image'))
+				mediaPending.value = false
+			}
+		}
+
 		/**
 		 * The server message for a rejected slot, or the generic save error.
 		 *
@@ -583,8 +801,22 @@ export default defineComponent({
 			IconArrowDown,
 			IconArrowUp,
 			IconDelete,
+			IconAddMedia,
 			IconDragIndicator,
 			IconPlus,
+			IconRemoveMedia,
+			addMedia,
+			isMediaHidden,
+			mediaFailed,
+			media,
+			mediaSrc,
+			mediaAddress,
+			mediaUrlField,
+			mediaUrlInput,
+			onMediaAltChange,
+			onMediaUrlInput,
+			removeMedia,
+			showMedia,
 			buttonOptionDown,
 			buttonOptionUp,
 			canCreateLocalAnswer,
@@ -640,7 +872,9 @@ export default defineComponent({
 	.option__actions {
 		display: flex;
 		position: absolute;
+		align-items: center;
 		gap: var(--default-grid-baseline);
+		inset-block-start: 0;
 		inset-inline-end: 12px;
 		height: 100%;
 
@@ -725,9 +959,60 @@ export default defineComponent({
 	}
 }
 
+.question__item--with-media-button .question__input {
+	padding-inline-end: calc(
+		var(--default-clickable-area) + var(--default-grid-baseline)
+	) !important;
+}
+
+.question__item--with-media {
+	flex-wrap: wrap;
+
+	.option__actions {
+		height: calc(
+			var(--default-clickable-area) + var(--default-grid-baseline) + 6px
+		);
+	}
+
+	&.question__item--with-target .option__actions--move {
+		height: 100%;
+	}
+}
+
+.question__item--with-target > .option__actions {
+	height: calc(var(--default-clickable-area) + 10px);
+}
+
+.option__media {
+	display: flex;
+	flex-direction: column;
+	flex-basis: 100%;
+	gap: calc(2 * var(--default-grid-baseline));
+	min-width: 0;
+	padding-block: calc(2 * var(--default-grid-baseline));
+	padding-inline: calc(var(--clickable-area-small) + var(--default-grid-baseline))
+		calc(var(--default-clickable-area) + 12px);
+
+	.question__item--with-target & {
+		padding-inline-end: 0;
+	}
+
+	&-image {
+		align-self: flex-start;
+		max-width: 100%;
+		max-height: 200px;
+		border-radius: var(--border-radius);
+		object-fit: contain;
+	}
+}
+
 @container (max-width: 480px) {
 	.question__item--with-target .question__field {
 		flex-basis: 100%;
+	}
+
+	.question__item--with-target > .option__actions {
+		height: calc(var(--default-clickable-area) + 6px);
 	}
 }
 </style>

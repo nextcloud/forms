@@ -107,6 +107,19 @@
 					@invalid.prevent="validate"
 					@update:modelValue="onChange">
 					{{ answer.text }}
+					<img
+						v-if="answer.media?.url && answer.media.type === 'image'"
+						:src="
+							toMediaSrc(answer.media.url, 'image', { x: 640, y: 400 })
+						"
+						:alt="answer.media.alt || ''"
+						class="question__option-image"
+						referrerpolicy="no-referrer"
+						loading="lazy"
+						@error="
+							($event.target as HTMLImageElement).style.display =
+								'none'
+						" />
 				</NcCheckboxRadioSwitch>
 				<div v-if="allowOtherAnswer" class="question__other-answer">
 					<NcCheckboxRadioSwitch
@@ -196,6 +209,7 @@
 						:formId="formId"
 						:index="index"
 						:isUnique="isUnique"
+						allowMedia
 						:maxIndex="options.length - 1"
 						:maxOptionLength="maxStringLengths.optionText"
 						optionType="choice"
@@ -314,6 +328,7 @@ import {
 	OptionType,
 	QUESTION_EXTRASETTINGS_OTHER_PREFIX,
 } from '../../models/Constants.ts'
+import { toMediaSrc } from '../../utils/MediaSrc.ts'
 
 type QuestionMultipleExtraSettings = RestrictionSettings & {
 	allowOtherAnswer?: boolean
@@ -895,6 +910,7 @@ export default defineComponent({
 			rootElement,
 			shiftDragHandle,
 			t,
+			toMediaSrc,
 			validate,
 		}
 	},
@@ -972,6 +988,15 @@ export default defineComponent({
 	.question__item--other.question__item--with-target .question__input {
 		flex-basis: 100%;
 	}
+}
+
+.question__option-image {
+	display: block;
+	max-width: 100%;
+	max-height: 200px;
+	margin-block: var(--default-grid-baseline);
+	border-radius: var(--border-radius);
+	object-fit: contain;
 }
 
 .question__other-answer {
