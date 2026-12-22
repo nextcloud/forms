@@ -11,6 +11,7 @@ namespace OCA\Forms\Tests\Unit\BackgroundJob;
 use OCA\Forms\BackgroundJob\UserDeletedJob;
 use OCA\Forms\Db\Form;
 use OCA\Forms\Db\FormMapper;
+use OCA\Forms\Service\FormsService;
 use OCP\AppFramework\Utility\ITimeFactory;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
@@ -19,22 +20,27 @@ use Test\TestCase;
 class UserDeletedJobTest extends TestCase {
 	private UserDeletedJob $userDeletedJob;
 	private FormMapper|MockObject $formMapper;
+	private FormsService|MockObject $formsService;
 	private LoggerInterface|MockObject $logger;
 
 	public function setUp(): void {
 		parent::setUp();
 		$this->formMapper = $this->createMock(FormMapper::class);
+		$this->formsService = $this->createMock(FormsService::class);
 		$time = $this->createMock(ITimeFactory::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
-		$this->userDeletedJob = new UserDeletedJob($this->formMapper, $time, $this->logger);
+		$this->userDeletedJob = new UserDeletedJob($this->formMapper, $this->formsService, $time, $this->logger);
 	}
 
 	public function testHandle() {
 		$form = $this->createMock(Form::class);
 		$this->formMapper->expects($this->once())
 			->method('findAllByOwnerId')
+			->with('someUser')
 			->willReturn([$form, $form, $form]);
-		$this->formMapper->expects($this->exactly(3))
+		$this->formMapper->expects($this->never())
+			->method('deleteForm');
+		$this->formsService->expects($this->exactly(3))
 			->method('deleteForm')
 			->with($form);
 
