@@ -21,9 +21,11 @@ use OCP\AppFramework\Http\ContentSecurityPolicy;
 use OCP\AppFramework\Http\TemplateResponse;
 use OCP\AppFramework\Services\IInitialState;
 use OCP\Comments\ICommentsManager;
+use OCP\Config\IUserConfig;
 use OCP\IL10N;
 use OCP\IRequest;
 use OCP\IURLGenerator;
+use OCP\IUser;
 use OCP\IUserManager;
 use OCP\IUserSession;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -44,6 +46,7 @@ class PageControllerTest extends TestCase {
 	private IURLGenerator|MockObject $urlGenerator;
 	private IUserManager|MockObject $userManager;
 	private IUserSession|MockObject $userSession;
+	private IUserConfig|MockObject $userConfig;
 
 	public function setUp(): void {
 		parent::setUp();
@@ -59,6 +62,7 @@ class PageControllerTest extends TestCase {
 		$this->urlGenerator = $this->createMock(IURLGenerator::class);
 		$this->userManager = $this->createMock(IUserManager::class);
 		$this->userSession = $this->createMock(IUserSession::class);
+		$this->userConfig = $this->createMock(IUserConfig::class);
 
 		$this->pageController = new PageController(
 			'forms',
@@ -72,7 +76,8 @@ class PageControllerTest extends TestCase {
 			$this->l10n,
 			$this->urlGenerator,
 			$this->userManager,
-			$this->userSession
+			$this->userSession,
+			$this->userConfig,
 		);
 	}
 
@@ -89,6 +94,24 @@ class PageControllerTest extends TestCase {
 			'perUser' => Constants::MAX_LABELS_PER_USER,
 			'perForm' => Constants::MAX_LABELS_PER_FORM,
 		], $initialStates['maxLabels']);
+	}
+
+	public function testIndexProvidesGridView(): void {
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('alice');
+		$this->userSession->method('getUser')->willReturn($user);
+		$this->userConfig->expects($this->once())->method('getValueString')
+			->with('alice', 'forms', Constants::USER_CONFIG_GRID_VIEW, '0')
+			->willReturn('1');
+		$initialStates = [];
+		$this->initialState->method('provideInitialState')
+			->willReturnCallback(function (string $key, $value) use (&$initialStates): void {
+				$initialStates[$key] = $value;
+			});
+
+		$this->pageController->index();
+
+		$this->assertTrue($initialStates['gridView']);
 	}
 
 	public function testListViewLoadsNoForm(): void {

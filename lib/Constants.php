@@ -68,6 +68,9 @@ class Constants {
 	public const FORM_DELETE_CAUSE_RETENTION = 'retention';
 	public const FORM_DELETE_CAUSE_OWNER_DELETED = 'owner_deleted';
 
+	/** User preference of whether forms lists show as a grid, '1', or as a list, '0' */
+	public const USER_CONFIG_GRID_VIEW = 'grid_view';
+
 	public const PUBLIC_SHARE_TOKEN_MIN_LENGTH = 1;
 	public const PUBLIC_SHARE_TOKEN_MAX_LENGTH = 256;
 	public const PUBLIC_SHARE_HASH_REQUIREMENT = '[a-zA-Z0-9]{' . self::PUBLIC_SHARE_TOKEN_MIN_LENGTH . ',' . self::PUBLIC_SHARE_TOKEN_MAX_LENGTH . '}';
