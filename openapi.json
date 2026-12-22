@@ -127,7 +127,8 @@
                     "confirmationEmailQuestionId",
                     "allowComments",
                     "shuffleQuestions",
-                    "showProgressBar"
+                    "showProgressBar",
+                    "headerImage"
                 ],
                 "properties": {
                     "id": {
@@ -268,6 +269,32 @@
                         "type": "boolean"
                     },
                     "showProgressBar": {
+                        "type": "boolean"
+                    },
+                    "headerImage": {
+                        "nullable": true,
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/HeaderImage"
+                            }
+                        ]
+                    }
+                }
+            },
+            "HeaderImage": {
+                "type": "object",
+                "required": [
+                    "url"
+                ],
+                "properties": {
+                    "url": {
+                        "type": "string"
+                    },
+                    "alt": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "editable": {
                         "type": "boolean"
                     }
                 }

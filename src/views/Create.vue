@@ -77,6 +77,26 @@
 		<template v-else>
 			<!-- Forms title & description-->
 			<header>
+				<FormHeaderImage
+					v-if="form.headerImage || addingHeaderImage"
+					:key="form.id"
+					ref="headerImageFields"
+					:headerImage="form.headerImage"
+					:rejected="headerImageRejected"
+					:maxStringLengths="maxStringLengths"
+					@update:headerImage="onHeaderImageChange"
+					@remove="onRemoveHeaderImage" />
+				<NcButton
+					v-else
+					ref="addHeaderImageButton"
+					class="add-header-image"
+					variant="tertiary"
+					@click="onAddHeaderImage">
+					<template #icon>
+						<NcIconSvgWrapper :svg="IconAddHeaderImage" />
+					</template>
+					{{ t('forms', 'Add header image') }}
+				</NcButton>
 				<h2>
 					<label class="hidden-visually" for="form-title">{{
 						t('forms', 'Form title')
@@ -323,12 +343,18 @@
 
 <script lang="ts">
 import type { ComponentPublicInstance, PropType } from 'vue'
-import type { FormsForm, FormsOption, FormsQuestion } from '../types/Entities.d.ts'
+import type {
+	FormsForm,
+	FormsHeaderImage,
+	FormsOption,
+	FormsQuestion,
+} from '../types/Entities.d.ts'
 
 import IconPlus from '@material-symbols/svg-400/outlined/add.svg?raw'
+import IconAddHeaderImage from '@material-symbols/svg-400/outlined/add_photo_alternate.svg?raw'
 import IconLock from '@material-symbols/svg-400/outlined/lock.svg?raw'
 import IconShuffle from '@material-symbols/svg-400/outlined/shuffle.svg?raw'
-import axios from '@nextcloud/axios'
+import axios, { isAxiosError } from '@nextcloud/axios'
 import { showConfirmation, showError, showWarning } from '@nextcloud/dialogs'
 import { emit as emitEvent } from '@nextcloud/event-bus'
 import { loadState } from '@nextcloud/initial-state'
@@ -356,6 +382,7 @@ import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcRichText from '@nextcloud/vue/components/NcRichText'
 import AddQuestionMenu from '../components/AddQuestionMenu.vue'
+import FormHeaderImage from '../components/FormHeaderImage.vue'
 import Question from '../components/Questions/Question.vue'
 import QuestionLong from '../components/Questions/QuestionLong.vue'
 import QuestionMultiple from '../components/Questions/QuestionMultiple.vue'
@@ -408,6 +435,7 @@ export default defineComponent({
 		Draggable,
 		NcIconSvgWrapper,
 		AddQuestionMenu,
+		FormHeaderImage,
 		ReorderSectionsDialog,
 		NcAppContent,
 		NcButton,
@@ -763,6 +791,143 @@ export default defineComponent({
 		const saveDescription = debounce(async () => {
 			await viewForm.saveFormProperty('description')
 		}, INPUT_DEBOUNCE_MS)
+
+		const addingHeaderImage = ref(false)
+		const headerImageRejected = ref(false)
+		const headerImageFields = ref<{ focus: () => void } | null>(null)
+		const addHeaderImageButton = ref<{ $el: HTMLElement } | null>(null)
+		const latestHeaderImageRequests = new Map<number, number>()
+		let headerImageRequest = 0
+		let headerImageSaving = Promise.resolve()
+
+		/**
+		 * Show the fields of a new header image and move the focus to its address
+		 */
+		const onAddHeaderImage = async (): Promise<void> => {
+			addingHeaderImage.value = true
+			await nextTick()
+			headerImageFields.value?.focus()
+		}
+
+		/**
+		 * Store the header image of the current form after the saves before it, skipped once a later save of the same
+		 * form is queued; only the latest save of the shown form marks a rejected address. A new address is checked
+		 * again for a share link that allows editing.
+		 *
+		 * @param headerImage the new header image, or null to remove it
+		 */
+		const saveHeaderImage = (
+			headerImage: FormsHeaderImage | null,
+		): Promise<void> => {
+			const formId = props.form.id
+			const request = ++headerImageRequest
+			latestHeaderImageRequests.set(formId, request)
+			const isLatest = () => latestHeaderImageRequests.get(formId) === request
+			const isShown = () => formId === props.form.id
+			headerImageSaving = headerImageSaving
+				.then(async () => {
+					if (!isLatest()) {
+						return
+					}
+					if (isShown()) {
+						headerImageRejected.value = false
+					}
+					try {
+						await axios.patch(
+							generateOcsUrl('apps/forms/api/v3/forms/{id}', {
+								id: formId,
+							}),
+							{ keyValuePairs: { headerImage } },
+						)
+					} catch (error) {
+						if (
+							headerImage === null
+							|| !isAxiosError(error)
+							|| error.response?.status !== 400
+						) {
+							throw error
+						}
+						if (isLatest() && isShown()) {
+							headerImageRejected.value = true
+						}
+						return
+					}
+					emitEvent('forms:last-updated:set', formId)
+					const image = headerImage
+					let saved = image
+					if (
+						image !== null
+						&& image.url === props.form.headerImage?.url
+					) {
+						saved = {
+							...image,
+							editable: props.form.headerImage.editable,
+						}
+					} else if (image !== null) {
+						saved = await axios
+							.get(
+								generateOcsUrl('apps/forms/api/v3/forms/{id}', {
+									id: formId,
+								}),
+							)
+							.then((response) => ({
+								...image,
+								editable:
+									OcsResponse2Data<FormsForm>(response).headerImage
+										?.editable,
+							}))
+							.catch((error) => {
+								logger.error(
+									'Error while loading the header image',
+									{
+										error,
+									},
+								)
+								return image
+							})
+					}
+					if (isShown()) {
+						emit('update:form', { ...props.form, headerImage: saved })
+					}
+				})
+				.catch((error) => {
+					logger.error('Error while saving form', { error })
+					showError(t('forms', 'Error while saving form'))
+				})
+			return headerImageSaving
+		}
+
+		/**
+		 * Store the header image entered in its fields and keep them open, also while its address is empty
+		 *
+		 * @param headerImage the new header image, or null for an empty address
+		 */
+		const onHeaderImageChange = async (
+			headerImage: FormsHeaderImage | null,
+		): Promise<void> => {
+			addingHeaderImage.value = true
+			await saveHeaderImage(headerImage)
+		}
+
+		/**
+		 * Remove the header image, close its fields and move the focus to the button to add one
+		 */
+		const onRemoveHeaderImage = async (): Promise<void> => {
+			const stored = Boolean(props.form.headerImage)
+			addingHeaderImage.value = false
+			headerImageRejected.value = false
+			const saving = saveHeaderImage(null)
+			if (stored) {
+				await saving
+			}
+			await nextTick()
+			addHeaderImageButton.value?.$el.focus()
+			await saving
+			await nextTick()
+			if (document.activeElement === document.body) {
+				addHeaderImageButton.value?.$el.focus()
+			}
+		}
 
 		// Computed properties
 		const hasQuestions = computed<boolean>(
@@ -1806,6 +1971,8 @@ export default defineComponent({
 		watch(
 			() => props.hash,
 			() => {
+				addingHeaderImage.value = false
+				headerImageRejected.value = false
 				viewForm.fetchFullForm(props.form.id)
 			},
 		)
@@ -1905,6 +2072,14 @@ export default defineComponent({
 			shuffleAnnouncement,
 			shuffleJumpWarning,
 			IconShuffle,
+			IconAddHeaderImage,
+			addHeaderImageButton,
+			addingHeaderImage,
+			headerImageFields,
+			headerImageRejected,
+			onAddHeaderImage,
+			onHeaderImageChange,
+			onRemoveHeaderImage,
 			sectionSticky,
 			stuckSection,
 			stuckSectionNumber,
@@ -1947,6 +2122,16 @@ export default defineComponent({
 		margin: 0;
 		margin-block-end: 24px;
 		padding-inline-start: 44px;
+
+		.form-header-image {
+			width: calc(100% - 46px);
+			margin-block-start: 22px;
+		}
+
+		.add-header-image {
+			align-self: flex-start;
+			margin-block-start: 22px;
+		}
 
 		.form-title {
 			font-size: 28px;

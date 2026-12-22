@@ -207,6 +207,7 @@ Returns the full-depth object of the requested form (without submissions).
   "showExpiration": false,
   "shuffleQuestions": false,
   "showProgressBar": false,
+  "headerImage": null,
   "canSubmit": true,
   "state": 0,
   "lockedBy": null,
@@ -315,7 +316,8 @@ Update a single or multiple properties of a form-object. Concerns **only** the F
   |-----------|---------|-------------|
   | _keyValuePairs_ | Array | Array of key-value pairs to update |
 - Restrictions:
-    - Allowed keys are _title, description, access, opens, expires, isAnonymous, submitMultiple, allowEditSubmissions, showExpiration, submissionMessage, maxSubmissions, confirmationEmailEnabled, confirmationEmailSubject, confirmationEmailBody, confirmationEmailQuestionId, allowComments, shuffleQuestions, showProgressBar, state, lockedUntil, ownerId, path, fileId, fileFormat_; any other key is rejected with **Status-Code FORBIDDEN**.
+    - Allowed keys are _title, description, access, opens, expires, isAnonymous, submitMultiple, allowEditSubmissions, showExpiration, submissionMessage, maxSubmissions, confirmationEmailEnabled, confirmationEmailSubject, confirmationEmailBody, confirmationEmailQuestionId, allowComments, shuffleQuestions, showProgressBar, headerImage, state, lockedUntil, ownerId, path, fileId, fileFormat_; any other key is rejected with **Status-Code FORBIDDEN**.
+    - `headerImage` is rejected with **Status-Code BAD_REQUEST** unless it is `null` or valid as described in [Header image](DataStructure.md#header-image).
     - To transfer the ownership of a form to another user, you must only send a single _keyValuePair_ containing the key `ownerId` and the user id of the new owner.
     - To link a file for submissions, the _keyValuePairs_ need to contain the keys `path` and `fileFormat`
     - To unlink a file for submissions, the _keyValuePairs_ need to contain the keys `fileId` and `fileFormat` need to contain the value `null`

@@ -10,9 +10,11 @@ declare(strict_types=1);
 namespace OCA\Forms\Service;
 
 use OCA\Forms\Constants;
+use OCA\Forms\ResponseDefinitions;
 use OCP\Constants as OCPConstants;
 use OCP\Files\File;
 use OCP\Files\NotFoundException;
+use OCP\IPreview;
 use OCP\IRequest;
 use OCP\IURLGenerator;
 use OCP\Security\Bruteforce\IThrottler;
@@ -22,6 +24,9 @@ use OCP\Share\Exceptions\ShareNotFound;
 use OCP\Share\IManager as IShareManager;
 use OCP\Share\IShare;
 
+/**
+ * @psalm-import-type FormsHeaderImage from ResponseDefinitions
+ */
 class MediaService {
 	public const THROTTLE_ACTION = 'forms_media_share_link';
 	private const WRITE_PERMISSIONS = OCPConstants::PERMISSION_UPDATE | OCPConstants::PERMISSION_CREATE
@@ -36,6 +41,7 @@ class MediaService {
 		private readonly IURLGenerator $urlGenerator,
 		private readonly IThrottler $throttler,
 		private readonly IRequest $request,
+		private readonly IPreview $preview,
 	) {
 	}
 
@@ -58,6 +64,33 @@ class MediaService {
 			? $stored['type'] ?? null
 			: $this->detectType($url);
 		return $extraSettings;
+	}
+
+	/**
+	 * Whether a header image holds only an address and an optional description within their length limits, and a changed
+	 * address is the public share link of an image of this instance, see {@see getSharedFile()}, that previews can show
+	 *
+	 * @param mixed $headerImage the header image to store, or null to remove it
+	 * @param ?array<string, mixed> $stored the header image stored so far
+	 */
+	public function isHeaderImageValid(mixed $headerImage, ?array $stored = null): bool {
+		if ($headerImage === null) {
+			return true;
+		}
+		if (!is_array($headerImage) || array_diff(array_keys($headerImage), ['url', 'alt']) !== []) {
+			return false;
+		}
+		$url = $headerImage['url'] ?? null;
+		$alt = $headerImage['alt'] ?? null;
+		if (!is_string($url) || $url === '' || mb_strlen($url) > Constants::MAX_STRING_LENGTHS['headerImageUrl']
+			|| ($alt !== null && (!is_string($alt) || mb_strlen($alt) > Constants::MAX_STRING_LENGTHS['headerImageAlt']))) {
+			return false;
+		}
+		if ($url === ($stored['url'] ?? null)) {
+			return true;
+		}
+		return $this->getSharedFile($url, fn (File $file): bool => self::getMediaType($file) === Constants::MEDIA_TYPE_IMAGE
+			&& $this->preview->isAvailable($file)) !== null;
 	}
 
 	/**
@@ -95,6 +128,22 @@ class MediaService {
 			}
 			return $question;
 		}, $questions);
+	}
+
+	/**
+	 * Mark a header image with `editable`: whether the share link of the image also allows changing, adding or
+	 * deleting files. The lookup does not count towards the throttle of the requesting address, as an editor stored
+	 * the address, and its result is kept for the request.
+	 *
+	 * @param ?FormsHeaderImage $headerImage the header image as stored, or null
+	 * @return ?FormsHeaderImage the header image with `editable` set, or null
+	 */
+	public function withEditableHeaderImage(?array $headerImage): ?array {
+		if ($headerImage === null) {
+			return null;
+		}
+		$headerImage['editable'] = $this->isEditableShare($headerImage['url'] ?? null);
+		return $headerImage;
 	}
 
 	/**

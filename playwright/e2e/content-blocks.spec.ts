@@ -136,7 +136,7 @@ test.describe('Content blocks', () => {
 		await expect(
 			block.section.getByRole('textbox', { name: ADDRESS }),
 		).toHaveAccessibleDescription(
-			/Images, videos and audio shared publicly from this Nextcloud are shown in the form, YouTube and Vimeo videos once the respondent agrees\. Other addresses are shown as a link\./,
+			/Images, videos and audio shared publicly from this instance are shown in the form, YouTube and Vimeo videos once the respondent agrees\. Other addresses are shown as a link\./,
 		)
 		await expect(
 			block.section

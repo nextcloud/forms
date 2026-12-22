@@ -447,6 +447,7 @@ class ApiV3Test extends IntegrationBase {
 					'allowComments' => false,
 					'shuffleQuestions' => false,
 					'showProgressBar' => false,
+					'headerImage' => null,
 				]
 			]
 		];
@@ -588,6 +589,7 @@ class ApiV3Test extends IntegrationBase {
 					'allowComments' => false,
 					'shuffleQuestions' => false,
 					'showProgressBar' => false,
+					'headerImage' => null,
 				]
 			]
 		];

@@ -41,6 +41,11 @@
 		<template v-else>
 			<!-- Forms title & description-->
 			<header>
+				<FormHeaderImage
+					v-if="form.headerImage"
+					:key="form.id"
+					:headerImage="form.headerImage"
+					readOnly />
 				<!-- eslint-disable-next-line vue/no-unused-refs -->
 				<h2 ref="title" class="form-title" dir="auto">
 					{{ formTitle }}
@@ -375,6 +380,7 @@ import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcProgressBar from '@nextcloud/vue/components/NcProgressBar'
 import NcRichText from '@nextcloud/vue/components/NcRichText'
+import FormHeaderImage from '../components/FormHeaderImage.vue'
 import PublicTopBar from '../components/PublicTopBar.vue'
 import Question from '../components/Questions/Question.vue'
 import QuestionLong from '../components/Questions/QuestionLong.vue'
@@ -497,6 +503,7 @@ export default defineComponent({
 		NcNoteCard,
 		NcProgressBar,
 		NcRichText,
+		FormHeaderImage,
 		PublicTopBar,
 		SeeResultsButton,
 		Question,
@@ -2003,6 +2010,12 @@ export default defineComponent({
 	header {
 		margin-block-end: 24px;
 		padding-inline-start: calc(var(--default-clickable-area) / 2);
+
+		.form-header-image {
+			width: calc(100% - var(--default-clickable-area) * 1.5);
+			margin-block-start: 32px;
+			margin-inline-start: calc(var(--default-clickable-area) / 2);
+		}
 
 		.form-title,
 		.form-desc,

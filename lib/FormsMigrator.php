@@ -173,6 +173,12 @@ class FormsMigrator implements IMigrator {
 				$form->setAllowComments($formData['allowComments'] ?? false);
 				$form->setShuffleQuestions($formData['shuffleQuestions'] ?? false);
 				$form->setShowProgressBar($formData['showProgressBar'] ?? false);
+				$headerImage = $formData['headerImage'] ?? null;
+				if ($headerImage !== null && !$this->mediaService->isHeaderImageValid($headerImage)) {
+					$output->writeln('Ignoring the header image of form "' . $formData['title'] . '"');
+					$headerImage = null;
+				}
+				$form->setHeaderImage($headerImage);
 
 				$this->formMapper->insert($form);
 
