@@ -88,12 +88,14 @@ export function createAudio(): Buffer {
  * @param page the page of the logged in user
  * @param name the file name
  * @param content the file content
+ * @param permissions the permissions of the share link, reading only by default
  * @return the public link of the share
  */
 export async function sharePublicly(
 	page: Page,
 	name: string,
 	content: Buffer,
+	permissions = 1,
 ): Promise<string> {
 	const headers = { 'OCS-APIRequest': 'true', Accept: 'application/json' }
 	const user = await page.request.get('../ocs/v2.php/cloud/user', { headers })
@@ -107,9 +109,34 @@ export async function sharePublicly(
 		'../ocs/v2.php/apps/files_sharing/api/v1/shares',
 		{
 			headers,
-			form: { path: `/${name}`, shareType: 3 },
+			form: { path: `/${name}`, shareType: 3, permissions },
 		},
 	)
 	expect(share.ok()).toBeTruthy()
 	return (await share.json()).ocs.data.url
+}
+
+/**
+ * Change the permissions of the public link share of a file of the logged in user.
+ *
+ * @param page the page of the logged in user
+ * @param name the file name
+ * @param permissions the new permissions of the share link
+ */
+export async function setSharePermissions(
+	page: Page,
+	name: string,
+	permissions: number,
+): Promise<void> {
+	const headers = { 'OCS-APIRequest': 'true', Accept: 'application/json' }
+	const shares = await page.request.get(
+		'../ocs/v2.php/apps/files_sharing/api/v1/shares',
+		{ headers, params: { path: `/${name}` } },
+	)
+	const [share] = (await shares.json()).ocs.data
+	const updated = await page.request.put(
+		`../ocs/v2.php/apps/files_sharing/api/v1/shares/${share.id}`,
+		{ headers, form: { permissions } },
+	)
+	expect(updated.ok()).toBeTruthy()
 }

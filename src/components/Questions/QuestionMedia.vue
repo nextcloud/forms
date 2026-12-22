@@ -104,6 +104,14 @@
 				"
 				:modelValue="alt"
 				@update:modelValue="onAltChange" />
+			<NcNoteCard v-if="editable" type="warning" showAlert>
+				{{
+					t(
+						'forms',
+						'Everyone who can open this form can use this share link to change or delete the file. To prevent this, share the file with a link that only allows viewing.',
+					)
+				}}
+			</NcNoteCard>
 			<NcNoteCard v-if="mediaType === 'audio'" type="info">
 				{{
 					t(
@@ -254,6 +262,7 @@ export default defineComponent({
 		const url = computed<string>(() => props.media?.url || '')
 		const alt = computed<string>(() => props.media?.alt || '')
 		const mediaType = computed(() => props.media?.type ?? null)
+		const editable = computed(() => props.media?.editable === true)
 		const link = computed(() =>
 			/^https?:\/\//i.test(url.value) ? url.value : '',
 		)
@@ -337,6 +346,7 @@ export default defineComponent({
 		return {
 			address,
 			alt,
+			editable,
 			mediaType,
 			link,
 			mediaFailed,

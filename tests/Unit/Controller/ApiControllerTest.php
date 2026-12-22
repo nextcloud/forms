@@ -127,6 +127,7 @@ class ApiControllerTest extends TestCase {
 		$this->formsService = $this->createMock(FormsService::class);
 		$this->filePathHelper = $this->createMock(FilePathHelper::class);
 		$this->mediaService = $this->createMock(MediaService::class);
+		$this->mediaService->method('withEditableShares')->willReturnArgument(0);
 		$this->submissionService = $this->createMock(SubmissionService::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->request = $this->createMock(IRequest::class);
@@ -4562,6 +4563,31 @@ class ApiControllerTest extends TestCase {
 			new DataResponse([['id' => 2, 'extraSettings' => ['a' => 'b']]]),
 			$this->apiController->getQuestions(1),
 		);
+	}
+
+	public static function dataGetQuestionsMarksEditableMediaForEditors(): array {
+		return [
+			'editor' => [true],
+			'respondent' => [false],
+		];
+	}
+
+	/**
+	 * @dataProvider dataGetQuestionsMarksEditableMediaForEditors
+	 */
+	public function testGetQuestionsMarksEditableMediaForEditors(bool $canEdit): void {
+		$form = new Form();
+		$form->setId(1);
+		$this->formMapper->method('findById')->with(1)->willReturn($form);
+		$this->formsService->method('hasUserAccess')->with($form)->willReturn(true);
+		$this->formsService->method('canSeeQuestions')->with($form)->willReturn(true);
+		$this->formsService->method('canEditForm')->with($form)->willReturn($canEdit);
+		$this->formsService->method('getQuestions')->with(1)->willReturn([['id' => 2, 'formId' => 1, 'extraSettings' => ['media' => ['url' => 'https://example.com']]]]);
+		$this->formsService->method('getQuestion')->with(2)->willReturn(['id' => 2, 'formId' => 1, 'extraSettings' => ['media' => ['url' => 'https://example.com']]]);
+		$this->mediaService->expects($canEdit ? $this->exactly(2) : $this->never())->method('withEditableShares');
+
+		$this->apiController->getQuestions(1);
+		$this->apiController->getQuestion(1, 2);
 	}
 
 	public function testGetDeletedQuestion(): void {

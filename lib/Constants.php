@@ -406,12 +406,14 @@ class Constants {
 	];
 
 	/**
-	 * Keys of the extra setting `media` with the allowed types of their values; `type` is set by the server.
+	 * Keys of the extra setting `media` with the allowed types of their values; `type` is set by the server, and
+	 * `editable` is only sent to editors and not stored.
 	 */
 	public const EXTRA_SETTINGS_MEDIA = [
 		'url' => ['string', 'NULL'],
 		'alt' => ['string', 'NULL'],
 		'type' => ['string', 'NULL'],
+		'editable' => ['boolean', 'NULL'],
 	];
 
 	public const EXTRA_SETTINGS_RANKING = [

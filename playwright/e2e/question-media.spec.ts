@@ -11,7 +11,12 @@ import { test as appNavigationTest } from '../support/fixtures/navigation.ts'
 import { test as randomUserTest } from '../support/fixtures/random-user.ts'
 import { test as submitTest } from '../support/fixtures/submit.ts'
 import { test as topBarTest } from '../support/fixtures/topBar.ts'
-import { createAudio, createMedia, sharePublicly } from '../support/media.ts'
+import {
+	createAudio,
+	createMedia,
+	setSharePermissions,
+	sharePublicly,
+} from '../support/media.ts'
 import { QuestionType } from '../support/sections/QuestionType.ts'
 import { FormsView } from '../support/sections/TopBarSection.ts'
 
@@ -153,6 +158,60 @@ test.describe('Media on questions', () => {
 			'Download the note',
 		)
 		await expect(shown.getByRole('checkbox', { name: 'Piano' })).toBeVisible()
+	})
+
+	test('Warns about a share link that allows editing the file', async ({
+		page,
+		form,
+		topBar,
+		submitView,
+	}) => {
+		const image = await createMedia(page, 'image')
+		const editableLink = await sharePublicly(page, 'editable.png', image, 3)
+		const readOnlyLink = await sharePublicly(page, 'read-only.png', image)
+		await form.addQuestion(QuestionType.ShortAnswer)
+		const [question] = await form.getQuestions()
+		await question.fillTitle('What do you see?')
+		await question.openActionsMenu()
+		await page.getByRole('button', { name: ADD_MEDIA }).click()
+		const warning = question.section.getByRole('alert').filter({
+			hasText: 'can use this share link to change or delete the file',
+		})
+
+		await question.fillMediaField(ADDRESS, editableLink)
+		await question.fillMediaField(
+			'Description for screen readers',
+			'A blue square',
+		)
+		await expect(warning).toBeVisible()
+		await expect(
+			question.section.getByRole('img', { name: 'A blue square' }),
+		).toBeVisible()
+
+		await topBar.toggleView(FormsView.View)
+		await expect(
+			submitView
+				.getQuestion('What do you see?')
+				.getByRole('img', { name: 'A blue square' }),
+		).toBeVisible()
+		await expect(page.getByRole('alert')).toHaveCount(0)
+
+		await topBar.toggleView(FormsView.Edit)
+		await question.fillMediaField(ADDRESS, readOnlyLink)
+		await expect(
+			question.section.getByRole('img', { name: 'A blue square' }),
+		).toBeVisible()
+		await expect(warning).toHaveCount(0)
+
+		await setSharePermissions(page, 'read-only.png', 3)
+		await page.reload()
+		await expect(warning).toBeVisible()
+		await setSharePermissions(page, 'read-only.png', 1)
+		await page.reload()
+		await expect(
+			question.section.getByRole('img', { name: 'A blue square' }),
+		).toBeVisible()
+		await expect(warning).toHaveCount(0)
 	})
 
 	test('Removes the image, video or audio item of a question', async ({

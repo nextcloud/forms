@@ -159,6 +159,7 @@ class MediaServiceTest extends TestCase {
 			'password' => ['image/png', ['password' => 'secret'], null],
 			'download hidden' => ['image/png', ['hideDownload' => true], null],
 			'no read permission' => ['image/png', ['permissions' => Constants::PERMISSION_CREATE], null],
+			'editable' => ['image/png', ['permissions' => Constants::PERMISSION_READ | Constants::PERMISSION_UPDATE], 'image'],
 			'shared with a user' => ['image/png', ['shareType' => IShare::TYPE_USER], null],
 		];
 	}
@@ -242,6 +243,63 @@ class MediaServiceTest extends TestCase {
 			$this->mediaService->withDetectedType(['media' => ['url' => 'https://vimeo.com/76979871', 'type' => 'image'], 'next' => 'submit']),
 		);
 		$this->assertSame(['media' => null], $this->mediaService->withDetectedType(['media' => null]));
+	}
+
+	public function testWithDetectedTypeDropsEditable(): void {
+		$this->assertSame(
+			['media' => ['url' => 'https://vimeo.com/76979871', 'type' => 'video']],
+			$this->mediaService->withDetectedType(['media' => ['url' => 'https://vimeo.com/76979871', 'type' => 'video', 'editable' => true]]),
+		);
+	}
+
+	public static function dataWithEditableShares(): array {
+		return [
+			'read-only' => [Constants::PERMISSION_READ, false],
+			'read-only and sharable' => [Constants::PERMISSION_READ | Constants::PERMISSION_SHARE, false],
+			'editable' => [Constants::PERMISSION_READ | Constants::PERMISSION_UPDATE, true],
+			'deletable' => [Constants::PERMISSION_READ | Constants::PERMISSION_DELETE, true],
+		];
+	}
+
+	/**
+	 * @dataProvider dataWithEditableShares
+	 */
+	public function testWithEditableShares(int $permissions, bool $editable): void {
+		$file = $this->createMock(File::class);
+		$file->method('getMimetype')->willReturn('image/png');
+		$share = $this->createMock(IShare::class);
+		$share->method('getNode')->willReturn($file);
+		$share->method('getShareType')->willReturn(IShare::TYPE_LINK);
+		$share->method('getPermissions')->willReturn($permissions);
+		$this->shareManager->expects($this->once())->method('getShareByToken')->with('Ab12Cd34')->willReturn($share);
+		$this->throttler->expects($this->never())->method('sleepDelayOrThrowOnMax');
+		$media = ['url' => 'https://cloud.example.com/nextcloud/s/Ab12Cd34', 'type' => 'image'];
+
+		$this->assertSame(
+			[
+				['id' => 1, 'extraSettings' => ['media' => [...$media, 'editable' => $editable]]],
+				['id' => 2, 'extraSettings' => ['media' => [...$media, 'editable' => $editable]]],
+				['id' => 3, 'extraSettings' => ['media' => ['url' => 'https://vimeo.com/76979871', 'type' => 'video', 'editable' => false]]],
+				['id' => 4, 'extraSettings' => []],
+			],
+			$this->mediaService->withEditableShares([
+				['id' => 1, 'extraSettings' => ['media' => $media]],
+				['id' => 2, 'extraSettings' => ['media' => $media]],
+				['id' => 3, 'extraSettings' => ['media' => ['url' => 'https://vimeo.com/76979871', 'type' => 'video']]],
+				['id' => 4, 'extraSettings' => []],
+			]),
+		);
+	}
+
+	public function testWithEditableSharesDoesNotCountAMissingShare(): void {
+		$this->shareManager->method('getShareByToken')->willThrowException(new ShareNotFound());
+		$this->throttler->expects($this->never())->method('sleepDelayOrThrowOnMax');
+		$this->throttler->expects($this->never())->method('registerAttempt');
+
+		$this->assertSame(
+			[['extraSettings' => ['media' => ['url' => 'https://cloud.example.com/nextcloud/s/Ab12Cd34', 'editable' => false]]]],
+			$this->mediaService->withEditableShares([['extraSettings' => ['media' => ['url' => 'https://cloud.example.com/nextcloud/s/Ab12Cd34']]]]),
+		);
 	}
 
 	public function testWithDetectedTypeKeepsTheStoredTypeOfAnUnchangedAddress(): void {

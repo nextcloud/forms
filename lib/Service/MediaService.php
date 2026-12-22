@@ -24,6 +24,11 @@ use OCP\Share\IShare;
 
 class MediaService {
 	public const THROTTLE_ACTION = 'forms_media_share_link';
+	private const WRITE_PERMISSIONS = OCPConstants::PERMISSION_UPDATE | OCPConstants::PERMISSION_CREATE
+		| OCPConstants::PERMISSION_DELETE;
+
+	/** @var array<string, bool> */
+	private array $editableShares = [];
 
 	public function __construct(
 		private readonly IShareManager $shareManager,
@@ -39,12 +44,14 @@ class MediaService {
 	 *
 	 * @param array<string, mixed> $extraSettings the extra settings of a question, with a valid structure
 	 * @param array<string, mixed> $storedExtraSettings the extra settings stored for the question so far
-	 * @return array<string, mixed> the extra settings with `media.type` set, or unchanged without `media`
+	 * @return array<string, mixed> the extra settings with `media.type` set and without `media.editable`, or unchanged
+	 *                              without `media`
 	 */
 	public function withDetectedType(array $extraSettings, array $storedExtraSettings = []): array {
 		if (!is_array($extraSettings['media'] ?? null)) {
 			return $extraSettings;
 		}
+		unset($extraSettings['media']['editable']);
 		$url = $extraSettings['media']['url'] ?? null;
 		$stored = $storedExtraSettings['media'] ?? null;
 		$extraSettings['media']['type'] = is_array($stored) && ($stored['url'] ?? null) === $url
@@ -68,8 +75,49 @@ class MediaService {
 			return Constants::MEDIA_TYPE_VIDEO;
 		}
 
-		$file = $this->getSharedFile($url, static fn (File $file): bool => in_array(self::getMediaType($file), Constants::MEDIA_TYPES, true));
-		return $file === null ? null : self::getMediaType($file);
+		$share = $this->getSharedFile($url, self::isMediaFile(...));
+		return $share === null ? null : self::getMediaType($share->getNode());
+	}
+
+	/**
+	 * Mark the media of questions with `editable`: whether the share link of the file it shows also allows
+	 * changing, adding or deleting files. The lookups do not count towards the throttle of the requesting address,
+	 * as an editor stored the addresses, and their results are kept for the request.
+	 *
+	 * @template T of array
+	 * @param list<T> $questions the questions, with the extra settings as stored
+	 * @return list<T> the questions, with `extraSettings.media.editable` set on each media
+	 */
+	public function withEditableShares(array $questions): array {
+		return array_map(function (array $question): array {
+			if (is_array($question['extraSettings'] ?? null) && is_array($question['extraSettings']['media'] ?? null)) {
+				$question['extraSettings']['media']['editable'] = $this->isEditableShare($question['extraSettings']['media']['url'] ?? null);
+			}
+			return $question;
+		}, $questions);
+	}
+
+	/**
+	 * @param ?string $url the address
+	 * @return bool whether the address is a share link of a shown file that also allows changing, adding or deleting files
+	 */
+	private function isEditableShare(?string $url): bool {
+		if ($url === null || $url === '') {
+			return false;
+		}
+		if (!array_key_exists($url, $this->editableShares)) {
+			$share = $this->getSharedFile($url, self::isMediaFile(...), false);
+			$this->editableShares[$url] = $share !== null && ($share->getPermissions() & self::WRITE_PERMISSIONS) !== 0;
+		}
+		return $this->editableShares[$url];
+	}
+
+	/**
+	 * @param File $file the file
+	 * @return bool whether the file is an image, video or audio file
+	 */
+	private static function isMediaFile(File $file): bool {
+		return in_array(self::getMediaType($file), Constants::MEDIA_TYPES, true);
 	}
 
 	/**
@@ -81,22 +129,23 @@ class MediaService {
 	}
 
 	/**
-	 * Get the file of a public share link of this instance that can be downloaded without a password and that the
-	 * caller accepts. Within a request, a share link that leads to no such file counts as a failed attempt of the
-	 * requesting address under {@see THROTTLE_ACTION}, and no lookup runs once the address has reached the maximum of
-	 * failed attempts of the instance.
+	 * Get the share of a public share link of this instance to a file that can be downloaded without a password and
+	 * that the caller accepts. Within a request, a share link that leads to no such file counts as a failed attempt of
+	 * the requesting address under {@see THROTTLE_ACTION}, and no lookup runs once the address has reached the maximum
+	 * of failed attempts of the instance.
 	 *
 	 * @param string $url the address
 	 * @param \Closure(File): bool $accepts whether the caller can use the shared file
-	 * @return ?File the shared file, or null for any other address
+	 * @param bool $throttled whether the lookup counts towards the throttle of the requesting address
+	 * @return ?IShare the share of the file, or null for any other address
 	 * @throws MaxDelayReached if the requesting address has reached the maximum delay
 	 */
-	private function getSharedFile(string $url, \Closure $accepts): ?File {
+	private function getSharedFile(string $url, \Closure $accepts, bool $throttled = true): ?IShare {
 		$token = $this->getShareToken($url);
 		if ($token === null) {
 			return null;
 		}
-		$ip = $this->request->getRemoteAddress();
+		$ip = $throttled ? $this->request->getRemoteAddress() : '';
 		if ($ip !== '') {
 			$this->throttler->sleepDelayOrThrowOnMax($ip, self::THROTTLE_ACTION);
 		}
@@ -109,7 +158,7 @@ class MediaService {
 				&& ($share->getPermissions() & OCPConstants::PERMISSION_READ) !== 0
 				&& $node instanceof File
 				&& $accepts($node)) {
-				return $node;
+				return $share;
 			}
 		} catch (ShareNotFound|NotFoundException) {
 		}
