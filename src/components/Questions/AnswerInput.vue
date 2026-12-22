@@ -974,9 +974,13 @@ export default defineComponent({
 		);
 	}
 
-	&.question__item--with-target .option__actions {
-		height: calc(var(--default-clickable-area) + 6px);
+	&.question__item--with-target .option__actions--move {
+		height: 100%;
 	}
+}
+
+.question__item--with-target > .option__actions {
+	height: calc(var(--default-clickable-area) + 10px);
 }
 
 .option__media {
@@ -1005,6 +1009,10 @@ export default defineComponent({
 @container (max-width: 480px) {
 	.question__item--with-target .question__field {
 		flex-basis: 100%;
+	}
+
+	.question__item--with-target > .option__actions {
+		height: calc(var(--default-clickable-area) + 6px);
 	}
 }
 </style>
