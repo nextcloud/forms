@@ -83,6 +83,8 @@ export interface FormsMedia {
 	url?: string | null
 	alt?: string | null
 	type?: 'image' | 'video' | 'audio' | null
+	/** Whether the share link of the shown file currently also allows changing, adding or deleting files; only sent to editors */
+	editable?: boolean | null
 }
 
 /** A later question by correlation ID, or the end of the form as `'submit'` */

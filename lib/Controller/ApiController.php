@@ -303,7 +303,7 @@ class ApiController extends OCSController {
 	public function getForm(int $formId): DataResponse {
 		$form = $this->formsService->getFormIfAllowed($formId, Constants::PERMISSION_SUBMIT);
 
-		return new DataResponse($this->formsService->getForm($form));
+		return new DataResponse($this->withEditableMedia($this->formsService->getForm($form)));
 	}
 
 	/**
@@ -544,6 +544,9 @@ class ApiController extends OCSController {
 		}
 
 		$questionData = $this->formsService->getQuestions($formId);
+		if ($this->formsService->canEditForm($form)) {
+			$questionData = $this->mediaService->withEditableShares($questionData);
+		}
 		$questionData = array_map(static function (array $question) {
 			if (empty($question['extraSettings'])) {
 				$question['extraSettings'] = new \stdClass();
@@ -596,6 +599,10 @@ class ApiController extends OCSController {
 
 		if ($question['formId'] !== $formId) {
 			throw new OCSBadRequestException('Question doesn\'t belong to given form');
+		}
+
+		if ($this->formsService->canEditForm($form)) {
+			[$question] = $this->mediaService->withEditableShares([$question]);
 		}
 
 		if (empty($question['extraSettings'])) {
@@ -783,6 +790,7 @@ class ApiController extends OCSController {
 
 		$this->formMapper->update($form);
 
+		[$response] = $this->mediaService->withEditableShares([$response]);
 		if (empty($response['extraSettings'])) {
 			$response['extraSettings'] = new \stdClass();
 		}
@@ -2761,6 +2769,20 @@ class ApiController extends OCSController {
 			}
 		}
 		return $hidden;
+	}
+
+	/**
+	 * Mark the media of the form's questions with whether their share link allows editing, for users who can edit
+	 * the form, see {@see MediaService::withEditableShares()}
+	 *
+	 * @param FormsForm $formData the form
+	 * @return FormsForm the form, with `extraSettings.media.editable` set for editors
+	 */
+	private function withEditableMedia(array $formData): array {
+		if (in_array(Constants::PERMISSION_EDIT, $formData['permissions'], true)) {
+			$formData['questions'] = $this->mediaService->withEditableShares($formData['questions']);
+		}
+		return $formData;
 	}
 
 	/**
