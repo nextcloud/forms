@@ -371,6 +371,7 @@ OC.L10N.register(
     "Allow editing own responses" : "Разрешить редактирование собственных ответов",
     "Shuffle question order" : "Перемешивать порядок вопросов",
     "Presentation" : "Презентация",
+    "Show progress bar" : "Показать индикатор выполнения",
     "After submission" : "После отправки",
     "Custom submission message" : "Своё сообщение после отправки",
     "Message to show after a user submitted the form (formatting using Markdown is supported)" : "Сообщение, которое показывается после отправки формы пользователем (поддерживается форматирование Markdown)",

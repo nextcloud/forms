@@ -371,6 +371,7 @@ OC.L10N.register(
     "Allow editing own responses" : "Permitir a edição das próprias respostas",
     "Shuffle question order" : "Embaralhar ordem das perguntas",
     "Presentation" : "Apresentação",
+    "Show progress bar" : "Mostrar barra de progresso",
     "After submission" : "Após o envio",
     "Custom submission message" : "Mensagem de envio personalizada",
     "Message to show after a user submitted the form (formatting using Markdown is supported)" : "Mensagem a ser exibida após um usuário enviar o formulário (a formatação usando Markdown é suportada)",

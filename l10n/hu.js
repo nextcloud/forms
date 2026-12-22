@@ -371,6 +371,7 @@ OC.L10N.register(
     "Allow editing own responses" : "Saját válaszok szerkesztésének engedélyezése",
     "Shuffle question order" : "Kérdések sorrendjének összekeverése",
     "Presentation" : "Bemutató",
+    "Show progress bar" : "Folyamatjelző megjelenítése",
     "After submission" : "Beküldés után",
     "Custom submission message" : "Egyéni feladási üzenet",
     "Message to show after a user submitted the form (formatting using Markdown is supported)" : "Az üzenet, amely az űrlap beküldése után jelenik meg a felhasználónak (a Markdown formázás támogatott)",

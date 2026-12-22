@@ -371,6 +371,7 @@ OC.L10N.register(
     "Allow editing own responses" : "Kendi yanıtlarını düzenleyebilsin",
     "Shuffle question order" : "Soru sırasını karıştır",
     "Presentation" : "Sunum",
+    "Show progress bar" : "İlerleme çubuğunu görüntüle",
     "After submission" : "Gönderildikten sonra",
     "Custom submission message" : "Özel gönderim iletisi",
     "Message to show after a user submitted the form (formatting using Markdown is supported)" : "Bir kullanıcı formu gönderdikten sonra görüntülenecek ileti (Markdown biçimlendirmesi desteklenir)",

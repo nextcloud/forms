@@ -371,6 +371,7 @@ OC.L10N.register(
     "Allow editing own responses" : "Bearbeiten der eigenen Antwort zulassen",
     "Shuffle question order" : "Fragenreihenfolge mischen",
     "Presentation" : "Präsentation",
+    "Show progress bar" : "Fortschrittsbalken anzeigen",
     "After submission" : "Nach dem Absenden",
     "Custom submission message" : "Benutzerdefinierte Übermittlungsnachricht",
     "Message to show after a user submitted the form (formatting using Markdown is supported)" : "Meldung, die angezeigt wird, nachdem ein Benutzer das Formular gesendet hat (Formatierung mit Markdown wird unterstützt)",
