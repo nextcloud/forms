@@ -64,6 +64,15 @@ class ConfigController extends ApiController {
 			return new DataResponse('Mail server is not configured', Http::STATUS_BAD_REQUEST);
 		}
 
+		$hasType = match (Constants::CONFIG_KEY_TYPES[$configKey]) {
+			'bool' => is_bool($configValue),
+			'array' => is_array($configValue),
+			'int' => is_int($configValue),
+		};
+		if (!$hasType) {
+			return new DataResponse('Invalid value for ' . $configKey, Http::STATUS_BAD_REQUEST);
+		}
+
 		// Set on DB with typed setters
 		try {
 			switch (Constants::CONFIG_KEY_TYPES[$configKey]) {
