@@ -371,6 +371,7 @@ OC.L10N.register(
     "Allow editing own responses" : "Tillad redigering af egne svar",
     "Shuffle question order" : "Bland spørgsmålenes rækkefølge",
     "Presentation" : "Præsentation",
+    "Show progress bar" : "Vis statuslinje",
     "After submission" : "Efter indsendelse",
     "Custom submission message" : "Brugerdefineret indsendelsesbesked",
     "Message to show after a user submitted the form (formatting using Markdown is supported)" : "Besked, der skal vises, efter at en bruger har indsendt formularen (formatering med Markdown understøttes)",

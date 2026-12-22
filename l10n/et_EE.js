@@ -371,6 +371,7 @@ OC.L10N.register(
     "Allow editing own responses" : "Luba omade vastuste muutmist",
     "Shuffle question order" : "Sega küsimuste järjekorda",
     "Presentation" : "Esitlus",
+    "Show progress bar" : "Näita edenemisriba",
     "After submission" : "Peale sisestamist",
     "Custom submission message" : "Sinu loodud teade vormile vastamisel",
     "Message to show after a user submitted the form (formatting using Markdown is supported)" : "Sõnum, mida kuvatakse pärast vastamist (võid kasutada ka Markdown-vormingut)",

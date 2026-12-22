@@ -371,6 +371,7 @@ OC.L10N.register(
     "Allow editing own responses" : "Povoliť úpravu vlastných odpovedí",
     "Shuffle question order" : "Náhodne premiešať poradie otázok",
     "Presentation" : "Prezentácia",
+    "Show progress bar" : "Zobraziť indikátor priebehu",
     "After submission" : "Po odoslaní",
     "Custom submission message" : "Vlastné oznámenie o odoslaní",
     "Message to show after a user submitted the form (formatting using Markdown is supported)" : "Správa, ktorá sa zobrazí po odoslaní formulára používateľom (podporované je formátovanie pomocou Markdownu)",

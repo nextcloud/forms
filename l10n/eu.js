@@ -371,6 +371,7 @@ OC.L10N.register(
     "Allow editing own responses" : "Baimendu norberaren erantzunak editatzea",
     "Shuffle question order" : "Ausaztu galderen ordena",
     "Presentation" : "Aurkezpena",
+    "Show progress bar" : "Erakutsi aurrerapen-barra",
     "After submission" : "Bidali ondoren",
     "Custom submission message" : "Pertsonalizatu bidalketaren mezua",
     "Message to show after a user submitted the form (formatting using Markdown is supported)" : "Erabiltzaile batek galdetegia bidali ondoren erakutsi beharreko mezua (Markdown erabiliz formateatzea onartzen da)",

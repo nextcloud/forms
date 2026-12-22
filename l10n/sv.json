@@ -369,6 +369,7 @@
     "Allow editing own responses" : "Tillåt redigering av egna svar",
     "Shuffle question order" : "Blanda frågornas ordning",
     "Presentation" : "Presentation",
+    "Show progress bar" : "Visa förloppsindikator",
     "After submission" : "Efter att formuläret skickats in",
     "Custom submission message" : "Anpassat meddelande efter inskickning",
     "Message to show after a user submitted the form (formatting using Markdown is supported)" : "Meddelande som visas när en användare har skickat in formuläret (formatering med Markdown stöds)",

@@ -371,6 +371,7 @@ OC.L10N.register(
     "Allow editing own responses" : "允許編輯自己的回應",
     "Shuffle question order" : "隨機排序問題",
     "Presentation" : "簡報",
+    "Show progress bar" : "顯示進度列",
     "After submission" : "遞交後",
     "Custom submission message" : "自訂遞交訊息",
     "Message to show after a user submitted the form (formatting using Markdown is supported)" : "使用者遞交表單後顯示的訊息（支援使用 Markdown 將文字格式化）",

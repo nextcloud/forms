@@ -369,6 +369,7 @@
     "Allow editing own responses" : "Ceadaigh eagarthóireacht a dhéanamh ar do chuid freagraí féin",
     "Shuffle question order" : "Suaith ord na gceisteanna",
     "Presentation" : "Cur i láthair",
+    "Show progress bar" : "Taispeáin barra dul chun cinn",
     "After submission" : "Tar éis é a chur isteach",
     "Custom submission message" : "Teachtaireacht aighneachta saincheaptha",
     "Message to show after a user submitted the form (formatting using Markdown is supported)" : "Teachtaireacht le taispeáint tar éis d'úsáideoir an fhoirm a chur isteach (tacaítear le formáidiú le Markdown a úsáid)",

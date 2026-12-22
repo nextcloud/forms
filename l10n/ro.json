@@ -369,6 +369,7 @@
     "Allow editing own responses" : "Permite editarea propriilor răspunsuri",
     "Shuffle question order" : "Amestecă ordinea întrebărilor",
     "Presentation" : "Prezentare",
+    "Show progress bar" : "Afișează bara de progres",
     "After submission" : "După trimitere",
     "Custom submission message" : "Mesaj personalizat la trimitere",
     "Message to show after a user submitted the form (formatting using Markdown is supported)" : "Mesajul care va fi afișat la trimiterea formularului de către utilizator (se poate formata cu Markdown)",

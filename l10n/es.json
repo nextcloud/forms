@@ -369,6 +369,7 @@
     "Allow editing own responses" : "Permitir editar las respuestas propias",
     "Shuffle question order" : "Reordenar las preguntas aleatoriamente",
     "Presentation" : "Presentación",
+    "Show progress bar" : "Mostrar barra de progreso",
     "After submission" : "Tras el envío",
     "Custom submission message" : "Mensaje de envío personalizado",
     "Message to show after a user submitted the form (formatting using Markdown is supported)" : "Mensaje a mostrar luego de que un usuario envíe el formulario (utilizar Markdown para formatear está soportado)",

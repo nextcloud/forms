@@ -371,6 +371,7 @@ OC.L10N.register(
     "Allow editing own responses" : "اجازه ویرایش پاسخ‌های خود",
     "Shuffle question order" : "بهم زدن ترتیب سوالات",
     "Presentation" : "ارائه",
+    "Show progress bar" : "نمایش نوار پیشرفت",
     "After submission" : "پس از ارسال",
     "Custom submission message" : "پیام سفارشی ارسال",
     "Message to show after a user submitted the form (formatting using Markdown is supported)" : "پیامی که بعد از ارسال فرم به کاربر نشون داده می‌شه (فرمت‌دهی با Markdown پشتیبانی می‌شه)",

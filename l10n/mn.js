@@ -371,6 +371,7 @@ OC.L10N.register(
     "Allow editing own responses" : "Өөрийн хариултуудыг засахыг зөвшөөрөх",
     "Shuffle question order" : "Асуултуудын дарааллыг холих",
     "Presentation" : "Танилцуулга",
+    "Show progress bar" : "Явцын мөрийг харуулах",
     "After submission" : "Илгээсний дараа",
     "Custom submission message" : "Тусгай илгээлтийн мессеж",
     "Message to show after a user submitted the form (formatting using Markdown is supported)" : "Хэрэглэгч маягтыг илгээсний дараа харуулах мэдэгдэл (Markdown форматлалт дэмжигдэнэ)",
