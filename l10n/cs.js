@@ -146,6 +146,7 @@ OC.L10N.register(
     "Archive form" : "Archivovat formulář",
     "Move to trash" : "Přesunout do koše",
     "Delete form" : "Smazat formulář",
+    "Switch to list view" : "Přepnout do zobrazení v seznamu",
     "Archived forms do not accept new responses and cannot be modified." : "Archivované formuláře nepřijímají nové odpovědi a není možné je upravovat.",
     "Name" : "Název",
     "No archived forms" : "Žádné archivované formuláře",

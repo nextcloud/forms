@@ -146,6 +146,7 @@ OC.L10N.register(
     "Archive form" : "Arxiva el formulari",
     "Move to trash" : "Mou a la paperera",
     "Delete form" : "Suprimeix el formulari",
+    "Switch to list view" : "Canvia a la visualització de llista",
     "Archived forms do not accept new responses and cannot be modified." : "Els formularis arxivats no accepten noves respostes i no poden ser modificats.",
     "Name" : "Nom",
     "No archived forms" : "No hi ha cap formulari arxivat",
