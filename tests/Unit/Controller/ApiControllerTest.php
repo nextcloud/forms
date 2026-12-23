@@ -4583,6 +4583,29 @@ class ApiControllerTest extends TestCase {
 		$this->assertSame('removed-jumps=(100)', $response->getHeaders()['X-Forms-Adjusted']);
 	}
 
+	public function testCopyQuestionsGivesTheFirstFreeName(): void {
+		$long = str_repeat('a', 199);
+		$copied = $this->setUpCopy([
+			Question::fromParams(['id' => 1, 'correlationId' => self::q(1), 'formId' => 1, 'order' => 1, 'type' => Constants::ANSWER_TYPE_SHORT, 'name' => 'email']),
+			Question::fromParams(['id' => 2, 'correlationId' => self::q(2), 'formId' => 1, 'order' => 2, 'type' => Constants::ANSWER_TYPE_SHORT, 'name' => 'email_2']),
+			Question::fromParams(['id' => 3, 'correlationId' => self::q(3), 'formId' => 1, 'order' => 0, 'type' => Constants::ANSWER_TYPE_SHORT, 'name' => 'gone']),
+			Question::fromParams(['id' => 4, 'correlationId' => self::q(4), 'formId' => 1, 'order' => 3, 'type' => Constants::ANSWER_TYPE_SHORT, 'name' => $long]),
+		], [
+			Question::fromParams(['id' => 10, 'correlationId' => self::q(10), 'formId' => 2, 'order' => 1, 'type' => Constants::ANSWER_TYPE_SHORT, 'name' => 'email']),
+			Question::fromParams(['id' => 11, 'correlationId' => self::q(11), 'formId' => 2, 'order' => 2, 'type' => Constants::ANSWER_TYPE_SHORT, 'name' => 'gone']),
+			Question::fromParams(['id' => 12, 'correlationId' => self::q(12), 'formId' => 2, 'order' => 3, 'type' => Constants::ANSWER_TYPE_SHORT, 'name' => $long]),
+			Question::fromParams(['id' => 13, 'correlationId' => self::q(13), 'formId' => 2, 'order' => 4, 'type' => Constants::ANSWER_TYPE_SHORT, 'name' => 'phone']),
+			Question::fromParams(['id' => 14, 'correlationId' => self::q(14), 'formId' => 2, 'order' => 5, 'type' => Constants::ANSWER_TYPE_SHORT, 'name' => '']),
+		]);
+
+		$this->apiController->copyQuestions(1, [10, 11, 12, 13, 13, 14, 14]);
+
+		$this->assertSame(
+			['email_3', 'gone_2', str_repeat('a', 198) . '_2', 'phone', 'phone_2', '', ''],
+			array_map(static fn (Question $question): string => $question->getName(), $copied['questions']),
+		);
+	}
+
 	public static function dataCopyQuestionsRejectsInvalidIds(): array {
 		return [
 			'none' => [[]],

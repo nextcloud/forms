@@ -822,6 +822,7 @@ Copies questions with all their options into a form, in the order given. The que
 - Restrictions: Copies must not put more questions before the first section of the form, **Status-Code Bad Request** "Every question must be in a section" (see [Sections](DataStructure.md#sections)). Questions of the type `datetime` cannot be copied from another form, **Status-Code Bad Request** "Datetime question type no longer supported". A question that does not exist and a question of a form the user cannot edit both get a **Not Found** response, and the request counts as a failed attempt for brute force protection. The questions are copied all or none.
 - Response: **Status-Code Created**, the copies in their order, each with its options.
   - A copy keeps the `correlationId` of the question and of its options unless the form holds the question's `correlationId` already, deleted questions included; then the copy and its options get new ones.
+  - A copy keeps the technical `name` of the question unless the form uses it already, deleted questions included; then the name gets the first free suffix `_2`, `_3`, …, shortened to 200 characters.
   - Jumps between copied questions go to the copies. Jumps to questions that are not in the form, to the copy itself, to an earlier question or into the middle of another section are removed (see [Jumps](DataStructure.md#jumps)), and the response header `X-Forms-Adjusted` then lists the copies and other questions of the form concerned under `removed-jumps` (see [Adjustments by the server](#adjustments-by-the-server)).
 
 ```
@@ -834,7 +835,7 @@ Copies questions with all their options into a form, in the order given. The que
     "type": "short",
     "isRequired": false,
     "text": "Your e-mail address",
-    "name": "email",
+    "name": "email_2",
     "description": "",
     "extraSettings": {},
     "options": [],

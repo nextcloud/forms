@@ -85,6 +85,7 @@ use Psr\Log\LoggerInterface;
 class ApiController extends OCSController {
 	/** Largest Unix timestamp the submissions' `timestamp` column holds */
 	private const TIMESTAMP_MAX = 2147483647;
+	private const COPIED_NAME_MAX_LENGTH = 200;
 
 	private readonly ?IUser $currentUser;
 
@@ -820,6 +821,7 @@ class ApiController extends OCSController {
 	 *
 	 * Copies questions of this form or of other forms the user can edit into this form, with their options, in the order of `fromIds`.
 	 * A copy keeps the correlation IDs of the question and its options unless this form holds the question's correlation ID already, deleted questions included; then it gets new ones.
+	 * A copy keeps the technical name of the question unless this form uses it already, deleted questions included; then the name gets the first free suffix `_2`, `_3`, …, shortened to 200 characters.
 	 * Jumps between copied questions go to the copies. Jumps to questions that are not in this form, to the copy itself, to an earlier question or into the middle of another section are removed, and the header `X-Forms-Adjusted` then holds `removed-jumps` with the ids of the copies and of other questions of the form whose jumps were removed.
 	 *
 	 * @param int $formId the form id
@@ -3082,6 +3084,8 @@ class ApiController extends OCSController {
 		}
 
 		$usedCorrelationIds = array_fill_keys(array_map(static fn (Question $question): string => (string)$question->getCorrelationId(), $formQuestions), true);
+		$usedNames = array_fill_keys(array_map(static fn (Question $question): string => (string)$question->getName(), $formQuestions), true);
+		unset($usedNames['']);
 		$sourceOptions = [];
 		foreach ($this->optionMapper->findByQuestions(array_map(static fn (Question $source): int => $source->getId(), $sources)) as $option) {
 			$sourceOptions[$option->getQuestionId()][] = $option;
@@ -3100,10 +3104,14 @@ class ApiController extends OCSController {
 			}
 			$questionData['formId'] = $formId;
 			$questionData['order'] = $order + $index;
+			$questionData['name'] = self::getFreeName($questionData['name'], $usedNames);
 
 			$copy = Question::fromParams($questionData);
 			$this->questionMapper->insert($copy);
 			$usedCorrelationIds[(string)$copy->getCorrelationId()] = true;
+			if ($copy->getName() !== '') {
+				$usedNames[$copy->getName()] = true;
+			}
 			$copyCorrelationIds[(string)$source->getCorrelationId()] ??= (string)$copy->getCorrelationId();
 
 			$response = $copy->read();
@@ -3170,6 +3178,26 @@ class ApiController extends OCSController {
 		return [$responses, self::getAdjustedHeaders([
 			'removed-jumps' => array_values(array_unique($removedJumpIds)),
 		])];
+	}
+
+	/**
+	 * The technical name of a copied question: the name while the form does not use it, otherwise the name with the first
+	 * free suffix `_2`, `_3`, …, shortened to keep within 200 characters
+	 *
+	 * @param string $name the technical name of the copied question, empty for none
+	 * @param array<array-key, true> $usedNames the technical names the form uses
+	 */
+	private static function getFreeName(string $name, array $usedNames): string {
+		if ($name === '' || !isset($usedNames[$name])) {
+			return $name;
+		}
+		for ($number = 2; ; $number++) {
+			$suffix = '_' . $number;
+			$candidate = mb_substr($name, 0, self::COPIED_NAME_MAX_LENGTH - mb_strlen($suffix)) . $suffix;
+			if (!isset($usedNames[$candidate])) {
+				return $candidate;
+			}
+		}
 	}
 
 	/**

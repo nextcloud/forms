@@ -116,7 +116,7 @@ The form state is used for additional states, currently following states are def
 | type          | [Question-Type](#question-types)  |                               | Type of the question                                                                                                         |
 | isRequired    | Boolean                           |                               | If the question is required to fill the form                                                                                 |
 | text          | String                            | max. 2048 ch.                 | The question-text                                                                                                            |
-| name          | String                            |                               | Technical identifier of the question, e.g. used as HTML name attribute                                                       |
+| name          | String                            |                               | Technical identifier of the question, e.g. used as HTML name attribute; a copy into a form that uses it gets the first free suffix `_2`, `_3`, … |
 | options       | Array of [Options](#option)       |                               | Array of options belonging to the question. Only relevant for question-type with predefined options.                         |
 | extraSettings | [Extra Settings](#extra-settings) |                               | Additional settings for the question.                                                                                        |
 
