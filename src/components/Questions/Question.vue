@@ -73,6 +73,10 @@
 
 		<!-- Header -->
 		<div class="question__header">
+			<p v-if="hiddenNote" class="question__header__hidden">
+				<NcIconSvgWrapper inline :svg="IconVisibilityOff" />
+				{{ hiddenNote }}
+			</p>
 			<div
 				class="question__header__title"
 				:class="{ 'question__header__title--menu-in-bar': hasSectionBar }">
@@ -145,6 +149,13 @@
 							@update:modelValue="onRequiredChange">
 							<!-- TRANSLATORS Making this question necessary to be answered when submitting to a form -->
 							{{ t('forms', 'Required') }}
+						</NcActionCheckbox>
+						<NcActionCheckbox
+							v-if="canBePrefilled"
+							:modelValue="hidden"
+							@update:modelValue="onHiddenChange">
+							<!-- TRANSLATORS Setting of a question: the form does not show it to respondents -->
+							{{ t('forms', 'Hidden') }}
 						</NcActionCheckbox>
 						<NcActionCheckbox
 							v-if="
@@ -368,8 +379,10 @@ import IconArrowUp from '../../../img/symbols/keyboard_arrow_up.svg?raw'
 import IconDotsHorizontal from '../../../img/symbols/more_horiz.svg?raw'
 import IconShuffle from '../../../img/symbols/shuffle.svg?raw'
 import IconSwapVert from '../../../img/symbols/swap_vert.svg?raw'
+import IconVisibilityOff from '../../../img/symbols/visibility_off.svg?raw'
 import { FORM_QUESTIONS_KEY } from '../../composables/useJumps.ts'
 import { useMarkdownPreview } from '../../composables/useMarkdownPreview.ts'
+import { isPrefillable } from '../../utils/PrefilledLink.ts'
 import {
 	getIdPrefix,
 	hasTitle,
@@ -508,6 +521,14 @@ export default defineComponent({
 			type: Object as PropType<FormsMedia | null>,
 			default: null,
 		},
+
+		/**
+		 * Whether the form hides the question from respondents
+		 */
+		hidden: {
+			type: Boolean,
+			default: false,
+		},
 	},
 
 	emits: [
@@ -516,6 +537,7 @@ export default defineComponent({
 		'update:name',
 		'update:isRequired',
 		'update:media',
+		'update:hidden',
 		'moveDown',
 		'moveUp',
 		'moveSection',
@@ -618,6 +640,39 @@ export default defineComponent({
 
 		const onNameChange = (name: string): void => {
 			emit('update:name', name)
+		}
+
+		const canBePrefilled = computed(
+			() => !!props.type && isPrefillable({ type: props.type }),
+		)
+
+		/**
+		 * What hiding the question means, empty if the form shows it
+		 */
+		const hiddenNote = computed(() => {
+			if (!canBePrefilled.value || !props.hidden) {
+				return ''
+			}
+			return (
+				t(
+					'forms',
+					'Hidden: the form does not show this question and submits the answer from the pre-filled link.',
+				)
+				+ ' '
+				+ (props.isRequired
+					? t(
+							'forms',
+							'The form only opens with a link that has this answer.',
+						)
+					: t(
+							'forms',
+							'If the link has no answer, responses are saved without one.',
+						))
+			)
+		})
+
+		const onHiddenChange = (hidden: boolean): void => {
+			emit('update:hidden', hidden)
 		}
 
 		const onRequiredChange = (isRequired: boolean): void => {
@@ -767,6 +822,7 @@ export default defineComponent({
 			IconDragIndicator,
 			IconIdentifier,
 			IconRemoveMedia,
+			IconVisibilityOff,
 			t,
 			computedText,
 			questionValid,
@@ -793,6 +849,9 @@ export default defineComponent({
 			stopEditingDescription,
 			onNameChange,
 			onRequiredChange,
+			canBePrefilled,
+			hiddenNote,
+			onHiddenChange,
 			isActionsOpen,
 			mediaFields,
 			mediaId,
@@ -1013,6 +1072,15 @@ export default defineComponent({
 
 		&__media {
 			width: calc(100% - var(--default-clickable-area));
+		}
+
+		&__hidden {
+			display: flex;
+			align-items: center;
+			gap: calc(2 * var(--default-grid-baseline));
+			width: calc(100% - var(--default-clickable-area));
+			padding-block-end: var(--default-grid-baseline);
+			color: var(--color-text-maxcontrast);
 		}
 	}
 
