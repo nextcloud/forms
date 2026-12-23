@@ -405,6 +405,7 @@ import {
 } from '../utils/Jumps.ts'
 import logger from '../utils/Logger.ts'
 import OcsResponse2Data from '../utils/OcsResponse2Data.ts'
+import { relativeDate } from '../utils/RelativeDate.ts'
 import {
 	countQuestionsOutsideSections,
 	getNumbers,
@@ -979,21 +980,18 @@ export default defineComponent({
 		})
 
 		const expirationMessage = computed<string>(() => {
-			const relativeDate = moment(props.form.expires, 'X')
-				.locale(window.OC?.getLanguage())
-				.fromNow()
 			if (isExpired.value) {
 				return t(
 					'forms',
 					'Expired {relativeDate}.',
-					{ relativeDate },
+					{ relativeDate: relativeDate(props.form.expires) },
 					{ escape: false, sanitize: false },
 				)
 			}
 			return t(
 				'forms',
 				'Expires {relativeDate}.',
-				{ relativeDate },
+				{ relativeDate: relativeDate(props.form.expires) },
 				{ escape: false, sanitize: false },
 			)
 		})
@@ -1019,7 +1017,7 @@ export default defineComponent({
 		})
 
 		const lockedUntilFormatted = computed<string>(() =>
-			moment(props.form.lockedUntil, 'X').fromNow(),
+			props.form.lockedUntil ? relativeDate(props.form.lockedUntil) : '',
 		)
 
 		// Event handlers

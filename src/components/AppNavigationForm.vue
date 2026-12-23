@@ -255,6 +255,7 @@ import { permanentDeleteEnabled, trashEnabled } from '../composables/useTrash.ts
 import { FormState } from '../models/Constants.ts'
 import { PERMISSION_TYPES } from '../models/Permissions.ts'
 import logger from '../utils/Logger.ts'
+import { relativeDate } from '../utils/RelativeDate.ts'
 
 type NavigationTarget = 'submit' | 'formRoot'
 
@@ -395,32 +396,26 @@ export default defineComponent({
 				return t('forms', 'Form closed')
 			}
 			if (props.form.opens > moment().unix()) {
-				const relativeDate = moment(props.form.opens, 'X')
-					.locale(window.OC?.getLanguage())
-					.fromNow()
 				return t(
 					'forms',
 					'Opens {relativeDate}',
-					{ relativeDate },
+					{ relativeDate: relativeDate(props.form.opens) },
 					{ escape: false, sanitize: false },
 				)
 			}
 			if (props.form.expires) {
-				const relativeDate = moment(props.form.expires, 'X')
-					.locale(window.OC?.getLanguage())
-					.fromNow()
 				if (isExpired.value) {
 					return t(
 						'forms',
 						'Expired {relativeDate}',
-						{ relativeDate },
+						{ relativeDate: relativeDate(props.form.expires) },
 						{ escape: false, sanitize: false },
 					)
 				}
 				return t(
 					'forms',
 					'Expires {relativeDate}',
-					{ relativeDate },
+					{ relativeDate: relativeDate(props.form.expires) },
 					{ escape: false, sanitize: false },
 				)
 			}

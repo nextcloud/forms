@@ -400,6 +400,7 @@ import { formatDatePollError, parseDatePollVotes } from '../utils/DatePoll.ts'
 import { formatList, getJumps, getVisibleQuestions } from '../utils/Jumps.ts'
 import logger from '../utils/Logger.ts'
 import OcsResponse2Data from '../utils/OcsResponse2Data.ts'
+import { relativeDate } from '../utils/RelativeDate.ts'
 import {
 	getNumbers,
 	getPages,
@@ -876,21 +877,18 @@ export default defineComponent({
 		)
 
 		const expirationMessage = computed<string>(() => {
-			const relativeDate = moment(props.form.expires, 'X')
-				.locale(window.OC?.getLanguage())
-				.fromNow()
 			if (isExpired.value) {
 				return t(
 					'forms',
 					'Expired {relativeDate}.',
-					{ relativeDate },
+					{ relativeDate: relativeDate(props.form.expires) },
 					{ escape: false, sanitize: false },
 				)
 			}
 			return t(
 				'forms',
 				'Expires {relativeDate}.',
-				{ relativeDate },
+				{ relativeDate: relativeDate(props.form.expires) },
 				{ escape: false, sanitize: false },
 			)
 		})
