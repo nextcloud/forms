@@ -331,6 +331,7 @@ class ApiV3Test extends IntegrationBase {
 						'lockedUntil' => null,
 						'favorite' => false,
 						'labels' => [],
+						'deletedAt' => null,
 					],
 					[
 						'hash' => 'zyxwvutsrq654321',
@@ -346,6 +347,7 @@ class ApiV3Test extends IntegrationBase {
 						'lockedUntil' => null,
 						'favorite' => false,
 						'labels' => [],
+						'deletedAt' => null,
 					]
 				]
 			]
@@ -386,6 +388,7 @@ class ApiV3Test extends IntegrationBase {
 						'lockedUntil' => null,
 						'favorite' => false,
 						'labels' => [],
+						'deletedAt' => null,
 						'submissionCount' => 1,
 					],
 				]
@@ -448,6 +451,7 @@ class ApiV3Test extends IntegrationBase {
 					'shuffleQuestions' => false,
 					'showProgressBar' => false,
 					'headerImage' => null,
+					'deletedAt' => null,
 				]
 			]
 		];
@@ -593,6 +597,7 @@ class ApiV3Test extends IntegrationBase {
 					'shuffleQuestions' => false,
 					'showProgressBar' => false,
 					'headerImage' => null,
+					'deletedAt' => null,
 				]
 			]
 		];
@@ -818,15 +823,29 @@ class ApiV3Test extends IntegrationBase {
 	}
 
 	public function testDeleteForm() {
-		$resp = $this->http->request('DELETE', "api/v3/forms/{$this->testForms[0]['id']}");
+		$formId = $this->testForms[0]['id'];
+		$resp = $this->http->request('DELETE', "api/v3/forms/{$formId}");
 		$data = $this->OcsResponse2Data($resp);
 
 		$this->assertEquals(200, $resp->getStatusCode());
-		$this->assertEquals($this->testForms[0]['id'], $data);
+		$this->assertEquals($formId, $data);
 
-		// Check if not existent anymore.
+		$owned = array_column($this->OcsResponse2Data($this->http->request('GET', 'api/v3/forms')), 'id');
+		$this->assertNotContains($formId, $owned);
+		$trashed = $this->OcsResponse2Data($this->http->request('GET', 'api/v3/forms?type=trashed'));
+		$this->assertContains($formId, array_column($trashed, 'id'));
+		$this->assertNotNull($this->OcsResponse2Data($this->http->request('GET', "api/v3/forms/{$formId}"))['deletedAt']);
+
+		$resp = $this->http->request('POST', "api/v3/forms/{$formId}/restore");
+		$this->assertEquals(200, $resp->getStatusCode());
+		$this->assertNull($this->OcsResponse2Data($resp)['deletedAt']);
+		$this->assertContains($formId, array_column($this->OcsResponse2Data($this->http->request('GET', 'api/v3/forms')), 'id'));
+
+		$resp = $this->http->request('DELETE', "api/v3/forms/{$formId}", ['query' => ['permanent' => 'true']]);
+		$this->assertEquals(200, $resp->getStatusCode());
+
 		try {
-			$this->http->request('GET', "api/v3/forms/{$this->testForms[0]['id']}");
+			$this->http->request('GET', "api/v3/forms/{$formId}");
 		} catch (ClientException $e) {
 			$resp = $e->getResponse();
 		}
@@ -1007,7 +1026,7 @@ class ApiV3Test extends IntegrationBase {
 		$this->assertEquals(201, $resp->getStatusCode());
 
 		// Delete the form
-		$resp = $this->http->request('DELETE', "api/v3/forms/$formId");
+		$resp = $this->http->request('DELETE', "api/v3/forms/$formId", ['query' => ['permanent' => 'true']]);
 		$deletedId = $this->OcsResponse2Data($resp);
 
 		$this->assertEquals(200, $resp->getStatusCode());

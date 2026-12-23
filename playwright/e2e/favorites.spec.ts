@@ -1,4 +1,4 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
@@ -259,8 +259,8 @@ test('An archived favorite can be removed from favorites', async ({
 	await page.goto('apps/forms', { waitUntil: 'networkidle' })
 	await appNavigation.openArchivedForms()
 
-	const dialog = page.getByRole('dialog', { name: 'Archived forms' })
-	const item = dialog
+	const item = page
+		.getByRole('list', { name: 'Archived forms' })
 		.getByRole('listitem')
 		.filter({ has: page.getByRole('link', { name: 'Old survey' }) })
 	await item.hover()

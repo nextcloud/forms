@@ -22,6 +22,9 @@ class Constants {
 	public const CONFIG_KEY_ALLOWCONFIRMATIONEMAIL = 'allowConfirmationEmail';
 	public const CONFIG_KEY_CONFIRMATIONEMAILRATELIMIT = 'confirmationEmailRateLimit';
 	public const CONFIG_KEY_ALLOWCOMMENTS = 'allowComments';
+	public const CONFIG_KEY_ALLOWTRASH = 'allowTrash';
+	public const CONFIG_KEY_TRASHRETENTIONDAYS = 'trashRetentionDays';
+	public const CONFIG_KEY_ALLOWPERMANENTDELETE = 'allowPermanentDelete';
 	public const CONFIG_KEYS = [
 		self::CONFIG_KEY_ALLOWPERMITALL,
 		self::CONFIG_KEY_ALLOWPUBLICLINK,
@@ -32,6 +35,9 @@ class Constants {
 		self::CONFIG_KEY_ALLOWCONFIRMATIONEMAIL,
 		self::CONFIG_KEY_CONFIRMATIONEMAILRATELIMIT,
 		self::CONFIG_KEY_ALLOWCOMMENTS,
+		self::CONFIG_KEY_ALLOWTRASH,
+		self::CONFIG_KEY_TRASHRETENTIONDAYS,
+		self::CONFIG_KEY_ALLOWPERMANENTDELETE,
 	];
 	public const CONFIG_KEY_TYPES = [
 		self::CONFIG_KEY_ALLOWPERMITALL => 'bool',
@@ -43,7 +49,24 @@ class Constants {
 		self::CONFIG_KEY_CREATIONALLOWEDGROUPS => 'array',
 		self::CONFIG_KEY_CONFIRMATIONEMAILRATELIMIT => 'int',
 		self::CONFIG_KEY_ALLOWCOMMENTS => 'bool',
+		self::CONFIG_KEY_ALLOWTRASH => 'bool',
+		self::CONFIG_KEY_TRASHRETENTIONDAYS => 'int',
+		self::CONFIG_KEY_ALLOWPERMANENTDELETE => 'bool',
 	];
+
+	/**
+	 * Days a form stays in the trash before it is deleted permanently, unless configured otherwise
+	 */
+	public const TRASH_RETENTION_DAYS_DEFAULT = 30;
+	public const TRASH_RETENTION_DAYS_MIN = 1;
+	public const TRASH_RETENTION_DAYS_MAX = 3650;
+
+	/**
+	 * Who deleted a form permanently, logged in the audit log
+	 */
+	public const FORM_DELETE_CAUSE_USER = 'user';
+	public const FORM_DELETE_CAUSE_RETENTION = 'retention';
+	public const FORM_DELETE_CAUSE_OWNER_DELETED = 'owner_deleted';
 
 	public const PUBLIC_SHARE_TOKEN_MIN_LENGTH = 1;
 	public const PUBLIC_SHARE_TOKEN_MAX_LENGTH = 256;
@@ -524,6 +547,7 @@ class Constants {
 	public const EMPTY_EXPIRED = 'expired';
 	public const EMPTY_NOTFOUND = 'notfound';
 	public const EMPTY_NOTYETOPEN = 'notyetopen';
+	public const EMPTY_TRASHED = 'trashed';
 
 	/**
 	 * Constants related to extra settings for questions

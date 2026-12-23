@@ -20,6 +20,16 @@ const routes = [
 		components: { default: EmptyContent },
 	},
 	{
+		path: '/archived',
+		name: 'archived',
+		components: { default: EmptyContent },
+	},
+	{
+		path: '/trash',
+		name: 'trash',
+		components: { default: EmptyContent },
+	},
+	{
 		path: '/:hash',
 		redirect: { name: 'submit' },
 		name: 'formRoot',

@@ -150,12 +150,22 @@
 				}}
 			</NcActionButton>
 			<NcActionButton
-				v-if="canEdit && !readOnly"
+				v-if="trashEnabled && canEdit && !readOnly"
 				closeAfterClick
 				:disabled="isFormLocked"
-				@click="onConfirmDelete">
+				@click="onMoveToTrash">
 				<template #icon>
 					<NcIconSvgWrapper :svg="IconDelete" />
+				</template>
+				{{ t('forms', 'Move to trash') }}
+			</NcActionButton>
+			<NcActionButton
+				v-if="permanentDeleteEnabled && canEdit && !readOnly"
+				closeAfterClick
+				:disabled="isFormLocked"
+				@click="onConfirmDeletePermanently">
+				<template #icon>
+					<NcIconSvgWrapper :svg="IconDeleteForever" />
 				</template>
 				{{ t('forms', 'Delete form') }}
 			</NcActionButton>
@@ -168,7 +178,7 @@ import type { PropType } from 'vue'
 import type { FormsForm } from '../types/Entities.d.ts'
 
 import { getCurrentUser } from '@nextcloud/auth'
-import axios from '@nextcloud/axios'
+import axios, { isAxiosError } from '@nextcloud/axios'
 import { showConfirmation, showError } from '@nextcloud/dialogs'
 import { t } from '@nextcloud/l10n'
 import moment from '@nextcloud/moment'
@@ -189,6 +199,7 @@ import IconArrowBack from '../../img/symbols/arrow_back.svg?raw'
 import IconCheck from '../../img/symbols/check.svg?raw'
 import IconContentCopy from '../../img/symbols/content_copy.svg?raw'
 import IconDelete from '../../img/symbols/delete.svg?raw'
+import IconDeleteForever from '../../img/symbols/delete_forever.svg?raw'
 import IconPencil from '../../img/symbols/edit.svg?raw'
 import IconInsertChart from '../../img/symbols/insert_chart.svg?raw'
 import IconLabel from '../../img/symbols/label.svg?raw'
@@ -202,6 +213,7 @@ import {
 	nameMaxLength,
 	useLabels,
 } from '../composables/useLabels.ts'
+import { permanentDeleteEnabled, trashEnabled } from '../composables/useTrash.ts'
 import { FormState } from '../models/Constants.ts'
 import { PERMISSION_TYPES } from '../models/Permissions.ts'
 import logger from '../utils/Logger.ts'
@@ -391,16 +403,29 @@ export default defineComponent({
 			emit('clone', props.form.id)
 		}
 
-		const onDeleteForm = async (): Promise<void> => {
+		/**
+		 * Move the form to the trash, or delete it permanently
+		 *
+		 * @param permanent Delete the form permanently instead of moving it to the trash
+		 * @return false if the trash has been turned off since the page was loaded, so nothing was deleted
+		 */
+		const onDeleteForm = async (permanent: boolean): Promise<boolean> => {
 			loading.value = true
 			try {
 				await axios.delete(
 					generateOcsUrl('apps/forms/api/v3/forms/{id}', {
 						id: props.form.id,
 					}),
+					{
+						params: permanent ? { permanent: true } : { trash: true },
+					},
 				)
-				emit('delete', props.form.id)
+				emit('delete', props.form.id, permanent)
 			} catch (error) {
+				if (isAxiosError(error) && error.response?.status === 412) {
+					trashEnabled.value = false
+					return false
+				}
 				const response = (error as { response?: unknown }).response
 				logger.error(`Error while deleting ${formTitle.value}`, {
 					error: response,
@@ -413,20 +438,33 @@ export default defineComponent({
 			} finally {
 				loading.value = false
 			}
+			return true
 		}
 
-		const onConfirmDelete = async (): Promise<void> => {
+		const onConfirmDeletePermanently = async (): Promise<void> => {
 			const shouldDelete = await showConfirmation({
-				name: t('forms', 'Delete form'),
-				text: t('forms', 'Are you sure you want to delete {title}?', {
-					title: formTitle.value,
-				}),
-				labelConfirm: t('forms', 'Delete form'),
+				name: t('forms', 'Delete permanently'),
+				text: t(
+					'forms',
+					'Delete {title} permanently? Its questions and responses cannot be restored.',
+					{ title: formTitle.value },
+					{ escape: false, sanitize: false },
+				),
+				labelConfirm: t('forms', 'Delete permanently'),
 				labelReject: t('forms', 'Cancel'),
 			})
 
 			if (shouldDelete) {
-				await onDeleteForm()
+				await onDeleteForm(true)
+			}
+		}
+
+		/**
+		 * Move the form to the trash, or ask to delete it permanently if the trash has been turned off since the page was loaded
+		 */
+		const onMoveToTrash = async (): Promise<void> => {
+			if (!(await onDeleteForm(false))) {
+				await onConfirmDeletePermanently()
 			}
 		}
 
@@ -569,6 +607,7 @@ export default defineComponent({
 			IconCheck,
 			IconContentCopy,
 			IconDelete,
+			IconDeleteForever,
 			IconPencil,
 			IconInsertChart,
 			IconPersonAdd,
@@ -588,7 +627,10 @@ export default defineComponent({
 			mobileCloseNavigation,
 			onShareForm,
 			onCloneForm,
-			onConfirmDelete,
+			onConfirmDeletePermanently,
+			onMoveToTrash,
+			trashEnabled,
+			permanentDeleteEnabled,
 			onToggleArchive,
 			onToggleFavorite,
 			onDeleteForm,

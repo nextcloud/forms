@@ -32,7 +32,7 @@ class DeleteFormTest extends TestCase {
 
 	public function testDelete(): void {
 		$form = Form::fromParams(['id' => 7, 'ownerId' => 'owner']);
-		$this->formMapper->method('findById')->with(7)->willReturn($form);
+		$this->formMapper->method('findById')->with(7, true)->willReturn($form);
 		$this->formsService->expects($this->once())->method('deleteForm')->with($form);
 
 		$this->assertSame(0, $this->tester->execute(['form-id' => '7']));

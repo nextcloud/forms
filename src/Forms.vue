@@ -125,7 +125,7 @@
 					@moved="focusMovedForm"
 					@mobileCloseNavigation="mobileCloseNavigation"
 					@clone="onCloneForm"
-					@delete="onDeleteForm" />
+					@delete="onFormDeleted" />
 				<li
 					v-if="
 						section.label.type === 'custom' && section.forms.length === 0
@@ -142,24 +142,53 @@
 			</p>
 
 			<template #footer>
-				<div v-if="archivedForms.length > 0" class="forms-navigation-footer">
-					<NcButton
-						alignment="start"
+				<ul
+					v-if="archivedForms.length > 0 || showTrashEntry"
+					class="forms-navigation-footer">
+					<NcAppNavigationItem
+						v-if="archivedForms.length > 0"
 						class="forms__archived-forms-toggle"
-						variant="tertiary"
-						wide
-						@click="showArchivedForms = true">
+						:name="t('forms', 'Archived forms')"
+						:to="{ name: 'archived' }"
+						@click="mobileCloseNavigation">
 						<template #icon>
 							<NcIconSvgWrapper :svg="IconArchive" />
 						</template>
-						{{ t('forms', 'Archived forms') }}
-					</NcButton>
-				</div>
+					</NcAppNavigationItem>
+					<NcAppNavigationItem
+						v-if="showTrashEntry"
+						:name="t('forms', 'Deleted forms')"
+						:to="{ name: 'trash' }"
+						@click="mobileCloseNavigation">
+						<template #icon>
+							<NcIconSvgWrapper :svg="IconDelete" />
+						</template>
+					</NcAppNavigationItem>
+				</ul>
 			</template>
 		</NcAppNavigation>
 
+		<NcAppContent
+			v-if="!loading && formsList"
+			:pageHeading="
+				formsList === 'archived'
+					? t('forms', 'Archived forms')
+					: t('forms', 'Deleted forms')
+			">
+			<ArchivedFormsList
+				v-if="formsList === 'archived'"
+				:forms="archivedForms"
+				@clone="onCloneForm"
+				@delete="onFormDeleted" />
+			<TrashedFormsList
+				v-else
+				:forms="trashedForms"
+				@restore="onRestoreForm"
+				@delete="onDeleteFormPermanently" />
+		</NcAppContent>
+
 		<!-- No forms & loading emptycontents -->
-		<NcAppContent v-if="loading || !routeHash || !routeAllowed">
+		<NcAppContent v-else-if="loading || !routeHash || !routeAllowed">
 			<NcEmptyContent
 				v-if="loading"
 				class="forms-emptycontent"
@@ -219,6 +248,27 @@
 			</NcEmptyContent>
 		</NcAppContent>
 
+		<NcAppContent v-else-if="selectedForm.deletedAt">
+			<NcEmptyContent
+				class="forms-emptycontent"
+				:name="t('forms', 'Form in the trash')"
+				:description="trashedFormDescription">
+				<template #icon>
+					<NcIconSvgWrapper :svg="IconDelete" :size="64" />
+				</template>
+				<template v-if="isOwnSelectedForm" #action>
+					<NcButton
+						variant="primary"
+						@click="onRestoreForm(selectedForm.id)">
+						<template #icon>
+							<NcIconSvgWrapper :svg="IconRestore" />
+						</template>
+						{{ t('forms', 'Restore') }}
+					</NcButton>
+				</template>
+			</NcEmptyContent>
+		</NcAppContent>
+
 		<!-- No errors show router content -->
 		<template v-else>
 			<router-view
@@ -242,12 +292,6 @@
 				@update:sidebarOpened="sidebarOpened = $event"
 				@update:active="sidebarActive = $event" />
 		</template>
-
-		<!-- Archived forms modal -->
-		<ArchivedFormsModal
-			v-model:open="showArchivedForms"
-			:forms="archivedForms"
-			@clone="onCloneForm" />
 	</NcContent>
 </template>
 
@@ -255,8 +299,9 @@
 import type { ComponentPublicInstance } from 'vue'
 import type { FormsForm, FormsLabel } from './types/Entities.d.ts'
 
+import { getCurrentUser } from '@nextcloud/auth'
 import axios, { isAxiosError } from '@nextcloud/axios'
-import { getDialogBuilder, showError } from '@nextcloud/dialogs'
+import { getDialogBuilder, showError, showUndo } from '@nextcloud/dialogs'
 import { emit, subscribe, unsubscribe } from '@nextcloud/event-bus'
 import { loadState } from '@nextcloud/initial-state'
 import { t } from '@nextcloud/l10n'
@@ -278,6 +323,7 @@ import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 import NcActionInput from '@nextcloud/vue/components/NcActionInput'
 import NcAppContent from '@nextcloud/vue/components/NcAppContent'
 import NcAppNavigation from '@nextcloud/vue/components/NcAppNavigation'
+import NcAppNavigationItem from '@nextcloud/vue/components/NcAppNavigationItem'
 import NcAppNavigationSearch from '@nextcloud/vue/components/NcAppNavigationSearch'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcContent from '@nextcloud/vue/components/NcContent'
@@ -286,7 +332,8 @@ import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import AppNavigationForm from './components/AppNavigationForm.vue'
 import AppNavigationSection from './components/AppNavigationSection.vue'
-import ArchivedFormsModal from './components/ArchivedFormsModal.vue'
+import ArchivedFormsList from './components/ArchivedFormsList.vue'
+import TrashedFormsList from './components/TrashedFormsList.vue'
 import Sidebar from './views/Sidebar.vue'
 import FormsIcon from '../img/forms-dark.svg?raw'
 import FormsAddIcon from '../img/forms_add.svg?raw'
@@ -296,10 +343,18 @@ import IconArrowDown from '../img/symbols/arrow_downward.svg?raw'
 import IconArrowUp from '../img/symbols/arrow_upward.svg?raw'
 import IconDelete from '../img/symbols/delete.svg?raw'
 import IconPencil from '../img/symbols/edit.svg?raw'
+import IconRestore from '../img/symbols/history.svg?raw'
 import {
 	nameMaxLength as labelNameMaxLength,
 	useLabels,
 } from './composables/useLabels.ts'
+import {
+	deleteFormPermanently,
+	loadTrashedForms,
+	permanentDeletionDate,
+	restoreForm,
+	trashEnabled,
+} from './composables/useTrash.ts'
 import { FormState } from './models/Constants.ts'
 import { PERMISSION_TYPES } from './models/Permissions.ts'
 import logger from './utils/Logger.ts'
@@ -316,12 +371,14 @@ export default defineComponent({
 	components: {
 		AppNavigationForm,
 		AppNavigationSection,
-		ArchivedFormsModal,
+		ArchivedFormsList,
+		TrashedFormsList,
 		NcIconSvgWrapper,
 		NcActionButton,
 		NcActionInput,
 		NcAppContent,
 		NcAppNavigation,
+		NcAppNavigationItem,
 		NcAppNavigationSearch,
 		NcButton,
 		NcContent,
@@ -362,7 +419,14 @@ export default defineComponent({
 		const sidebarActive = ref('forms-sharing')
 		const forms = ref<FormsForm[]>([])
 		const allSharedForms = ref<FormsForm[]>([])
-		const showArchivedForms = ref(false)
+		const trashedForms = ref<FormsForm[]>([])
+		/** The list of archived or deleted forms shown instead of a form */
+		const formsList = computed<'archived' | 'trash' | null>(() =>
+			route.name === 'archived' || route.name === 'trash' ? route.name : null,
+		)
+		const showTrashEntry = computed(
+			() => trashEnabled.value || trashedForms.value.length > 0,
+		)
 		const filterText = ref('')
 		const appConfig = loadState(formsAppName, 'appConfig') as {
 			canCreateForms?: boolean
@@ -380,6 +444,16 @@ export default defineComponent({
 			return hash as string | undefined
 		})
 
+		/**
+		 * Find a form of the navigation or of the trash by its hash
+		 *
+		 * @param hash The hash of the form.
+		 */
+		const findKnownForm = (hash: string | undefined): FormsForm | undefined =>
+			[...forms.value, ...allSharedForms.value, ...trashedForms.value].find(
+				(form) => form.hash === hash,
+			)
+
 		const routeAllowed = computed<boolean>(() => {
 			if (!routeHash.value) {
 				return false
@@ -390,9 +464,7 @@ export default defineComponent({
 				return false
 			}
 
-			const form = [...forms.value, ...allSharedForms.value].find(
-				(form) => form.hash === routeHash.value,
-			)
+			const form = findKnownForm(routeHash.value)
 
 			if (form === undefined) {
 				return false
@@ -411,11 +483,7 @@ export default defineComponent({
 
 		const selectedForm = computed<FormsForm | Record<string, never>>(() => {
 			if (routeAllowed.value) {
-				return (
-					[...forms.value, ...allSharedForms.value].find(
-						(form) => form.hash === routeHash.value,
-					) || {}
-				)
+				return findKnownForm(routeHash.value) || {}
 			}
 			return {}
 		})
@@ -450,7 +518,11 @@ export default defineComponent({
 		})
 
 		const hasForms = computed(() => {
-			return allSharedForms.value.length > 0 || forms.value.length > 0
+			return (
+				allSharedForms.value.length > 0
+				|| forms.value.length > 0
+				|| trashedForms.value.length > 0
+			)
 		})
 
 		/**
@@ -483,10 +555,13 @@ export default defineComponent({
 				),
 		)
 
-		/** The own and shared forms that are not archived, most recently updated first */
+		/** The own and shared forms that are not archived or in the trash, most recently updated first */
 		const activeForms = computed(() =>
 			[...forms.value, ...allSharedForms.value]
-				.filter((form) => form.state !== FormState.FormArchived)
+				.filter(
+					(form) =>
+						form.state !== FormState.FormArchived && !form.deletedAt,
+				)
 				.sort((a, b) => b.lastUpdated - a.lastUpdated),
 		)
 
@@ -677,7 +752,7 @@ export default defineComponent({
 
 		const archivedForms = computed(() => {
 			return [...forms.value, ...allSharedForms.value].filter(
-				(form) => form.state === FormState.FormArchived,
+				(form) => form.state === FormState.FormArchived && !form.deletedAt,
 			)
 		})
 
@@ -724,6 +799,12 @@ export default defineComponent({
 				showError(
 					t('forms', 'An error occurred while loading the forms list'),
 				)
+			}
+
+			try {
+				trashedForms.value = await loadTrashedForms()
+			} catch (error) {
+				logger.error('Error while loading deleted forms list', { error })
 			}
 
 			loading.value = false
@@ -790,9 +871,7 @@ export default defineComponent({
 				if (
 					!hash
 					|| deletedFormHash.value === hash
-					|| [...forms.value, ...allSharedForms.value].some(
-						(form) => form.hash === hash,
-					)
+					|| findKnownForm(hash) !== undefined
 				) {
 					return
 				}
@@ -940,6 +1019,32 @@ export default defineComponent({
 		}
 
 		/**
+		 * Move the focus to the link of the form next to a form that is removed from its list, or
+		 * to the navigation filter if it was the last one, once the focus got lost with it.
+		 *
+		 * @param formId The id of the removed form.
+		 */
+		const focusNeighbourOf = async (formId: number): Promise<void> => {
+			const item = document.querySelector(`[data-form-id="${formId}"]`)
+			const neighbours = [
+				item?.nextElementSibling,
+				item?.previousElementSibling,
+			]
+			await nextTick()
+			if (document.activeElement !== document.body) {
+				return
+			}
+			const link = neighbours
+				.find((neighbour) => neighbour?.isConnected)
+				?.querySelector<HTMLElement>('a')
+			if (link) {
+				link.focus()
+			} else {
+				focusFilter()
+			}
+		}
+
+		/**
 		 * Leave the rename submenu and drop the name typed into it when a label's menu closes.
 		 *
 		 * @param label The label.
@@ -1071,6 +1176,113 @@ export default defineComponent({
 			}
 		}
 
+		/**
+		 * Take a form out of the trash and list it in the navigation again
+		 *
+		 * @param id The id of the form.
+		 */
+		const onRestoreForm = async (id: number): Promise<void> => {
+			try {
+				const restored = await restoreForm(id)
+				trashedForms.value = trashedForms.value.filter(
+					(form) => form.id !== id,
+				)
+				allSharedForms.value = allSharedForms.value.filter(
+					(form) => form.id !== id,
+				)
+				unlistedFormIds.value.delete(id)
+				if (deletedFormHash.value === restored.hash) {
+					deletedFormHash.value = null
+				}
+				if (preloadedFormHash.value === restored.hash) {
+					preloadedFormHash.value = null
+				}
+				forms.value = [
+					restored,
+					...forms.value.filter((form) => form.id !== id),
+				]
+				void focusMovedForm(id)
+			} catch (error) {
+				logger.error(`Unable to restore form ${id}`, { error })
+				showError(t('forms', 'Unable to restore the form'))
+			}
+		}
+
+		/**
+		 * Remove a form the user deleted from the navigation, and offer to undo it if it went to the trash
+		 *
+		 * @param id The id of the form.
+		 * @param permanent Whether the form was deleted permanently instead of moved to the trash.
+		 */
+		const onFormDeleted = (id: number, permanent = false): void => {
+			const form = forms.value.find((ownForm) => ownForm.id === id)
+			void focusNeighbourOf(id)
+			void onDeleteForm(id)
+			if (!form || permanent) {
+				return
+			}
+
+			trashedForms.value.unshift({ ...form, deletedAt: moment().unix() })
+			deletedFormHash.value = null
+			showUndo(
+				t(
+					'forms',
+					'{title} was moved to the trash',
+					{ title: form.title || t('forms', 'New form') },
+					{ escape: false, sanitize: false },
+				),
+				() => {
+					void onRestoreForm(id)
+				},
+			)
+		}
+
+		/**
+		 * Delete a form in the trash permanently
+		 *
+		 * @param id The id of the form.
+		 */
+		const onDeleteFormPermanently = async (id: number): Promise<void> => {
+			try {
+				await deleteFormPermanently(id)
+				trashedForms.value = trashedForms.value.filter(
+					(form) => form.id !== id,
+				)
+			} catch (error) {
+				logger.error(`Unable to delete form ${id} permanently`, { error })
+				showError(t('forms', 'Unable to delete the form permanently'))
+			}
+		}
+
+		const isOwnSelectedForm = computed(
+			() =>
+				trashedForms.value.some((form) => form.id === selectedForm.value.id)
+				|| (Boolean(selectedForm.value.ownerId)
+					&& selectedForm.value.ownerId === getCurrentUser()?.uid),
+		)
+
+		const trashedFormDescription = computed(() => {
+			const date = permanentDeletionDate(selectedForm.value as FormsForm)
+			const deletion = date
+				? t(
+						'forms',
+						'It will be deleted permanently on {date}.',
+						{ date: moment(date).format('LL') },
+						{ escape: false, sanitize: false },
+					)
+				: ''
+			const description = isOwnSelectedForm.value
+				? t(
+						'forms',
+						'This form is in the trash and does not take responses.',
+					)
+				: t(
+						'forms',
+						'This form is in the trash and does not take responses. Only its owner can restore it.',
+					)
+			return `${description} ${deletion}`.trim()
+		})
+
 		// Reset deletedFormHash when navigating away from the deleted form
 		watch(
 			() => route.name,
@@ -1142,7 +1354,6 @@ export default defineComponent({
 			forms,
 			ownFormIds,
 			allSharedForms,
-			showArchivedForms,
 			filterText,
 			hasNoFilterResults,
 			filterField,
@@ -1178,6 +1389,14 @@ export default defineComponent({
 			onNewForm,
 			onCloneForm,
 			onDeleteForm,
+			onFormDeleted,
+			onRestoreForm,
+			onDeleteFormPermanently,
+			trashedForms,
+			showTrashEntry,
+			formsList,
+			isOwnSelectedForm,
+			trashedFormDescription,
 			onLastUpdatedByEventBus,
 			IconArrowBack,
 			IconArrowDown,
@@ -1185,6 +1404,7 @@ export default defineComponent({
 			IconDelete,
 			IconPencil,
 			IconArchive,
+			IconRestore,
 			FormsAddIcon,
 			FormsIcon,
 		}

@@ -53,10 +53,13 @@ use OCA\Forms\Service\ConfigService;
 use OCA\Forms\Service\ConfirmationEmailService;
 use OCA\Forms\Service\FormsService;
 use OCA\Forms\Service\MediaService;
+use OCA\Forms\Service\UploadedFilesShareService;
 use OCA\Forms\Tests\Unit\CorrelationIdsTrait;
 use OCA\Forms\Tests\Unit\UserFolderMockTrait;
 use OCP\AppFramework\Db\DoesNotExistException;
+use OCP\AppFramework\Http;
 use OCP\AppFramework\OCS\OCSForbiddenException;
+use OCP\AppFramework\OCS\OCSNotFoundException;
 use OCP\BackgroundJob\IJobList;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\Config\ICachedMountFileInfo;
@@ -115,6 +118,7 @@ class FormsServiceTest extends TestCase {
 
 	private AuditLogger&MockObject $auditLogger;
 	private MediaService&MockObject $mediaService;
+	private UploadedFilesShareService&MockObject $uploadedFilesShareService;
 
 	public function setUp(): void {
 		parent::setUp();
@@ -132,6 +136,7 @@ class FormsServiceTest extends TestCase {
 		$this->formLabelMapper = $this->createMock(FormLabelMapper::class);
 		$this->auditLogger = $this->createMock(AuditLogger::class);
 		$this->mediaService = $this->createMock(MediaService::class);
+		$this->uploadedFilesShareService = $this->createMock(UploadedFilesShareService::class);
 		$this->mediaService->method('withCurrentType')
 			->willReturnCallback(static fn (array $media): array => str_ends_with($media['url'] ?? '', '/removed') ? [...$media, 'type' => null] : $media);
 		$this->groupManager = $this->createMock(IGroupManager::class);
@@ -185,6 +190,7 @@ class FormsServiceTest extends TestCase {
 			$this->formLabelMapper,
 			$this->auditLogger,
 			$this->mediaService,
+			$this->uploadedFilesShareService,
 		);
 	}
 
@@ -216,6 +222,7 @@ class FormsServiceTest extends TestCase {
 				$this->formLabelMapper,
 				$this->auditLogger,
 				$this->mediaService,
+				$this->uploadedFilesShareService,
 			])
 			->getMock();
 	}
@@ -328,6 +335,7 @@ class FormsServiceTest extends TestCase {
 				'shuffleQuestions' => false,
 				'showProgressBar' => false,
 				'headerImage' => null,
+				'deletedAt' => null,
 			]]
 		];
 	}
@@ -447,6 +455,7 @@ class FormsServiceTest extends TestCase {
 				'lockedUntil' => null,
 				'favorite' => false,
 				'labels' => [],
+				'deletedAt' => null,
 			]]
 		];
 	}
@@ -492,6 +501,7 @@ class FormsServiceTest extends TestCase {
 				'lockedUntil' => null,
 				'favorite' => false,
 				'labels' => [],
+				'deletedAt' => null,
 			]]
 		];
 	}
@@ -553,6 +563,7 @@ class FormsServiceTest extends TestCase {
 			'lockedUntil' => null,
 			'favorite' => false,
 			'labels' => [],
+			'deletedAt' => null,
 		];
 
 		$form = new Form();
@@ -666,6 +677,7 @@ class FormsServiceTest extends TestCase {
 				'favorite' => false,
 				'labels' => [],
 				'submissionCount' => 7,
+				'deletedAt' => null,
 			],
 			[
 				'id' => 43,
@@ -681,6 +693,7 @@ class FormsServiceTest extends TestCase {
 				'lockedUntil' => null,
 				'favorite' => true,
 				'labels' => [5, 7],
+				'deletedAt' => null,
 			],
 		];
 
@@ -740,6 +753,7 @@ class FormsServiceTest extends TestCase {
 				'shuffleQuestions' => false,
 				'showProgressBar' => false,
 				'headerImage' => null,
+				'deletedAt' => null,
 			]]
 		];
 	}
@@ -933,6 +947,7 @@ class FormsServiceTest extends TestCase {
 			$this->formLabelMapper,
 			$this->auditLogger,
 			$this->mediaService,
+			$this->uploadedFilesShareService,
 		);
 
 		$form = new Form();
@@ -969,6 +984,7 @@ class FormsServiceTest extends TestCase {
 			$this->formLabelMapper,
 			$this->auditLogger,
 			$this->mediaService,
+			$this->uploadedFilesShareService,
 		);
 		$this->favoriteMapper->expects($this->never())->method('findFormIdsByUser');
 		$this->formLabelMapper->expects($this->never())->method('findLabelIdsByUser');
@@ -1289,6 +1305,7 @@ class FormsServiceTest extends TestCase {
 			$this->formLabelMapper,
 			$this->auditLogger,
 			$this->mediaService,
+			$this->uploadedFilesShareService,
 		);
 
 		$this->assertEquals(true, $formsService->canSubmit($form));
@@ -1340,6 +1357,7 @@ class FormsServiceTest extends TestCase {
 			$this->formLabelMapper,
 			$this->auditLogger,
 			$this->mediaService,
+			$this->uploadedFilesShareService,
 		);
 
 		$this->assertFalse($formsService->canSubmit($form));
@@ -1512,6 +1530,7 @@ class FormsServiceTest extends TestCase {
 			$this->formLabelMapper,
 			$this->auditLogger,
 			$this->mediaService,
+			$this->uploadedFilesShareService,
 		);
 
 		$form = new Form();
@@ -2246,6 +2265,7 @@ class FormsServiceTest extends TestCase {
 				$this->formLabelMapper,
 				$this->auditLogger,
 				$this->mediaService,
+				$this->uploadedFilesShareService,
 			])
 			->getMock();
 
@@ -3800,9 +3820,160 @@ class FormsServiceTest extends TestCase {
 		$this->auditLogger->expects($this->once())->method('log')->with(
 			Operation::FormDeleted,
 			'Form %s of "%s" was deleted',
-			['formId' => 7, 'ownerId' => 'owner'],
+			['formId' => 7, 'ownerId' => 'owner', 'cause' => 'user'],
 		);
 
 		$this->formsService->deleteForm($form);
+	}
+
+	public function testDeleteFormAfterRetention(): void {
+		$form = Form::fromParams(['id' => 7, 'ownerId' => 'owner', 'deletedAt' => 1000]);
+		$this->configService->method('getTrashRetentionDays')->willReturn(14);
+
+		$this->formMapper->expects($this->once())->method('deleteForm')->with($form);
+		$this->auditLogger->expects($this->once())->method('log')->with(
+			Operation::FormDeleted,
+			'Form %s of "%s" was deleted permanently after %s days in the trash',
+			['formId' => 7, 'ownerId' => 'owner', 'days' => 14, 'cause' => 'retention'],
+		);
+
+		$this->formsService->deleteForm($form, Constants::FORM_DELETE_CAUSE_RETENTION);
+	}
+
+	public function testObtainFormLock(): void {
+		$form = Form::fromParams(['id' => 7, 'ownerId' => 'currentUser', 'lockedBy' => 'otherUser', 'lockedUntil' => time() - 1]);
+
+		$this->formsService->obtainFormLock($form);
+
+		$this->assertSame('currentUser', $form->getLockedBy());
+		$this->assertEqualsWithDelta(time() + 15 * 60, $form->getLockedUntil(), 5);
+	}
+
+	public function testObtainFormLockLockedByOtherUser(): void {
+		$form = Form::fromParams(['id' => 7, 'ownerId' => 'currentUser', 'lockedBy' => 'otherUser', 'lockedUntil' => 0]);
+
+		$this->expectException(OCSForbiddenException::class);
+		$this->formsService->obtainFormLock($form);
+	}
+
+	public function testMoveFormToTrash(): void {
+		$form = Form::fromParams(['id' => 7, 'ownerId' => 'currentUser']);
+		$this->configService->method('getTrashRetentionDays')->willReturn(30);
+
+		$this->formMapper->expects($this->once())->method('update')->with($form);
+		$this->uploadedFilesShareService->expects($this->once())->method('removeAllForForm')->with($form);
+		$this->auditLogger->expects($this->once())->method('log')->with(
+			Operation::FormTrashed,
+			'Form %s of "%s" was moved to the trash',
+			$this->callback(fn (array $parameters): bool => $parameters['formId'] === 7
+				&& $parameters['ownerId'] === 'currentUser'
+				&& $parameters['deletedPermanentlyAfter'] === $form->getDeletedAt() + 30 * 86400),
+		);
+
+		$this->formsService->moveFormToTrash($form);
+
+		$this->assertEqualsWithDelta(time(), $form->getDeletedAt(), 5);
+		$this->assertNull($form->getLockedBy());
+	}
+
+	public function testMoveFormToTrashLockedByOtherUser(): void {
+		$form = Form::fromParams(['id' => 7, 'ownerId' => 'currentUser', 'lockedBy' => 'otherUser', 'lockedUntil' => time() + 600]);
+
+		$this->formMapper->expects($this->never())->method('update');
+		$this->uploadedFilesShareService->expects($this->never())->method('removeAllForForm');
+		$this->auditLogger->expects($this->never())->method('log');
+
+		$this->expectException(OCSForbiddenException::class);
+		$this->formsService->moveFormToTrash($form);
+	}
+
+	public function testMoveFormToTrashWithExpiredLockOfOtherUser(): void {
+		$form = Form::fromParams(['id' => 7, 'ownerId' => 'currentUser', 'lockedBy' => 'otherUser', 'lockedUntil' => time() - 1]);
+
+		$this->formMapper->expects($this->once())->method('update')->with($form);
+
+		$this->formsService->moveFormToTrash($form);
+
+		$this->assertNotNull($form->getDeletedAt());
+	}
+
+	public function testRestoreForm(): void {
+		$form = Form::fromParams(['id' => 7, 'ownerId' => 'currentUser', 'deletedAt' => 1000, 'state' => Constants::FORM_STATE_ARCHIVED]);
+		$resultsShare = Share::fromParams(['id' => 1, 'formId' => 7, 'shareType' => IShare::TYPE_USER, 'shareWith' => 'alice', 'permissionsJson' => json_encode([Constants::PERMISSION_SUBMIT, Constants::PERMISSION_RESULTS])]);
+		$submitShare = Share::fromParams(['id' => 2, 'formId' => 7, 'shareType' => IShare::TYPE_USER, 'shareWith' => 'bob', 'permissionsJson' => json_encode([Constants::PERMISSION_SUBMIT])]);
+		$this->shareMapper->method('findByForm')->with(7)->willReturn([$resultsShare, $submitShare]);
+
+		$this->configService->method('getTrashRetentionDays')->willReturn(30);
+		$this->formMapper->expects($this->once())->method('restoreFromTrash')
+			->with(7, 1000, $this->callback(fn (int $notBefore): bool => abs(time() - 30 * 86400 - $notBefore) <= 5))
+			->willReturn(true);
+		$this->uploadedFilesShareService->expects($this->once())->method('addForCollaborator')->with($form, $resultsShare);
+		$this->auditLogger->expects($this->once())->method('log')->with(
+			Operation::FormRestored,
+			'Form %s of "%s" was restored from the trash',
+			['formId' => 7, 'ownerId' => 'currentUser'],
+		);
+
+		$this->formsService->restoreForm($form);
+
+		$this->assertNull($form->getDeletedAt());
+		$this->assertSame(Constants::FORM_STATE_ARCHIVED, $form->getState());
+	}
+
+	public function testRestoreFormLockedByOtherUser(): void {
+		$form = Form::fromParams(['id' => 7, 'ownerId' => 'currentUser', 'deletedAt' => 1000, 'lockedBy' => 'otherUser', 'lockedUntil' => 0]);
+
+		$this->formMapper->expects($this->never())->method('restoreFromTrash');
+
+		$this->expectException(OCSForbiddenException::class);
+		$this->formsService->restoreForm($form);
+	}
+
+	public function testRestoreFormChangedSinceLoading(): void {
+		$form = Form::fromParams(['id' => 7, 'ownerId' => 'currentUser', 'deletedAt' => 1000]);
+
+		$this->formMapper->expects($this->once())->method('restoreFromTrash')->willReturn(false);
+		$this->uploadedFilesShareService->expects($this->never())->method('addForCollaborator');
+		$this->auditLogger->expects($this->never())->method('log');
+
+		$this->expectException(OCSNotFoundException::class);
+		$this->formsService->restoreForm($form);
+	}
+
+	public function testGetPermanentDeletionTime(): void {
+		$this->configService->method('getTrashRetentionDays')->willReturn(2);
+
+		$this->assertNull($this->formsService->getPermanentDeletionTime(Form::fromParams(['id' => 7])));
+		$this->assertSame(1000 + 2 * 86400, $this->formsService->getPermanentDeletionTime(Form::fromParams(['id' => 7, 'deletedAt' => 1000])));
+	}
+
+	public function testGetFormIfAllowedLeavesOutTrashedForms(): void {
+		$this->formMapper->expects($this->once())
+			->method('findById')
+			->with(7, false)
+			->willThrowException(new DoesNotExistException('not found'));
+
+		$this->expectException(NoSuchFormException::class);
+		$this->expectExceptionCode(Http::STATUS_NOT_FOUND);
+		$this->formsService->getFormIfAllowed(7, Constants::PERMISSION_SUBMIT);
+	}
+
+	public function testGetFormIfAllowedReturnsTrashedFormToOwner(): void {
+		$form = Form::fromParams(['id' => 7, 'ownerId' => 'currentUser', 'deletedAt' => 1000]);
+		$this->formMapper->method('findById')->with(7, true)->willReturn($form);
+
+		$this->assertSame($form, $this->formsService->getFormIfAllowed(7, Constants::PERMISSION_SUBMIT, true));
+	}
+
+	public function testGetFormIfAllowedHidesTrashedFormFromOtherUsers(): void {
+		$form = Form::fromParams(['id' => 7, 'ownerId' => 'owner', 'deletedAt' => 1000, 'access' => ['permitAllUsers' => true, 'showToAllUsers' => false]]);
+		$this->formMapper->method('findById')->with(7, true)->willReturn($form);
+		$this->shareMapper->method('findByForm')->willReturn([]);
+		$this->configService->method('getAllowPermitAll')->willReturn(true);
+
+		$this->expectException(NoSuchFormException::class);
+		$this->expectExceptionCode(Http::STATUS_NOT_FOUND);
+		$this->expectExceptionMessage('Could not find form');
+		$this->formsService->getFormIfAllowed(7, Constants::PERMISSION_SUBMIT, true);
 	}
 }

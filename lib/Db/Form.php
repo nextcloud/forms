@@ -74,6 +74,8 @@ use OCP\AppFramework\Db\Entity;
  * @method void setShowProgressBar(bool $value)
  * @method string|null getHeaderImageJson()
  * @method void setHeaderImageJson(string|null $value)
+ * @method int|null getDeletedAt()
+ * @method void setDeletedAt(int|null $value)
  */
 class Form extends Entity {
 	protected string $hash = '';
@@ -104,6 +106,7 @@ class Form extends Entity {
 	protected ?bool $shuffleQuestions = false;
 	protected ?bool $showProgressBar = false;
 	protected ?string $headerImageJson = null;
+	protected ?int $deletedAt = null;
 
 	/**
 	 * Form constructor.
@@ -136,6 +139,7 @@ class Form extends Entity {
 		$this->addType('shuffleQuestions', 'boolean');
 		$this->addType('showProgressBar', 'boolean');
 		$this->addType('headerImageJson', 'string');
+		$this->addType('deletedAt', 'integer');
 	}
 
 	/**
@@ -234,6 +238,7 @@ class Form extends Entity {
 	 *   shuffleQuestions: bool,
 	 *   showProgressBar: bool,
 	 *   headerImage: ?FormsHeaderImage,
+	 *   deletedAt: ?int,
 	 *  }
 	 */
 	public function read() {
@@ -267,6 +272,7 @@ class Form extends Entity {
 			'shuffleQuestions' => (bool)$this->getShuffleQuestions(),
 			'showProgressBar' => (bool)$this->getShowProgressBar(),
 			'headerImage' => $this->getHeaderImage(),
+			'deletedAt' => $this->getDeletedAt(),
 		];
 	}
 }

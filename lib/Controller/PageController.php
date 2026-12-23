@@ -79,7 +79,10 @@ class PageController extends Controller {
 
 		if (isset($hash)) {
 			try {
-				$form = $this->formMapper->findByHash($hash);
+				$form = $this->formMapper->findByHash($hash, true);
+				if ($form->getDeletedAt() !== null && !$this->formsService->canEditForm($form)) {
+					throw new DoesNotExistException('Form is in the trash');
+				}
 				$this->initialState->provideInitialState('formId', $form->id);
 			} catch (DoesNotExistException) {
 				// Provide null to indicate no form was found
@@ -94,6 +97,18 @@ class PageController extends Controller {
 		$response->setContentSecurityPolicy($this->createPolicy());
 
 		return $response;
+	}
+
+	/**
+	 * The list of archived forms or of forms in the trash
+	 *
+	 * @return TemplateResponse
+	 */
+	#[NoAdminRequired()]
+	#[NoCSRFRequired()]
+	#[FrontpageRoute(verb: 'GET', url: '/{list}', requirements: ['list' => 'archived|trash'])]
+	public function listView(): TemplateResponse {
+		return $this->index();
 	}
 
 	/**
@@ -158,9 +173,13 @@ class PageController extends Controller {
 	public function publicLinkView(string $hash): Response {
 		try {
 			$share = $this->formsService->getPublicShare($hash);
-			$form = $this->formMapper->findById($share->getFormId());
 		} catch (DoesNotExistException) {
 			return $this->provideEmptyContent(Constants::EMPTY_NOTFOUND);
+		}
+		try {
+			$form = $this->formMapper->findById($share->getFormId());
+		} catch (DoesNotExistException) {
+			return $this->provideNotFoundOrTrashed($share->getFormId());
 		}
 
 		$summaryUrl = in_array(Constants::PERMISSION_RESULTS_SUMMARY, $share->getPermissions(), true)
@@ -212,11 +231,14 @@ class PageController extends Controller {
 			if (!in_array(Constants::PERMISSION_EMBED, $share->getPermissions())) {
 				throw new DoesNotExistException('Shared form not allowed to be embedded');
 			}
-
-			$form = $this->formMapper->findById($share->getFormId());
 		} catch (DoesNotExistException) {
 			return $this->provideEmptyContent(Constants::EMPTY_NOTFOUND);
 			// We do not handle the MultipleObjectsReturnedException as this will automatically result in a 500 error as expected
+		}
+		try {
+			$form = $this->formMapper->findById($share->getFormId());
+		} catch (DoesNotExistException) {
+			return $this->provideNotFoundOrTrashed($share->getFormId());
 		}
 
 		Util::addStyle($this->appName, 'embedded');
@@ -246,9 +268,13 @@ class PageController extends Controller {
 				|| ($isEmbedded && !in_array(Constants::PERMISSION_EMBED, $share->getPermissions(), true))) {
 				throw new DoesNotExistException('Shared form does not show the results summary');
 			}
-			$form = $this->formMapper->findById($share->getFormId());
 		} catch (DoesNotExistException) {
 			return $this->provideEmptyContent(Constants::EMPTY_NOTFOUND);
+		}
+		try {
+			$form = $this->formMapper->findById($share->getFormId());
+		} catch (DoesNotExistException) {
+			return $this->provideNotFoundOrTrashed($share->getFormId());
 		}
 
 		if ($this->formsService->hasFormOpened($form)) {
@@ -315,6 +341,25 @@ class PageController extends Controller {
 		$response->setContentSecurityPolicy($this->createPolicy());
 
 		return $response;
+	}
+
+	/**
+	 * Provide the page for a shared form that was not found: a notice for a form in the trash
+	 * to its owner and users who may edit it, the page of a form that does not exist to everyone else
+	 */
+	protected function provideNotFoundOrTrashed(int $formId): TemplateResponse {
+		if ($this->userSession->isLoggedIn()) {
+			try {
+				$form = $this->formMapper->findById($formId, true);
+				if ($form->getDeletedAt() !== null && $this->formsService->canEditForm($form)) {
+					$this->initialState->provideInitialState('deletedPermanentlyAfter', $this->formsService->getPermanentDeletionTime($form));
+					$this->initialState->provideInitialState('formUrl', $this->urlGenerator->linkToRoute('forms.page.views', ['hash' => $form->getHash(), 'view' => 'submit']));
+					return $this->provideEmptyContent(Constants::EMPTY_TRASHED, $form);
+				}
+			} catch (DoesNotExistException) {
+			}
+		}
+		return $this->provideEmptyContent(Constants::EMPTY_NOTFOUND);
 	}
 
 	/**

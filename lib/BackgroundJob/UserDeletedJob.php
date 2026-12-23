@@ -7,6 +7,7 @@
 
 namespace OCA\Forms\BackgroundJob;
 
+use OCA\Forms\Constants;
 use OCA\Forms\Db\FormMapper;
 use OCA\Forms\Service\FormsService;
 use OCP\AppFramework\Utility\ITimeFactory;
@@ -34,9 +35,9 @@ class UserDeletedJob extends QueuedJob {
 			'user' => $ownerId
 		]);
 
-		$forms = $this->formMapper->findAllByOwnerId($ownerId);
+		$forms = $this->formMapper->findAllByOwnerId($ownerId, null, true);
 		foreach ($forms as $form) {
-			$this->formsService->deleteForm($form);
+			$this->formsService->deleteForm($form, Constants::FORM_DELETE_CAUSE_OWNER_DELETED);
 		}
 	}
 }

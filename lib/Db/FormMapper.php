@@ -74,12 +74,36 @@ class FormMapper extends QBMapper {
 	}
 
 	/**
+	 * Take a form out of the trash, only if it is still in the trash since the given time and not due for
+	 * permanent deletion yet
+	 *
+	 * @param int $id the form id
+	 * @param int $deletedAt the time the form must still be in the trash since
+	 * @param int $notBefore the earliest time of deletion of a form that is not due for permanent deletion
+	 * @return bool whether the form was taken out of the trash
+	 * @throws \OCP\DB\Exception
+	 */
+	public function restoreFromTrash(int $id, int $deletedAt, int $notBefore): bool {
+		$qb = $this->db->getQueryBuilder();
+
+		$qb->update($this->getTableName())
+			->set('deleted_at', $qb->createNamedParameter(null, IQueryBuilder::PARAM_NULL))
+			->set('last_updated', $qb->createNamedParameter(time(), IQueryBuilder::PARAM_INT))
+			->where($qb->expr()->eq('id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->eq('deleted_at', $qb->createNamedParameter($deletedAt, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->gte('deleted_at', $qb->createNamedParameter($notBefore, IQueryBuilder::PARAM_INT)));
+
+		return $qb->executeStatement() === 1;
+	}
+
+	/**
 	 * @param int $id
+	 * @param bool $includeTrashed whether a form in the trash is found too
 	 * @return Form
 	 * @throws \OCP\AppFramework\Db\MultipleObjectsReturnedException if more than one result
-	 * @throws \OCP\AppFramework\Db\DoesNotExistException if not found
+	 * @throws \OCP\AppFramework\Db\DoesNotExistException if not found, or in the trash and $includeTrashed is false
 	 */
-	public function findById(int $id): Form {
+	public function findById(int $id, bool $includeTrashed = false): Form {
 		$qb = $this->db->getQueryBuilder();
 
 		$qb->select('*')
@@ -87,17 +111,21 @@ class FormMapper extends QBMapper {
 			->where(
 				$qb->expr()->eq('id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT))
 			);
+		if (!$includeTrashed) {
+			$qb->andWhere($qb->expr()->isNull('deleted_at'));
+		}
 
 		return $this->findEntity($qb);
 	}
 
 	/**
 	 * @param string $hash
+	 * @param bool $includeTrashed whether a form in the trash is found too
 	 * @return Form
 	 * @throws \OCP\AppFramework\Db\MultipleObjectsReturnedException if more than one result
-	 * @throws \OCP\AppFramework\Db\DoesNotExistException if not found
+	 * @throws \OCP\AppFramework\Db\DoesNotExistException if not found, or in the trash and $includeTrashed is false
 	 */
-	public function findByHash(string $hash): Form {
+	public function findByHash(string $hash, bool $includeTrashed = false): Form {
 		$qb = $this->db->getQueryBuilder();
 
 		$qb->select('*')
@@ -105,12 +133,15 @@ class FormMapper extends QBMapper {
 			->where(
 				$qb->expr()->eq('hash', $qb->createNamedParameter($hash, IQueryBuilder::PARAM_STR))
 			);
+		if (!$includeTrashed) {
+			$qb->andWhere($qb->expr()->isNull('deleted_at'));
+		}
 
 		return $this->findEntity($qb);
 	}
 
 	/**
-	 * Get forms shared with the user
+	 * Get forms shared with the user, without the forms in the trash
 	 * @param string $userId The user ID
 	 * @param string[] $groups IDs of groups the user is memeber of
 	 * @param string[] $teams IDs of teams the user is memeber of
@@ -176,6 +207,7 @@ class FormMapper extends QBMapper {
 			->where(
 				$qbForms->expr()->in('id', $qbForms->createFunction($qbShares->getSQL())),
 			)
+			->andWhere($qbForms->expr()->isNull('deleted_at'))
 			->addOrderBy('last_updated', 'DESC')
 			->addOrderBy('created', 'DESC');
 
@@ -200,9 +232,10 @@ class FormMapper extends QBMapper {
 
 	/**
 	 * @param string $queryTerm optional: The search query for universal search
+	 * @param bool $includeTrashed whether the forms in the trash are returned too
 	 * @return Form[]
 	 */
-	public function findAllByOwnerId(string $ownerId, ?string $queryTerm = null): array {
+	public function findAllByOwnerId(string $ownerId, ?string $queryTerm = null, bool $includeTrashed = false): array {
 		$qb = $this->db->getQueryBuilder();
 
 		$qb->select('*')
@@ -214,6 +247,10 @@ class FormMapper extends QBMapper {
 			->addOrderBy('last_updated', 'DESC')
 			->addOrderBy('created', 'DESC');
 
+		if (!$includeTrashed) {
+			$qb->andWhere($qb->expr()->isNull('deleted_at'));
+		}
+
 		if ($queryTerm) {
 			$likeParameter = '%' . $this->db->escapeLikeParameter($queryTerm) . '%';
 			$qb->andWhere(
@@ -223,6 +260,45 @@ class FormMapper extends QBMapper {
 				)
 			);
 		}
+
+		return $this->findEntities($qb);
+	}
+
+	/**
+	 * Get the forms of an owner that are in the trash, most recently trashed first
+	 *
+	 * @param int $notBefore Unix timestamp; forms moved to the trash earlier are due for permanent deletion and left out
+	 * @return Form[]
+	 */
+	public function findTrashedByOwnerId(string $ownerId, int $notBefore): array {
+		$qb = $this->db->getQueryBuilder();
+
+		$qb->select('*')
+			->from($this->getTableName())
+			->where($qb->expr()->eq('owner_id', $qb->createNamedParameter($ownerId)))
+			->andWhere($qb->expr()->gte('deleted_at', $qb->createNamedParameter($notBefore, IQueryBuilder::PARAM_INT)))
+			->addOrderBy('deleted_at', 'DESC')
+			->addOrderBy('id', 'DESC');
+
+		return $this->findEntities($qb);
+	}
+
+	/**
+	 * Get forms that were moved to the trash before the given time
+	 *
+	 * @param int $before Unix timestamp
+	 * @param int $limit Maximum number of forms to return
+	 * @return Form[]
+	 */
+	public function findTrashedBefore(int $before, int $limit): array {
+		$qb = $this->db->getQueryBuilder();
+
+		$qb->select('*')
+			->from($this->getTableName())
+			->where($qb->expr()->isNotNull('deleted_at'))
+			->andWhere($qb->expr()->lt('deleted_at', $qb->createNamedParameter($before, IQueryBuilder::PARAM_INT)))
+			->orderBy('deleted_at', 'ASC')
+			->setMaxResults($limit);
 
 		return $this->findEntities($qb);
 	}

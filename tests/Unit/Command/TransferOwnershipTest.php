@@ -38,7 +38,7 @@ class TransferOwnershipTest extends TestCase {
 		$form = Form::fromParams(['id' => 7, 'ownerId' => 'oldOwner']);
 		$newOwner = $this->createMock(IUser::class);
 		$newOwner->method('getUID')->willReturn('newOwner');
-		$this->formMapper->method('findById')->with(7)->willReturn($form);
+		$this->formMapper->method('findById')->with(7, true)->willReturn($form);
 		$this->userManager->method('get')->with('newOwner')->willReturn($newOwner);
 		$this->formsService->expects($this->once())->method('transferOwnership')->with($form, $newOwner);
 

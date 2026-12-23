@@ -7,26 +7,36 @@
 
 namespace OCA\Forms;
 
+use OCA\Forms\Service\ConfigService;
 use OCP\App\IAppManager;
 use OCP\Capabilities\ICapability;
 
 class Capabilities implements ICapability {
 	public function __construct(
 		private readonly IAppManager $appManager,
+		private readonly ConfigService $configService,
 	) {
 	}
 
 	/**
 	 * Provide App Capabilities
 	 * @inheritdoc
-	 * @return array{forms: array{version: string, apiVersions: list<string>}}
+	 * `trash.enabled` tells whether deleting a form moves it to the trash, `trash.retentionDays` how long it stays there,
+	 * `trash.permanentDelete` whether a form not in the trash may be deleted permanently
+	 *
+	 * @return array{forms: array{version: string, apiVersions: list<string>, trash: array{enabled: bool, retentionDays: int, permanentDelete: bool}}}
 	 */
 	#[\Override]
 	public function getCapabilities() {
 		return [
 			'forms' => [
 				'version' => $this->appManager->getAppVersion('forms'),
-				'apiVersions' => ['v3']
+				'apiVersions' => ['v3'],
+				'trash' => [
+					'enabled' => $this->configService->getAllowTrash(),
+					'retentionDays' => $this->configService->getTrashRetentionDays(),
+					'permanentDelete' => $this->configService->getAllowPermanentDelete(),
+				],
 			]
 		];
 	}

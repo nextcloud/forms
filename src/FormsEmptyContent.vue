@@ -15,6 +15,11 @@
 				<template v-if="summaryUrl" #action>
 					<SeeResultsButton :href="summaryUrl" />
 				</template>
+				<template v-else-if="renderAs === 'trashed'" #action>
+					<NcButton :href="formUrl" variant="primary">
+						{{ t('forms', 'Open in Forms') }}
+					</NcButton>
+				</template>
 			</NcEmptyContent>
 		</NcAppContent>
 	</NcContent>
@@ -25,12 +30,14 @@ import { loadState } from '@nextcloud/initial-state'
 import { getCanonicalLocale, t } from '@nextcloud/l10n'
 import { computed, defineComponent } from 'vue'
 import NcAppContent from '@nextcloud/vue/components/NcAppContent'
+import NcButton from '@nextcloud/vue/components/NcButton'
 import NcContent from '@nextcloud/vue/components/NcContent'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import SeeResultsButton from './components/SeeResultsButton.vue'
 import FormsIcon from '../img/forms-dark.svg?raw'
 import IconCheck from '../img/symbols/check.svg?raw'
+import IconDelete from '../img/symbols/delete.svg?raw'
 import IconSchedule from '../img/symbols/schedule.svg?raw'
 
 const formsAppName = 'forms'
@@ -63,6 +70,12 @@ const renderModels: Record<
 		description: '',
 		icon: IconSchedule,
 	},
+
+	trashed: {
+		title: t('forms', 'Form in the trash'),
+		description: '',
+		icon: IconDelete,
+	},
 }
 
 export default defineComponent({
@@ -70,6 +83,7 @@ export default defineComponent({
 
 	components: {
 		NcAppContent,
+		NcButton,
 		NcContent,
 		NcEmptyContent,
 		NcIconSvgWrapper,
@@ -79,6 +93,7 @@ export default defineComponent({
 	setup() {
 		const renderAs = loadState(formsAppName, 'renderAs') as string
 		const summaryUrl = loadState(formsAppName, 'summaryUrl', '') as string
+		const formUrl = loadState(formsAppName, 'formUrl', '') as string
 		const currentModel = computed(() => {
 			if (renderAs === 'notyetopen') {
 				const opens = loadState(formsAppName, 'opens', 0) as number
@@ -96,11 +111,32 @@ export default defineComponent({
 					),
 				}
 			}
+			if (renderAs === 'trashed') {
+				const deletedPermanentlyAfter = loadState<number>(
+					formsAppName,
+					'deletedPermanentlyAfter',
+					0,
+				)
+				const date = new Date(
+					deletedPermanentlyAfter * 1000,
+				).toLocaleDateString(getCanonicalLocale(), { dateStyle: 'long' })
+				return {
+					...renderModels.trashed,
+					description: t(
+						'forms',
+						'This form is in the trash and does not take responses. It will be deleted permanently on {date}.',
+						{ date },
+						{ escape: false, sanitize: false },
+					),
+				}
+			}
 			return renderModels[renderAs]
 		})
 
 		return {
 			currentModel,
+			formUrl,
+			renderAs,
 			summaryUrl,
 			t,
 		}

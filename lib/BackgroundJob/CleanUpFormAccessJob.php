@@ -32,7 +32,7 @@ class CleanUpFormAccessJob extends QueuedJob {
 	#[\Override]
 	public function run($argument): void {
 		try {
-			$form = $this->formMapper->findById($argument['formId']);
+			$form = $this->formMapper->findById($argument['formId'], true);
 		} catch (DoesNotExistException) {
 			return;
 		}

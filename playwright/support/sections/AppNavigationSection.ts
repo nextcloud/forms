@@ -41,8 +41,9 @@ export class AppNavigationSection {
 
 	public async openArchivedForms(): Promise<void> {
 		await this.navigationLocator
-			.getByRole('button', { name: 'Archived forms' })
+			.getByRole('link', { name: 'Archived forms' })
 			.click()
+		await this.page.waitForURL(/apps\/forms\/archived$/)
 	}
 
 	public getOwnForm(name: string | RegExp): Locator {

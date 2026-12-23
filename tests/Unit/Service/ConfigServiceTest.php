@@ -91,6 +91,9 @@ class ConfigServiceTest extends TestCase {
 					'isMailConfigured' => true,
 					'canCreateForms' => false,
 					'allowComments' => false,
+					'allowTrash' => true,
+					'trashRetentionDays' => 30,
+					'allowPermanentDelete' => true,
 				]
 			]
 		];
@@ -152,7 +155,7 @@ class ConfigServiceTest extends TestCase {
 			->willReturn($expected['allowConfirmationEmail']);
 		$this->appConfig->expects($this->any())
 			->method('getAppValueInt')
-			->willReturn($expected['confirmationEmailRateLimit']);
+			->willReturnCallback(fn (string $configKey, int $defaultVal) => $configKey === 'confirmationEmailRateLimit' ? $expected['confirmationEmailRateLimit'] : $defaultVal);
 
 		$this->assertEquals($expected, $this->configService->getAppConfig());
 	}
@@ -172,6 +175,9 @@ class ConfigServiceTest extends TestCase {
 					'isMailConfigured' => false,
 					'canCreateForms' => true,
 					'allowComments' => false,
+					'allowTrash' => true,
+					'trashRetentionDays' => 30,
+					'allowPermanentDelete' => true,
 				]
 			]
 		];
@@ -201,9 +207,49 @@ class ConfigServiceTest extends TestCase {
 			->willReturn($expected['allowConfirmationEmail']);
 		$this->appConfig->expects($this->any())
 			->method('getAppValueInt')
-			->willReturn($expected['confirmationEmailRateLimit']);
+			->willReturnCallback(fn (string $configKey, int $defaultVal) => $configKey === 'confirmationEmailRateLimit' ? $expected['confirmationEmailRateLimit'] : $defaultVal);
 
 		$this->assertEquals($expected, $this->configService->getAppConfig());
+	}
+
+	public static function dataTrashRetentionDays(): array {
+		return [
+			'stored' => [14, 14],
+			'minimum' => [1, 1],
+			'maximum' => [3650, 3650],
+			'zero or not a number' => [0, 30],
+			'negative' => [-5, 30],
+			'above maximum' => [100000, 3650],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('dataTrashRetentionDays')]
+	public function testGetTrashRetentionDays(int $stored, int $expected): void {
+		$this->appConfig->method('getAppValueInt')
+			->with('trashRetentionDays', 30)
+			->willReturn($stored);
+
+		$this->assertSame($expected, $this->configService->getTrashRetentionDays());
+	}
+
+	public static function dataGetAllowPermanentDelete(): array {
+		return [
+			'trash off, setting off' => [false, false, true],
+			'trash off, setting on' => [false, true, true],
+			'trash on, setting off' => [true, false, false],
+			'trash on, setting on' => [true, true, true],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('dataGetAllowPermanentDelete')]
+	public function testGetAllowPermanentDelete(bool $trash, bool $setting, bool $expected): void {
+		$this->appConfig->method('getAppValueBool')
+			->willReturnMap([
+				['allowTrash', true, $trash],
+				['allowPermanentDelete', true, $setting],
+			]);
+
+		$this->assertSame($expected, $this->configService->getAllowPermanentDelete());
 	}
 
 	public static function dataCanCreateForms() {
