@@ -2098,6 +2098,7 @@ class ApiControllerTest extends TestCase {
 			'Title' => [['Title' => 'New title'], fn (Form $form) => $form->getTitle() === 'New title'],
 			'ACCESS' => [['ACCESS' => ['permitAllUsers' => true, 'showToAllUsers' => false]], fn (Form $form) => $form->getAccess() === ['permitAllUsers' => true, 'showToAllUsers' => false]],
 			'IsAnonymous' => [['IsAnonymous' => true], fn (Form $form) => $form->getIsAnonymous() === true],
+			'title at its maximum length' => [['title' => str_repeat('a', 256)], fn (Form $form) => mb_strlen($form->getTitle()) === 256],
 		];
 	}
 
@@ -2127,6 +2128,30 @@ class ApiControllerTest extends TestCase {
 
 		$this->assertEquals(new DataResponse(1), $this->apiController->updateForm(1, $keyValuePairs));
 		$this->assertTrue($check($form));
+	}
+
+	public static function dataUpdateFormRejectsTooLongStrings(): array {
+		return [
+			'title' => ['title', 257, 'title exceeds maximum length of 256 characters.'],
+			'submissionMessage' => ['submissionMessage', 2049, 'submissionMessage exceeds maximum length of 2048 characters.'],
+			'confirmationEmailSubject' => ['confirmationEmailSubject', 256, 'confirmationEmailSubject exceeds maximum length of 255 characters.'],
+		];
+	}
+
+	/**
+	 * @dataProvider dataUpdateFormRejectsTooLongStrings
+	 */
+	public function testUpdateFormRejectsTooLongStrings(string $key, int $length, string $message): void {
+		$form = new Form();
+		$form->setId(1);
+		$form->setOwnerId('currentUser');
+
+		$this->formsService->method('getFormIfAllowed')->with(1, Constants::PERMISSION_EDIT)->willReturn($form);
+		$this->formMapper->expects($this->never())->method('update');
+
+		$this->expectException(OCSBadRequestException::class);
+		$this->expectExceptionMessage($message);
+		$this->apiController->updateForm(1, [$key => str_repeat('a', $length)]);
 	}
 
 	public function testUpdateFormRejectsDuplicateKeys(): void {
@@ -2608,6 +2633,71 @@ class ApiControllerTest extends TestCase {
 
 		$this->expectException(OCSForbiddenException::class);
 		$this->apiController->updateQuestion(1, 7, ['type' => Constants::ANSWER_TYPE_LONG]);
+	}
+
+	public function testNewQuestionRejectsATooLongText(): void {
+		$form = new Form();
+		$form->setId(1);
+		$form->setOwnerId('currentUser');
+
+		$this->formsService->method('getFormIfAllowed')->with(1, Constants::PERMISSION_EDIT)->willReturn($form);
+		$this->formsService->method('isFormArchived')->with($form)->willReturn(false);
+		$this->questionMapper->expects($this->never())->method('insert');
+
+		$this->expectException(OCSBadRequestException::class);
+		$this->expectExceptionMessage('text exceeds maximum length of 2048 characters.');
+		$this->apiController->newQuestion(1, Constants::ANSWER_TYPE_SHORT, null, str_repeat('a', 2049));
+	}
+
+	public static function dataUpdateQuestionRejectsTooLongStrings(): array {
+		return [
+			'text' => ['text', 2049, 'text exceeds maximum length of 2048 characters.'],
+			'name' => ['name', 256, 'name exceeds maximum length of 255 characters.'],
+		];
+	}
+
+	/**
+	 * @dataProvider dataUpdateQuestionRejectsTooLongStrings
+	 */
+	public function testUpdateQuestionRejectsTooLongStrings(string $key, int $length, string $message): void {
+		$form = new Form();
+		$form->setId(1);
+		$form->setOwnerId('currentUser');
+
+		$question = new Question();
+		$question->setId(7);
+		$question->setCorrelationId(self::q(7));
+		$question->setFormId(1);
+		$question->setType(Constants::ANSWER_TYPE_SHORT);
+
+		$this->formsService->method('getFormIfAllowed')->with(1, Constants::PERMISSION_EDIT)->willReturn($form);
+		$this->formsService->method('isFormArchived')->with($form)->willReturn(false);
+		$this->questionMapper->method('findById')->with(7)->willReturn($question);
+		$this->questionMapper->expects($this->never())->method('update');
+
+		$this->expectException(OCSBadRequestException::class);
+		$this->expectExceptionMessage($message);
+		$this->apiController->updateQuestion(1, 7, [$key => str_repeat('a', $length)]);
+	}
+
+	public function testNewOptionRejectsATooLongText(): void {
+		$stored = [];
+		$this->datePollOptionSetup($stored);
+		$this->optionMapper->expects($this->never())->method('insert');
+
+		$this->expectException(OCSBadRequestException::class);
+		$this->expectExceptionMessage('text exceeds maximum length of 1024 characters.');
+		$this->apiController->newOption(1, 7, ['1800000000', str_repeat('1', 1025)]);
+	}
+
+	public function testUpdateOptionRejectsATooLongText(): void {
+		$stored = [self::datePollSlot(1, '1800000000', 1)];
+		$this->datePollOptionSetup($stored);
+		$this->optionMapper->expects($this->never())->method('update');
+
+		$this->expectException(OCSBadRequestException::class);
+		$this->expectExceptionMessage('text exceeds maximum length of 1024 characters.');
+		$this->apiController->updateOption(1, 7, 1, ['text' => str_repeat('1', 1025)]);
 	}
 
 	public function testUpdateQuestionRemovesJumpsToTheQuestionItselfOrAnEarlierQuestion(): void {
