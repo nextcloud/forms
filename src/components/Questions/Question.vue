@@ -210,7 +210,7 @@
 							{{ t('forms', 'Copy question') }}
 						</NcActionButton>
 						<NcActionButton
-							class="question__delete-action"
+							class="action--error"
 							closeAfterClick
 							@click="onDelete">
 							<template #icon>
@@ -1039,9 +1039,5 @@ export default defineComponent({
 			border-block-end: 1px solid var(--color-border);
 		}
 	}
-}
-
-.question__delete-action :deep(.action-button) {
-	color: var(--color-text-error, var(--color-error));
 }
 </style>

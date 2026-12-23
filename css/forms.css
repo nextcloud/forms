@@ -14,6 +14,11 @@ html {
 	direction: inherit;
 }
 
+/* Menu entries of destructive actions */
+li.action--error .action-button {
+	color: var(--color-text-error, var(--color-error));
+}
+
 .icon-forms {
 	background-image: url(../img/forms-dark.svg);
 	filter: var(--background-invert-if-dark);
