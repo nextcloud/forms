@@ -148,6 +148,7 @@
 						{{ t('forms', 'Show responses') }}
 					</NcActionCheckbox>
 					<NcActionButton
+						class="action--error"
 						:disabled="locked || !isCurrentUserOwner"
 						@click="removeShare(share)">
 						<template #icon>

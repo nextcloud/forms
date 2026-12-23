@@ -35,7 +35,10 @@
 				{{ t('forms', 'Delete responses') }}
 			</NcActionCheckbox>
 			<NcActionSeparator />
-			<NcActionButton :disabled="locked" @click="removeShare">
+			<NcActionButton
+				class="action--error"
+				:disabled="locked"
+				@click="removeShare">
 				<template #icon>
 					<NcIconSvgWrapper :svg="IconClose" />
 				</template>

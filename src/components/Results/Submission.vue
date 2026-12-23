@@ -21,7 +21,10 @@
 					</template>
 					{{ t('forms', 'Edit this response') }}
 				</NcActionRouter>
-				<NcActionButton v-if="canDeleteSubmission" @click="onDelete">
+				<NcActionButton
+					v-if="canDeleteSubmission"
+					class="action--error"
+					@click="onDelete">
 					<template #icon>
 						<NcIconSvgWrapper :svg="IconDelete" />
 					</template>

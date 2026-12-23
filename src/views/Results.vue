@@ -113,6 +113,7 @@
 						</NcActionButton>
 						<NcActionButton
 							v-if="canDeleteSubmissions && !noSubmissions"
+							class="action--error"
 							closeAfterClick
 							@click="deleteAllSubmissions">
 							<template #icon>

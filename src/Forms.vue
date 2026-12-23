@@ -104,6 +104,7 @@
 					</NcActionButton>
 					<NcActionButton
 						v-if="section.label.type === 'custom'"
+						class="action--error"
 						closeAfterClick
 						@click="onDeleteLabel(section.label)">
 						<template #icon>
