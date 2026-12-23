@@ -119,6 +119,7 @@
 						{{ t('forms', 'Restore') }}
 					</NcActionButton>
 					<NcActionButton
+						class="action--error"
 						closeAfterClick
 						@click="onDeletePermanently(form)">
 						<template #icon>

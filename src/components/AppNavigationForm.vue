@@ -198,6 +198,7 @@
 			</NcActionButton>
 			<NcActionButton
 				v-if="permanentDeleteEnabled && canEdit && !readOnly"
+				class="action--error"
 				closeAfterClick
 				:disabled="isFormLocked"
 				@click="onConfirmDeletePermanently">
