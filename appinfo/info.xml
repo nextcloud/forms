@@ -72,6 +72,7 @@
 
 	<commands>
 		<command>OCA\Forms\Command\DeleteForm</command>
+		<command>OCA\Forms\Command\EmptyTrash</command>
 		<command>OCA\Forms\Command\TransferOwnership</command>
 	</commands>
 
