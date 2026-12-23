@@ -13,6 +13,7 @@ OC.L10N.register(
     "Delete permanently" : "Dileu'n barhaol",
     "Favorite" : "Ffefryn",
     "Name" : "Enw",
+    "Modified" : "Addaswyd",
     "Summary" : "Crynodeb",
     "Required" : "Angen",
     "Delete" : "Dileu",

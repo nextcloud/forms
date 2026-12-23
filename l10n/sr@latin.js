@@ -467,6 +467,7 @@ OC.L10N.register(
     "Edit" : "Izmeni",
     "Share" : "Podeli",
     "Deleted permanently {relativeDate}" : "Biće zauvek obrisan {relativeDate}",
+    "Deleted" : "Obrisano",
     "Restore {title}" : "Vrati {title}",
     "No deleted forms" : "Nema obrisanih formulara",
     "Questions before the first section are no longer shuffled." : "Pitanja pre prvog odeljka se više ne mešaju.",
