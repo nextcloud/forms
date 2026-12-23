@@ -44,11 +44,10 @@ OC.L10N.register(
     "Allow comments" : "댓글 허용",
     "Layout" : "레이아웃",
     "Error while deleting {title}" : "{title} 삭제 실패",
-    "Delete form" : "양식 삭제",
-    "Are you sure you want to delete {title}?" : "정말로 {title}을 삭제할 것입니까?",
     "Favorite" : "즐겨찾기",
     "Remove from favorites" : "즐겨찾기에서 삭제",
     "Labels" : "이름표",
+    "Delete form" : "양식 삭제",
     "Options" : "옵션들",
     "Go to previous page" : "이전 페이지로 이동",
     "Summary" : "요약",
@@ -141,6 +140,7 @@ OC.L10N.register(
     "Phone number" : "휴대폰 번호",
     "Email address" : "이메일 주소",
     "URL" : "URL",
-    "Maybe" : "아마도"
+    "Maybe" : "아마도",
+    "Are you sure you want to delete {title}?" : "정말로 {title}을 삭제할 것입니까?"
 },
 "nplurals=1; plural=0;");

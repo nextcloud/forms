@@ -40,8 +40,6 @@ OC.L10N.register(
     "Comments" : "Cummentos",
     "Allow comments" : "Permite cummentos",
     "Error while deleting {title}" : "Errore in sa cantzelladura de {title}",
-    "Delete form" : "Cantzella mòdulu",
-    "Are you sure you want to delete {title}?" : "A beru boles cantzellare {title}?",
     "Favorite" : "Preferidu",
     "New label" : "Eticheta noa",
     "Remove from favorites" : "Boga·nche dae preferidos",
@@ -49,6 +47,7 @@ OC.L10N.register(
     "Share form" : "Cumpartzi mòdulu",
     "Responses" : "Rispostas",
     "Copy form" : "Còpia mòdulu",
+    "Delete form" : "Cantzella mòdulu",
     "Options should be separated by new line!" : "Is optziones depent èssere partzidas cun lìnias noas.",
     "Options" : "Optziones",
     "Summary" : "Resumu",
@@ -157,6 +156,7 @@ OC.L10N.register(
     "Document" : "Documentu",
     "Phone number" : "Nùmeru de telèfonu",
     "Email address" : "Indiritzu de posta eletrònica",
-    "URL" : "URL"
+    "URL" : "URL",
+    "Are you sure you want to delete {title}?" : "A beru boles cantzellare {title}?"
 },
 "nplurals=2; plural=(n != 1);");
