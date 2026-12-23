@@ -60,6 +60,7 @@ class Constants {
 		'confirmationEmailBody' => 8192,
 		'questionText' => 2048,
 		'questionDescription' => 4096,
+		'questionName' => 255,
 		'optionText' => 1024,
 		'answerText' => 4096,
 	];
