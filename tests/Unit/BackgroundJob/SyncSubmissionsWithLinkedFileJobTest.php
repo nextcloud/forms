@@ -14,6 +14,7 @@ use OCA\Forms\Db\Form;
 use OCA\Forms\Db\FormMapper;
 use OCA\Forms\Service\SubmissionService;
 use OCA\Forms\Tests\Unit\UserFolderMockTrait;
+use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\IJobList;
 use OCP\Files\File;
@@ -216,6 +217,23 @@ class SyncSubmissionsWithLinkedFileJobTest extends TestCase {
 			->with('Form {formId} linked to a file that doesn\'t exist anymore', ['formId' => $formId]);
 
 		$this->job->run($argument);
+	}
+
+	public function testRunDeletedFormIsNotRetried(): void {
+		$formId = 1;
+
+		$this->formMapper->expects($this->once())
+			->method('findById')
+			->with($formId)
+			->willThrowException(new DoesNotExistException('Test exception'));
+
+		$this->logger->expects($this->once())
+			->method('info')
+			->with('Form {formId} does not exist anymore, skipping synchronization', ['formId' => $formId]);
+		$this->logger->expects($this->never())->method('warning');
+		$this->jobList->expects($this->never())->method('scheduleAfter');
+
+		$this->job->run(['form_id' => $formId, 'attempt' => 1]);
 	}
 
 	public function testRunThrowableException(): void {
