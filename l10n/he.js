@@ -31,12 +31,11 @@ OC.L10N.register(
     "Comments" : "תגובות",
     "Allow comments" : "לאפשר תגובות",
     "Error while deleting {title}" : "שגיאה במחיקת {title}",
-    "Delete form" : "מחיקת טופס",
-    "Are you sure you want to delete {title}?" : "למחוק את {title}?",
     "Favorite" : "סימון כמועדף",
     "New label" : "תווית חדשה",
     "Share form" : "שיתוף טופס",
     "Responses" : "תגובות",
+    "Delete form" : "מחיקת טופס",
     "Options" : "אפשרויות",
     "Summary" : "תקציר",
     "View mode" : "מצב הצגה",
@@ -136,6 +135,7 @@ OC.L10N.register(
     "Spreadsheet" : "גיליון נתונים",
     "Phone number" : "מספר טלפון",
     "Email address" : "כתובת דוא״ל",
-    "URL" : "כתובת"
+    "URL" : "כתובת",
+    "Are you sure you want to delete {title}?" : "למחוק את {title}?"
 },
 "nplurals=3; plural=(n == 1 && n % 1 == 0) ? 0 : (n == 2 && n % 1 == 0) ? 1: 2;");

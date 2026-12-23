@@ -36,8 +36,6 @@ OC.L10N.register(
     "Allow comments" : "Leyfa ummæli",
     "Layout" : "Framsetning",
     "Error while deleting {title}" : "Villa kom upp við að eyða {title}",
-    "Delete form" : "Eyða eyðuformi",
-    "Are you sure you want to delete {title}?" : "Ertu viss um að þú viljir eyða {title}?",
     "Favorite" : "Eftirlæti",
     "New label" : "Ný skýring",
     "Remove from favorites" : "Fjarlægja úr eftirlætum",
@@ -45,6 +43,7 @@ OC.L10N.register(
     "Share form" : "Deila eyðuformi",
     "Responses" : "Svör",
     "Labels" : "Skýringar",
+    "Delete form" : "Eyða eyðuformi",
     "Options" : "Valkostir",
     "Go to previous page" : "Fara á fyrri síðu",
     "{page} of {totalPages}" : "{page} af {totalPages}",
@@ -144,6 +143,7 @@ OC.L10N.register(
     "Phone number" : "Símanúmer",
     "Email address" : "Tölvupóstfang",
     "URL" : "Slóð (URL)",
-    "Maybe" : "Kannski"
+    "Maybe" : "Kannski",
+    "Are you sure you want to delete {title}?" : "Ertu viss um að þú viljir eyða {title}?"
 },
 "nplurals=2; plural=(n % 10 != 1 || n % 100 == 11);");

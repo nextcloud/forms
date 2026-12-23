@@ -37,12 +37,11 @@ OC.L10N.register(
     "Comments" : "ความคิดเห็น",
     "Allow comments" : "อนุญาตแสดงความคิดเก็น",
     "Error while deleting {title}" : "เกิดข้อผิดพลาดขณะลบ {title}",
-    "Delete form" : "ลบฟอร์ม",
-    "Are you sure you want to delete {title}?" : "คุณแน่ใจที่จะลบ {title} หรือไม่",
     "Favorite" : "รายการโปรด",
     "Remove from favorites" : "เอาออกจากรายการโปรด",
     "Add to favorites" : "เพิ่มในรายการโปรด",
     "Copy form" : "คัดลอกฟอร์ม",
+    "Delete form" : "ลบฟอร์ม",
     "Options" : "ตัวเลือก",
     "Error while saving the answer" : "ข้อผิดพลาดขณะบันทึกคำตอบ",
     "Delete answer" : "ลบคำตอบ",
@@ -102,6 +101,7 @@ OC.L10N.register(
     "Spreadsheet" : "สเปรดชีต",
     "Phone number" : "หมายเลขโทรศัพท์",
     "Email address" : "ที่อยู่อีเมล",
-    "URL" : "URL"
+    "URL" : "URL",
+    "Are you sure you want to delete {title}?" : "คุณแน่ใจที่จะลบ {title} หรือไม่"
 },
 "nplurals=1; plural=0;");

@@ -38,13 +38,12 @@ OC.L10N.register(
     "Comments" : "Коментари",
     "Layout" : "Распоред",
     "Error while deleting {title}" : "Грешка при бришење на {title}",
-    "Delete form" : "Избриши форма",
-    "Are you sure you want to delete {title}?" : "Дали си сигурен дека сакаш да ја избришеш {title}?",
     "Favorite" : "Омилени",
     "Remove from favorites" : "Отстрани од фаворити",
     "Add to favorites" : "Додади во фаворити",
     "Share form" : "Сподели форма",
     "Responses" : "Одговори",
+    "Delete form" : "Избриши форма",
     "Options" : "Опции",
     "{page} of {totalPages}" : "{page} од {totalPages}",
     "Summary" : "Резиме",
@@ -158,6 +157,7 @@ OC.L10N.register(
     "Phone number" : "Телефонски број",
     "Email address" : "Е-пошта адреса",
     "URL" : "Адреса",
-    "Maybe" : "Можеби"
+    "Maybe" : "Можеби",
+    "Are you sure you want to delete {title}?" : "Дали си сигурен дека сакаш да ја избришеш {title}?"
 },
 "nplurals=2; plural=(n % 10 == 1 && n % 100 != 11) ? 0 : 1;");

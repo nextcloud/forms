@@ -32,13 +32,12 @@ OC.L10N.register(
     "Allow comments" : "Permitir comentarios",
     "Layout" : "Diseño",
     "Error while deleting {title}" : "Error mientras se borraba {título}",
-    "Delete form" : "Borrar formulario",
-    "Are you sure you want to delete {title}?" : "Esta seguro que desea borrar {título}?",
     "Favorite" : "Favorito",
     "Remove from favorites" : "Quitar de favoritos",
     "Add to favorites" : "Añadir a favoritos",
     "Responses" : "Respuestas",
     "Labels" : "Etiquetas",
+    "Delete form" : "Borrar formulario",
     "Options" : "Opciones",
     "Summary" : "Resumen",
     "View mode" : "Modo de vista",
@@ -107,6 +106,7 @@ OC.L10N.register(
     "Content" : "Contenido",
     "Color" : "Color",
     "Phone number" : "Número telefónico",
-    "URL" : "URL"
+    "URL" : "URL",
+    "Are you sure you want to delete {title}?" : "Esta seguro que desea borrar {título}?"
 },
 "nplurals=3; plural=n == 1 ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;");

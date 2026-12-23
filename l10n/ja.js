@@ -66,8 +66,6 @@ OC.L10N.register(
     "Expired {relativeDate}" : " {relativeDate}に期限が切れました",
     "Expires {relativeDate}" : " {relativeDate}に期限が切れます",
     "Error while deleting {title}" : "{title} を削除中にエラー",
-    "Delete form" : "フォームを削除",
-    "Are you sure you want to delete {title}?" : "本当に {title} を削除してもよろしいですか?",
     "Form actions" : "フォームアクション",
     "Favorite" : "お気に入り",
     "New label" : "新規ラベル",
@@ -77,6 +75,7 @@ OC.L10N.register(
     "Responses" : "回答",
     "Copy form" : "フォームをコピー",
     "Archive form" : "フォームをアーカイブ",
+    "Delete form" : "フォームを削除",
     "Add multiple options" : "複数のオプションを追加",
     "Add multiple options (one per line)" : "複数のオプションを追加（1行ごとに1つ）",
     "Options" : "オプション",
@@ -270,6 +269,7 @@ OC.L10N.register(
     "URL" : "URL",
     "Enter a number" : "数値を入力",
     "Maybe" : "たぶん",
+    "Are you sure you want to delete {title}?" : "本当に {title} を削除してもよろしいですか?",
     "Close form" : "フォームを閉じる"
 },
 "nplurals=1; plural=0;");

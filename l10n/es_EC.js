@@ -55,8 +55,6 @@ OC.L10N.register(
     "Expired {relativeDate}" : "Caducado {relativeDate}",
     "Expires {relativeDate}" : "Caduca {relativeDate}",
     "Error while deleting {title}" : "Error al eliminar \"{title}\"",
-    "Delete form" : "Eliminar formulario",
-    "Are you sure you want to delete {title}?" : "¿Seguro que deseas eliminar \"{title}\"?",
     "Form actions" : "Acciones del formulario",
     "Favorite" : "Favorito",
     "New label" : "Nueva etiqueta",
@@ -64,6 +62,7 @@ OC.L10N.register(
     "Share form" : "Compartir formulario",
     "Responses" : "Respuestas",
     "Copy form" : "Copiar formulario",
+    "Delete form" : "Eliminar formulario",
     "Options" : "Opciones",
     "View form" : "Ver formulario",
     "Summary" : "Resumen",
@@ -202,6 +201,7 @@ OC.L10N.register(
     "Document" : "Documento",
     "Phone number" : "Número telefónico",
     "Email address" : "Dirección de correo electrónico",
-    "Maybe" : "Tal vez"
+    "Maybe" : "Tal vez",
+    "Are you sure you want to delete {title}?" : "¿Seguro que deseas eliminar \"{title}\"?"
 },
 "nplurals=3; plural=n == 1 ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;");
