@@ -9,6 +9,7 @@ namespace OCA\Forms\BackgroundJob;
 
 use OCA\Forms\Db\FormMapper;
 use OCA\Forms\Service\SubmissionService;
+use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\IJobList;
 use OCP\BackgroundJob\QueuedJob;
@@ -70,6 +71,10 @@ class SyncSubmissionsWithLinkedFileJob extends QueuedJob {
 			}
 
 			$file->putContent($this->submissionService->getSubmissionsData($form, $fileFormat, $file));
+		} catch (DoesNotExistException) {
+			$this->logger->info('Form {formId} does not exist anymore, skipping synchronization', [
+				'formId' => $formId
+			]);
 		} catch (NotFoundException) {
 			$this->logger->notice('Form {formId} linked to a file that doesn\'t exist anymore', [
 				'formId' => $formId
