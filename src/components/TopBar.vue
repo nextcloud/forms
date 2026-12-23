@@ -11,7 +11,7 @@
 		}"
 		role="toolbar">
 		<PillMenu
-			v-if="!canOnlySubmit && currentView"
+			v-if="!canOnlySubmit && (currentView || isPrefillMode)"
 			:active="currentView"
 			:options="availableViews"
 			:groupLabel="t('forms', 'View mode')"
@@ -169,6 +169,8 @@ export default defineComponent({
 			return views
 		})
 
+		const isPrefillMode = computed(() => route.name === 'prefill')
+
 		const currentView = computed<TopBarViewOption | undefined>(() => {
 			const routeName = route.name
 			return availableViews.value.find(
@@ -213,6 +215,7 @@ export default defineComponent({
 			isMobile,
 			IconPersonAdd,
 			currentView,
+			isPrefillMode,
 			availableViews,
 			canShare,
 			canOnlySubmit,

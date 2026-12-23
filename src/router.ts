@@ -83,6 +83,12 @@ const routes = [
 		name: 'submit',
 		props: { default: true },
 	},
+	{
+		path: '/:hash/prefill',
+		components: { default: Submit },
+		name: 'prefill',
+		props: { default: true },
+	},
 ]
 
 const router = createRouter({
