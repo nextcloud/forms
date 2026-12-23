@@ -166,6 +166,7 @@ export interface FormsForm {
 	lockedUntil?: number | null
 	maxSubmissions?: number | null
 	deletedAt?: number | null
+	color?: string | null
 	shares: FormsShare[]
 	submissionCount?: number
 	submissionMessage?: string | null

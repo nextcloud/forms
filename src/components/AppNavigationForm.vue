@@ -7,7 +7,7 @@
 	<NcListItem
 		:active="isActive"
 		:actions-aria-label="t('forms', 'Form actions')"
-		:counterNumber="form.submissionCount"
+		:counterNumber="details ? 0 : form.submissionCount"
 		:data-form-id="form.id"
 		compact
 		forceMenu
@@ -20,7 +20,23 @@
 		@click="mobileCloseNavigation"
 		@update:menuOpen="onMenuOpen">
 		<template #icon>
-			<NcLoadingIcon v-if="loading" :size="16" />
+			<FormPreview v-if="grid" :form="form">
+				<span
+					v-if="loading || isExpired || form.favorite"
+					class="app-navigation-form__badge">
+					<NcLoadingIcon v-if="loading" :size="20" />
+					<NcIconSvgWrapper
+						v-else-if="isExpired"
+						:svg="IconCheck"
+						:size="20" />
+					<NcIconSvgWrapper
+						v-else
+						class="app-navigation-form__favorite"
+						:svg="IconStarFilled"
+						:size="20" />
+				</span>
+			</FormPreview>
+			<NcLoadingIcon v-else-if="loading" :size="16" />
 			<NcIconSvgWrapper v-else-if="isExpired" :svg="IconCheck" :size="16" />
 			<NcIconSvgWrapper
 				v-else-if="form.favorite"
@@ -29,7 +45,7 @@
 			<NcIconSvgWrapper v-else :svg="FormsIcon" :size="16" />
 		</template>
 		<template #name>
-			{{ formTitle }}
+			<span :title="details ? formTitle : undefined">{{ formTitle }}</span>
 			<span v-if="form.favorite" class="hidden-visually">
 				{{ t('forms', 'Favorite') }}
 			</span>
@@ -40,8 +56,29 @@
 		<template v-if="sharedIndicator" #indicator>
 			<NcIconSvgWrapper :svg="IconPersonAdd" :size="16" />
 		</template>
-		<template v-if="hasSubtitle" #subname>
+		<template v-if="grid && details" #subname>
+			<span v-if="responses" class="app-navigation-form__responses-line">
+				{{ responses }}
+			</span>
+			<template v-if="hasSubtitle">
+				{{ formSubtitle }}
+			</template>
+			<template v-else>
+				<span class="hidden-visually">{{ detailsLabel }}</span>
+				<span aria-hidden="true">{{ details }}</span>
+			</template>
+		</template>
+		<template v-else-if="hasSubtitle" #subname>
 			{{ formSubtitle }}
+		</template>
+		<template v-if="details && !grid" #details>
+			<span class="app-navigation-form__responses">
+				{{ responses }}
+			</span>
+			<span class="app-navigation-form__date">
+				<span class="hidden-visually">{{ detailsLabel }}</span>
+				<span aria-hidden="true">{{ details }}</span>
+			</span>
 		</template>
 		<template v-if="!loading && showLabels" #actions>
 			<NcActionButton @click="showLabels = false">
@@ -161,6 +198,7 @@
 			</NcActionButton>
 			<NcActionButton
 				v-if="permanentDeleteEnabled && canEdit && !readOnly"
+				class="action--error"
 				closeAfterClick
 				:disabled="isFormLocked"
 				@click="onConfirmDeletePermanently">
@@ -180,7 +218,7 @@ import type { FormsForm } from '../types/Entities.d.ts'
 import { getCurrentUser } from '@nextcloud/auth'
 import axios, { isAxiosError } from '@nextcloud/axios'
 import { showConfirmation, showError } from '@nextcloud/dialogs'
-import { t } from '@nextcloud/l10n'
+import { n, t } from '@nextcloud/l10n'
 import moment from '@nextcloud/moment'
 import { generateOcsUrl } from '@nextcloud/router'
 import { computed, defineComponent, ref } from 'vue'
@@ -193,6 +231,7 @@ import NcActionSeparator from '@nextcloud/vue/components/NcActionSeparator'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcListItem from '@nextcloud/vue/components/NcListItem'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
+import FormPreview from './FormPreview.vue'
 import FormsIcon from '../../img/forms-dark.svg?raw'
 import IconArchive from '../../img/symbols/archive.svg?raw'
 import IconArrowBack from '../../img/symbols/arrow_back.svg?raw'
@@ -217,6 +256,7 @@ import { permanentDeleteEnabled, trashEnabled } from '../composables/useTrash.ts
 import { FormState } from '../models/Constants.ts'
 import { PERMISSION_TYPES } from '../models/Permissions.ts'
 import logger from '../utils/Logger.ts'
+import { relativeDate } from '../utils/RelativeDate.ts'
 
 type NavigationTarget = 'submit' | 'formRoot'
 
@@ -224,6 +264,7 @@ export default defineComponent({
 	name: 'AppNavigationForm',
 
 	components: {
+		FormPreview,
 		NcActionButton,
 		NcActionCheckbox,
 		NcActionInput,
@@ -244,6 +285,24 @@ export default defineComponent({
 			type: Boolean,
 			default: false,
 			required: false,
+		},
+
+		/** Text shown beside the title, like a date column */
+		details: {
+			type: String,
+			default: '',
+		},
+
+		/** What screen readers announce instead of {@link details}, naming its column */
+		detailsLabel: {
+			type: String,
+			default: '',
+		},
+
+		/** Show the form as a card with a preview, see {@link FormPreview} */
+		grid: {
+			type: Boolean,
+			default: false,
 		},
 
 		readOnly: {
@@ -338,32 +397,26 @@ export default defineComponent({
 				return t('forms', 'Form closed')
 			}
 			if (props.form.opens > moment().unix()) {
-				const relativeDate = moment(props.form.opens, 'X')
-					.locale(window.OC?.getLanguage())
-					.fromNow()
 				return t(
 					'forms',
 					'Opens {relativeDate}',
-					{ relativeDate },
+					{ relativeDate: relativeDate(props.form.opens) },
 					{ escape: false, sanitize: false },
 				)
 			}
 			if (props.form.expires) {
-				const relativeDate = moment(props.form.expires, 'X')
-					.locale(window.OC?.getLanguage())
-					.fromNow()
 				if (isExpired.value) {
 					return t(
 						'forms',
 						'Expired {relativeDate}',
-						{ relativeDate },
+						{ relativeDate: relativeDate(props.form.expires) },
 						{ escape: false, sanitize: false },
 					)
 				}
 				return t(
 					'forms',
 					'Expires {relativeDate}',
-					{ relativeDate },
+					{ relativeDate: relativeDate(props.form.expires) },
 					{ escape: false, sanitize: false },
 				)
 			}
@@ -374,6 +427,18 @@ export default defineComponent({
 		 * Return, if form has Subtitle
 		 */
 		const hasSubtitle = computed(() => formSubtitle.value !== '')
+
+		const responses = computed(() =>
+			props.form.submissionCount === undefined
+				? ''
+				: n(
+						'forms',
+						'{count} response',
+						'{count} responses',
+						props.form.submissionCount,
+						{ count: props.form.submissionCount },
+					),
+		)
 
 		/**
 		 * Route to use, depending on readOnly
@@ -623,6 +688,7 @@ export default defineComponent({
 			formTitle,
 			formSubtitle,
 			hasSubtitle,
+			responses,
 			routerTarget,
 			mobileCloseNavigation,
 			onShareForm,
@@ -638,3 +704,39 @@ export default defineComponent({
 	},
 })
 </script>
+
+<style scoped lang="scss">
+.app-navigation-form__badge {
+	position: absolute;
+	inset-block-start: 0;
+	inset-inline-end: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: var(--default-clickable-area);
+	height: var(--default-clickable-area);
+	color: var(--color-main-text);
+
+	:deep(.icon-vue) {
+		min-width: 0;
+		min-height: 0;
+	}
+
+	:deep(svg path) {
+		stroke: var(--color-main-background);
+		stroke-width: 4px;
+		stroke-linejoin: round;
+		paint-order: stroke;
+		vector-effect: non-scaling-stroke;
+	}
+}
+
+.app-navigation-form__responses-line {
+	display: block;
+	color: var(--color-main-text);
+}
+
+.app-navigation-form__favorite {
+	color: var(--color-favorite);
+}
+</style>

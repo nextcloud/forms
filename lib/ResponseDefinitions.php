@@ -183,7 +183,10 @@ namespace OCA\Forms;
  *   favorite: bool,
  *   labels: list<int>,
  *   maxSubmissions: ?int,
+ *   lastUpdated: int,
+ *   headerImage: ?FormsHeaderImage,
  *   deletedAt: ?int,
+ *   color: ?string,
  * }
  *
  * @psalm-type FormsLabel = array{
@@ -231,6 +234,7 @@ namespace OCA\Forms;
  *   showProgressBar: bool,
  *   headerImage: ?FormsHeaderImage,
  *   deletedAt: ?int,
+ *   color: ?string,
  * }
  *
  * @psalm-type FormsUploadedFile = array{

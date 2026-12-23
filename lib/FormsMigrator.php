@@ -22,6 +22,7 @@ use OCA\Forms\Db\Submission;
 use OCA\Forms\Db\SubmissionMapper;
 use OCA\Forms\Helper\JumpHelper;
 use OCA\Forms\Service\ConfigService;
+use OCA\Forms\Service\FormColorService;
 use OCA\Forms\Service\FormsService;
 use OCA\Forms\Service\MediaService;
 use OCA\Forms\Service\SubmissionService;
@@ -51,6 +52,7 @@ class FormsMigrator implements IMigrator {
 		private SubmissionMapper $submissionMapper,
 		private FormsService $formsService,
 		private MediaService $mediaService,
+		private FormColorService $formColorService,
 		private SubmissionService $submissionService,
 		private IL10N $l10n,
 		private IUserManager $userManager,
@@ -98,6 +100,7 @@ class FormsMigrator implements IMigrator {
 			if ($formData['deletedAt'] === null) {
 				unset($formData['deletedAt']);
 			}
+			unset($formData['color']);
 			foreach ($formData['questions'] as $qKey => $question) {
 				// Do NOT unset ID of question here, as it is necessary for answers.
 				unset($formData['questions'][$qKey]['formId']);
@@ -198,6 +201,7 @@ class FormsMigrator implements IMigrator {
 					$headerImage = null;
 				}
 				$form->setHeaderImage($headerImage);
+				$this->formColorService->updateColor($form);
 
 				$this->formMapper->insert($form);
 

@@ -13,6 +13,8 @@ use OCP\Constants;
 use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\Files\NotFoundException;
+use OCP\Files\NotPermittedException;
+use OCP\Files\SimpleFS\ISimpleFile;
 use OCP\IPreview;
 use OCP\IRequest;
 use OCP\IURLGenerator;
@@ -22,6 +24,7 @@ use OCP\Security\ITrustedDomainHelper;
 use OCP\Share\Exceptions\ShareNotFound;
 use OCP\Share\IManager as IShareManager;
 use OCP\Share\IShare;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use Test\TestCase;
 
@@ -219,6 +222,76 @@ class MediaServiceTest extends TestCase {
 			->willReturn($share);
 
 		$this->assertSame($token === null ? null : 'image', $this->mediaService->detectType($url));
+	}
+
+	/**
+	 * @param list<array{int, int, int, int}> $pixels red, green, blue and alpha of each pixel of a row
+	 */
+	private function mockPreview(array $pixels): void {
+		$image = imagecreatetruecolor(count($pixels), 1);
+		imagealphablending($image, false);
+		imagesavealpha($image, true);
+		foreach ($pixels as $x => [$red, $green, $blue, $alpha]) {
+			imagesetpixel($image, $x, 0, imagecolorallocatealpha($image, $red, $green, $blue, $alpha));
+		}
+		ob_start();
+		imagepng($image);
+		$preview = $this->createMock(ISimpleFile::class);
+		$preview->method('getContent')->willReturn(ob_get_clean());
+		$this->preview->method('getPreview')->willReturn($preview);
+	}
+
+	public function testDominantColorAveragesTheMostFrequentColours(): void {
+		$this->mockShare('image/png');
+		$this->mockPreview([[200, 10, 10, 0], [204, 14, 14, 0], [0, 0, 255, 0], [0, 0, 255, 127], [0, 0, 255, 127], [0, 0, 255, 127]]);
+
+		$this->assertSame('#ca0c0c', $this->mediaService->getDominantColor('https://cloud.example.com/nextcloud/s/Ab12Cd34'));
+	}
+
+	public function testDominantColorOfATransparentImageIsNull(): void {
+		$this->mockShare('image/png');
+		$this->mockPreview([[0, 0, 0, 127]]);
+
+		$this->assertNull($this->mediaService->getDominantColor('https://cloud.example.com/nextcloud/s/Ab12Cd34'));
+	}
+
+	public function testDominantColorOfAPreviewThatIsNoImageIsNull(): void {
+		$this->mockShare('image/png');
+		$preview = $this->createMock(ISimpleFile::class);
+		$preview->method('getContent')->willReturn('not an image');
+		$this->preview->method('getPreview')->willReturn($preview);
+
+		$this->assertNull($this->mediaService->getDominantColor('https://cloud.example.com/nextcloud/s/Ab12Cd34'));
+	}
+
+	public static function dataPreviewFailure(): array {
+		return [
+			'no preview' => [new NotFoundException()],
+			'preview not writable' => [new NotPermittedException()],
+			'preview generation failed' => [new \RuntimeException('Unable to write preview file')],
+		];
+	}
+
+	#[DataProvider('dataPreviewFailure')]
+	public function testDominantColorWithoutPreviewIsNull(\Exception $failure): void {
+		$this->mockShare('image/png');
+		$this->preview->method('getPreview')->willThrowException($failure);
+
+		$this->assertNull($this->mediaService->getDominantColor('https://cloud.example.com/nextcloud/s/Ab12Cd34'));
+	}
+
+	public function testDominantColorOfAnUnreadableShareIsNull(): void {
+		$this->shareManager->method('getShareByToken')->willThrowException(new NotPermittedException());
+		$this->preview->expects($this->never())->method('getPreview');
+
+		$this->assertNull($this->mediaService->getDominantColor('https://cloud.example.com/nextcloud/s/Ab12Cd34'));
+	}
+
+	public function testDominantColorOfAMissingShareIsNull(): void {
+		$this->shareManager->method('getShareByToken')->willThrowException(new ShareNotFound());
+		$this->preview->expects($this->never())->method('getPreview');
+
+		$this->assertNull($this->mediaService->getDominantColor('https://cloud.example.com/nextcloud/s/Ab12Cd34'));
 	}
 
 	public function testCurrentTypeOfARemovedShareIsNullAndNotThrottled(): void {

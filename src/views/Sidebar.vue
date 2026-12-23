@@ -92,6 +92,7 @@ import IconSettings from '../../img/symbols/settings.svg?raw'
 import { useViewForm } from '../composables/useViewForm.ts'
 import { PERMISSION_TYPES } from '../models/Permissions.ts'
 import logger from '../utils/Logger.ts'
+import { relativeDate } from '../utils/RelativeDate.ts'
 
 interface CommentsViewLike {
 	update: (id: number) => Promise<void> | void
@@ -164,12 +165,10 @@ export default defineComponent({
 
 		const lockedUntilFormatted = computed<string>(() => {
 			const lockedUntil = (sidebarForm.value as FormsForm).lockedUntil
-			if (lockedUntil === 0 || lockedUntil === null) {
+			if (!lockedUntil) {
 				return ''
 			}
-			return moment(lockedUntil, 'X')
-				.locale(window.OC?.getLanguage())
-				.fromNow()
+			return relativeDate(lockedUntil)
 		})
 
 		const sidebarTitle = computed<string>(() =>

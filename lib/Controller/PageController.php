@@ -28,6 +28,7 @@ use OCP\AppFramework\Http\Template\PublicTemplateResponse;
 use OCP\AppFramework\Http\TemplateResponse;
 use OCP\AppFramework\Services\IInitialState;
 use OCP\Comments\ICommentsManager;
+use OCP\Config\IUserConfig;
 use OCP\IL10N;
 use OCP\IRequest;
 use OCP\IURLGenerator;
@@ -53,6 +54,7 @@ class PageController extends Controller {
 		private readonly IUrlGenerator $urlGenerator,
 		private readonly IUserManager $userManager,
 		private readonly IUserSession $userSession,
+		private readonly IUserConfig $userConfig,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -76,6 +78,8 @@ class PageController extends Controller {
 			'perForm' => Constants::MAX_LABELS_PER_FORM,
 		]);
 		$this->initialState->provideInitialState('appConfig', $this->configService->getAppConfig());
+		$this->initialState->provideInitialState('gridView', $this->userConfig->getValueString(
+			$this->userSession->getUser()?->getUID() ?? '', $this->appName, Constants::USER_CONFIG_GRID_VIEW, '0') === '1');
 
 		if (isset($hash)) {
 			try {

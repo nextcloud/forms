@@ -361,7 +361,9 @@ class FormsService {
 				'lockedUntil' => $form->getLockedUntil(),
 				'favorite' => isset($favoriteFormIds[$form->getId()]),
 				'labels' => $labelIds[$form->getId()] ?? [],
+				'headerImage' => $form->getHeaderImage(),
 				'deletedAt' => $form->getDeletedAt(),
+				'color' => $form->getColor(),
 			];
 
 			if (in_array(Constants::PERMISSION_RESULTS, $permissions)) {

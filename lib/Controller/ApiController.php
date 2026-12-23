@@ -32,6 +32,7 @@ use OCA\Forms\Helper\JumpHelper;
 use OCA\Forms\ResponseDefinitions;
 use OCA\Forms\Service\ConfigService;
 use OCA\Forms\Service\ConfirmationEmailService;
+use OCA\Forms\Service\FormColorService;
 use OCA\Forms\Service\FormsService;
 use OCA\Forms\Service\MediaService;
 use OCA\Forms\Service\SubmissionService;
@@ -99,6 +100,7 @@ class ApiController extends OCSController {
 		private readonly ConfirmationEmailService $confirmationEmailService,
 		private readonly ConfigService $configService,
 		private readonly FormsService $formsService,
+		private readonly FormColorService $formColorService,
 		private readonly MediaService $mediaService,
 		private readonly SubmissionService $submissionService,
 		private readonly IL10N $l10n,
@@ -204,6 +206,7 @@ class ApiController extends OCSController {
 			$form->setExpires(0);
 			$form->setOpens(0);
 			$form->setIsAnonymous(false);
+			$this->formColorService->updateColor($form);
 
 			$this->formMapper->insert($form);
 			$this->auditLogger->log(Operation::FormCreated, 'Form %s was created by "%s"', [
@@ -241,6 +244,7 @@ class ApiController extends OCSController {
 			$formData['isAnonymous'] = false;
 
 			$form = Form::fromParams($formData);
+			$this->formColorService->updateColor($form);
 			$this->formMapper->insert($form);
 
 			// Get Questions, set new formId, reinsert
@@ -443,6 +447,9 @@ class ApiController extends OCSController {
 
 		if ($titleChanged) {
 			$this->formsService->syncFormUploadFolderName($form);
+		}
+		if (array_key_exists('headerImage', $keyValuePairs) || ($titleChanged && $form->getHeaderImage() === null)) {
+			$this->formColorService->updateColor($form);
 		}
 
 		// Update changed Columns in Db.

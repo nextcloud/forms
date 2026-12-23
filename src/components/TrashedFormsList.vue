@@ -4,10 +4,29 @@
 -->
 
 <template>
-	<section class="forms-list">
-		<h2 ref="heading" class="forms-list__heading" tabindex="-1">
-			{{ t('forms', 'Deleted forms') }}
-		</h2>
+	<section ref="section" class="forms-list">
+		<div class="forms-list__title">
+			<h2 ref="heading" class="forms-list__heading" tabindex="-1">
+				{{ t('forms', 'Deleted forms') }}
+			</h2>
+			<NcButton
+				:aria-label="
+					gridView
+						? t('forms', 'Switch to list view')
+						: t('forms', 'Switch to grid view')
+				"
+				:title="
+					gridView
+						? t('forms', 'Switch to list view')
+						: t('forms', 'Switch to grid view')
+				"
+				variant="tertiary"
+				@click="toggleGridView">
+				<template #icon>
+					<NcIconSvgWrapper :svg="gridView ? IconLists : IconGridView" />
+				</template>
+			</NcButton>
+		</div>
 		<p class="forms-list__hint">
 			{{
 				n(
@@ -19,10 +38,19 @@
 				)
 			}}
 		</p>
-		<div v-if="forms.length > 0" class="forms-list__header" aria-hidden="true">
-			{{ t('forms', 'Name') }}
+		<div
+			v-if="forms.length > 0 && !gridView"
+			class="forms-list__header"
+			aria-hidden="true">
+			<span>{{ t('forms', 'Name') }}</span>
+			<span class="forms-list__header-details">
+				{{ t('forms', 'Deleted') }}
+			</span>
 		</div>
-		<ul v-if="forms.length > 0" :aria-label="t('forms', 'Deleted forms')">
+		<ul
+			v-if="forms.length > 0"
+			:class="{ 'forms-list__grid': gridView }"
+			:aria-label="t('forms', 'Deleted forms')">
 			<NcListItem
 				v-for="form in forms"
 				:key="form.id"
@@ -32,13 +60,35 @@
 				:to="{ name: 'formRoot', params: { hash: form.hash } }"
 				forceDisplayActions
 				forceMenu>
-				<template #icon>
-					<NcIconSvgWrapper :svg="FormsIcon" :size="16" />
+				<template #name>
+					<span :title="form.title || t('forms', 'New form')">
+						{{ form.title || t('forms', 'New form') }}
+					</span>
 				</template>
-				<template #subname>
+				<template #icon>
+					<FormPreview v-if="gridView" :form="form" />
+					<NcIconSvgWrapper v-else :svg="FormsIcon" :size="16" />
+				</template>
+				<template v-if="gridView && form.deletedAt" #subname>
+					<span class="hidden-visually">
+						{{ deletedLabel(form.deletedAt) }}
+					</span>
+					<span aria-hidden="true">{{
+						relativeDate(form.deletedAt)
+					}}</span>
+				</template>
+				<template v-else-if="!gridView" #subname>
 					{{ deletionDetails(form) }}
 				</template>
-				<template #extra-actions>
+				<template v-if="!gridView && form.deletedAt" #details>
+					<span class="hidden-visually">
+						{{ deletedLabel(form.deletedAt) }}
+					</span>
+					<span aria-hidden="true">{{
+						relativeDate(form.deletedAt)
+					}}</span>
+				</template>
+				<template v-if="!gridView" #extra-actions>
 					<NcButton
 						:aria-label="
 							t(
@@ -53,17 +103,29 @@
 						<template #icon>
 							<NcIconSvgWrapper :svg="IconRestore" />
 						</template>
-						{{ t('forms', 'Restore') }}
+						<template v-if="!isMobile">
+							{{ t('forms', 'Restore') }}
+						</template>
 					</NcButton>
 				</template>
 				<template #actions>
 					<NcActionButton
+						v-if="gridView"
+						closeAfterClick
+						@click="$emit('restore', form.id)">
+						<template #icon>
+							<NcIconSvgWrapper :svg="IconRestore" />
+						</template>
+						{{ t('forms', 'Restore') }}
+					</NcActionButton>
+					<NcActionButton
+						class="action--error"
 						closeAfterClick
 						@click="onDeletePermanently(form)">
 						<template #icon>
-							<NcIconSvgWrapper :svg="IconDelete" />
+							<NcIconSvgWrapper :svg="IconDeleteForever" />
 						</template>
-						{{ t('forms', 'Delete permanently') }}
+						{{ t('forms', 'Delete form') }}
 					</NcActionButton>
 				</template>
 			</NcListItem>
@@ -81,26 +143,34 @@ import type { PropType } from 'vue'
 import type { FormsForm } from '../types/Entities.d.ts'
 
 import { getDialogBuilder } from '@nextcloud/dialogs'
-import { getLanguage, n, t } from '@nextcloud/l10n'
-import moment from '@nextcloud/moment'
+import { n, t } from '@nextcloud/l10n'
+import { useIsMobile } from '@nextcloud/vue'
 import { defineComponent, ref, watch } from 'vue'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcListItem from '@nextcloud/vue/components/NcListItem'
+import FormPreview from './FormPreview.vue'
 import FormsIcon from '../../img/forms-dark.svg?raw'
 import IconDelete from '../../img/symbols/delete.svg?raw'
+import IconDeleteForever from '../../img/symbols/delete_forever.svg?raw'
+import IconGridView from '../../img/symbols/grid_view.svg?raw'
 import IconRestore from '../../img/symbols/history.svg?raw'
+import IconLists from '../../img/symbols/lists.svg?raw'
+import { useColumnHeader } from '../composables/useColumnHeader.ts'
+import { gridView, toggleGridView } from '../composables/useGridView.ts'
 import {
 	permanentDeletionDate,
 	trashRetentionDays,
 } from '../composables/useTrash.ts'
+import { relativeDate } from '../utils/RelativeDate.ts'
 
 export default defineComponent({
 	name: 'TrashedFormsList',
 
 	components: {
+		FormPreview,
 		NcActionButton,
 		NcButton,
 		NcEmptyContent,
@@ -119,6 +189,9 @@ export default defineComponent({
 
 	setup(props, { emit }) {
 		const heading = ref<HTMLElement | null>(null)
+		const section = ref<HTMLElement | null>(null)
+		const isMobile = useIsMobile()
+		useColumnHeader(section, () => [props.forms, gridView.value])
 
 		watch(
 			() => props.forms,
@@ -140,6 +213,14 @@ export default defineComponent({
 			{ flush: 'post' },
 		)
 
+		const deletedLabel = (deletedAt: number): string =>
+			t(
+				'forms',
+				'Deleted {relativeDate}',
+				{ relativeDate: relativeDate(deletedAt) },
+				{ escape: false, sanitize: false },
+			)
+
 		const deletionDetails = (form: FormsForm): string => {
 			const date = permanentDeletionDate(form)
 			if (date === null) {
@@ -148,7 +229,7 @@ export default defineComponent({
 			return t(
 				'forms',
 				'Deleted permanently {relativeDate}',
-				{ relativeDate: moment(date).locale(getLanguage()).fromNow() },
+				{ relativeDate: relativeDate(date) },
 				{ escape: false, sanitize: false },
 			)
 		}
@@ -185,11 +266,20 @@ export default defineComponent({
 
 		return {
 			heading,
+			isMobile,
+			section,
+			deletedLabel,
 			deletionDetails,
+			gridView,
+			relativeDate,
+			toggleGridView,
+			IconGridView,
+			IconLists,
 			onDeletePermanently,
 			trashRetentionDays,
 			FormsIcon,
 			IconDelete,
+			IconDeleteForever,
 			IconRestore,
 			n,
 			t,

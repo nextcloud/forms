@@ -42,6 +42,7 @@ This document describes the Object-Structure, that is used within the Forms App 
 | showProgressBar             | Boolean                              |                                         | If respondents see which page of their path they are on, see [Progress bar](#progress-bar)                                       |
 | headerImage                 | Object / null                        |                                         | The image shown above the title, see [Header image](#header-image)                                                               |
 | deletedAt                   | unix timestamp / null                |                                         | When the form was moved to the trash, `null` if it is not in the trash, see [Trash](#trash)                                      |
+| color                       | String / null                        |                                         | Colour of the form as `#rrggbb`, read-only: the dominant colour of its header image, or else the colour an avatar of its title gets |
 | canSubmit                   | Boolean                              |                                         | If the user can Submit to the form, i.e. calculated information out of `submitMultiple` and existing submissions.                |
 | permissions                 | Array of [Permissions](#permissions) | Array of permissions regarding the form |
 | questions                   | Array of [Questions](#question)      |                                         | Array of questions belonging to the form                                                                                         |
@@ -72,6 +73,7 @@ This document describes the Object-Structure, that is used within the Forms App 
   "shuffleQuestions": false,
   "showProgressBar": false,
   "headerImage": null,
+  "color": "#0082c9",
   "canSubmit": true,
   "permissions": [
     "edit",

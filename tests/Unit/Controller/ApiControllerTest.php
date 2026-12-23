@@ -52,6 +52,7 @@ use OCA\Forms\Exception\NoSuchFormException;
 use OCA\Forms\Helper\FilePathHelper;
 use OCA\Forms\Service\ConfigService;
 use OCA\Forms\Service\ConfirmationEmailService;
+use OCA\Forms\Service\FormColorService;
 use OCA\Forms\Service\FormsService;
 use OCA\Forms\Service\MediaService;
 use OCA\Forms\Service\SubmissionService;
@@ -103,6 +104,7 @@ class ApiControllerTest extends TestCase {
 	private IRequest|MockObject $request;
 	private IUserManager|MockObject $userManager;
 	private MediaService|MockObject $mediaService;
+	private FormColorService|MockObject $formColorService;
 	private IL10N|MockObject $l10n;
 	private IRootFolder|MockObject $storage;
 	private UploadedFileMapper|MockObject $uploadedFileMapper;
@@ -128,6 +130,7 @@ class ApiControllerTest extends TestCase {
 		$this->formsService->method('withMediaShownToUser')->willReturnArgument(0);
 		$this->filePathHelper = $this->createMock(FilePathHelper::class);
 		$this->mediaService = $this->createMock(MediaService::class);
+		$this->formColorService = $this->createMock(FormColorService::class);
 		$this->mediaService->method('withEditableShares')->willReturnArgument(0);
 		$this->submissionService = $this->createMock(SubmissionService::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
@@ -163,6 +166,7 @@ class ApiControllerTest extends TestCase {
 			$this->confirmationEmailService,
 			$this->configService,
 			$this->formsService,
+			$this->formColorService,
 			$this->mediaService,
 			$this->submissionService,
 			$this->l10n,
@@ -964,6 +968,7 @@ class ApiControllerTest extends TestCase {
 				'showProgressBar' => false,
 				'headerImage' => null,
 				'deletedAt' => null,
+				'color' => null,
 			]]
 		];
 	}
@@ -2031,10 +2036,33 @@ class ApiControllerTest extends TestCase {
 			->with($headerImage, $stored)
 			->willReturn(true);
 		$this->formMapper->expects($this->once())->method('update')->with($form);
+		$this->formColorService->expects($this->once())->method('updateColor')->with($form);
 
 		$this->assertEquals(new DataResponse(1), $this->apiController->updateForm(1, ['headerImage' => [...$headerImage, 'editable' => true]]));
 		$this->assertSame($headerImage, $form->getHeaderImage());
 		$this->assertSame($headerImage, $form->read()['headerImage']);
+	}
+
+	public static function dataUpdateFormColorFollowsTheTitleWithoutHeaderImage(): array {
+		return [
+			'title without header image' => [null, ['title' => 'New title'], 1],
+			'title with header image' => [['url' => 'https://cloud.example.com/s/Ab12Cd34', 'alt' => null], ['title' => 'New title'], 0],
+			'other key' => [null, ['description' => 'New description'], 0],
+		];
+	}
+
+	/**
+	 * @dataProvider dataUpdateFormColorFollowsTheTitleWithoutHeaderImage
+	 */
+	public function testUpdateFormColorFollowsTheTitleWithoutHeaderImage(?array $headerImage, array $keyValuePairs, int $updates): void {
+		$form = new Form();
+		$form->setId(1);
+		$form->setOwnerId('currentUser');
+		$form->setHeaderImage($headerImage);
+		$this->formsService->method('getFormIfAllowed')->with(1, Constants::PERMISSION_EDIT)->willReturn($form);
+		$this->formColorService->expects($this->exactly($updates))->method('updateColor')->with($form);
+
+		$this->apiController->updateForm(1, $keyValuePairs);
 	}
 
 	public function testUpdateFormRejectsAnInvalidHeaderImage(): void {

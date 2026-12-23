@@ -18,6 +18,7 @@ use OCA\Forms\Db\QuestionMapper;
 use OCA\Forms\Db\SubmissionMapper;
 use OCA\Forms\FormsMigrator;
 use OCA\Forms\Service\ConfigService;
+use OCA\Forms\Service\FormColorService;
 use OCA\Forms\Service\FormsService;
 use OCA\Forms\Service\MediaService;
 use OCA\Forms\Service\SubmissionService;
@@ -44,6 +45,7 @@ class FormsMigratorTest extends TestCase {
 	private SubmissionMapper|MockObject $submissionMapper;
 	private FormsService|MockObject $formsService;
 	private MediaService|MockObject $mediaService;
+	private FormColorService|MockObject $formColorService;
 	private SubmissionService|MockObject $submissionService;
 	private IL10N|MockObject $l10n;
 	private IUserManager|MockObject $userManager;
@@ -67,6 +69,7 @@ class FormsMigratorTest extends TestCase {
 		$this->submissionMapper->method('insert')->willReturnCallback($assignId);
 		$this->formsService = $this->createMock(FormsService::class);
 		$this->mediaService = $this->createMock(MediaService::class);
+		$this->formColorService = $this->createMock(FormColorService::class);
 		$this->mediaService->method('withDetectedType')->willReturnArgument(0);
 		$this->submissionService = $this->createMock(SubmissionService::class);
 		$this->l10n = $this->createMock(IL10N::class);
@@ -82,6 +85,7 @@ class FormsMigratorTest extends TestCase {
 			$this->submissionMapper,
 			$this->formsService,
 			$this->mediaService,
+			$this->formColorService,
 			$this->submissionService,
 			$this->l10n,
 			$this->userManager,
@@ -666,6 +670,7 @@ JSON
 			$this->submissionMapper,
 			$this->formsService,
 			$mediaService,
+			$this->formColorService,
 			$this->submissionService,
 			$this->l10n,
 			$this->userManager,
@@ -714,6 +719,7 @@ JSON
 			$this->submissionMapper,
 			$this->formsService,
 			$mediaService,
+			$this->formColorService,
 			$this->submissionService,
 			$this->l10n,
 			$this->userManager,
@@ -834,6 +840,7 @@ JSON
 			$this->submissionMapper,
 			$this->formsService,
 			$this->mediaService,
+			$this->formColorService,
 			$this->submissionService,
 			$this->l10n,
 			$this->userManager,

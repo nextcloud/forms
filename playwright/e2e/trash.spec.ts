@@ -69,7 +69,7 @@ test('Deleting a form permanently asks for confirmation', async ({ page }) => {
 		.getByRole('listitem')
 		.filter({ hasText: 'Old survey' })
 	await item.getByRole('button', { name: 'Form actions' }).click()
-	await page.getByRole('menuitem', { name: 'Delete permanently' }).click()
+	await page.getByRole('menuitem', { name: 'Delete form' }).click()
 	await page
 		.getByRole('dialog', { name: 'Delete permanently' })
 		.getByRole('button', { name: 'Delete permanently' })
