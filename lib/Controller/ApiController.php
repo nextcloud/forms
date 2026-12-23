@@ -69,6 +69,7 @@ use Psr\Log\LoggerInterface;
 
 /**
  * @psalm-import-type FormsForm from ResponseDefinitions
+ * @psalm-import-type FormsMedia from ResponseDefinitions
  * @psalm-import-type FormsOption from ResponseDefinitions
  * @psalm-import-type FormsOrder from ResponseDefinitions
  * @psalm-import-type FormsPartialForm from ResponseDefinitions
@@ -823,6 +824,7 @@ class ApiController extends OCSController {
 	 * A copy keeps the correlation IDs of the question and its options unless this form holds the question's correlation ID already, deleted questions included; then it gets new ones.
 	 * A copy keeps the technical name of the question unless this form uses it already, deleted questions included; then the name gets the first free suffix `_2`, `_3`, …, shortened to 200 characters.
 	 * Jumps between copied questions go to the copies. Jumps to questions that are not in this form, to the copy itself, to an earlier question or into the middle of another section are removed, and the header `X-Forms-Adjusted` then holds `removed-jumps` with the ids of the copies and of other questions of the form whose jumps were removed.
+	 * The media of the copies and of their options is checked as when it is saved: media that is not valid is removed, with `removed-media` and the ids of the copies in the header, and the type of the other media is detected again, with `media-type` and the ids of the copies whose media type changed.
 	 *
 	 * @param int $formId the form id
 	 * @param list<int> $fromIds ids of the questions to copy, in the order of the copies, at most 1000
@@ -3095,6 +3097,8 @@ class ApiController extends OCSController {
 		$responses = [];
 		$optionMaps = [];
 		$copyCorrelationIds = [];
+		$removedMediaIds = [];
+		$mediaTypeIds = [];
 		foreach ($sources as $index => $source) {
 			$questionData = $source->read();
 			$keepsCorrelationIds = $questionData['correlationId'] !== '' && !isset($usedCorrelationIds[$questionData['correlationId']]);
@@ -3105,6 +3109,17 @@ class ApiController extends OCSController {
 			$questionData['formId'] = $formId;
 			$questionData['order'] = $order + $index;
 			$questionData['name'] = self::getFreeName($questionData['name'], $usedNames);
+
+			$mediaRemoved = false;
+			$mediaTypeChanged = false;
+			if (array_key_exists('media', $questionData['extraSettings'])) {
+				[$media, $mediaRemoved, $mediaTypeChanged] = $this->checkCopiedMedia($questionData['extraSettings']['media']);
+				if ($media === null) {
+					unset($questionData['extraSettings']['media']);
+				} else {
+					$questionData['extraSettings']['media'] = $media;
+				}
+			}
 
 			$copy = Question::fromParams($questionData);
 			$this->questionMapper->insert($copy);
@@ -3124,11 +3139,22 @@ class ApiController extends OCSController {
 					unset($optionData['correlationId']);
 				}
 				$optionData['questionId'] = $copy->getId();
+				if ($optionData['media'] !== null) {
+					[$optionData['media'], $optionMediaRemoved, $optionMediaTypeChanged] = $this->checkCopiedMedia($optionData['media']);
+					$mediaRemoved = $mediaRemoved || $optionMediaRemoved;
+					$mediaTypeChanged = $mediaTypeChanged || $optionMediaTypeChanged;
+				}
 				$insertedOption = $this->optionMapper->insert(Option::fromParams($optionData));
 				$optionMaps[$index][(string)$sourceOption->getCorrelationId()] = (string)$insertedOption->getCorrelationId();
 				$response['options'][] = $insertedOption->read();
 			}
 
+			if ($mediaRemoved) {
+				$removedMediaIds[] = $copy->getId();
+			}
+			if ($mediaTypeChanged) {
+				$mediaTypeIds[] = $copy->getId();
+			}
 			$copies[$index] = $copy;
 			$responses[$index] = $response;
 		}
@@ -3177,6 +3203,8 @@ class ApiController extends OCSController {
 
 		return [$responses, self::getAdjustedHeaders([
 			'removed-jumps' => array_values(array_unique($removedJumpIds)),
+			'removed-media' => $removedMediaIds,
+			'media-type' => $mediaTypeIds,
 		])];
 	}
 
@@ -3198,6 +3226,20 @@ class ApiController extends OCSController {
 				return $candidate;
 			}
 		}
+	}
+
+	/**
+	 * The media of a copied question or option, checked as when it is saved
+	 *
+	 * @param mixed $media the media of the copied question or option
+	 * @return array{0: ?FormsMedia, 1: bool, 2: bool} the media with its type detected again, or null when it is not valid; whether it was removed; whether its type changed
+	 */
+	private function checkCopiedMedia(mixed $media): array {
+		if (!is_array($media) || !FormsService::isMediaValid($media)) {
+			return [null, true, false];
+		}
+		$checked = $this->mediaService->withCurrentType($media);
+		return [$checked, false, ($checked['type'] ?? null) !== ($media['type'] ?? null)];
 	}
 
 	/**

@@ -4606,6 +4606,28 @@ class ApiControllerTest extends TestCase {
 		);
 	}
 
+	public function testCopyQuestionsChecksMediaAgain(): void {
+		$question = Question::fromParams([
+			'id' => 10,
+			'correlationId' => self::q(10),
+			'formId' => 2,
+			'order' => 1,
+			'type' => Constants::ANSWER_TYPE_MULTIPLE,
+			'extraSettings' => ['media' => ['url' => 'javascript:alert(1)', 'type' => 'image']],
+		]);
+		$withImage = Question::fromParams(['id' => 11, 'correlationId' => self::q(11), 'formId' => 2, 'order' => 2, 'type' => Constants::ANSWER_TYPE_MULTIPLE]);
+		$copied = $this->setUpCopy([], [$question, $withImage], [
+			Option::fromParams(['id' => 20, 'correlationId' => self::o(20), 'questionId' => 11, 'text' => 'A', 'media' => ['url' => 'https://example.com/s/gone', 'type' => 'image']]),
+		]);
+		$this->mediaService->method('withCurrentType')->willReturnCallback(fn (array $media): array => [...$media, 'type' => null]);
+
+		$response = $this->apiController->copyQuestions(1, [10, 11]);
+
+		$this->assertSame([], $copied['questions'][0]->getExtraSettings());
+		$this->assertSame(['url' => 'https://example.com/s/gone', 'type' => null], $copied['options'][0]->getMedia());
+		$this->assertSame('removed-media=(100), media-type=(101)', $response->getHeaders()['X-Forms-Adjusted']);
+	}
+
 	public static function dataCopyQuestionsRejectsInvalidIds(): array {
 		return [
 			'none' => [[]],
