@@ -130,4 +130,25 @@ class ConfigControllerTest extends TestCase {
 			$this->configController->updateAppConfig('allowConfirmationEmail', true)
 		);
 	}
+
+	public static function dataUpdateAppConfigWrongType(): array {
+		return [
+			'bool as string' => ['allowPermitAll', 'no', 'setAppValueBool'],
+			'bool as int' => ['allowComments', 1, 'setAppValueBool'],
+			'array as string' => ['creationAllowedGroups', 'admin', 'setAppValueArray'],
+			'int as string' => ['confirmationEmailRateLimit', '3', 'setAppValueInt'],
+			'int as null' => ['confirmationEmailRateLimit', null, 'setAppValueInt'],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('dataUpdateAppConfigWrongType')]
+	public function testUpdateAppConfigRejectsAWrongType(string $configKey, mixed $configValue, string $setter): void {
+		$this->config->expects($this->never())
+			->method($setter);
+
+		$this->assertEquals(
+			new DataResponse('Invalid value for ' . $configKey, 400),
+			$this->configController->updateAppConfig($configKey, $configValue)
+		);
+	}
 }
