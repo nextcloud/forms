@@ -20,6 +20,7 @@ use OCA\Forms\ResponseDefinitions;
 use OCA\Forms\Service\CirclesService;
 use OCA\Forms\Service\ConfigService;
 use OCA\Forms\Service\FormsService;
+use OCA\Forms\Service\SubmissionService;
 use OCA\Forms\Service\UploadedFilesShareService;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\IMapperException;
@@ -61,6 +62,7 @@ class ShareApiController extends OCSController {
 		private readonly CirclesService $circlesService,
 		private readonly UploadedFilesShareService $uploadedFilesShareService,
 		private readonly AuditLogger $auditLogger,
+		private readonly SubmissionService $submissionService,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -76,6 +78,7 @@ class ShareApiController extends OCSController {
 	 *                                  - `submit` user can submit
 	 *                                  - `results` user can see the results
 	 *                                  - `results_delete` user can see and delete results
+	 * @param ?array<string, mixed> $readOnlyAnswers the answers respondents cannot change, by question id and in the format of a submission, only for link shares
 	 * @return DataResponse<Http::STATUS_CREATED, FormsShare, array{}>
 	 * @throws OCSBadRequestException Invalid shareType
 	 * @throws OCSBadRequestException Invalid permission given
@@ -83,6 +86,7 @@ class ShareApiController extends OCSController {
 	 * @throws OCSBadRequestException Invalid group to share with
 	 * @throws OCSBadRequestException Invalid team to share with
 	 * @throws OCSBadRequestException Unknown shareType
+	 * @throws OCSBadRequestException Invalid read-only answers
 	 * @throws OCSBadRequestException Share hash exists, please try again
 	 * @throws OCSBadRequestException Teams app is disabled
 	 * @throws OCSForbiddenException Link share not allowed
@@ -94,7 +98,7 @@ class ShareApiController extends OCSController {
 	#[CORS()]
 	#[NoAdminRequired()]
 	#[ApiRoute(verb: 'POST', url: '/api/v3/forms/{formId}/shares')]
-	public function newShare(int $formId, int $shareType, string $shareWith = '', array $permissions = [Constants::PERMISSION_SUBMIT]): DataResponse {
+	public function newShare(int $formId, int $shareType, string $shareWith = '', array $permissions = [Constants::PERMISSION_SUBMIT], ?array $readOnlyAnswers = null): DataResponse {
 		$this->logger->debug('Adding new share: formId: {formId}, shareType: {shareType}, shareWith: {shareWith}, permissions: {permissions}', [
 			'formId' => $formId,
 			'shareType' => $shareType,
@@ -123,6 +127,8 @@ class ShareApiController extends OCSController {
 		if (!$this->validatePermissions($permissions, $shareType)) {
 			throw new OCSBadRequestException('Invalid permission given');
 		}
+
+		$this->validateReadOnlyAnswers($readOnlyAnswers, $formId, $shareType);
 
 		// Create public-share hash, if necessary.
 		if ($shareType === IShare::TYPE_LINK) {
@@ -187,6 +193,7 @@ class ShareApiController extends OCSController {
 		$share->setShareType($shareType);
 		$share->setShareWith($shareWith);
 		$share->setPermissions($permissions);
+		$share->setReadOnlyAnswers($readOnlyAnswers ?? []);
 
 		/** @var Share */
 		$share = $this->shareMapper->insert($share);
@@ -211,11 +218,11 @@ class ShareApiController extends OCSController {
 	 *
 	 * @param int $formId of the form
 	 * @param int $shareId of the share to update
-	 * @param array<string, mixed> $keyValuePairs Array of key=>value pairs to update.
+	 * @param array<string, mixed> $keyValuePairs Array of key=>value pairs to update: `permissions`, `token` and `readOnlyAnswers`
 	 * @return DataResponse<Http::STATUS_OK, int, array{}>
 	 * @throws OCSBadRequestException Share doesn't belong to given Form
 	 * @throws OCSBadRequestException Invalid permission given
-	 * @throws OCSBadRequestException Invalid share token
+	 * @throws OCSBadRequestException Invalid share token or read-only answers
 	 * @throws OCSForbiddenException Custom public share tokens are not allowed
 	 * @throws OCSForbiddenException This form is not owned by the current user
 	 * @throws OCSForbiddenException Empty keyValuePairs, will not update
@@ -260,16 +267,20 @@ class ShareApiController extends OCSController {
 			throw new OCSForbiddenException('Empty keyValuePairs, will not update');
 		}
 
-		$allowedKeys = ['permissions', 'token'];
+		$allowedKeys = ['permissions', 'token', 'readOnlyAnswers'];
 		foreach (array_keys($keyValuePairs) as $key) {
 			if (!in_array($key, $allowedKeys, true)) {
-				$this->logger->debug('Not allowed to update other properties than permissions or token');
-				throw new OCSForbiddenException('Not allowed to update other properties than permissions or token');
+				$this->logger->debug('Not allowed to update other properties than permissions, token or read-only answers');
+				throw new OCSForbiddenException('Not allowed to update other properties than permissions, token or read-only answers');
 			}
 		}
 
 		if (array_key_exists('permissions', $keyValuePairs) && !$this->validatePermissions($keyValuePairs['permissions'], $formShare->getShareType())) {
 			throw new OCSBadRequestException('Invalid permission given');
+		}
+
+		if (array_key_exists('readOnlyAnswers', $keyValuePairs)) {
+			$this->validateReadOnlyAnswers($keyValuePairs['readOnlyAnswers'], $formId, $formShare->getShareType());
 		}
 
 		$previousShareWith = $formShare->getShareWith();
@@ -289,7 +300,7 @@ class ShareApiController extends OCSController {
 			}
 
 			$token = $keyValuePairs['token'];
-			if (!array_key_exists('permissions', $keyValuePairs) && $token === $formShare->getShareWith()) {
+			if (count($keyValuePairs) === 1 && $token === $formShare->getShareWith()) {
 				return new DataResponse($formShare->getId());
 			}
 
@@ -314,6 +325,9 @@ class ShareApiController extends OCSController {
 
 		if (array_key_exists('permissions', $keyValuePairs)) {
 			$formShare->setPermissions($keyValuePairs['permissions']);
+		}
+		if (array_key_exists('readOnlyAnswers', $keyValuePairs)) {
+			$formShare->setReadOnlyAnswers($keyValuePairs['readOnlyAnswers'] ?? []);
 		}
 		$formShare = $this->shareMapper->update($formShare);
 
@@ -419,6 +433,28 @@ class ShareApiController extends OCSController {
 		return new DataResponse([
 			'token' => $token,
 		]);
+	}
+
+	/**
+	 * Validate the read-only answers of a share
+	 *
+	 * @param mixed $readOnlyAnswers the answers by question id, null or empty for none
+	 * @throws OCSBadRequestException If the share is no link share, or a question does not exist or its answer is not valid
+	 */
+	private function validateReadOnlyAnswers(mixed $readOnlyAnswers, int $formId, int $shareType): void {
+		if ($readOnlyAnswers === null || $readOnlyAnswers === []) {
+			return;
+		}
+		if (!is_array($readOnlyAnswers) || $shareType !== IShare::TYPE_LINK) {
+			throw new OCSBadRequestException('Invalid read-only answers');
+		}
+
+		$questions = $this->formsService->getQuestions($formId);
+		$unknown = array_diff(array_keys($readOnlyAnswers), array_column($questions, 'id'));
+		$invalid = [...$unknown, ...$this->submissionService->getInvalidReadOnlyAnswers($questions, $readOnlyAnswers, $formId)];
+		if ($invalid !== []) {
+			throw new OCSBadRequestException('Invalid read-only answers for the questions with ID ' . implode(', ', $invalid));
+		}
 	}
 
 	/**

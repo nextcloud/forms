@@ -27,6 +27,9 @@
 					<div
 						ref="gridScroll"
 						class="answer-grid-scroll"
+						:tabindex="fixedAnswer ? 0 : undefined"
+						:role="fixedAnswer ? 'group' : undefined"
+						:aria-labelledby="fixedAnswer ? titleId : undefined"
 						@scroll.passive="updateGridScrollState">
 						<table ref="gridTable" class="answer-grid">
 							<thead>
@@ -54,6 +57,7 @@
 										">
 										<template v-if="questionType === 'radio'">
 											<NcCheckboxRadioSwitch
+												:disabled="fixedAnswer"
 												:aria-describedby="
 													hasError ? errorId : undefined
 												"
@@ -78,6 +82,7 @@
 
 										<template v-if="questionType === 'checkbox'">
 											<NcCheckboxRadioSwitch
+												:disabled="fixedAnswer"
 												:aria-describedby="
 													hasError ? errorId : undefined
 												"
@@ -102,6 +107,7 @@
 
 										<template v-if="questionType === 'number'">
 											<NcInputField
+												:readonly="fixedAnswer"
 												type="number"
 												labelOutside
 												:aria-label="`${row.text}, ${column.text}`"

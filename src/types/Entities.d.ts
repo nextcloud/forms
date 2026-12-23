@@ -22,6 +22,8 @@ export interface FormsShare {
 	permissions?: string[]
 	shareWith?: string
 	displayName?: string
+	readOnlyAnswers?: Record<number, string[] | GridQuestionValues> | null
+	invalidReadOnlyAnswers?: number[]
 }
 
 export interface FormsAnswer {

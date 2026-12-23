@@ -86,6 +86,7 @@
 				<NcCheckboxRadioSwitch
 					v-for="answer in choices"
 					:key="answer.id"
+					:disabled="fixedAnswer"
 					:aria-describedby="
 						hasError && !otherAnswerInvalid
 							? errorId
@@ -123,6 +124,7 @@
 				</NcCheckboxRadioSwitch>
 				<div v-if="allowOtherAnswer" class="question__other-answer">
 					<NcCheckboxRadioSwitch
+						:disabled="fixedAnswer"
 						:modelValue="questionValues"
 						:aria-describedby="
 							hasError && !otherAnswerInvalid ? errorId : undefined
@@ -146,7 +148,12 @@
 						<NcInputField
 							ref="otherInput"
 							class="question__input"
-							:label="placeholderOtherAnswer"
+							:label="fixedAnswer ? undefined : placeholderOtherAnswer"
+							:labelOutside="fixedAnswer"
+							:aria-label="
+								fixedAnswer ? t('forms', 'Other:') : undefined
+							"
+							:readonly="fixedAnswer"
 							:required="otherAnswer !== undefined"
 							:aria-describedby="otherInputDescribedBy"
 							:aria-errormessage="
@@ -159,19 +166,19 @@
 							@compositionstart="onOtherCompositionStart"
 							@compositionend="onOtherCompositionEnd" />
 						<p
-							v-if="restrictionHint"
+							v-if="restrictionHint && !fixedAnswer"
 							:id="`${id}-other-hint`"
 							class="question__other-hint">
 							{{ restrictionHint }}
 						</p>
 						<p
-							v-if="hasLengthLimit"
+							v-if="hasLengthLimit && !fixedAnswer"
 							class="question__counter"
 							aria-hidden="true">
 							{{ lengthCounter }}
 						</p>
 						<p
-							v-if="hasLengthLimit"
+							v-if="hasLengthLimit && !fixedAnswer"
 							class="hidden-visually"
 							aria-live="polite">
 							{{ lengthLimitStatus }}
@@ -467,7 +474,7 @@ export default defineComponent({
 			const min = extraSettings.value.optionsLimitMin ?? 0
 			const max = extraSettings.value.optionsLimitMax ?? 0
 
-			if (!min && !max) {
+			if (props.fixedAnswer || (!min && !max)) {
 				return null
 			}
 
@@ -507,7 +514,9 @@ export default defineComponent({
 		const otherInputDescribedBy = computed(
 			() =>
 				[
-					restrictions.restrictionHint.value && !otherAnswerInvalid.value
+					restrictions.restrictionHint.value
+					&& !otherAnswerInvalid.value
+					&& !props.fixedAnswer
 						? `${props.id}-other-hint`
 						: '',
 					otherAnswerInvalid.value ? question.errorId.value : '',

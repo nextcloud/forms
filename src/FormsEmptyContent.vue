@@ -38,6 +38,7 @@ import SeeResultsButton from './components/SeeResultsButton.vue'
 import FormsIcon from '../img/forms-dark.svg?raw'
 import IconCheck from '../img/symbols/check.svg?raw'
 import IconDelete from '../img/symbols/delete.svg?raw'
+import IconLink from '../img/symbols/link.svg?raw'
 import IconSchedule from '../img/symbols/schedule.svg?raw'
 
 const formsAppName = 'forms'
@@ -75,6 +76,15 @@ const renderModels: Record<
 		title: t('forms', 'Form in the trash'),
 		description: '',
 		icon: IconDelete,
+	},
+
+	unavailable: {
+		title: t('forms', 'Form not available through this link'),
+		description: t(
+			'forms',
+			'The form has changed and this link takes no more responses. Ask the person who sent it to you for a new one.',
+		),
+		icon: IconLink,
 	},
 }
 

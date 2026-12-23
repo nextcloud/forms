@@ -13,6 +13,7 @@ use OCA\Forms\Db\FormMapper;
 use OCA\Forms\Service\ConfigService;
 use OCA\Forms\Service\FormsService;
 use OCA\Forms\Service\HeaderImageService;
+use OCA\Forms\Service\SubmissionService;
 use OCP\Accounts\IAccountManager;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Db\DoesNotExistException;
@@ -57,6 +58,7 @@ class PageController extends Controller {
 		private readonly IUserManager $userManager,
 		private readonly IUserSession $userSession,
 		private readonly IUserConfig $userConfig,
+		private readonly SubmissionService $submissionService,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -197,7 +199,7 @@ class PageController extends Controller {
 			? $this->urlGenerator->linkToRoute('forms.page.publicSummaryView', ['hash' => $hash])
 			: '';
 		$showsResponses = in_array(Constants::PERMISSION_RESULTS_RESPONSES, $share->getPermissions(), true);
-		return $this->createPublicSubmitView($form, $hash, $summaryUrl, $showsResponses);
+		return $this->createPublicSubmitView($form, $hash, $summaryUrl, $showsResponses, $share->getReadOnlyAnswers());
 	}
 
 	/**
@@ -257,7 +259,7 @@ class PageController extends Controller {
 			? $this->urlGenerator->linkToRoute('forms.page.embeddedSummaryView', ['hash' => $hash])
 			: '';
 		$showsResponses = in_array(Constants::PERMISSION_RESULTS_RESPONSES, $share->getPermissions(), true);
-		$response = $this->createPublicSubmitView($form, $hash, $summaryUrl, $showsResponses)
+		$response = $this->createPublicSubmitView($form, $hash, $summaryUrl, $showsResponses, $share->getReadOnlyAnswers())
 			->renderAs(TemplateResponse::RENDER_AS_BASE);
 
 		$this->initialState->provideInitialState('isEmbedded', true);
@@ -320,8 +322,9 @@ class PageController extends Controller {
 	 *
 	 * @param string $summaryUrl The link to the summary of the results, empty for none
 	 * @param bool $showsResponses Whether the public share also shows the individual responses
+	 * @param array<array> $readOnlyAnswers The read-only answers of the public share by question id, those to deleted questions are left out
 	 */
-	protected function createPublicSubmitView(Form $form, string $hash, string $summaryUrl = '', bool $showsResponses = false): TemplateResponse {
+	protected function createPublicSubmitView(Form $form, string $hash, string $summaryUrl = '', bool $showsResponses = false, array $readOnlyAnswers = []): TemplateResponse {
 		// Has form expired
 		if ($this->formsService->hasFormExpired($form)) {
 			if ($summaryUrl !== '') {
@@ -335,6 +338,16 @@ class PageController extends Controller {
 			return $this->provideEmptyContent(Constants::EMPTY_NOTYETOPEN, $form);
 		}
 
+		$publicForm = $this->formsService->getPublicForm($form);
+		$readOnlyAnswers = array_intersect_key($readOnlyAnswers, array_flip(array_column($publicForm['questions'], 'id')));
+		if (empty($publicForm['isMaxSubmissionsReached'])
+			&& $this->submissionService->getInvalidReadOnlyAnswers($publicForm['questions'], $readOnlyAnswers, $form->getId()) !== []) {
+			if ($summaryUrl !== '') {
+				$this->initialState->provideInitialState('summaryUrl', $summaryUrl);
+			}
+			return $this->provideEmptyContent(Constants::EMPTY_UNAVAILABLE, $form);
+		}
+
 		$this->insertHeaderOnIos();
 
 		// Inject style on all templates
@@ -342,7 +355,8 @@ class PageController extends Controller {
 		// Main Template to fill the form
 		Util::addScript($this->appName, 'forms-submit');
 
-		$this->initialState->provideInitialState('form', $this->formsService->getPublicForm($form));
+		$this->initialState->provideInitialState('form', $publicForm);
+		$this->initialState->provideInitialState('readOnlyAnswers', $readOnlyAnswers);
 		$this->initialState->provideInitialState('isLoggedIn', $this->userSession->isLoggedIn());
 		$this->initialState->provideInitialState('shareHash', $hash);
 		$this->initialState->provideInitialState('maxStringLengths', Constants::MAX_STRING_LENGTHS);
