@@ -5,6 +5,22 @@
 
 # Changelog
 
+## v5.5.2 - 2026-12-23
+
+[Full Changelog](https://github.com/nextcloud/forms/compare/v5.5.1...v5.5.2)
+
+### Enhancements
+
+- feat(occ): Add commands to transfer-ownership and delete forms by @nickvergessen in [\#4352](https://github.com/nextcloud/forms/pull/4352)
+
+### Fixed
+
+- fix(api): reject too long texts with 400 instead of a database error by @AndyScherzinger in [\#4408](https://github.com/nextcloud/forms/pull/4408)
+- fix(settings): reject admin settings of the wrong type by @AndyScherzinger in [\#4402](https://github.com/nextcloud/forms/pull/4402)
+- fix(sync): stop retrying the sync of a deleted form by @AndyScherzinger in [\#4403](https://github.com/nextcloud/forms/pull/4403)
+- fix(editor): align the add question button and the question fields in both text directions by @AndyScherzinger in [\#4399](https://github.com/nextcloud/forms/pull/4399)
+- fix(questions): mirror option rows when text and UI direction differ by @AndyScherzinger in [\#4391](https://github.com/nextcloud/forms/pull/4391)
+
 ## v5.5.1 - 2026-12-17
 
 [Full Changelog](https://github.com/nextcloud/forms/compare/v5.5.0...v5.5.1)
