@@ -122,9 +122,9 @@
 						closeAfterClick
 						@click="onDeletePermanently(form)">
 						<template #icon>
-							<NcIconSvgWrapper :svg="IconDelete" />
+							<NcIconSvgWrapper :svg="IconDeleteForever" />
 						</template>
-						{{ t('forms', 'Delete permanently') }}
+						{{ t('forms', 'Delete form') }}
 					</NcActionButton>
 				</template>
 			</NcListItem>
@@ -153,6 +153,7 @@ import NcListItem from '@nextcloud/vue/components/NcListItem'
 import FormPreview from './FormPreview.vue'
 import FormsIcon from '../../img/forms-dark.svg?raw'
 import IconDelete from '../../img/symbols/delete.svg?raw'
+import IconDeleteForever from '../../img/symbols/delete_forever.svg?raw'
 import IconGridView from '../../img/symbols/grid_view.svg?raw'
 import IconRestore from '../../img/symbols/history.svg?raw'
 import IconLists from '../../img/symbols/lists.svg?raw'
@@ -277,6 +278,7 @@ export default defineComponent({
 			trashRetentionDays,
 			FormsIcon,
 			IconDelete,
+			IconDeleteForever,
 			IconRestore,
 			n,
 			t,
