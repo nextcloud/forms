@@ -493,6 +493,10 @@ export default defineComponent({
 		&__row {
 			align-items: stretch;
 			flex-direction: column;
+
+			select {
+				flex-basis: auto;
+			}
 		}
 	}
 }
