@@ -349,9 +349,10 @@
 					v-if="showImportDialog"
 					v-model:open="showImportDialog"
 					:formId="form.id"
-					:firstQuestionType="form.questions[0]?.type ?? null"
-					@sectionAdded="insertQuestion($event, { answers: [] })"
-					@imported="onQuestionsImported" />
+					:targetQuestions="form.questions"
+					:runRequests="runImportRequests"
+					@imported="onQuestionsImported"
+					@reload="onImportReload" />
 			</section>
 		</template>
 	</NcAppContent>
@@ -1680,20 +1681,68 @@ export default defineComponent({
 		const showImportDialog = ref(false)
 
 		/**
-		 * Append questions copied from another form.
+		 * Run the requests of an import after the pending requests for the questions of the form, showing the questions as loading meanwhile
 		 *
-		 * The server has already created them, so this only reflects them in the open
-		 * editor rather than refetching the whole form.
-		 *
-		 * @param created the questions the server returned
+		 * @param request the requests of the import
 		 */
-		const onQuestionsImported = (created: FormsQuestion[]): void => {
-			const questions = [
-				...props.form.questions,
+		const runImportRequests = async <T,>(
+			request: () => Promise<T>,
+		): Promise<T> => {
+			const formId = props.form.id
+			isLoadingQuestions.value = true
+			startChangingQuestions(formId)
+			try {
+				return await queueQuestionRequest(
+					props.form.questions.map(({ id }) => id),
+					request,
+				)
+			} finally {
+				isLoadingQuestions.value = false
+				endChangingQuestions(formId)
+			}
+		}
+
+		/**
+		 * Load the form again after an import that failed, unless another form is shown by now
+		 *
+		 * @param formId the id of the form the questions were copied into
+		 */
+		const onImportReload = (formId: number): void => {
+			if (props.form.id === formId) {
+				viewForm.fetchFullForm(formId)
+			}
+		}
+
+		/**
+		 * Show questions copied into the form, without the jumps of other questions that the copies made disallowed, as the server removed them; unless another form is shown by now
+		 *
+		 * @param created the copies the server returned, in their order
+		 * @param position the 1-based position of the first copy, `null` when they were appended
+		 * @param formId the id of the form the questions were copied into
+		 * @param addedSection the section the import added at the start of the form first, if any
+		 */
+		const onQuestionsImported = (
+			created: FormsQuestion[],
+			position: number | null,
+			formId: number,
+			addedSection: FormsQuestion | null,
+		): void => {
+			if (props.form.id !== formId) {
+				return
+			}
+			const questions = addedSection
+				? [{ ...addedSection, answers: [] }, ...props.form.questions]
+				: [...props.form.questions]
+			questions.splice(
+				position === null ? questions.length : position - 1,
+				0,
 				...created.map((question) => ({ ...question, answers: [] })),
-			]
-			emit('update:form', { ...props.form, questions })
-			emitEvent('forms:last-updated:set', props.form.id)
+			)
+			emit('update:form', {
+				...props.form,
+				questions: withoutDisallowedJumps(questions),
+			})
+			emitEvent('forms:last-updated:set', formId)
 		}
 
 		const addQuestion = async (
@@ -2087,6 +2136,8 @@ export default defineComponent({
 			onDelete,
 			showImportDialog,
 			onQuestionsImported,
+			onImportReload,
+			runImportRequests,
 			IconImport,
 			insertQuestion,
 			cloneQuestion,
