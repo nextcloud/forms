@@ -685,15 +685,14 @@ class ApiController extends OCSController {
 	/**
 	 * Add a new question
 	 *
-	 * A clone loses its jumps to itself, to an earlier question or into the middle of another section, and the header `X-Forms-Adjusted` then holds `removed-jumps` with its id.
-	 * A clone of a question of another form loses its jumps to questions, keeping its jumps to the end of the form, with the same header.
-	 * A section inserted or cloned at a position removes the jumps of other questions that would go into its middle, and the header then holds `removed-jumps` with their ids.
+	 * A clone is a copy of one question, see {@see copyQuestions()}.
+	 * A section inserted at a position removes the jumps of other questions that would go into its middle, and the header `X-Forms-Adjusted` then holds `removed-jumps` with their ids.
 	 *
 	 * @param int $formId the form id
 	 * @param FormsQuestionType $type the new question type
 	 * @param FormsQuestionSubtype $subtype the new question subtype
 	 * @param string $text the new question title
-	 * @param ?int $fromId (optional) id of the question that should be cloned
+	 * @param ?int $fromId (optional) id of the question that should be cloned, of this form or of another form the user can edit
 	 * @param ?int $position (optional) the position of the new question
 	 * @return DataResponse<Http::STATUS_CREATED, FormsQuestion, array{X-Forms-Adjusted?: string, Access-Control-Expose-Headers?: string}>
 	 * @throws OCSBadRequestException Invalid type
@@ -755,7 +754,7 @@ class ApiController extends OCSController {
 
 			// Retrieve all active questions sorted by Order.
 			$questions = $this->questionMapper->findByForm($formId);
-			self::checkInsertKeepsSections($questions, (string)$type, $position);
+			self::checkInsertKeepsSections($questions, [(string)$type], $position);
 
 			if ($position !== null) {
 				$position = $this->shiftQuestionsForInsert($questions, $position);
@@ -793,93 +792,9 @@ class ApiController extends OCSController {
 				'fromId' => $fromId
 			]);
 
-			try {
-				$sourceQuestion = $this->questionMapper->findById($fromId);
-				// A question may be cloned from another form, but only from one the user is
-				// allowed to edit. Without that check any question could be read out of any
-				// form by guessing ids.
-				if ($sourceQuestion->getFormId() !== $formId) {
-					$this->formsService->getFormIfAllowed(
-						$sourceQuestion->getFormId(),
-						Constants::PERMISSION_EDIT,
-					);
-				}
-				$sourceOptions = $this->optionMapper->findByQuestion($fromId);
-			} catch (IMapperException) {
-				$this->logger->debug('Could not find question');
-				throw new OCSNotFoundException('Could not find question');
-			}
-
-			$allQuestions = $this->questionMapper->findByForm($formId);
-			self::checkInsertKeepsSections($allQuestions, $sourceQuestion->getType(), $position);
-
-			$questionData = $sourceQuestion->read();
-			unset($questionData['id'], $questionData['correlationId']);
-			// read() carries the source question's formId, so a clone taken from another
-			// form would otherwise be created back in that form rather than this one.
-			$questionData['formId'] = $formId;
-
-			if ($position !== null) {
-				$position = $this->shiftQuestionsForInsert($allQuestions, $position);
-				$questionData['order'] = $position;
-			} else {
-				// Append at the end. The target form may have no questions yet -- the usual
-				// case when copying into a new form -- and end() of an empty list is false,
-				// not a question.
-				$lastQuestion = end($allQuestions);
-				$questionData['order'] = $lastQuestion ? $lastQuestion->getOrder() + 1 : 1;
-			}
-
-			$newQuestion = Question::fromParams($questionData);
-			$this->questionMapper->insert($newQuestion);
-
-			$response = $newQuestion->read();
-			$response['options'] = [];
-			$response['accept'] = [];
-			$optionMap = [];
-
-			foreach ($sourceOptions as $sourceOption) {
-				$optionData = $sourceOption->read();
-
-				unset($optionData['id'], $optionData['correlationId']);
-				$optionData['questionId'] = $newQuestion->getId();
-				$newOption = Option::fromParams($optionData);
-				$insertedOption = $this->optionMapper->insert($newOption);
-				$optionMap[(string)$sourceOption->getCorrelationId()] = (string)$insertedOption->getCorrelationId();
-
-				$response['options'][] = $insertedOption->read();
-			}
-
-			$extraSettings = $newQuestion->getExtraSettings();
-			if (array_key_exists('goTo', $extraSettings) || array_key_exists('next', $extraSettings)) {
-				$mappedSettings = JumpHelper::mapJumps($extraSettings, $optionMap);
-				if ($sourceQuestion->getFormId() !== $formId) {
-					$withinFormSettings = $mappedSettings;
-					if (array_key_exists('next', $withinFormSettings) && $withinFormSettings['next'] !== Constants::JUMP_TARGET_SUBMIT) {
-						unset($withinFormSettings['next']);
-					}
-					if (is_array($withinFormSettings['goTo'] ?? null)) {
-						$withinFormSettings['goTo'] = array_values(array_filter(
-							$withinFormSettings['goTo'],
-							static fn (mixed $jump): bool => is_array($jump) && ($jump['target'] ?? null) === Constants::JUMP_TARGET_SUBMIT,
-						));
-					}
-					if ($withinFormSettings !== $mappedSettings) {
-						$removedJumpIds[] = $newQuestion->getId();
-					}
-					$mappedSettings = $withinFormSettings;
-				}
-				$newQuestion->setExtraSettings($mappedSettings);
-				$formQuestions = [...$allQuestions, $newQuestion];
-				usort($formQuestions, static fn (Question $a, Question $b): int => $a->getOrder() <=> $b->getOrder());
-				if (in_array($newQuestion, JumpHelper::removeDisallowedJumps($formQuestions), true)) {
-					$removedJumpIds[] = $newQuestion->getId();
-				}
-				if ($newQuestion->getExtraSettings() !== $extraSettings) {
-					$this->questionMapper->update($newQuestion);
-					$response['extraSettings'] = $newQuestion->getExtraSettings();
-				}
-			}
+			$sources = $this->findCopySources($formId, [$fromId]);
+			[$copies, $headers] = $this->questionMapper->inTransaction(fn (): array => $this->insertCopies($form, $sources, $position));
+			return new DataResponse($copies[0], Http::STATUS_CREATED, $headers);
 		}
 
 		if (($response['type'] ?? null) === Constants::ANSWER_TYPE_SECTION && $position !== null) {
@@ -898,6 +813,57 @@ class ApiController extends OCSController {
 		}
 
 		return new DataResponse($response, Http::STATUS_CREATED, self::getRemovedJumpsHeaders(array_values(array_unique($removedJumpIds))));
+	}
+
+	/**
+	 * Copy questions
+	 *
+	 * Copies questions of this form or of other forms the user can edit into this form, with their options, in the order of `fromIds`.
+	 * A copy keeps the correlation IDs of the question and its options unless this form holds the question's correlation ID already, deleted questions included; then it gets new ones.
+	 * Jumps between copied questions go to the copies. Jumps to questions that are not in this form, to the copy itself, to an earlier question or into the middle of another section are removed, and the header `X-Forms-Adjusted` then holds `removed-jumps` with the ids of the copies and of other questions of the form whose jumps were removed.
+	 *
+	 * @param int $formId the form id
+	 * @param list<int> $fromIds ids of the questions to copy, in the order of the copies, at most 1000
+	 * @param ?int $position (optional) the 1-based position of the first copy; the copies are appended when it is omitted
+	 * @return DataResponse<Http::STATUS_CREATED, list<FormsQuestion>, array{X-Forms-Adjusted?: string, Access-Control-Expose-Headers?: string}>
+	 * @throws OCSBadRequestException Invalid question ids
+	 * @throws OCSBadRequestException Every question must be in a section
+	 * @throws OCSBadRequestException Datetime question type no longer supported
+	 * @throws OCSForbiddenException User has no permissions to get this form
+	 * @throws OCSForbiddenException This form is archived and can not be modified
+	 * @throws OCSNotFoundException Could not find form
+	 * @throws OCSNotFoundException Could not find question
+	 *
+	 * 201: the copies, in their order
+	 */
+	#[CORS()]
+	#[NoAdminRequired()]
+	#[BruteForceProtection(action: 'form')]
+	#[ApiRoute(verb: 'POST', url: '/api/v3/forms/{formId}/questions/copy')]
+	public function copyQuestions(int $formId, array $fromIds, ?int $position = null): DataResponse {
+		$form = $this->formsService->getFormIfAllowed($formId, Constants::PERMISSION_EDIT);
+		$this->formsService->obtainFormLock($form);
+
+		if ($this->formsService->isFormArchived($form)) {
+			$this->logger->debug('This form is archived and can not be modified');
+			throw new OCSForbiddenException('This form is archived and can not be modified');
+		}
+
+		if ($fromIds === [] || !array_is_list($fromIds) || count($fromIds) > Constants::MAX_COPIED_QUESTIONS) {
+			throw new OCSBadRequestException('Invalid question ids');
+		}
+		$ids = [];
+		foreach ($fromIds as $fromId) {
+			$id = filter_var($fromId, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+			if ($id === false) {
+				throw new OCSBadRequestException('Invalid question ids');
+			}
+			$ids[] = $id;
+		}
+
+		$sources = $this->findCopySources($formId, $ids);
+		[$copies, $headers] = $this->questionMapper->inTransaction(fn (): array => $this->insertCopies($form, $sources, $position));
+		return new DataResponse($copies, Http::STATUS_CREATED, $headers);
 	}
 
 	/**
@@ -2496,11 +2462,29 @@ class ApiController extends OCSController {
 	 * @return array{X-Forms-Adjusted?: string, Access-Control-Expose-Headers?: string} no headers when nothing was adjusted
 	 */
 	private static function getRemovedJumpsHeaders(array $questionIds): array {
-		if ($questionIds === []) {
+		return self::getAdjustedHeaders(['removed-jumps' => $questionIds]);
+	}
+
+	/**
+	 * The response headers reporting what the server changed beyond the request, readable by cross-origin clients as well:
+	 * `X-Forms-Adjusted` is a structured field dictionary (RFC 8941) with one member per kind of change listing the questions it
+	 * concerns, or the member alone, a boolean, when they are more than 100
+	 *
+	 * @param array<string, list<int>> $adjustments the ids of the questions per kind of change, such as `removed-jumps`
+	 * @return array{X-Forms-Adjusted?: string, Access-Control-Expose-Headers?: string} no headers when nothing was adjusted
+	 */
+	private static function getAdjustedHeaders(array $adjustments): array {
+		$members = [];
+		foreach ($adjustments as $key => $questionIds) {
+			if ($questionIds !== []) {
+				$members[] = count($questionIds) > 100 ? $key : $key . '=(' . implode(' ', $questionIds) . ')';
+			}
+		}
+		if ($members === []) {
 			return [];
 		}
 		return [
-			'X-Forms-Adjusted' => count($questionIds) > 100 ? 'removed-jumps' : 'removed-jumps=(' . implode(' ', $questionIds) . ')',
+			'X-Forms-Adjusted' => implode(', ', $members),
 			'Access-Control-Expose-Headers' => 'X-Forms-Adjusted',
 		];
 	}
@@ -3039,17 +3023,210 @@ class ApiController extends OCSController {
 	}
 
 	/**
-	 * Throw when inserting a question would put more questions outside any section
+	 * The questions to copy, checking that the user can edit the forms they belong to
 	 *
-	 * @param list<Question> $questions the questions of the form in their order
-	 * @param string $type the type of the new question
-	 * @param ?int $position the 1-based position of the new question, null to append it
+	 * A question that does not exist and a question of a form the user cannot edit are both not found, so the answer does not tell them apart.
+	 *
+	 * @param int $formId the form the questions are copied into, which the user can edit
+	 * @param list<int> $fromIds ids of the questions to copy
+	 * @return list<Question> the questions, in the order of their ids
+	 * @throws NoSuchFormException Could not find question
+	 * @throws OCSBadRequestException Datetime question type no longer supported, for a question of another form
+	 */
+	private function findCopySources(int $formId, array $fromIds): array {
+		$editableFormIds = [$formId => true];
+		$sources = [];
+		foreach ($fromIds as $fromId) {
+			try {
+				$source = $this->questionMapper->findById($fromId);
+				if (!isset($editableFormIds[$source->getFormId()])) {
+					$this->formsService->getFormIfAllowed($source->getFormId(), Constants::PERMISSION_EDIT);
+					$editableFormIds[$source->getFormId()] = true;
+				}
+			} catch (IMapperException|NoSuchFormException) {
+				$this->logger->debug('Could not find question');
+				throw new NoSuchFormException('Could not find question');
+			}
+			if ($source->getFormId() !== $formId && $source->getType() === Constants::ANSWER_TYPE_DATETIME) {
+				$this->logger->debug('Datetime question type no longer supported');
+				throw new OCSBadRequestException('Datetime question type no longer supported');
+			}
+			$sources[] = $source;
+		}
+		return $sources;
+	}
+
+	/**
+	 * Insert copies of questions and their options into a form, see {@see copyQuestions()}
+	 *
+	 * Saves the form first, so that within a transaction a concurrent copy into the same form waits until this one is done.
+	 *
+	 * @param Form $form the form, locked by the user
+	 * @param list<Question> $sources the questions to copy, in the order of the copies
+	 * @param ?int $position the 1-based position of the first copy, null to append the copies
+	 * @return array{0: list<FormsQuestion>, 1: array{X-Forms-Adjusted?: string, Access-Control-Expose-Headers?: string}} the copies, and the header listing what was adjusted
 	 * @throws OCSBadRequestException Every question must be in a section
 	 */
-	private static function checkInsertKeepsSections(array $questions, string $type, ?int $position): void {
+	private function insertCopies(Form $form, array $sources, ?int $position): array {
+		$this->formMapper->update($form);
+		$formId = $form->getId();
+		$formQuestions = $this->questionMapper->findByForm($formId, true);
+		$questions = array_values(array_filter($formQuestions, static fn (Question $question): bool => (int)$question->getOrder() !== 0));
+		self::checkInsertKeepsSections($questions, array_map(static fn (Question $source): string => $source->getType(), $sources), $position);
+
+		if ($position !== null) {
+			$order = $this->shiftQuestionsForInsert($questions, $position, count($sources));
+		} else {
+			$lastQuestion = end($questions);
+			$order = $lastQuestion ? $lastQuestion->getOrder() + 1 : 1;
+		}
+
+		$usedCorrelationIds = array_fill_keys(array_map(static fn (Question $question): string => (string)$question->getCorrelationId(), $formQuestions), true);
+		$sourceOptions = [];
+		foreach ($this->optionMapper->findByQuestions(array_map(static fn (Question $source): int => $source->getId(), $sources)) as $option) {
+			$sourceOptions[$option->getQuestionId()][] = $option;
+		}
+
+		$copies = [];
+		$responses = [];
+		$optionMaps = [];
+		$copyCorrelationIds = [];
+		foreach ($sources as $index => $source) {
+			$questionData = $source->read();
+			$keepsCorrelationIds = $questionData['correlationId'] !== '' && !isset($usedCorrelationIds[$questionData['correlationId']]);
+			unset($questionData['id']);
+			if (!$keepsCorrelationIds) {
+				unset($questionData['correlationId']);
+			}
+			$questionData['formId'] = $formId;
+			$questionData['order'] = $order + $index;
+
+			$copy = Question::fromParams($questionData);
+			$this->questionMapper->insert($copy);
+			$usedCorrelationIds[(string)$copy->getCorrelationId()] = true;
+			$copyCorrelationIds[(string)$source->getCorrelationId()] ??= (string)$copy->getCorrelationId();
+
+			$response = $copy->read();
+			$response['options'] = [];
+			$optionMaps[$index] = [];
+			foreach ($sourceOptions[$source->getId()] ?? [] as $sourceOption) {
+				$optionData = $sourceOption->read();
+				unset($optionData['id']);
+				if (!$keepsCorrelationIds || $optionData['correlationId'] === '') {
+					unset($optionData['correlationId']);
+				}
+				$optionData['questionId'] = $copy->getId();
+				$insertedOption = $this->optionMapper->insert(Option::fromParams($optionData));
+				$optionMaps[$index][(string)$sourceOption->getCorrelationId()] = (string)$insertedOption->getCorrelationId();
+				$response['options'][] = $insertedOption->read();
+			}
+
+			$copies[$index] = $copy;
+			$responses[$index] = $response;
+		}
+
+		$ordered = [...$questions, ...$copies];
+		usort($ordered, static fn (Question $a, Question $b): int => $a->getOrder() <=> $b->getOrder());
+		$formCorrelationIds = array_fill_keys(array_map(static fn (Question $question): string => (string)$question->getCorrelationId(), $ordered), true);
+		$removedJumpIds = [];
+		$copiedSettings = [];
+		foreach ($copies as $index => $copy) {
+			$extraSettings = $copy->getExtraSettings();
+			$copiedSettings[$index] = $extraSettings;
+			if (!array_key_exists('goTo', $extraSettings) && !array_key_exists('next', $extraSettings)) {
+				continue;
+			}
+			$mappedSettings = self::mapCopiedJumpTargets(JumpHelper::mapJumps($extraSettings, $optionMaps[$index]), $copyCorrelationIds);
+			$keptSettings = self::removeJumpsOutsideForm($mappedSettings, $formCorrelationIds);
+			if ($keptSettings !== $mappedSettings) {
+				$removedJumpIds[] = $copy->getId();
+			}
+			$copy->setExtraSettings($keptSettings);
+		}
+		foreach (JumpHelper::removeDisallowedJumps($ordered) as $changedQuestion) {
+			$removedJumpIds[] = $changedQuestion->getId();
+			if (!in_array($changedQuestion, $copies, true)) {
+				$this->questionMapper->update($changedQuestion);
+			}
+		}
+		foreach ($copies as $index => $copy) {
+			if ($copy->getExtraSettings() !== $copiedSettings[$index]) {
+				$this->questionMapper->update($copy);
+			}
+			$responses[$index]['extraSettings'] = $copy->getExtraSettings();
+		}
+
+		$responses = array_map(static function (array $response): array {
+			$response['accept'] = FormsService::getAccept($response['type'], $response['extraSettings']);
+			if (FormsService::requiresOptions($response['type'], $response['extraSettings'])) {
+				$response['isRequired'] = true;
+			}
+			if (empty($response['extraSettings'])) {
+				$response['extraSettings'] = new \stdClass();
+			}
+			return $response;
+		}, $this->mediaService->withEditableShares($responses));
+
+		return [$responses, self::getAdjustedHeaders([
+			'removed-jumps' => array_values(array_unique($removedJumpIds)),
+		])];
+	}
+
+	/**
+	 * The extra settings of a copied question with its jump targets that were copied as well pointing at their copies
+	 *
+	 * @param array<string, mixed> $extraSettings the extra settings of the copied question
+	 * @param array<string, string> $copyCorrelationIds the correlation IDs of the copies by the correlation IDs of the copied questions
+	 * @return array<string, mixed>
+	 */
+	private static function mapCopiedJumpTargets(array $extraSettings, array $copyCorrelationIds): array {
+		if (is_string($extraSettings['next'] ?? null)) {
+			$extraSettings['next'] = $copyCorrelationIds[$extraSettings['next']] ?? $extraSettings['next'];
+		}
+		if (is_array($extraSettings['goTo'] ?? null)) {
+			foreach ($extraSettings['goTo'] as $key => $jump) {
+				if (is_array($jump) && is_string($jump['target'] ?? null)) {
+					$extraSettings['goTo'][$key]['target'] = $copyCorrelationIds[$jump['target']] ?? $jump['target'];
+				}
+			}
+		}
+		return $extraSettings;
+	}
+
+	/**
+	 * The extra settings of a question without its jumps to questions that are not in the form
+	 *
+	 * @param array<string, mixed> $extraSettings the extra settings of the question
+	 * @param array<array-key, true> $formCorrelationIds the correlation IDs of the questions of the form
+	 * @return array<string, mixed>
+	 */
+	private static function removeJumpsOutsideForm(array $extraSettings, array $formCorrelationIds): array {
+		$isTargetOfForm = static fn (mixed $target): bool => $target === Constants::JUMP_TARGET_SUBMIT
+			|| (is_string($target) && isset($formCorrelationIds[$target]));
+		if (array_key_exists('next', $extraSettings) && !$isTargetOfForm($extraSettings['next'])) {
+			unset($extraSettings['next']);
+		}
+		if (is_array($extraSettings['goTo'] ?? null)) {
+			$extraSettings['goTo'] = array_values(array_filter(
+				$extraSettings['goTo'],
+				static fn (mixed $jump): bool => is_array($jump) && $isTargetOfForm($jump['target'] ?? null),
+			));
+		}
+		return $extraSettings;
+	}
+
+	/**
+	 * Throw when inserting questions would put more questions outside any section
+	 *
+	 * @param list<Question> $questions the questions of the form in their order
+	 * @param list<string> $newTypes the types of the new questions in their order
+	 * @param ?int $position the 1-based position of the first new question, null to append them
+	 * @throws OCSBadRequestException Every question must be in a section
+	 */
+	private static function checkInsertKeepsSections(array $questions, array $newTypes, ?int $position): void {
 		$types = array_map(static fn (Question $question) => $question->getType(), $questions);
 		$after = $types;
-		array_splice($after, $position === null ? count($types) : max(0, min($position - 1, count($types))), 0, [$type]);
+		array_splice($after, $position === null ? count($types) : max(0, min($position - 1, count($types))), 0, $newTypes);
 		self::checkQuestionsStayInSections($types, $after);
 	}
 
@@ -3069,13 +3246,14 @@ class ApiController extends OCSController {
 	/**
 	 * Shift existing question orders to make room for an insertion at $position.
 	 * Normalizes the given $position to the valid range and updates all questions
-	 * with order >= $position by incrementing their order by one.
+	 * with order >= $position by incrementing their order by $count.
 	 *
 	 * @param Question[] $questions
 	 * @param int $position 1-based desired position
+	 * @param int $count the number of questions to make room for
 	 * @return int normalized position
 	 */
-	private function shiftQuestionsForInsert(array $questions, int $position): int {
+	private function shiftQuestionsForInsert(array $questions, int $position, int $count = 1): int {
 		$maxOrder = 0;
 		if (count($questions) > 0) {
 			$maxOrder = end($questions)->getOrder();
@@ -3090,7 +3268,7 @@ class ApiController extends OCSController {
 		for ($i = count($questions) - 1; $i >= 0; $i--) {
 			$q = $questions[$i];
 			if ($q->getOrder() >= $position) {
-				$q->setOrder($q->getOrder() + 1);
+				$q->setOrder($q->getOrder() + $count);
 				$this->questionMapper->update($q);
 			}
 		}

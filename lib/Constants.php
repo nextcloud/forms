@@ -101,6 +101,11 @@ class Constants {
 	public const MAX_LABELS_PER_FORM = 20;
 
 	/**
+	 * Most questions one request can copy
+	 */
+	public const MAX_COPIED_QUESTIONS = 1000;
+
+	/**
 	 * Types of the rows of a user's navigation sections: their own labels, and the
 	 * built-in sections that only keep their position and collapsed state
 	 */

@@ -44,7 +44,7 @@ Some requests succeed with their usual status, and their payload keeps its shape
 X-Forms-Adjusted: removed-jumps=(3 7)
 ```
 
-When more than 100 questions lost jumps, which only a reorder can cause, `removed-jumps` holds no list but the boolean `true`, written as the key alone: `X-Forms-Adjusted: removed-jumps`. The response of the reorder holds the new `extraSettings` of these questions.
+When a key concerns more than 100 questions, which only a reorder or a copy of many questions can cause, it holds no list but the boolean `true`, written as the key alone: `X-Forms-Adjusted: removed-jumps`. The responses of the reorder and of the copy hold the new `extraSettings` of these questions.
 
 ## API changes
 
@@ -65,6 +65,7 @@ When more than 100 questions lost jumps, which only a reorder can cause, `remove
 
 ### Other API changes
 
+- `POST /api/v3/forms/{formId}/questions/copy` copies questions of forms the user can edit into a form, and cloning a question with `fromId` accepts a question of another form the user can edit (see [Copy questions](#copy-questions)).
 - `GET /api/v3/forms/{formId}` lists the shares of the form only for users who may edit it. Other users get an empty `shares` list.
 - `GET /api/v3/forms/{formId}/submissions` takes the optional parameters `before` and `after` to get only the submissions of a time range, and `DELETE /api/v3/forms/{formId}/submissions` takes `before` to delete only the submissions older than a given time.
 - Questions can jump to a later question or to the end of the form with the extra settings `goTo` (per answer, on dropdown, radio and linear scale questions) or `next` (after the question, on the other types with jumps), never both (see [Jumps](DataStructure.md#jumps)). Jumps to questions of other forms are rejected, jumps for options that are not options of the question are removed, deleting an option removes its jumps, and narrowing a linear scale removes the jumps of the values that are gone. Submissions and submission updates ignore answers to the questions the jumps skip and do not require them, the path ends at an unanswered question with a jump per answer past the following question, and an answer "Other" needs a text where the question has a jump for "Other". Updating, reordering and copying questions removes jumps to the question itself, to an earlier question or into the middle of another section; the response header `X-Forms-Adjusted` then lists the questions concerned under `removed-jumps` (see [Adjustments by the server](#adjustments-by-the-server)). Copying or importing a form drops such jumps as well, without the header, as these create a new form.
@@ -796,10 +797,50 @@ Creates a clone of a question with all its options.
   | Parameter | Type | Optional | Description |
   |-----------|---------|----------|-------------|
   | _position_ | Integer | yes | _(optional)_ 1-based position to insert the cloned question. When omitted the clone is appended at the end. |
-- Response: Returns cloned question object with the new ID set. Jumps that would go to the clone itself, to an earlier question or into the middle of another section, for example when it is appended at the end, are removed from its `extraSettings` (see [Jumps](DataStructure.md#jumps)). A clone of a question of another form also loses its jumps to questions, keeping its jumps to the end of the form. In both cases the response header `X-Forms-Adjusted` then holds `removed-jumps=(<clone id>)` (see [Adjustments by the server](#adjustments-by-the-server)).
+  The question may belong to another form the user can edit.
+- Response: Returns cloned question object with the new ID set. A clone is a copy of one question and follows the rules of [Copy questions](#copy-questions).
 
 ```
 See section 'Create a new question'.
+```
+
+### Copy questions
+
+Copies questions with all their options into a form, in the order given. The questions may belong to this form or to other forms the user can edit.
+
+- Endpoint: `/api/v3/forms/{formId}/questions/copy`
+- Method: `POST`
+- Url-Parameters:
+  | Parameter | Type | Description |
+  |-----------|---------|-------------|
+  | _formId_ | Integer | ID of the form to copy the questions into |
+- Parameters:
+  | Parameter | Type | Optional | Description |
+  |-----------|---------|----------|-------------|
+  | _fromIds_ | Array of Integers | | IDs of the questions to copy, in the order of the copies, at most 1000 |
+  | _position_ | Integer | yes | 1-based position of the first copy. When omitted the copies are appended at the end. |
+- Restrictions: Copies must not put more questions before the first section of the form, **Status-Code Bad Request** "Every question must be in a section" (see [Sections](DataStructure.md#sections)). Questions of the type `datetime` cannot be copied from another form, **Status-Code Bad Request** "Datetime question type no longer supported". A question that does not exist and a question of a form the user cannot edit both get a **Not Found** response, and the request counts as a failed attempt for brute force protection. The questions are copied all or none.
+- Response: **Status-Code Created**, the copies in their order, each with its options.
+  - A copy keeps the `correlationId` of the question and of its options unless the form holds the question's `correlationId` already, deleted questions included; then the copy and its options get new ones.
+  - Jumps between copied questions go to the copies. Jumps to questions that are not in the form, to the copy itself, to an earlier question or into the middle of another section are removed (see [Jumps](DataStructure.md#jumps)), and the response header `X-Forms-Adjusted` then lists the copies and other questions of the form concerned under `removed-jumps` (see [Adjustments by the server](#adjustments-by-the-server)).
+
+```
+[
+  {
+    "id": 21,
+    "correlationId": "0193b8e2-4c1a-7d2e-9f3b-6a2c41d0e1f5",
+    "formId": 3,
+    "order": 4,
+    "type": "short",
+    "isRequired": false,
+    "text": "Your e-mail address",
+    "name": "email",
+    "description": "",
+    "extraSettings": {},
+    "options": [],
+    "accept": []
+  }
+]
 ```
 
 ## Option Endpoints

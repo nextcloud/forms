@@ -94,6 +94,7 @@ class ApiControllerTest extends TestCase {
 	private FormMapper|MockObject $formMapper;
 	private OptionMapper|MockObject $optionMapper;
 	private QuestionMapper|MockObject $questionMapper;
+	private bool $inTransaction = false;
 	private SubmissionMapper|MockObject $submissionMapper;
 	private ConfirmationEmailService|MockObject $confirmationEmailService;
 	private ConfigService|MockObject $configService;
@@ -123,6 +124,14 @@ class ApiControllerTest extends TestCase {
 		$this->formMapper = $this->createMock(FormMapper::class);
 		$this->optionMapper = $this->createMock(OptionMapper::class);
 		$this->questionMapper = $this->createMock(QuestionMapper::class);
+		$this->questionMapper->method('inTransaction')->willReturnCallback(function (callable $fn): mixed {
+			$this->inTransaction = true;
+			try {
+				return $fn();
+			} finally {
+				$this->inTransaction = false;
+			}
+		});
 		$this->submissionMapper = $this->createMock(SubmissionMapper::class);
 		$this->confirmationEmailService = $this->createMock(ConfirmationEmailService::class);
 		$this->configService = $this->createMock(ConfigService::class);
@@ -3114,7 +3123,7 @@ class ApiControllerTest extends TestCase {
 		$this->formsService->method('getFormIfAllowed')->with(1, Constants::PERMISSION_EDIT)->willReturn($form);
 		$this->formsService->method('isFormArchived')->with($form)->willReturn(false);
 		$this->questionMapper->method('findById')->with(7)->willReturn($source);
-		$this->optionMapper->method('findByQuestion')->with(7)->willReturn([]);
+		$this->optionMapper->method('findByQuestions')->with([7])->willReturn([]);
 		$this->questionMapper->method('insert')->willReturnCallback(function (Question $question) {
 			$question->setId(10);
 			return $question;
@@ -3153,7 +3162,7 @@ class ApiControllerTest extends TestCase {
 		$this->formsService->method('getFormIfAllowed')->with(1, Constants::PERMISSION_EDIT)->willReturn($form);
 		$this->formsService->method('isFormArchived')->with($form)->willReturn(false);
 		$this->questionMapper->method('findById')->with(7)->willReturn($source);
-		$this->optionMapper->method('findByQuestion')->with(7)->willReturn([]);
+		$this->optionMapper->method('findByQuestions')->with([7])->willReturn([]);
 		$this->questionMapper->method('insert')->willReturnCallback(function (Question $question) {
 			$question->setId(10);
 			return $question;
@@ -3889,7 +3898,9 @@ class ApiControllerTest extends TestCase {
 		$this->questionMapper->method('findById')->with(7)->willThrowException(new DoesNotExistException('Question not found'));
 		$this->questionMapper->expects($this->never())->method('insert');
 
-		$this->expectException(OCSNotFoundException::class);
+		$this->expectException(NoSuchFormException::class);
+		$this->expectExceptionMessage('Could not find question');
+		$this->expectExceptionCode(Http::STATUS_NOT_FOUND);
 		$this->apiController->newQuestion(1, null, null, '', 7);
 	}
 
@@ -4231,11 +4242,13 @@ class ApiControllerTest extends TestCase {
 		$question->setType(Constants::ANSWER_TYPE_MULTIPLEUNIQUE);
 		$question->setExtraSettings(['goTo' => [['option' => self::o(70), 'target' => self::q(9)]]]);
 
+		$target = Question::fromParams(['id' => 9, 'correlationId' => self::q(9), 'formId' => 1, 'order' => 2, 'type' => Constants::ANSWER_TYPE_SHORT]);
+
 		$this->formsService->method('getFormIfAllowed')->with(1, Constants::PERMISSION_EDIT)->willReturn($form);
 		$this->formsService->method('isFormArchived')->with($form)->willReturn(false);
 		$this->questionMapper->method('findById')->with(7)->willReturn($question);
-		$this->questionMapper->method('findByForm')->with(1)->willReturn([$question]);
-		$this->optionMapper->method('findByQuestion')->with(7)->willReturn([Option::fromParams(['id' => 70, 'correlationId' => self::o(70), 'questionId' => 7, 'text' => 'Yes'])]);
+		$this->questionMapper->method('findByForm')->with(1)->willReturn([$question, $target]);
+		$this->optionMapper->method('findByQuestions')->with([7])->willReturn([Option::fromParams(['id' => 70, 'correlationId' => self::o(70), 'questionId' => 7, 'text' => 'Yes'])]);
 		$this->questionMapper->method('insert')->willReturnCallback(function (Question $question) {
 			$question->setId(8);
 			$question->setCorrelationId(self::q(8));
@@ -4247,12 +4260,18 @@ class ApiControllerTest extends TestCase {
 			return $option;
 		});
 
-		$this->questionMapper->expects($this->once())
+		$updated = [];
+		$this->questionMapper->expects($this->exactly(2))
 			->method('update')
-			->with($this->callback(fn (Question $question) => $question->getId() === 8
-				&& $question->getExtraSettings() === ['goTo' => [['option' => self::o(80), 'target' => self::q(9)]]]));
+			->willReturnCallback(function (Question $question) use (&$updated): Question {
+				$updated[$question->getId()] = $question->getExtraSettings();
+				return $question;
+			});
 
-		$response = $this->apiController->newQuestion(1, null, null, '', 7);
+		$response = $this->apiController->newQuestion(1, null, null, '', 7, 2);
+
+		$this->assertSame(['goTo' => [['option' => self::o(80), 'target' => self::q(9)]]], $updated[8]);
+		$this->assertSame(3, $target->getOrder());
 
 		$this->assertSame(['goTo' => [['option' => self::o(80), 'target' => self::q(9)]]], $response->getData()['extraSettings']);
 		$this->assertArrayNotHasKey('X-Forms-Adjusted', $response->getHeaders());
@@ -4301,7 +4320,7 @@ class ApiControllerTest extends TestCase {
 		$this->formsService->method('isFormArchived')->with($form)->willReturn(false);
 		$this->questionMapper->method('findById')->with(7)->willReturn($question);
 		$this->questionMapper->method('findByForm')->with(1)->willReturn([$question]);
-		$this->optionMapper->method('findByQuestion')->with(7)->willReturn([
+		$this->optionMapper->method('findByQuestions')->with([7])->willReturn([
 			Option::fromParams(['id' => 70, 'correlationId' => '01936b7e-0000-7000-8000-000000000011', 'questionId' => 7, 'text' => 'Yes']),
 		]);
 
@@ -4353,7 +4372,7 @@ class ApiControllerTest extends TestCase {
 			});
 
 		$this->questionMapper->method('findById')->with(10)->willReturn($this->sourceQuestionInForm(2));
-		$this->optionMapper->method('findByQuestion')->with(10)->willReturn([]);
+		$this->optionMapper->method('findByQuestions')->with([10])->willReturn([]);
 		$this->questionMapper->method('findByForm')->with(1)->willReturn([
 			Question::fromParams(['id' => 20, 'formId' => 1, 'order' => 3, 'type' => 'short']),
 		]);
@@ -4392,7 +4411,7 @@ class ApiControllerTest extends TestCase {
 			]],
 		]);
 		$this->questionMapper->method('findById')->with(10)->willReturn($source);
-		$this->optionMapper->method('findByQuestion')->with(10)->willReturn([
+		$this->optionMapper->method('findByQuestions')->with([10])->willReturn([
 			Option::fromParams(['id' => 100, 'correlationId' => self::o(100), 'questionId' => 10, 'text' => 'Yes']),
 			Option::fromParams(['id' => 101, 'correlationId' => self::o(101), 'questionId' => 10, 'text' => 'No']),
 		]);
@@ -4402,13 +4421,11 @@ class ApiControllerTest extends TestCase {
 			return $question;
 		});
 		$this->optionMapper->method('insert')->willReturnCallback(function (Option $option) {
-			$id = $option->getText() === 'Yes' ? 80 : 81;
-			$option->setId($id);
-			$option->setCorrelationId(self::o($id));
+			$option->setId($option->getText() === 'Yes' ? 80 : 81);
 			return $option;
 		});
 
-		$expected = ['goTo' => [['option' => self::o(81), 'target' => Constants::JUMP_TARGET_SUBMIT]]];
+		$expected = ['goTo' => [['option' => self::o(101), 'target' => Constants::JUMP_TARGET_SUBMIT]]];
 		$this->questionMapper->expects($this->once())
 			->method('update')
 			->with($this->callback(fn (Question $question) => $question->getExtraSettings() === $expected));
@@ -4426,7 +4443,7 @@ class ApiControllerTest extends TestCase {
 			->willReturnCallback(fn (int $id) => $id === 1 ? $targetForm : $sourceForm);
 
 		$this->questionMapper->method('findById')->with(10)->willReturn($this->sourceQuestionInForm(2));
-		$this->optionMapper->method('findByQuestion')->with(10)->willReturn([]);
+		$this->optionMapper->method('findByQuestions')->with([10])->willReturn([]);
 		// A new form with nothing in it yet: the usual target when copying questions over.
 		$this->questionMapper->method('findByForm')->with(1)->willReturn([]);
 
@@ -4456,11 +4473,248 @@ class ApiControllerTest extends TestCase {
 
 		$this->questionMapper->method('findById')->with(10)->willReturn($this->sourceQuestionInForm(2));
 		// Nothing may be read out of a form the user cannot edit, let alone copied.
-		$this->optionMapper->expects($this->never())->method('findByQuestion');
+		$this->optionMapper->expects($this->never())->method('findByQuestions');
 		$this->questionMapper->expects($this->never())->method('insert');
 
 		$this->expectException(NoSuchFormException::class);
+		$this->expectExceptionMessage('Could not find question');
+		$this->expectExceptionCode(Http::STATUS_NOT_FOUND);
 		$this->apiController->newQuestion(1, fromId: 10);
+	}
+
+	/**
+	 * Set up copying questions into form 1, which the user can edit like every source form
+	 *
+	 * @param list<Question> $formQuestions the questions of form 1, deleted ones included
+	 * @param list<Question> $sources the questions that can be copied
+	 * @param list<Option> $sourceOptions the options of the questions that can be copied
+	 * @return \ArrayObject<string, list<Question|Option>> the inserted questions (`questions`) and options (`options`) and the updated questions (`updated`), filled in while copying
+	 */
+	private function setUpCopy(array $formQuestions, array $sources, array $sourceOptions = []): \ArrayObject {
+		$this->formsService->method('getFormIfAllowed')
+			->willReturnCallback(fn (int $id): Form => Form::fromParams(['id' => $id, 'ownerId' => 'currentUser']));
+		$this->formsService->method('isFormArchived')->willReturn(false);
+		$sourcesById = [];
+		foreach ($sources as $source) {
+			$sourcesById[$source->getId()] = $source;
+		}
+		$this->questionMapper->method('findById')->willReturnCallback(fn (int $id): Question => $sourcesById[$id]);
+		$this->optionMapper->method('findByQuestions')
+			->willReturnCallback(fn (array $ids): array => array_values(array_filter($sourceOptions, static fn (Option $option): bool => in_array($option->getQuestionId(), $ids, true))));
+
+		$result = new \ArrayObject(['questions' => [], 'options' => [], 'updated' => [], 'insertedInTransaction' => [], 'calls' => []]);
+		$this->questionMapper->method('findByForm')->with(1, true)->willReturnCallback(function () use ($result, $formQuestions): array {
+			$result['calls'] = [...$result['calls'], 'read questions'];
+			return $formQuestions;
+		});
+		$this->questionMapper->method('insert')->willReturnCallback(function (Question $question) use ($result): Question {
+			$result['insertedInTransaction'] = [...$result['insertedInTransaction'], $this->inTransaction];
+			$id = 100 + count($result['questions']);
+			$question->setId($id);
+			if ($question->getCorrelationId() === null) {
+				$question->setCorrelationId(self::q($id));
+			}
+			$result['questions'] = [...$result['questions'], $question];
+			return $question;
+		});
+		$this->optionMapper->method('insert')->willReturnCallback(function (Option $option) use ($result): Option {
+			$id = 200 + count($result['options']);
+			$option->setId($id);
+			if ($option->getCorrelationId() === null) {
+				$option->setCorrelationId(self::o($id));
+			}
+			$result['options'] = [...$result['options'], $option];
+			return $option;
+		});
+		$this->questionMapper->method('update')->willReturnCallback(function (Question $question) use ($result): Question {
+			$result['updated'] = [...$result['updated'], $question];
+			return $question;
+		});
+		return $result;
+	}
+
+	public function testCopyQuestionsKeepsCorrelationIdsUnlessTheFormHoldsThem(): void {
+		$existing = Question::fromParams(['id' => 5, 'correlationId' => self::q(5), 'formId' => 1, 'order' => 1, 'type' => Constants::ANSWER_TYPE_SHORT]);
+		$new = Question::fromParams(['id' => 10, 'correlationId' => self::q(10), 'formId' => 2, 'order' => 1, 'type' => Constants::ANSWER_TYPE_MULTIPLE]);
+		$known = Question::fromParams(['id' => 11, 'correlationId' => self::q(5), 'formId' => 2, 'order' => 2, 'type' => Constants::ANSWER_TYPE_MULTIPLE]);
+		$copied = $this->setUpCopy([$existing], [$new, $known], [
+			Option::fromParams(['id' => 20, 'correlationId' => self::o(20), 'questionId' => 10, 'text' => 'A']),
+			Option::fromParams(['id' => 21, 'correlationId' => self::o(21), 'questionId' => 11, 'text' => 'B']),
+		]);
+
+		$response = $this->apiController->copyQuestions(1, [10, 11]);
+
+		$this->assertSame(Http::STATUS_CREATED, $response->getStatus());
+		[$newCopy, $knownCopy] = $copied['questions'];
+		$this->assertSame(self::q(10), $newCopy->getCorrelationId());
+		$this->assertSame(self::o(20), $copied['options'][0]->getCorrelationId());
+		$this->assertSame(self::q(101), $knownCopy->getCorrelationId());
+		$this->assertSame(self::o(201), $copied['options'][1]->getCorrelationId());
+		$this->assertSame([2, 3], [$newCopy->getOrder(), $knownCopy->getOrder()]);
+		$this->assertSame([1, 1], [$newCopy->getFormId(), $knownCopy->getFormId()]);
+		$this->assertSame([100, 101], array_column($response->getData(), 'id'));
+	}
+
+	public function testCopyQuestionsPointsJumpsBetweenCopiesAtTheCopies(): void {
+		$deleted = Question::fromParams(['id' => 5, 'correlationId' => self::q(11), 'formId' => 1, 'order' => 0, 'type' => Constants::ANSWER_TYPE_SHORT]);
+		$choice = Question::fromParams([
+			'id' => 10,
+			'correlationId' => self::q(10),
+			'formId' => 2,
+			'order' => 1,
+			'type' => Constants::ANSWER_TYPE_MULTIPLEUNIQUE,
+			'extraSettings' => ['goTo' => [
+				['option' => self::o(20), 'target' => self::q(11)],
+				['option' => self::o(21), 'target' => self::q(12)],
+			]],
+		]);
+		$target = Question::fromParams(['id' => 11, 'correlationId' => self::q(11), 'formId' => 2, 'order' => 2, 'type' => Constants::ANSWER_TYPE_SHORT]);
+		$copied = $this->setUpCopy([$deleted], [$choice, $target], [
+			Option::fromParams(['id' => 20, 'correlationId' => self::o(20), 'questionId' => 10, 'text' => 'Yes']),
+			Option::fromParams(['id' => 21, 'correlationId' => self::o(21), 'questionId' => 10, 'text' => 'No']),
+		]);
+
+		$response = $this->apiController->copyQuestions(1, [10, 11]);
+
+		$expected = ['goTo' => [['option' => self::o(20), 'target' => self::q(101)]]];
+		$this->assertSame($expected, $copied['questions'][0]->getExtraSettings());
+		$this->assertSame([$copied['questions'][0]], $copied['updated']);
+		$this->assertSame($expected, $response->getData()[0]['extraSettings']);
+		$this->assertSame('removed-jumps=(100)', $response->getHeaders()['X-Forms-Adjusted']);
+	}
+
+	public static function dataCopyQuestionsRejectsInvalidIds(): array {
+		return [
+			'none' => [[]],
+			'not a number' => [['a']],
+			'not a positive number' => [[0]],
+			'not a list' => [['first' => 10]],
+			'more than 1000' => [array_fill(0, Constants::MAX_COPIED_QUESTIONS + 1, 10)],
+		];
+	}
+
+	/**
+	 * @dataProvider dataCopyQuestionsRejectsInvalidIds
+	 */
+	public function testCopyQuestionsRejectsInvalidIds(array $fromIds): void {
+		$this->setUpCopy([], []);
+		$this->questionMapper->expects($this->never())->method('insert');
+
+		$this->expectException(OCSBadRequestException::class);
+		$this->apiController->copyQuestions(1, $fromIds);
+	}
+
+	public function testCopyQuestionsRejectsDatetimeQuestions(): void {
+		$this->setUpCopy([], [
+			Question::fromParams(['id' => 10, 'correlationId' => self::q(10), 'formId' => 2, 'order' => 1, 'type' => Constants::ANSWER_TYPE_SHORT]),
+			Question::fromParams(['id' => 11, 'correlationId' => self::q(11), 'formId' => 2, 'order' => 2, 'type' => Constants::ANSWER_TYPE_DATETIME]),
+		]);
+		$this->questionMapper->expects($this->never())->method('insert');
+
+		$this->expectException(OCSBadRequestException::class);
+		$this->expectExceptionMessage('Datetime question type no longer supported');
+		$this->apiController->copyQuestions(1, [10, 11]);
+	}
+
+	public function testCloneQuestionRejectsDatetimeQuestionsOfAnotherForm(): void {
+		$this->setUpCopy([], [
+			Question::fromParams(['id' => 11, 'correlationId' => self::q(11), 'formId' => 2, 'order' => 1, 'type' => Constants::ANSWER_TYPE_DATETIME]),
+		]);
+		$this->questionMapper->expects($this->never())->method('insert');
+
+		$this->expectException(OCSBadRequestException::class);
+		$this->expectExceptionMessage('Datetime question type no longer supported');
+		$this->apiController->newQuestion(1, fromId: 11);
+	}
+
+	public function testCloneQuestionKeepsDatetimeQuestionsOfTheSameForm(): void {
+		$datetime = Question::fromParams(['id' => 11, 'correlationId' => self::q(11), 'formId' => 1, 'order' => 1, 'type' => Constants::ANSWER_TYPE_DATETIME]);
+		$result = $this->setUpCopy([$datetime], [$datetime]);
+
+		$this->apiController->newQuestion(1, fromId: 11);
+
+		$this->assertSame([Constants::ANSWER_TYPE_DATETIME], array_map(static fn (Question $question): string => $question->getType(), $result['questions']));
+	}
+
+	public function testCopyQuestionsAnswersMissingQuestionsAsForbiddenOnes(): void {
+		$this->formsService->method('getFormIfAllowed')->willReturn(Form::fromParams(['id' => 1, 'ownerId' => 'currentUser']));
+		$this->formsService->method('isFormArchived')->willReturn(false);
+		$this->questionMapper->method('findById')->willThrowException(new DoesNotExistException('Question not found'));
+
+		$this->expectException(NoSuchFormException::class);
+		$this->expectExceptionMessage('Could not find question');
+		$this->expectExceptionCode(Http::STATUS_NOT_FOUND);
+		$this->apiController->copyQuestions(1, [99]);
+	}
+
+	public function testCopyQuestionsShapesTheCopiesAsOtherQuestions(): void {
+		$this->setUpCopy([], [
+			Question::fromParams(['id' => 10, 'correlationId' => self::q(10), 'formId' => 2, 'order' => 1, 'type' => Constants::ANSWER_TYPE_FILE, 'isRequired' => false, 'extraSettings' => ['allowedFileTypes' => ['image', 'application/pdf'], 'allowedFileExtensions' => ['odt']]]),
+			Question::fromParams(['id' => 11, 'correlationId' => self::q(11), 'formId' => 2, 'order' => 2, 'type' => Constants::ANSWER_TYPE_MULTIPLE, 'isRequired' => false, 'extraSettings' => ['optionsLimitMin' => 2]]),
+		]);
+
+		$copies = $this->apiController->copyQuestions(1, [10, 11])->getData();
+
+		$this->assertSame(['image/*', 'application/pdf', '.odt'], $copies[0]['accept']);
+		$this->assertFalse($copies[0]['isRequired']);
+		$this->assertSame([], $copies[1]['accept']);
+		$this->assertTrue($copies[1]['isRequired']);
+	}
+
+	public function testCopyQuestionsSavesTheFormBeforeReadingItsQuestions(): void {
+		$result = $this->setUpCopy([], [
+			Question::fromParams(['id' => 10, 'correlationId' => self::q(10), 'formId' => 2, 'order' => 1, 'type' => Constants::ANSWER_TYPE_SHORT]),
+		]);
+		$this->formMapper->expects($this->once())->method('update')->willReturnCallback(function (Form $form) use ($result): Form {
+			$result['calls'] = [...$result['calls'], 'update form'];
+			return $form;
+		});
+
+		$this->apiController->copyQuestions(1, [10]);
+
+		$this->assertSame(['update form', 'read questions'], $result['calls']);
+	}
+
+	public function testCopyQuestionsInsertsInOneTransaction(): void {
+		$result = $this->setUpCopy([], [
+			Question::fromParams(['id' => 10, 'correlationId' => self::q(10), 'formId' => 2, 'order' => 1, 'type' => Constants::ANSWER_TYPE_SHORT]),
+			Question::fromParams(['id' => 11, 'correlationId' => self::q(11), 'formId' => 2, 'order' => 2, 'type' => Constants::ANSWER_TYPE_SHORT]),
+		]);
+
+		$this->apiController->copyQuestions(1, [10, 11]);
+
+		$this->assertSame([true, true], $result['insertedInTransaction']);
+	}
+
+	public function testCopyQuestionsChecksEachFormOnce(): void {
+		$this->setUpCopy([], [
+			Question::fromParams(['id' => 10, 'correlationId' => self::q(10), 'formId' => 2, 'order' => 1, 'type' => Constants::ANSWER_TYPE_SHORT]),
+			Question::fromParams(['id' => 11, 'correlationId' => self::q(11), 'formId' => 2, 'order' => 2, 'type' => Constants::ANSWER_TYPE_SHORT]),
+			Question::fromParams(['id' => 12, 'correlationId' => self::q(12), 'formId' => 3, 'order' => 1, 'type' => Constants::ANSWER_TYPE_SHORT]),
+		]);
+		$checked = [];
+		$this->formsService->expects($this->exactly(3))->method('getFormIfAllowed')
+			->willReturnCallback(function (int $id, string $permission) use (&$checked): Form {
+				$checked[] = [$id, $permission];
+				return Form::fromParams(['id' => $id, 'ownerId' => 'currentUser']);
+			});
+
+		$this->apiController->copyQuestions(1, [10, 11, 12]);
+
+		$this->assertSame([[1, Constants::PERMISSION_EDIT], [2, Constants::PERMISSION_EDIT], [3, Constants::PERMISSION_EDIT]], $checked);
+	}
+
+	public function testCopyQuestionsKeepsQuestionsInSections(): void {
+		$this->setUpCopy([
+			Question::fromParams(['id' => 1, 'correlationId' => self::q(1), 'formId' => 1, 'order' => 1, 'type' => Constants::ANSWER_TYPE_SECTION]),
+		], [
+			Question::fromParams(['id' => 10, 'correlationId' => self::q(10), 'formId' => 2, 'order' => 1, 'type' => Constants::ANSWER_TYPE_SHORT]),
+		]);
+		$this->questionMapper->expects($this->never())->method('insert');
+
+		$this->expectException(OCSBadRequestException::class);
+		$this->expectExceptionMessage('Every question must be in a section');
+		$this->apiController->copyQuestions(1, [10], 1);
 	}
 
 	public function testTransferOwnerNotOwner() {

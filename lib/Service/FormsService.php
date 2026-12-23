@@ -123,6 +123,35 @@ class FormsService {
 	}
 
 	/**
+	 * The file types and extensions a file question takes, as for the `accept` attribute of a file input, empty for other questions
+	 *
+	 * @param string $type the question type
+	 * @param array<string, mixed>|\stdClass|null $extraSettings the extra settings of the question
+	 * @return list<string> the MIME types, with `/*` added to a bare type, and the extensions with a leading dot
+	 */
+	public static function getAccept(string $type, array|\stdClass|null $extraSettings): array {
+		$extraSettings = (array)$extraSettings;
+		if ($type !== Constants::ANSWER_TYPE_FILE) {
+			return [];
+		}
+		$accept = array_values(array_map(static fn (string $fileType): string => str_contains($fileType, '/') ? $fileType : $fileType . '/*', $extraSettings['allowedFileTypes'] ?? []));
+		foreach ($extraSettings['allowedFileExtensions'] ?? [] as $extension) {
+			$accept[] = '.' . $extension;
+		}
+		return $accept;
+	}
+
+	/**
+	 * Whether a question asks for a minimum number of options, which makes it required
+	 *
+	 * @param string $type the question type
+	 * @param array<string, mixed>|\stdClass|null $extraSettings the extra settings of the question
+	 */
+	public static function requiresOptions(string $type, array|\stdClass|null $extraSettings): bool {
+		return $type === Constants::ANSWER_TYPE_MULTIPLE && (((array)$extraSettings)['optionsLimitMin'] ?? 0) > 0;
+	}
+
+	/**
 	 * Load questions corresponding to form
 	 *
 	 * @param integer $formId
@@ -145,24 +174,10 @@ class FormsService {
 					static fn (Option $option) => $option->read(),
 					$optionsByQuestion[$question['id']] ?? []
 				);
-				$question['accept'] = [];
-				if ($question['type'] === Constants::ANSWER_TYPE_FILE) {
-					if ($question['extraSettings']['allowedFileTypes'] ?? null) {
-						$question['accept'] = array_map(fn (string $fileType) => str_contains($fileType, '/') ? $fileType : $fileType . '/*', $question['extraSettings']['allowedFileTypes']);
-					}
-
-					if ($question['extraSettings']['allowedFileExtensions'] ?? null) {
-						foreach ($question['extraSettings']['allowedFileExtensions'] as $extension) {
-							$question['accept'][] = '.' . $extension;
-						}
-					}
-				}
-
-				// Set `isRequired` if minimum options limit is set
-				if ($question['type'] === Constants::ANSWER_TYPE_MULTIPLE && ($question['extraSettings']['optionsLimitMin'] ?? 0) > 0) {
+				$question['accept'] = self::getAccept($question['type'], $question['extraSettings']);
+				if (self::requiresOptions($question['type'], $question['extraSettings'])) {
 					$question['isRequired'] = true;
 				}
-
 				$questionList[] = $question;
 			}
 		} catch (DoesNotExistException) {
@@ -183,17 +198,9 @@ class FormsService {
 			$questionEntity = $this->questionMapper->findById($questionId);
 			$question = $questionEntity->read();
 			$question['options'] = $this->getOptions($question['id']);
-			$question['accept'] = [];
-			if ($question['type'] === Constants::ANSWER_TYPE_FILE) {
-				if ($question['extraSettings']['allowedFileTypes'] ?? null) {
-					$question['accept'] = array_map(fn (string $fileType) => str_contains($fileType, '/') ? $fileType : $fileType . '/*', $question['extraSettings']['allowedFileTypes']);
-				}
-
-				if ($question['extraSettings']['allowedFileExtensions'] ?? null) {
-					foreach ($question['extraSettings']['allowedFileExtensions'] as $extension) {
-						$question['accept'][] = '.' . $extension;
-					}
-				}
+			$question['accept'] = self::getAccept($question['type'], $question['extraSettings']);
+			if (self::requiresOptions($question['type'], $question['extraSettings'])) {
+				$question['isRequired'] = true;
 			}
 			return $question;
 		} catch (DoesNotExistException) {
