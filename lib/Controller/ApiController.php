@@ -373,12 +373,8 @@ class ApiController extends OCSController {
 			}
 		}
 
-		foreach (['confirmationEmailSubject', 'confirmationEmailBody'] as $field) {
-			if (array_key_exists($field, $keyValuePairs)
-				&& is_string($keyValuePairs[$field])
-				&& mb_strlen($keyValuePairs[$field]) > Constants::MAX_STRING_LENGTHS[$field]) {
-				throw new OCSBadRequestException($field . ' exceeds maximum length of ' . Constants::MAX_STRING_LENGTHS[$field] . ' characters.');
-			}
+		foreach (['title' => 'formTitle', 'submissionMessage' => 'submissionMessage', 'confirmationEmailSubject' => 'confirmationEmailSubject', 'confirmationEmailBody' => 'confirmationEmailBody'] as $field => $limit) {
+			self::checkStringLength($field, $limit, $keyValuePairs[$field] ?? null);
 		}
 
 		// Create FormEntity with given Params & Id.
@@ -557,6 +553,8 @@ class ApiController extends OCSController {
 				'type' => $type,
 				'text' => $text,
 			]);
+
+			self::checkStringLength('text', 'questionText', $text);
 
 			if (array_search($type, Constants::ANSWER_TYPES) === false) {
 				$this->logger->debug('Invalid type');
@@ -745,6 +743,9 @@ class ApiController extends OCSController {
 			$this->logger->debug('Key \'order\' is not allowed on updateQuestion. Please use reorderQuestions() to change order.');
 			throw new OCSForbiddenException('Please use reorderQuestions() to change order');
 		}
+
+		self::checkStringLength('text', 'questionText', $keyValuePairs['text'] ?? null);
+		self::checkStringLength('name', 'questionName', $keyValuePairs['name'] ?? null);
 
 		if (array_key_exists('extraSettings', $keyValuePairs)
 			&& ($keyValuePairs['extraSettings']['questionType'] ?? null) !== ($question->getExtraSettings()['questionType'] ?? null)) {
@@ -1007,6 +1008,10 @@ class ApiController extends OCSController {
 			throw new OCSBadRequestException('Invalid option type for this question');
 		}
 
+		foreach ($optionTexts as $text) {
+			self::checkStringLength('text', 'optionText', $text);
+		}
+
 		if ($question->getType() === Constants::ANSWER_TYPE_DATEPOLL) {
 			foreach ($optionTexts as $text) {
 				if (!$this->formsService->isDatePollSlot($text)) {
@@ -1123,6 +1128,8 @@ class ApiController extends OCSController {
 			$this->logger->debug('Not allowed to update id or questionId');
 			throw new OCSForbiddenException('Not allowed to update id or questionId');
 		}
+
+		self::checkStringLength('text', 'optionText', $keyValuePairs['text'] ?? null);
 
 		if ($question->getType() === Constants::ANSWER_TYPE_DATEPOLL
 			&& array_key_exists('text', $keyValuePairs)) {
@@ -2062,6 +2069,20 @@ class ApiController extends OCSController {
 	private function queueLinkedFileSync(Form $form): void {
 		if ($form->getFileId() !== null) {
 			$this->jobList->add(SyncSubmissionsWithLinkedFileJob::class, ['form_id' => $form->getId()]);
+		}
+	}
+
+	/**
+	 * Throw when a sent string is longer than its limit in Constants::MAX_STRING_LENGTHS
+	 *
+	 * @param string $field the name of the sent field, used in the error message
+	 * @param string $limit the key of the limit in Constants::MAX_STRING_LENGTHS
+	 * @param mixed $value the sent value; values that are no string are not checked
+	 * @throws OCSBadRequestException The string exceeds its maximum length
+	 */
+	private static function checkStringLength(string $field, string $limit, mixed $value): void {
+		if (is_string($value) && mb_strlen($value) > Constants::MAX_STRING_LENGTHS[$limit]) {
+			throw new OCSBadRequestException($field . ' exceeds maximum length of ' . Constants::MAX_STRING_LENGTHS[$limit] . ' characters.');
 		}
 	}
 
