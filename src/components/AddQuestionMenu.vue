@@ -63,6 +63,17 @@
 					{{ answer.label }}
 				</NcActionButton>
 			</template>
+
+			<NcActionSeparator />
+			<NcActionButton
+				:disabled="isLoadingQuestions"
+				class="question-menu__question"
+				@click="onImportQuestions">
+				<template #icon>
+					<NcIconSvgWrapper :svg="IconImport" />
+				</template>
+				{{ t('forms', 'Import questions') }}
+			</NcActionButton>
 		</template>
 
 		<template v-else-if="activeCategory">
@@ -141,6 +152,7 @@ import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import IconPlus from '../../img/symbols/add.svg?raw'
 import IconChevronLeft from '../../img/symbols/chevron_left.svg?raw'
+import IconImport from '../../img/symbols/library_add.svg?raw'
 import {
 	directQuestionTypes,
 	questionMenuCategories,
@@ -180,7 +192,7 @@ export default defineComponent({
 		wide: { type: Boolean, default: false },
 	},
 
-	emits: ['update:open', 'addQuestion'],
+	emits: ['update:open', 'addQuestion', 'importQuestions'],
 
 	setup(props, { emit }) {
 		type MenuCategoryKey = (typeof questionMenuCategories)[number]['key']
@@ -210,6 +222,14 @@ export default defineComponent({
 				activeCategory.value = null
 			}
 		})
+
+		/**
+		 * Close the menu and ask to import questions at the position of this menu
+		 */
+		const onImportQuestions = (): void => {
+			openLocal.value = false
+			emit('importQuestions', props.position)
+		}
 
 		const categories = computed<MenuCategory[]>(() => {
 			const entries = Object.entries(props.answerTypesFilter)
@@ -325,9 +345,12 @@ export default defineComponent({
 			openLocal,
 			onPrimaryClick,
 			onSubtypeClick,
+			onImportQuestions,
 			backLabel,
 			IconChevronLeft,
+			IconImport,
 			IconPlus,
+			t,
 		}
 	},
 })

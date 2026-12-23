@@ -172,6 +172,22 @@ export default defineComponent({
 		},
 
 		/**
+		 * Index of the section of the form to paste into at first, `null` for the last section
+		 */
+		initialSectionIndex: {
+			type: Number as PropType<number | null>,
+			default: null,
+		},
+
+		/**
+		 * The 1-based position of the first copy in a form without sections, `null` to append the copies
+		 */
+		insertPosition: {
+			type: Number as PropType<number | null>,
+			default: null,
+		},
+
+		/**
 		 * Runs the requests of the import once the pending requests for the questions of the form are done
 		 */
 		runRequests: {
@@ -201,15 +217,24 @@ export default defineComponent({
 				.filter(({ type }) => type === QUESTION_TYPE_SECTION),
 		)
 		const targetSectionIndex = ref<number | null>(
-			targetSections.value.at(-1)?.index ?? null,
+			targetSections.value.find(
+				({ index }) => index === props.initialSectionIndex,
+			)?.index
+				?? targetSections.value.at(-1)?.index
+				?? null,
 		)
 
 		/**
-		 * The 1-based position at the end of the chosen section, `null` to append at the end of the form
+		 * The 1-based position at the end of the chosen section, or at the insert position in a form without sections unless a section is copied, `null` to append at the end of the form
 		 */
 		const position = computed<number | null>(() => {
 			if (targetSectionIndex.value === null) {
-				return null
+				return questions.value.some(
+					({ id, type }) =>
+						type === QUESTION_TYPE_SECTION && chosen.value.includes(id),
+				)
+					? null
+					: props.insertPosition
 			}
 			const next = targetSections.value.find(
 				({ index }) => index > targetSectionIndex.value!,
