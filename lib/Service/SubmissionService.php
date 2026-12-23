@@ -1185,7 +1185,7 @@ class SubmissionService {
 	}
 
 	/**
-	 * The questions on the path of the respondent, see getVisibleQuestions(), where questions the submit view does not show neither decide nor end the path with their jumps per answer
+	 * The questions on the path of the respondent, see getVisibleQuestions(), where questions the submit view does not show, and hidden questions without an answer, neither decide nor end the path with their jumps per answer
 	 *
 	 * @param array $questions the questions of the form in their order
 	 * @param array $answers the answers by question id
@@ -1193,7 +1193,10 @@ class SubmissionService {
 	 */
 	private static function getQuestionsOnPath(array $questions, array $answers): array {
 		foreach ($questions as $key => $question) {
-			if (!self::isShownToRespondents($question)) {
+			$answer = $answers[$question['id']] ?? [];
+			$isHiddenWithoutAnswer = ($question['extraSettings']['hidden'] ?? false) === true
+				&& !(is_array($answer) && self::hasValues($answer));
+			if ($isHiddenWithoutAnswer || !self::isShownToRespondents($question)) {
 				unset($questions[$key]['extraSettings']['goTo']);
 			}
 		}

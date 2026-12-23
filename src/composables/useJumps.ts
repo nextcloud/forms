@@ -333,7 +333,12 @@ export function useJumps(
 	})
 
 	const hint = computed<string>(() => {
-		if (!canGoTo.value || props.isRequired || goTo.value.length === 0) {
+		if (
+			!canGoTo.value
+			|| props.isRequired
+			|| props.extraSettings?.hidden
+			|| goTo.value.length === 0
+		) {
 			return ''
 		}
 		const question = formQuestions.value[position.value]

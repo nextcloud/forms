@@ -215,6 +215,7 @@ interface QuestionForwardedProps {
 	canMoveDown: boolean
 	jumps: Jumps
 	media: FormsMedia | null
+	hidden: boolean
 }
 
 /**
@@ -289,6 +290,7 @@ export function useQuestion(props: QuestionPropsLike, options: UseQuestionOption
 		canMoveDown: props.canMoveDown,
 		jumps,
 		media: media.value,
+		hidden: props.extraSettings?.hidden === true,
 	}))
 
 	const optionNames = computed(() =>
@@ -484,6 +486,7 @@ export function useQuestion(props: QuestionPropsLike, options: UseQuestionOption
 			'update:name': onNameChange,
 			'update:media': (media: FormsMedia | null) =>
 				onExtraSettingsChange({ media }),
+			'update:hidden': (hidden: boolean) => onExtraSettingsChange({ hidden }),
 			moveDown: (...args: unknown[]) => options.emit('moveDown', ...args),
 			moveUp: (...args: unknown[]) => options.emit('moveUp', ...args),
 			moveSection: () => options.emit('moveSection'),

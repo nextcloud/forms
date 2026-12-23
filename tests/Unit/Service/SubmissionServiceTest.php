@@ -1741,6 +1741,29 @@ file2.txt"
 				[],
 				"Question \"\u{0085}\u{180E}\" is required.",
 			],
+			'required-hidden-without-answer' => [
+				[
+					['id' => 1, 'type' => 'short', 'text' => 'Customer', 'isRequired' => true, 'extraSettings' => ['hidden' => true]]
+				],
+				[],
+				'Question "Customer" is required.',
+			],
+			'hidden-without-answer-does-not-end-the-path' => [
+				[
+					['id' => 1, 'correlationId' => self::q(1), 'type' => 'dropdown', 'text' => 'Campaign', 'isRequired' => false, 'options' => [['id' => 3, 'correlationId' => self::q(9)]], 'extraSettings' => ['hidden' => true, 'goTo' => [['option' => self::q(9), 'target' => 'submit']]]],
+					['id' => 2, 'correlationId' => self::q(2), 'type' => 'short', 'text' => 'Name', 'isRequired' => true, 'extraSettings' => []],
+				],
+				[],
+				'Question "Name" is required.',
+			],
+			'hidden-with-answer-decides-about-the-path' => [
+				[
+					['id' => 1, 'correlationId' => self::q(1), 'type' => 'dropdown', 'text' => 'Campaign', 'isRequired' => false, 'options' => [['id' => 3, 'correlationId' => self::q(9)]], 'extraSettings' => ['hidden' => true, 'goTo' => [['option' => self::q(9), 'target' => 'submit']]]],
+					['id' => 2, 'correlationId' => self::q(2), 'type' => 'short', 'text' => 'Name', 'isRequired' => true, 'extraSettings' => []],
+				],
+				[1 => ['3']],
+				null,
+			],
 			'required-choice-without-options-is-not-shown' => [
 				[
 					['id' => 1, 'type' => 'multiple_unique', 'text' => 'q1', 'isRequired' => true, 'options' => []]

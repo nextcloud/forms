@@ -110,6 +110,22 @@ test('jump issues: a jump over a question lets respondents skip it', () => {
 	).toEqual({ broken: [], unreachable: [], skippable: [2] })
 })
 
+test('jump issues: an optional hidden question without an answer leads to the following question', () => {
+	expect(
+		issues([
+			radio(1, {
+				hidden: true,
+				goTo: [
+					{ option: o(11), target: q(3) },
+					{ option: o(12), target: q(3) },
+				],
+			}),
+			short(2),
+			short(3),
+		]),
+	).toEqual({ broken: [], unreachable: [], skippable: [2] })
+})
+
 test('jump issues: "End of the form" lets respondents skip all later questions', () => {
 	expect(
 		issues([

@@ -3,54 +3,18 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import type { APIRequestContext } from '@playwright/test'
-import type { FormsOption, FormsQuestion } from '../../src/types/Entities.d.ts'
+import type { FormsOption } from '../../src/types/Entities.d.ts'
 
 import { expect, mergeTests } from '@playwright/test'
 import { test as randomUserTest } from '../support/fixtures/random-user.ts'
 import { test as submitTest } from '../support/fixtures/submit.ts'
-import { api } from '../support/helpers.ts'
+import { addQuestion, api } from '../support/helpers.ts'
 import { SubmitSection } from '../support/sections/SubmitSection.ts'
 
 const test = mergeTests(randomUserTest, submitTest)
 
 const INTERNAL_LINK_HINT =
 	'The internal link only fills in the answers for people who are already logged in.'
-
-/**
- * Add a question to a form
- *
- * @param request the request context of the page
- * @param formId the id of the form
- * @param type the question type
- * @param text the title
- * @param properties further properties of the question, and the `subtype` to create it with
- * @param options the texts of the options by option type
- */
-async function addQuestion(
-	request: APIRequestContext,
-	formId: number,
-	type: string,
-	text: string,
-	properties: Record<string, unknown> = {},
-	options: Record<string, string[]> = {},
-): Promise<FormsQuestion & { options: FormsOption[] }> {
-	const path = `/forms/${formId}/questions`
-	const { subtype, ...keyValuePairs } = properties
-	const question = await api(request, 'POST', path, { type, subtype, text })
-	if (Object.keys(keyValuePairs).length > 0) {
-		await api(request, 'PATCH', `${path}/${question.id}`, {
-			keyValuePairs,
-		})
-	}
-	for (const [optionType, optionTexts] of Object.entries(options)) {
-		await api(request, 'POST', `${path}/${question.id}/options`, {
-			optionType,
-			optionTexts,
-		})
-	}
-	return api(request, 'GET', `${path}/${question.id}`)
-}
 
 /**
  * The correlation ID of an option

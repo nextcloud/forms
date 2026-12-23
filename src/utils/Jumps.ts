@@ -340,7 +340,7 @@ export function canDecideByAnswer(question: FormsQuestion): boolean {
 
 /**
  * The positions a question can lead to, the number of questions standing for the end of the form, and its jumps to a question that was deleted or comes before it.
- * A question with answers to choose from leads to the following question instead of a `next` target, unless all its answers have a jump. Jumps of answers that no longer exist, of the answer "Other" while it is off, and the jumps per answer of questions without a title lead nowhere, but still count as broken.
+ * A question with answers to choose from leads to the following question instead of a `next` target, unless all its answers have a jump; an optional hidden one also does so then. Jumps of answers that no longer exist, of the answer "Other" while it is off, and the jumps per answer of questions without a title lead nowhere, but still count as broken.
  *
  * @param questions the questions of the form in their order
  * @param position the position of the question
@@ -396,7 +396,7 @@ function getTargetPositions(
 		&& possibleAnswers.every((answer) =>
 			goTo.some((jump) => isJumpOf(jump, answer)),
 		)
-	if (!allAnswersJump) {
+	if (!allAnswersJump || (extraSettings.hidden && !question.isRequired)) {
 		targets.add(
 			toPosition(
 				QUESTION_TYPES_WITH_NEXT.includes(question.type)
@@ -467,6 +467,7 @@ export function getJumpIssues(questions: FormsQuestion[]): JumpIssues {
 		}
 		if (
 			!question.isRequired
+			&& !question.extraSettings?.hidden
 			&& QUESTION_TYPES_WITH_GOTO.includes(question.type)
 			&& canDecideByAnswer(question)
 			&& jumpsPastFollowingQuestion(

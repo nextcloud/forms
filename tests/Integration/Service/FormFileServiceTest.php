@@ -69,7 +69,7 @@ class FormFileServiceTest extends IntegrationBase {
 			'time' => ['timeMin' => '08:00'],
 			'file' => ['allowedFileTypes' => ['image'], 'maxAllowedFilesCount' => 2],
 			'linearscale' => ['optionsLowest' => 0, 'optionsHighest' => 10, 'questionType' => 'promoter'],
-			'color' => [],
+			'color' => ['hidden' => true],
 			'content' => [],
 			'grid' => ['questionType' => 'radio'],
 			'ranking' => [],

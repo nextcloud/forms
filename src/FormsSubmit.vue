@@ -129,7 +129,7 @@ export default defineComponent({
 			})
 			void nextTick(() => {
 				const contentEl = document.querySelector(
-					'.app-forms-embedded form, .app-forms-embedded .public-summary',
+					'.app-forms-embedded form, .app-forms-embedded .public-summary, .app-forms-embedded main .empty-content',
 				)
 				if (contentEl) {
 					resizeObserver?.observe(contentEl)
