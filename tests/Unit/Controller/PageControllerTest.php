@@ -15,6 +15,7 @@ use OCA\Forms\Db\FormMapper;
 use OCA\Forms\Db\Share;
 use OCA\Forms\Service\ConfigService;
 use OCA\Forms\Service\FormsService;
+use OCA\Forms\Service\SubmissionService;
 use OCP\Accounts\IAccountManager;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Http\ContentSecurityPolicy;
@@ -47,9 +48,11 @@ class PageControllerTest extends TestCase {
 	private IUserManager|MockObject $userManager;
 	private IUserSession|MockObject $userSession;
 	private IUserConfig|MockObject $userConfig;
+	private SubmissionService|MockObject $submissionService;
 
 	public function setUp(): void {
 		parent::setUp();
+		$this->submissionService = $this->createMock(SubmissionService::class);
 
 		$this->request = $this->createMock(IRequest::class);
 		$this->formMapper = $this->createMock(FormMapper::class);
@@ -78,6 +81,7 @@ class PageControllerTest extends TestCase {
 			$this->userManager,
 			$this->userSession,
 			$this->userConfig,
+			$this->submissionService,
 		);
 	}
 
@@ -150,9 +154,10 @@ class PageControllerTest extends TestCase {
 
 	public function testPublicSubmitViewAllowsVideoPlayers() {
 		$form = new Form();
+		$form->setId(5);
 		$this->formsService->method('hasFormExpired')->willReturn(false);
 		$this->formsService->method('hasFormOpened')->with($form)->willReturn(true);
-		$this->formsService->method('getPublicForm')->willReturn([]);
+		$this->formsService->method('getPublicForm')->willReturn(['questions' => []]);
 		$this->userSession->method('isLoggedIn')->willReturn(true);
 
 		/** @var TemplateResponse $response */
@@ -198,18 +203,42 @@ class PageControllerTest extends TestCase {
 
 	public function testPublicSubmitViewOfOpenedForm() {
 		$form = new Form();
+		$form->setId(5);
 		$this->formsService->method('hasFormExpired')->willReturn(false);
 		$this->formsService->method('hasFormOpened')->with($form)->willReturn(true);
 		$this->formsService->expects($this->once())
 			->method('getPublicForm')
 			->with($form)
-			->willReturn([]);
+			->willReturn(['questions' => []]);
 		$this->userSession->method('isLoggedIn')->willReturn(true);
 
 		$initialStates = $this->createPublicSubmitView($form);
 
 		$this->assertArrayHasKey('form', $initialStates);
 		$this->assertArrayNotHasKey('renderAs', $initialStates);
+	}
+
+	public static function dataPublicSubmitViewReadOnlyAnswers(): array {
+		return [
+			'valid' => [[], ['readOnlyAnswers' => [1 => ['A']]]],
+			'invalid' => [[1], ['renderAs' => Constants::EMPTY_UNAVAILABLE]],
+		];
+	}
+
+	#[DataProvider('dataPublicSubmitViewReadOnlyAnswers')]
+	public function testPublicSubmitViewReadOnlyAnswers(array $invalid, array $expected) {
+		$form = new Form();
+		$form->setId(5);
+		$this->formsService->method('hasFormExpired')->willReturn(false);
+		$this->formsService->method('hasFormOpened')->willReturn(true);
+		$this->formsService->method('getPublicForm')->willReturn(['questions' => [['id' => 1]]]);
+		$this->formsService->method('getReadOnlyAnswers')->with(5, 'hash')->willReturn([1 => ['A']]);
+		$this->submissionService->method('getInvalidReadOnlyAnswers')->with([['id' => 1]], [1 => ['A']], 5)->willReturn($invalid);
+		$this->userSession->method('isLoggedIn')->willReturn(true);
+
+		$initialStates = $this->createPublicSubmitView($form);
+
+		$this->assertSame($expected, array_intersect_key($initialStates, ['readOnlyAnswers' => 0, 'renderAs' => 0]));
 	}
 
 	public function testPublicSubmitViewOfExpiredFormLinksToSummary() {
@@ -232,9 +261,10 @@ class PageControllerTest extends TestCase {
 
 	public function testPublicSubmitViewLinksSummary() {
 		$form = new Form();
+		$form->setId(5);
 		$this->formsService->method('hasFormExpired')->willReturn(false);
 		$this->formsService->method('hasFormOpened')->willReturn(true);
-		$this->formsService->method('getPublicForm')->willReturn([]);
+		$this->formsService->method('getPublicForm')->willReturn(['questions' => []]);
 		$this->userSession->method('isLoggedIn')->willReturn(true);
 		$initialStates = [];
 		$this->initialState->method('provideInitialState')
@@ -291,7 +321,7 @@ class PageControllerTest extends TestCase {
 		$this->formMapper->method('findById')->with(5)->willReturn($form);
 		$this->formsService->method('hasFormExpired')->willReturn(false);
 		$this->formsService->method('hasFormOpened')->willReturn(true);
-		$this->formsService->method('getPublicForm')->willReturn([]);
+		$this->formsService->method('getPublicForm')->willReturn(['questions' => []]);
 		$this->userSession->method('isLoggedIn')->willReturn(true);
 		$this->urlGenerator->method('linkToRoute')
 			->with('forms.page.publicSummaryView', ['hash' => 'abcdefghijklmnop'])
@@ -426,7 +456,7 @@ class PageControllerTest extends TestCase {
 		$this->formMapper->method('findById')->with(5)->willReturn($form);
 		$this->formsService->method('hasFormExpired')->willReturn(false);
 		$this->formsService->method('hasFormOpened')->willReturn(true);
-		$this->formsService->method('getPublicForm')->willReturn([]);
+		$this->formsService->method('getPublicForm')->willReturn(['questions' => []]);
 		$this->userSession->method('isLoggedIn')->willReturn(true);
 		$this->urlGenerator->expects($summaryUrl === '' ? $this->never() : $this->once())
 			->method('linkToRoute')

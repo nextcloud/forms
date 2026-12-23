@@ -12,6 +12,7 @@ use OCA\Forms\Db\Form;
 use OCA\Forms\Db\FormMapper;
 use OCA\Forms\Service\ConfigService;
 use OCA\Forms\Service\FormsService;
+use OCA\Forms\Service\SubmissionService;
 use OCP\Accounts\IAccountManager;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Db\DoesNotExistException;
@@ -55,6 +56,7 @@ class PageController extends Controller {
 		private readonly IUserManager $userManager,
 		private readonly IUserSession $userSession,
 		private readonly IUserConfig $userConfig,
+		private readonly SubmissionService $submissionService,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -328,6 +330,12 @@ class PageController extends Controller {
 			return $this->provideEmptyContent(Constants::EMPTY_NOTYETOPEN, $form);
 		}
 
+		$publicForm = $this->formsService->getPublicForm($form);
+		$readOnlyAnswers = $this->formsService->getReadOnlyAnswers($form->getId(), $hash);
+		if ($this->submissionService->getInvalidReadOnlyAnswers($publicForm['questions'], $readOnlyAnswers, $form->getId()) !== []) {
+			return $this->provideEmptyContent(Constants::EMPTY_UNAVAILABLE, $form);
+		}
+
 		$this->insertHeaderOnIos();
 
 		// Inject style on all templates
@@ -335,7 +343,8 @@ class PageController extends Controller {
 		// Main Template to fill the form
 		Util::addScript($this->appName, 'forms-submit');
 
-		$this->initialState->provideInitialState('form', $this->formsService->getPublicForm($form));
+		$this->initialState->provideInitialState('form', $publicForm);
+		$this->initialState->provideInitialState('readOnlyAnswers', $readOnlyAnswers);
 		$this->initialState->provideInitialState('isLoggedIn', $this->userSession->isLoggedIn());
 		$this->initialState->provideInitialState('shareHash', $hash);
 		$this->initialState->provideInitialState('maxStringLengths', Constants::MAX_STRING_LENGTHS);

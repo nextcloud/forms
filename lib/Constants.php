@@ -554,6 +554,7 @@ class Constants {
 	public const EMPTY_NOTFOUND = 'notfound';
 	public const EMPTY_NOTYETOPEN = 'notyetopen';
 	public const EMPTY_TRASHED = 'trashed';
+	public const EMPTY_UNAVAILABLE = 'unavailable';
 
 	/**
 	 * Constants related to extra settings for questions

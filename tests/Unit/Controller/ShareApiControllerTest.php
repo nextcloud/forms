@@ -22,6 +22,7 @@ use OCA\Forms\Helper\FilePathHelper;
 use OCA\Forms\Service\CirclesService;
 use OCA\Forms\Service\ConfigService;
 use OCA\Forms\Service\FormsService;
+use OCA\Forms\Service\SubmissionService;
 use OCA\Forms\Service\UploadedFilesShareService;
 use OCA\Forms\Tests\Unit\AuditLog\AuditEvents;
 use OCA\Forms\Tests\Unit\UserFolderMockTrait;
@@ -69,6 +70,7 @@ class ShareApiControllerTest extends TestCase {
 	private IUserManager|MockObject $userManager;
 	private ISecureRandom|MockObject $secureRandom;
 	private CirclesService|MockObject $circlesService;
+	private SubmissionService|MockObject $submissionService;
 	private FilePathHelper $filePathHelper;
 	private IRootFolder|MockObject $rootFolder;
 	private IFilenameValidator|MockObject $filenameValidator;
@@ -91,6 +93,7 @@ class ShareApiControllerTest extends TestCase {
 		$this->userManager = $this->createMock(IUserManager::class);
 		$this->secureRandom = $this->createMock(ISecureRandom::class);
 		$this->circlesService = $this->createMock(CirclesService::class);
+		$this->submissionService = $this->createMock(SubmissionService::class);
 
 		$this->rootFolder = $this->createMock(IRootFolder::class);
 		$this->filenameValidator = $this->createMock(IFilenameValidator::class);
@@ -127,6 +130,7 @@ class ShareApiControllerTest extends TestCase {
 			$this->circlesService,
 			$this->uploadedFilesShareService,
 			new AuditLogger($this->eventDispatcher),
+			$this->submissionService,
 		);
 	}
 
@@ -160,6 +164,7 @@ class ShareApiControllerTest extends TestCase {
 					'shareType' => 0,
 					'shareWith' => 'user1',
 					'permissions' => [Constants::PERMISSION_SUBMIT],
+					'readOnlyAnswers' => null,
 					'displayName' => 'user1 DisplayName'
 				]
 			],
@@ -173,6 +178,7 @@ class ShareApiControllerTest extends TestCase {
 					'shareType' => 1,
 					'shareWith' => 'group1',
 					'permissions' => [Constants::PERMISSION_RESULTS, Constants::PERMISSION_SUBMIT],
+					'readOnlyAnswers' => null,
 					'displayName' => 'group1 DisplayName'
 				]
 			],
@@ -186,6 +192,7 @@ class ShareApiControllerTest extends TestCase {
 					'shareType' => 7,
 					'shareWith' => 'circle1',
 					'permissions' => [Constants::PERMISSION_RESULTS, Constants::PERMISSION_SUBMIT],
+					'readOnlyAnswers' => null,
 					'displayName' => 'circle1 DisplayName'
 				]
 			],
@@ -288,6 +295,7 @@ class ShareApiControllerTest extends TestCase {
 					'shareType' => 3,
 					'shareWith' => 'abcdefgh',
 					'permissions' => [Constants::PERMISSION_SUBMIT],
+					'readOnlyAnswers' => null,
 					'displayName' => ''
 				]
 			],
@@ -1548,5 +1556,77 @@ class ShareApiControllerTest extends TestCase {
 
 		$this->expectException(OCSForbiddenException::class);
 		$this->shareApiController->updateShare(5, 8, ['token' => 'customtoken123']);
+	}
+
+	private function linkShare(int $shareType = IShare::TYPE_LINK): Share {
+		$share = new Share();
+		$share->setId(8);
+		$share->setFormId(5);
+		$share->setShareType($shareType);
+		$share->setShareWith('abcdefgh');
+		$share->setPermissions([Constants::PERMISSION_SUBMIT]);
+
+		$form = new Form();
+		$form->setId(5);
+		$form->setOwnerId('currentUser');
+		$this->formsService->method('getFormIfAllowed')->with(5)->willReturn($form);
+		$this->formsService->method('getQuestions')->with(5)->willReturn([['id' => 1], ['id' => 2]]);
+		$this->shareMapper->method('findById')->with(8)->willReturn($share);
+		return $share;
+	}
+
+	public static function dataUpdateShareReadOnlyAnswers(): array {
+		return [
+			'answers' => [[1 => ['A'], 2 => [7 => '9']], '{"1":["A"],"2":{"7":"9"}}', [1 => ['A'], 2 => [7 => '9']]],
+			'empty' => [[], null, null],
+			'null' => [null, null, null],
+		];
+	}
+
+	/**
+	 * @dataProvider dataUpdateShareReadOnlyAnswers
+	 */
+	public function testUpdateShareReadOnlyAnswers(?array $answers, ?string $json, ?array $read): void {
+		$share = $this->linkShare();
+		$share->setReadOnlyAnswers([1 => ['old']]);
+		$this->submissionService->method('getInvalidReadOnlyAnswers')->willReturn([]);
+		$this->shareMapper->expects($this->once())->method('update')->willReturnArgument(0);
+
+		$this->shareApiController->updateShare(5, 8, ['readOnlyAnswers' => $answers]);
+
+		$this->assertSame($json, $share->getReadOnlyAnswersJson());
+		$this->assertSame($read, $share->read()['readOnlyAnswers']);
+		$this->assertSame([Constants::PERMISSION_SUBMIT], $share->getPermissions());
+	}
+
+	public static function dataInvalidReadOnlyAnswers(): array {
+		return [
+			'no list of answers' => ['A', IShare::TYPE_LINK, []],
+			'share with a user' => [[1 => ['A']], IShare::TYPE_USER, []],
+			'unknown question' => [[3 => ['A']], IShare::TYPE_LINK, []],
+			'invalid answer' => [[1 => ['A']], IShare::TYPE_LINK, [1]],
+		];
+	}
+
+	/**
+	 * @dataProvider dataInvalidReadOnlyAnswers
+	 */
+	public function testUpdateShareInvalidReadOnlyAnswers(mixed $answers, int $shareType, array $invalid): void {
+		$this->linkShare($shareType);
+		$this->submissionService->method('getInvalidReadOnlyAnswers')->willReturn($invalid);
+		$this->shareMapper->expects($this->never())->method('update');
+
+		$this->expectException(OCSBadRequestException::class);
+		$this->shareApiController->updateShare(5, 8, ['readOnlyAnswers' => $answers]);
+	}
+
+	public function testNewShareInvalidReadOnlyAnswers(): void {
+		$this->linkShare();
+		$this->configService->method('getAllowPublicLink')->willReturn(true);
+		$this->submissionService->method('getInvalidReadOnlyAnswers')->willReturn([1]);
+		$this->shareMapper->expects($this->never())->method('insert');
+
+		$this->expectException(OCSBadRequestException::class);
+		$this->shareApiController->newShare(5, IShare::TYPE_LINK, readOnlyAnswers: [1 => ['A']]);
 	}
 }

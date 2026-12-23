@@ -315,7 +315,7 @@ class ApiController extends OCSController {
 	public function getForm(int $formId): DataResponse {
 		$form = $this->formsService->getFormIfAllowed($formId, Constants::PERMISSION_SUBMIT, true);
 
-		return new DataResponse($this->withEditableMedia($this->formsService->getForm($form)));
+		return new DataResponse($this->withInvalidReadOnlyAnswers($this->withEditableMedia($this->formsService->getForm($form))));
 	}
 
 	/**
@@ -1977,6 +1977,8 @@ class ApiController extends OCSController {
 	/**
 	 * Process a new submission
 	 *
+	 * The read-only answers of the public link share replace the submitted answers to these questions
+	 *
 	 * @param int $formId the form id
 	 * @param array<string, list<string>> $answers [question_id => arrayOfString]
 	 * @param string $shareHash public share-hash -> Necessary to submit on public link-shares.
@@ -1986,6 +1988,7 @@ class ApiController extends OCSController {
 	 * @throws OCSForbiddenException Not allowed to access this form
 	 * @throws OCSForbiddenException This form is not yet taking answers
 	 * @throws OCSForbiddenException This form is no longer taking answers
+	 * @throws OCSForbiddenException The link has a read-only answer that is not valid anymore
 	 * @throws OCSForbiddenException This form is not owned by the current user and user has no `results_delete` permission
 	 * @throws OCSNotFoundException Could not find form
 	 *
@@ -2005,9 +2008,15 @@ class ApiController extends OCSController {
 			'shareHash' => $shareHash,
 		]);
 
+		$readOnlyAnswers = $this->formsService->getReadOnlyAnswers($formId, $shareHash);
 		$form = $this->formsService->loadFormForSubmission($formId, $shareHash);
 
 		$questions = $this->formsService->getQuestions($formId);
+		if ($this->submissionService->getInvalidReadOnlyAnswers($questions, $readOnlyAnswers, $formId) !== []) {
+			throw new OCSForbiddenException('This form is not available through this link');
+		}
+		$answers = array_intersect_key($readOnlyAnswers, array_flip(array_column($questions, 'id'))) + $answers;
+
 		try {
 			// Is the submission valid
 			$answers = $this->submissionService->validateSubmission($questions, $answers, $form->getOwnerId(), $formId);
@@ -2881,6 +2890,21 @@ class ApiController extends OCSController {
 		if (in_array(Constants::PERMISSION_EDIT, $formData['permissions'], true)) {
 			$formData['headerImage'] = $this->mediaService->withEditableHeaderImage($formData['headerImage']);
 			$formData['questions'] = $this->mediaService->withEditableShares($formData['questions']);
+		}
+		return $formData;
+	}
+
+	/**
+	 * List the questions whose read-only answer is not valid at the shares with read-only answers
+	 *
+	 * @param FormsForm $formData the form
+	 * @return FormsForm the form, with `invalidReadOnlyAnswers` set for shares with read-only answers
+	 */
+	private function withInvalidReadOnlyAnswers(array $formData): array {
+		foreach ($formData['shares'] as &$share) {
+			if ($share['readOnlyAnswers'] !== null) {
+				$share['invalidReadOnlyAnswers'] = $this->submissionService->getInvalidReadOnlyAnswers($formData['questions'], $share['readOnlyAnswers'], $formData['id']);
+			}
 		}
 		return $formData;
 	}

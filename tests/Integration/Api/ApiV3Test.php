@@ -583,12 +583,14 @@ class ApiV3Test extends IntegrationBase {
 							'shareType' => 0,
 							'shareWith' => 'user1',
 							'permissions' => ['submit', 'results'],
+							'readOnlyAnswers' => null,
 							'displayName' => 'User No. 1'
 						],
 						[
 							'shareType' => 3,
 							'shareWith' => 'shareHash',
 							'permissions' => ['submit'],
+							'readOnlyAnswers' => null,
 							'displayName' => ''
 						],
 					],
@@ -1655,6 +1657,7 @@ class ApiV3Test extends IntegrationBase {
 					'shareType' => 0,
 					'shareWith' => 'test',
 					'permissions' => ['submit'],
+					'readOnlyAnswers' => null,
 					'displayName' => 'Test Displayname'
 				]
 			]
@@ -1718,6 +1721,31 @@ class ApiV3Test extends IntegrationBase {
 		$fullFormExpected['lockedUntil'] = time() + 900;
 
 		$this->testGetFullForm($fullFormExpected);
+	}
+
+	public function testReadOnlyAnswersOfALinkReplaceSubmittedOnes(): void {
+		$form = $this->testForms[0];
+		$question = $form['questions'][0]['id'];
+		$share = $form['shares'][1];
+		$url = "api/v3/forms/{$form['id']}/shares/{$share['id']}";
+
+		$resp = $this->http->request('PATCH', $url, ['json' => ['keyValuePairs' => ['readOnlyAnswers' => [$question => ['']]]], 'http_errors' => false]);
+		$this->assertEquals(400, $resp->getStatusCode());
+
+		$resp = $this->http->request('PATCH', $url, ['json' => ['keyValuePairs' => ['readOnlyAnswers' => [$question => ['Fixed']]]]]);
+		$this->assertEquals(200, $resp->getStatusCode());
+		$stored = $this->OcsResponse2Data($this->http->request('GET', "api/v3/forms/{$form['id']}"))['shares'][1];
+		$this->assertSame([$question => ['Fixed']], $stored['readOnlyAnswers']);
+		$this->assertSame([], $stored['invalidReadOnlyAnswers']);
+
+		$resp = $this->http->request('POST', "api/v3/forms/{$form['id']}/submissions", ['json' => [
+			'answers' => [$question => ['Changed'], $form['questions'][1]['id'] => [$form['questions'][1]['options'][0]['id']]],
+			'shareHash' => $share['shareWith'],
+		]]);
+		$this->assertEquals(201, $resp->getStatusCode());
+		$submissions = $this->OcsResponse2Data($this->http->request('GET', "api/v3/forms/{$form['id']}/submissions"))['submissions'];
+		$answers = array_column($submissions[0]['answers'], 'text', 'questionId');
+		$this->assertSame('Fixed', $answers[$question]);
 	}
 
 	public static function dataDeleteShare() {

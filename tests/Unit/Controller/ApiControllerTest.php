@@ -1418,6 +1418,48 @@ class ApiControllerTest extends TestCase {
 		$this->assertSame(201, $response->getStatus());
 	}
 
+	public function testNewSubmission_readOnlyAnswersReplaceSubmittedOnes(): void {
+		$form = new Form();
+		$form->setId(1);
+		$form->setHash('hash');
+		$form->setOwnerId('admin');
+		$questions = [
+			['id' => 1, 'type' => Constants::ANSWER_TYPE_SHORT, 'text' => 'fixed'],
+			['id' => 2, 'type' => Constants::ANSWER_TYPE_SHORT, 'text' => 'free'],
+		];
+		$this->formsService->method('getReadOnlyAnswers')->with(1, 'token')->willReturn([1 => ['fixed'], 9 => ['of a deleted question']]);
+		$this->formsService->method('loadFormForSubmission')->willReturn($form);
+		$this->formsService->method('getQuestions')->willReturn($questions);
+		$this->formAccess();
+		$this->submissionMapper->method('insert')
+			->willReturnCallback(function ($submission) {
+				$submission->setId(12);
+				return $submission;
+			});
+		$this->submissionService->method('getInvalidReadOnlyAnswers')->willReturn([]);
+		$this->submissionService->expects($this->once())
+			->method('validateSubmission')
+			->with($questions, [1 => ['fixed'], 2 => ['mine']], 'admin', 1)
+			->willReturn([]);
+
+		$response = $this->apiController->newSubmission(1, [1 => ['changed'], 2 => ['mine']], 'token');
+		$this->assertSame(201, $response->getStatus());
+	}
+
+	public function testNewSubmission_invalidReadOnlyAnswer(): void {
+		$form = new Form();
+		$form->setId(1);
+		$form->setOwnerId('admin');
+		$this->formsService->method('getReadOnlyAnswers')->willReturn([1 => ['gone']]);
+		$this->formsService->method('loadFormForSubmission')->willReturn($form);
+		$this->formsService->method('getQuestions')->willReturn([['id' => 1]]);
+		$this->submissionService->method('getInvalidReadOnlyAnswers')->with([['id' => 1]], [1 => ['gone']], 1)->willReturn([1]);
+		$this->submissionMapper->expects($this->never())->method('insert');
+
+		$this->expectException(OCSForbiddenException::class);
+		$this->apiController->newSubmission(1, [], 'token');
+	}
+
 	public function testNewSubmission_formNotFound() {
 		$this->formsService->expects($this->once())
 			->method('loadFormForSubmission')
@@ -5038,6 +5080,7 @@ class ApiControllerTest extends TestCase {
 			'permissions' => $permissions,
 			'headerImage' => ['url' => 'https://cloud.example.com/s/Ab12Cd34', 'alt' => null],
 			'questions' => [],
+			'shares' => [],
 		]);
 		$this->mediaService->expects($marked ? $this->once() : $this->never())
 			->method('withEditableHeaderImage')
@@ -5060,12 +5103,39 @@ class ApiControllerTest extends TestCase {
 			'permissions' => $canEdit ? [Constants::PERMISSION_EDIT, Constants::PERMISSION_SUBMIT] : [Constants::PERMISSION_SUBMIT],
 			'headerImage' => null,
 			'questions' => [$question],
+			'shares' => [],
 		];
 		$this->formsService->method('getFormIfAllowed')->with(1, Constants::PERMISSION_SUBMIT)->willReturn($form);
 		$this->formsService->method('getForm')->with($form)->willReturn($formData);
 		$this->mediaService->expects($canEdit ? $this->once() : $this->never())->method('withEditableShares')->with([$question]);
 
 		$this->assertEquals(new DataResponse($formData), $this->apiController->getForm(1));
+	}
+
+	public function testGetFormListsInvalidReadOnlyAnswersOfShares(): void {
+		$form = new Form();
+		$form->setId(1);
+		$questions = [['id' => 2], ['id' => 3]];
+		$this->formsService->method('getFormIfAllowed')->with(1, Constants::PERMISSION_SUBMIT)->willReturn($form);
+		$this->formsService->method('getForm')->with($form)->willReturn([
+			'id' => 1,
+			'permissions' => [Constants::PERMISSION_SUBMIT],
+			'headerImage' => null,
+			'questions' => $questions,
+			'shares' => [
+				['id' => 4, 'readOnlyAnswers' => null],
+				['id' => 5, 'readOnlyAnswers' => [2 => ['gone'], 3 => ['fixed']]],
+			],
+		]);
+		$this->submissionService->expects($this->once())
+			->method('getInvalidReadOnlyAnswers')
+			->with($questions, [2 => ['gone'], 3 => ['fixed']], 1)
+			->willReturn([2]);
+
+		$shares = $this->apiController->getForm(1)->getData()['shares'];
+
+		$this->assertArrayNotHasKey('invalidReadOnlyAnswers', $shares[0]);
+		$this->assertSame([2], $shares[1]['invalidReadOnlyAnswers']);
 	}
 
 	public function testGetQuestionShowsOnlyTheOptionMediaOfTheUser(): void {

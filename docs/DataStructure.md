@@ -175,6 +175,8 @@ A share-object describes a single share of the form.
 | shareType | NC-IShareType (Int) | `IShare::TYPE_USER = 0`, `IShare::TYPE_GROUP = 1`, `IShare::TYPE_LINK = 3` | Type of the share. Thus also describes how to interpret shareWith. |
 | shareWith | String | | User/Group/Hash - depending on the shareType |
 | displayName | String | | Display name of share-target. |
+| readOnlyAnswers | Object or null | only for `shareType: IShare::TYPE_LINK = 3` (link shares) | The answers respondents who use the link cannot change, by question id and in the format of a submission, see [Read-only answers](Prefilled_links.md#read-only-answers) |
+| invalidReadOnlyAnswers | Array of Integers | only with `readOnlyAnswers` in `GET /api/v3/forms/{formId}` | The ids of the questions whose read-only answer is not valid anymore. The link takes no submissions while there are any. |
 
 ### Label
 

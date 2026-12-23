@@ -86,6 +86,7 @@
 				<NcCheckboxRadioSwitch
 					v-for="answer in choices"
 					:key="answer.id"
+					:disabled="fixedAnswer"
 					:aria-describedby="
 						hasError && !otherAnswerInvalid
 							? errorId
@@ -123,6 +124,7 @@
 				</NcCheckboxRadioSwitch>
 				<div v-if="allowOtherAnswer" class="question__other-answer">
 					<NcCheckboxRadioSwitch
+						:disabled="fixedAnswer"
 						:modelValue="questionValues"
 						:aria-describedby="
 							hasError && !otherAnswerInvalid ? errorId : undefined
@@ -146,7 +148,12 @@
 						<NcInputField
 							ref="otherInput"
 							class="question__input"
-							:label="placeholderOtherAnswer"
+							:label="fixedAnswer ? undefined : placeholderOtherAnswer"
+							:labelOutside="fixedAnswer"
+							:aria-label="
+								fixedAnswer ? t('forms', 'Other:') : undefined
+							"
+							:readonly="fixedAnswer"
 							:required="otherAnswer !== undefined"
 							:aria-describedby="otherInputDescribedBy"
 							:aria-errormessage="

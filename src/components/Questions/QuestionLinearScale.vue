@@ -65,7 +65,7 @@
 			:aria-label="readOnly ? undefined : text || t('forms', 'Rating')"
 			:aria-labelledby="readOnly ? titleId : undefined"
 			:aria-describedby="describedBy"
-			:disabled="!readOnly">
+			:disabled="!readOnly || fixedAnswer">
 			<label
 				v-for="option in scaleOptions"
 				:key="option"
@@ -151,7 +151,7 @@
 						:aria-describedby="optionDescribedBy(index)"
 						:aria-errormessage="hasError ? errorId : undefined"
 						:aria-invalid="hasError ? 'true' : undefined"
-						:disabled="!readOnly"
+						:disabled="!readOnly || fixedAnswer"
 						:modelValue="questionValues"
 						:value="option.toString()"
 						:name="`${id}-answer`"

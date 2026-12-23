@@ -315,6 +315,7 @@ class FormsServiceTest extends TestCase {
 						'shareType' => 0,
 						'shareWith' => 'someUser',
 						'permissions' => [Constants::PERMISSION_SUBMIT],
+						'readOnlyAnswers' => null,
 						'displayName' => 'Some User'
 					]
 				],
@@ -4028,5 +4029,26 @@ class FormsServiceTest extends TestCase {
 		$this->expectExceptionCode(Http::STATUS_NOT_FOUND);
 		$this->expectExceptionMessage('Could not find form');
 		$this->formsService->getFormIfAllowed(7, Constants::PERMISSION_SUBMIT, true);
+	}
+
+	public static function dataGetReadOnlyAnswers(): array {
+		return [
+			'link of the form' => ['token', 5, [1 => ['A']]],
+			'link of another form' => ['token', 6, []],
+			'unknown link' => ['unknown', 5, []],
+			'no link' => ['', 5, []],
+		];
+	}
+
+	#[DataProvider('dataGetReadOnlyAnswers')]
+	public function testGetReadOnlyAnswers(string $hash, int $formId, array $expected): void {
+		$share = new Share();
+		$share->setFormId(5);
+		$share->setReadOnlyAnswers([1 => ['A']]);
+		$this->configService->method('getAllowPublicLink')->willReturn(true);
+		$this->shareMapper->method('findPublicShareByHash')
+			->willReturnCallback(static fn (string $hash): Share => $hash === 'token' ? $share : throw new DoesNotExistException('not found'));
+
+		$this->assertSame($expected, $this->formsService->getReadOnlyAnswers($formId, $hash));
 	}
 }

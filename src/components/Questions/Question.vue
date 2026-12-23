@@ -9,6 +9,7 @@
 		:class="{
 			'question--editable': !readOnly,
 			'question--section': readOnly && isSection,
+			'question--fixed': fixedAnswer,
 		}"
 		:aria-label="
 			isSection
@@ -77,6 +78,19 @@
 				<NcIconSvgWrapper inline :svg="IconVisibilityOff" />
 				{{ hiddenNote }}
 			</p>
+			<p
+				v-if="!readOnly && readOnlyLinks > 0"
+				class="question__header__hidden">
+				<NcIconSvgWrapper inline :svg="IconLock" />
+				{{
+					n(
+						'forms',
+						'%n link has a read-only answer for this question.',
+						'%n links have a read-only answer for this question.',
+						readOnlyLinks,
+					)
+				}}
+			</p>
 			<div
 				class="question__header__title"
 				:class="{ 'question__header__title--menu-in-bar': hasSectionBar }">
@@ -106,8 +120,17 @@
 					:id="titleId"
 					class="question__header__title__text"
 					dir="auto">
-					{{ computedText }}
-				</component>
+					<NcIconSvgWrapper
+						v-if="fixedAnswer"
+						class="question__header__title__lock"
+						inline
+						:name="t('forms', 'Read-only')"
+						:size="18"
+						:svg="IconLock"
+						:title="t('forms', 'Read-only')" />{{
+						computedText
+					}}</component
+				>
 				<div
 					v-if="!readOnly && !questionValid"
 					:title="warningInvalid"
@@ -345,7 +368,7 @@ import type { PropType } from 'vue'
 import type { Jumps } from '../../composables/useJumps.ts'
 import type { FormsMedia, MaxStringLengths } from '../../types/Entities.ts'
 
-import { t } from '@nextcloud/l10n'
+import { n, t } from '@nextcloud/l10n'
 import {
 	computed,
 	defineComponent,
@@ -376,6 +399,7 @@ import IconAlertCircleOutline from '../../../img/symbols/error.svg?raw'
 import IconRemoveMedia from '../../../img/symbols/hide_image.svg?raw'
 import IconArrowDown from '../../../img/symbols/keyboard_arrow_down.svg?raw'
 import IconArrowUp from '../../../img/symbols/keyboard_arrow_up.svg?raw'
+import IconLock from '../../../img/symbols/lock.svg?raw'
 import IconDotsHorizontal from '../../../img/symbols/more_horiz.svg?raw'
 import IconShuffle from '../../../img/symbols/shuffle.svg?raw'
 import IconSwapVert from '../../../img/symbols/swap_vert.svg?raw'
@@ -528,6 +552,22 @@ export default defineComponent({
 		hidden: {
 			type: Boolean,
 			default: false,
+		},
+
+		/**
+		 * Whether respondents see the answer but cannot change it
+		 */
+		fixedAnswer: {
+			type: Boolean,
+			default: false,
+		},
+
+		/**
+		 * The number of links with a read-only answer for the question
+		 */
+		readOnlyLinks: {
+			type: Number,
+			default: 0,
 		},
 	},
 
@@ -822,7 +862,9 @@ export default defineComponent({
 			IconDragIndicator,
 			IconIdentifier,
 			IconRemoveMedia,
+			IconLock,
 			IconVisibilityOff,
+			n,
 			t,
 			computedText,
 			questionValid,
@@ -892,6 +934,14 @@ export default defineComponent({
 		inset-inline-start: -12px;
 		width: calc(100% - var(--default-clickable-area));
 		box-sizing: border-box;
+	}
+
+	&--fixed :deep(.checkbox-radio-switch--disabled .checkbox-content) {
+		opacity: 1;
+	}
+
+	&--fixed :deep(.input-field__input:read-only) {
+		background-color: var(--color-background-dark);
 	}
 
 	> * {
@@ -1011,6 +1061,12 @@ export default defineComponent({
 				&__input {
 					padding-inline-start: 10px !important;
 				}
+			}
+
+			&__lock {
+				min-width: 0;
+				margin-inline: -2px 2px;
+				vertical-align: text-bottom;
 			}
 
 			&__warning {

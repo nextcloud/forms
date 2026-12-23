@@ -40,6 +40,7 @@
 								:key="column.local ? 'option-local' : column.id">
 								<template v-if="questionType === 'radio'">
 									<NcCheckboxRadioSwitch
+										:disabled="fixedAnswer"
 										:aria-describedby="
 											hasError ? errorId : undefined
 										"
@@ -59,6 +60,7 @@
 
 								<template v-if="questionType === 'checkbox'">
 									<NcCheckboxRadioSwitch
+										:disabled="fixedAnswer"
 										:aria-describedby="
 											hasError ? errorId : undefined
 										"
@@ -78,6 +80,7 @@
 
 								<template v-if="questionType === 'number'">
 									<NcInputField
+										:readonly="fixedAnswer"
 										type="number"
 										labelOutside
 										:aria-label="`${row.text}, ${column.text}`"

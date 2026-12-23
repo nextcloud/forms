@@ -89,6 +89,26 @@
 							<NcIconSvgWrapper v-else :svg="IconRefresh" />
 						</template>
 					</NcInputField>
+					<p
+						v-if="share.readOnlyAnswers"
+						class="share-div__read-only"
+						:class="{
+							'share-div__read-only--invalid':
+								share.invalidReadOnlyAnswers?.length,
+						}">
+						<NcIconSvgWrapper
+							inline
+							:svg="
+								share.invalidReadOnlyAnswers?.length
+									? IconWarning
+									: IconLock
+							" />
+						<span
+							class="share-div__read-only-text"
+							:title="getReadOnlyText(share)"
+							>{{ getReadOnlyText(share) }}</span
+						>
+					</p>
 				</div>
 				<NcActions :inline="1">
 					<NcActionLink
@@ -280,13 +300,13 @@
 
 <script lang="ts">
 import type { PropType } from 'vue'
-import type { FormsForm } from '../../types/Entities.d.ts'
+import type { FormsForm, FormsShare } from '../../types/Entities.d.ts'
 
 import { getCurrentUser } from '@nextcloud/auth'
 import axios from '@nextcloud/axios'
 import { showError } from '@nextcloud/dialogs'
 import { loadState } from '@nextcloud/initial-state'
-import { t } from '@nextcloud/l10n'
+import { n, t } from '@nextcloud/l10n'
 import { generateOcsUrl } from '@nextcloud/router'
 import debounce from 'debounce'
 import { computed, defineComponent, ref, watch } from 'vue'
@@ -310,9 +330,11 @@ import IconCodeBrackets from '../../../img/symbols/code.svg?raw'
 import IconCopyAll from '../../../img/symbols/copy_all.svg?raw'
 import IconDelete from '../../../img/symbols/delete.svg?raw'
 import IconEdit from '../../../img/symbols/edit.svg?raw'
+import IconWarning from '../../../img/symbols/error.svg?raw'
 import IconAccountMultiple from '../../../img/symbols/group.svg?raw'
 import IconLinkBoxVariantOutline from '../../../img/symbols/iframe.svg?raw'
 import IconLink from '../../../img/symbols/link.svg?raw'
+import IconLock from '../../../img/symbols/lock.svg?raw'
 import IconQr from '../../../img/symbols/qr_code.svg?raw'
 import IconRefresh from '../../../img/symbols/refresh.svg?raw'
 import { useShareLink } from '../../composables/useShareLink.ts'
@@ -330,6 +352,8 @@ interface ShareLike {
 	shareWith: string
 	displayName: string
 	permissions: string[]
+	readOnlyAnswers?: FormsShare['readOnlyAnswers']
+	invalidReadOnlyAnswers?: number[]
 }
 
 interface SharingSidebarAppConfig {
@@ -569,6 +593,28 @@ export default defineComponent({
 		}
 
 		/**
+		 * What the read-only answers of a public link share mean for it: their number, or the questions whose answers are not valid anymore
+		 *
+		 * @param share The public link share
+		 */
+		function getReadOnlyText(share: ShareLike): string {
+			const invalid = share.invalidReadOnlyAnswers ?? []
+			if (invalid.length > 0) {
+				const questions = props.form.questions
+					.filter((question) => invalid.includes(question.id))
+					.map((question) => question.text)
+				return t(
+					'forms',
+					'Link closed. Update read-only answers: {questions}',
+					{ questions: questions.join(', ') },
+					{ escape: false, sanitize: false },
+				)
+			}
+			const count = Object.keys(share.readOnlyAnswers ?? {}).length
+			return n('forms', '%n read-only answer', '%n read-only answers', count)
+		}
+
+		/**
 		 * Whether a public link share shows the summary of the responses
 		 *
 		 * @param share The public link share
@@ -803,8 +849,10 @@ export default defineComponent({
 			IconLink,
 			IconLinkBoxVariantOutline,
 			IconAccountMultiple,
+			IconLock,
 			IconQr,
 			IconRefresh,
+			IconWarning,
 			isEmbeddingAllowed,
 			t,
 			addShare,
@@ -824,6 +872,7 @@ export default defineComponent({
 			isShareTokenLoading,
 			setShareTokenInput,
 			generateNewToken,
+			getReadOnlyText,
 			openPrefillMode,
 			openQrDialog,
 		}
@@ -872,6 +921,26 @@ export default defineComponent({
 		.material-design-icon {
 			margin: auto;
 		}
+	}
+
+	&__read-only {
+		display: flex;
+		align-items: center;
+		gap: var(--default-grid-baseline);
+		color: var(--color-text-maxcontrast);
+
+		&--invalid {
+			align-items: start;
+			color: var(--color-text-error);
+		}
+	}
+
+	&__read-only-text {
+		display: -webkit-box;
+		overflow: hidden;
+		overflow-wrap: anywhere;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 3;
 	}
 
 	&__desc {
