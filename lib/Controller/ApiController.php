@@ -2506,6 +2506,7 @@ class ApiController extends OCSController {
 			$answer->setQuestionId($previous->getQuestionId());
 			$answer->setFileId($previous->getFileId());
 			$answer->setText($previous->getText());
+			$answer->setOptionId($previous->getOptionId());
 			$this->answerMapper->insert($answer);
 		}
 		$submission->setTimestamp($previousTimestamp);
@@ -2550,6 +2551,7 @@ class ApiController extends OCSController {
 				$optionIndex = array_search($answer, array_column($question['options'], 'id'));
 				if ($optionIndex !== false) {
 					$answerText = $question['options'][$optionIndex]['text'];
+					$answerEntity->setOptionId($question['options'][$optionIndex]['id']);
 				} elseif (SubmissionService::isOtherAnswer($question, $answer)) {
 					$answerText = substr($answer, strlen(Constants::QUESTION_EXTRASETTINGS_OTHER_PREFIX));
 				}

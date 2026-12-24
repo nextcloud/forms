@@ -221,6 +221,15 @@ class Constants {
 		self::ANSWER_TYPE_RANKING,
 	];
 
+	/**
+	 * Question types whose answers store the chosen option
+	 */
+	public const ANSWER_TYPES_OPTION_ID = [
+		self::ANSWER_TYPE_DROPDOWN,
+		self::ANSWER_TYPE_MULTIPLE,
+		self::ANSWER_TYPE_MULTIPLEUNIQUE,
+	];
+
 	// AnswerTypes for date/time questions
 	public const ANSWER_TYPES_DATETIME = [
 		self::ANSWER_TYPE_DATE,
