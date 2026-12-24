@@ -4,104 +4,158 @@
 -->
 
 <template>
-	<div v-if="!readOnly || (src && !failed)" class="form-header-image">
-		<img
-			v-if="src && !failed"
-			:src="src"
-			:alt="headerImage?.alt ?? ''"
-			class="form-header-image__image"
-			referrerpolicy="no-referrer"
-			@error="failed = true" />
+	<img
+		v-if="readOnly && src && !failed"
+		:src="src"
+		:alt="headerImage?.alt ?? ''"
+		class="form-header-image form-header-image__image"
+		referrerpolicy="no-referrer"
+		@error="failed = true" />
 
+	<div
+		v-else-if="!readOnly"
+		class="form-header-image"
+		:class="{ 'form-header-image--empty': !headerImage }">
 		<div
-			v-if="!readOnly"
-			class="form-header-image__fields"
+			v-if="headerImage"
+			ref="frame"
+			class="form-header-image__frame"
 			role="group"
 			:aria-label="t('forms', 'Header image')">
-			<NcNoteCard v-if="src && failed" type="warning">
-				{{
-					t(
-						'forms',
-						'The header image could not be loaded. Check that its share still exists and allows downloads.',
-					)
-				}}
-			</NcNoteCard>
-			<NcNoteCard v-if="editable" type="warning" showAlert>
-				{{
-					t(
-						'forms',
-						'Everyone who can open this form can use this share link to change or delete the file. To prevent this, share the file with a link that only allows viewing.',
-					)
-				}}
-			</NcNoteCard>
+			<img
+				v-if="src && !failed"
+				:src="src"
+				:alt="headerImage.alt ?? ''"
+				class="form-header-image__image"
+				referrerpolicy="no-referrer"
+				@error="failed = true" />
+			<div
+				v-else
+				class="form-header-image__image form-header-image__missing" />
+			<div class="form-header-image__actions">
+				<NcButton
+					class="form-header-image__overlay"
+					variant="tertiary"
+					:aria-label="compact ? t('forms', 'Change') : undefined"
+					:title="compact ? t('forms', 'Change') : undefined"
+					@click="openPicker">
+					<template #icon>
+						<NcIconSvgWrapper :svg="IconChange" />
+					</template>
+					<template v-if="!compact">
+						{{ t('forms', 'Change') }}
+					</template>
+				</NcButton>
+				<NcButton
+					class="form-header-image__overlay"
+					variant="tertiary"
+					:aria-label="t('forms', 'Remove header image')"
+					:title="t('forms', 'Remove header image')"
+					@click="onRemove">
+					<template #icon>
+						<NcIconSvgWrapper :svg="IconRemoveMedia" />
+					</template>
+				</NcButton>
+			</div>
+			<NcButton
+				ref="altButton"
+				class="form-header-image__overlay form-header-image__alt"
+				variant="tertiary"
+				:aria-label="compact ? t('forms', 'Alt text') : undefined"
+				:title="compact ? t('forms', 'Alt text') : undefined"
+				@click="openAltDialog">
+				<template #icon>
+					<NcIconSvgWrapper :svg="IconEdit" />
+				</template>
+				<template v-if="!compact">
+					{{ t('forms', 'Alt text') }}
+				</template>
+			</NcButton>
+		</div>
+
+		<NcNoteCard v-if="headerImage && src && failed" type="warning">
+			{{
+				library
+					? t(
+							'forms',
+							'This image is no longer available in the library. Choose another one or remove it.',
+						)
+					: t(
+							'forms',
+							'The header image could not be loaded. Check that its share still exists and allows downloads.',
+						)
+			}}
+		</NcNoteCard>
+		<NcNoteCard v-if="editable" type="warning" showAlert>
+			{{
+				t(
+					'forms',
+					'Everyone who can open this form can use this share link to change or delete the file. To prevent this, share the file with a link that only allows viewing.',
+				)
+			}}
+		</NcNoteCard>
+
+		<HeaderImagePicker
+			v-model:open="pickerOpen"
+			:selected="library"
+			:url="pickerUrl"
+			:rejected="rejected && pickerUrl === submittedUrl"
+			:maxUrlLength="maxStringLengths?.headerImageUrl"
+			@select="onPick"
+			@link="onLink" />
+
+		<NcDialog
+			v-model:open="altOpen"
+			:name="t('forms', 'Alt text')"
+			size="small"
+			isForm
+			@submit="onSaveAlt">
 			<NcTextField
-				ref="urlField"
-				:label="t('forms', 'Link of the header image')"
-				:helperText="
-					invalid
-						? t(
-								'forms',
-								'Use the public share link of an image from this instance, without a password and with downloads allowed.',
-							)
-						: t(
-								'forms',
-								'Share an image publicly in Files and paste its link. Wide images work best, for example 1600 × 400 pixels; the image is cropped to that shape.',
-							)
-				"
-				:error="invalid"
-				:aria-invalid="invalid ? 'true' : undefined"
-				:maxlength="maxStringLengths?.headerImageUrl"
-				placeholder="https://"
-				:modelValue="url"
-				@update:modelValue="onUrlInput"
-				@paste="address.onPaste"
-				@blur="address.commit()"
-				@keydown.enter="onUrlEnter" />
-			<NcTextField
-				v-if="headerImage"
+				v-model="altDraft"
 				:label="t('forms', 'Description for screen readers')"
 				:helperText="
 					t('forms', 'Leave it empty if the image is only decorative.')
 				"
-				:maxlength="maxStringLengths?.headerImageAlt"
-				:disabled="invalid"
-				:modelValue="alt"
-				@update:modelValue="onAltChange"
-				@blur="saveAlt.flush()" />
-			<NcButton
-				class="form-header-image__remove"
-				variant="tertiary"
-				@click="onRemove">
-				<template #icon>
-					<NcIconSvgWrapper :svg="IconRemoveMedia" />
-				</template>
-				{{ t('forms', 'Remove header image') }}
-			</NcButton>
-		</div>
+				:maxlength="maxStringLengths?.headerImageAlt" />
+			<template #actions>
+				<NcButton @click="altOpen = false">
+					{{ t('forms', 'Cancel') }}
+				</NcButton>
+				<NcButton type="submit" variant="primary">
+					{{ t('forms', 'Save') }}
+				</NcButton>
+			</template>
+		</NcDialog>
 	</div>
 </template>
 
 <script lang="ts">
 import type { PropType } from 'vue'
-import type { FormsHeaderImage } from '../types/Entities.d.ts'
+import type { FormsHeaderImage, FormsLibraryImage } from '../types/Entities.d.ts'
 
+import { showError } from '@nextcloud/dialogs'
 import { t } from '@nextcloud/l10n'
-import debounce from 'debounce'
 import { computed, defineComponent, onBeforeUnmount, ref, watch } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
+import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
+import HeaderImagePicker from './HeaderImagePicker.vue'
+import IconEdit from '../../img/symbols/edit.svg?raw'
 import IconRemoveMedia from '../../img/symbols/hide_image.svg?raw'
-import { useMediaAddressInput } from '../composables/useMediaAddressInput.ts'
-import { INPUT_DEBOUNCE_MS } from '../models/Constants.ts'
-import { getShareToken, toMediaSrc } from '../utils/MediaSrc.ts'
+import IconChange from '../../img/symbols/swap_horiz.svg?raw'
+import { toHeaderImageSrc } from '../utils/MediaSrc.ts'
+
+const COMPACT_WIDTH = 480
 
 export default defineComponent({
 	name: 'FormHeaderImage',
 
 	components: {
+		HeaderImagePicker,
 		NcButton,
+		NcDialog,
 		NcIconSvgWrapper,
 		NcNoteCard,
 		NcTextField,
@@ -117,7 +171,7 @@ export default defineComponent({
 		},
 
 		/**
-		 * Show the image only, without the fields to change it
+		 * Show the image only, without the buttons to change it
 		 */
 		readOnly: {
 			type: Boolean,
@@ -125,7 +179,7 @@ export default defineComponent({
 		},
 
 		/**
-		 * Whether the server rejected the last address
+		 * Whether the server rejected the last header image
 		 */
 		rejected: {
 			type: Boolean,
@@ -143,131 +197,162 @@ export default defineComponent({
 
 	emits: ['update:headerImage', 'remove'],
 
-	setup(props, { emit, expose }) {
-		const url = ref(props.headerImage?.url ?? '')
-		const alt = ref(props.headerImage?.alt ?? '')
-		const committedUrl = ref(url.value)
+	setup(props, { emit }) {
 		const failed = ref(false)
-		let unmounted = false
-		const urlField = ref<{ focus: () => void } | null>(null)
+		const pickerOpen = ref(false)
+		const altOpen = ref(false)
+		const altDraft = ref('')
+		const submittedUrl = ref('')
+		const submittedLibrary = ref(false)
+		const frame = ref<HTMLElement | null>(null)
+		const altButton = ref<{ $el: HTMLElement } | null>(null)
+		const compact = ref(false)
+		const resizeObserver = new ResizeObserver(([entry]) => {
+			compact.value = entry!.contentRect.width < COMPACT_WIDTH
+		})
+		watch(frame, (element, previous) => {
+			if (previous) {
+				resizeObserver.unobserve(previous)
+			}
+			if (element) {
+				resizeObserver.observe(element)
+			}
+		})
+		onBeforeUnmount(() => resizeObserver.disconnect())
 
 		const src = computed(() =>
-			props.headerImage?.url
-				? toMediaSrc(props.headerImage.url, 'image', { x: 1600, y: 1600 })
-				: '',
+			toHeaderImageSrc(props.headerImage, { x: 1600, y: 1600 }),
 		)
+		const library = computed(() => props.headerImage?.library ?? '')
 		const editable = computed(() => props.headerImage?.editable === true)
-		const invalid = computed(
-			() =>
-				url.value !== ''
-				&& (props.rejected || getShareToken(url.value) === null),
+		const pickerUrl = computed(() =>
+			props.rejected && !submittedLibrary.value
+				? submittedUrl.value
+				: (props.headerImage?.url ?? ''),
 		)
 		watch(src, () => {
 			failed.value = false
 		})
 
+		watch(
+			() => props.rejected,
+			(rejected) => {
+				if (!rejected) {
+					return
+				}
+				if (submittedLibrary.value) {
+					showError(
+						t(
+							'forms',
+							'This image is no longer available in the library. Choose another one or remove it.',
+						),
+					)
+				} else {
+					pickerOpen.value = true
+				}
+			},
+		)
+
 		/**
-		 * Save the committed address with the entered description; an empty address removes the image
+		 * Open the dialog to choose the header image
 		 */
-		function save(): void {
-			if (committedUrl.value === '') {
-				emit('update:headerImage', null)
-			} else if (getShareToken(committedUrl.value) !== null) {
-				emit('update:headerImage', {
-					url: committedUrl.value,
-					alt: alt.value || null,
-				})
-			}
+		function openPicker(): void {
+			pickerOpen.value = true
 		}
 
-		const saveAlt = debounce(() => {
-			if (!props.rejected) {
-				save()
-			}
-		}, INPUT_DEBOUNCE_MS)
-		onBeforeUnmount(() => {
-			unmounted = true
-			saveAlt.clear()
-		})
+		/**
+		 * Show a library image with its description for screen readers
+		 *
+		 * @param image the picked library image
+		 */
+		function onPick(image: FormsLibraryImage): void {
+			submittedLibrary.value = true
+			emit('update:headerImage', {
+				library: image.name,
+				alt: image.alt || null,
+			})
+		}
 
 		/**
-		 * Save the entered address once it differs from the last committed one, or again while it differs from the
-		 * stored one after a save that failed
+		 * Show the image of a public share link, keeping the description of an image from a link before
 		 *
-		 * @param retry whether to send an address that is not stored again
+		 * @param url the share link
 		 */
-		function commitUrl(retry: boolean): void {
-			if (unmounted) {
+		function onLink(url: string): void {
+			submittedLibrary.value = false
+			submittedUrl.value = url
+			emit('update:headerImage', {
+				url,
+				alt: props.headerImage?.url ? (props.headerImage.alt ?? null) : null,
+			})
+		}
+
+		/**
+		 * Open the dialog to describe the image
+		 */
+		function openAltDialog(): void {
+			altDraft.value = props.headerImage?.alt ?? ''
+			altOpen.value = true
+		}
+
+		/**
+		 * Store the entered description with the shown image
+		 */
+		function onSaveAlt(): void {
+			altOpen.value = false
+			const image = props.headerImage
+			if (!image) {
 				return
 			}
-			if (
-				url.value !== committedUrl.value
-				|| (retry && url.value !== (props.headerImage?.url ?? ''))
-			) {
-				committedUrl.value = url.value
-				saveAlt.clear()
-				save()
-			}
-		}
-
-		const address = useMediaAddressInput(commitUrl)
-
-		/**
-		 * @param value the new address
-		 */
-		function onUrlInput(value: string | number): void {
-			url.value = String(value).trim()
-			address.onInput(url.value)
+			const alt = altDraft.value.trim() || null
+			submittedLibrary.value = Boolean(image.library)
+			submittedUrl.value = image.url ?? ''
+			emit(
+				'update:headerImage',
+				image.library
+					? { library: image.library, alt }
+					: { url: image.url, alt },
+			)
 		}
 
 		/**
-		 * Load the image again and commit the address, also one whose save failed
-		 */
-		function onUrlEnter(): void {
-			failed.value = false
-			address.commit(true)
-		}
-
-		/**
-		 * @param value the new description
-		 */
-		function onAltChange(value: string | number): void {
-			alt.value = String(value)
-			saveAlt()
-		}
-
-		/**
-		 * Remove the image and close the fields
+		 * Remove the image
 		 */
 		function onRemove(): void {
-			saveAlt.clear()
-			address.cancel()
 			emit('remove')
 		}
 
-		expose({
-			/**
-			 * Move the focus to the address field
-			 */
-			focus: () => urlField.value?.focus(),
-		})
+		/**
+		 * Move the focus to the button to describe the shown image
+		 */
+		function focus(): void {
+			altButton.value?.$el.focus()
+		}
 
 		return {
-			address,
-			alt,
+			altButton,
+			altDraft,
+			altOpen,
+			compact,
 			editable,
 			failed,
+			focus,
+			frame,
+			IconChange,
+			IconEdit,
 			IconRemoveMedia,
-			invalid,
-			onAltChange,
+			library,
+			onLink,
+			onPick,
 			onRemove,
-			onUrlEnter,
-			onUrlInput,
-			saveAlt,
+			onSaveAlt,
+			openAltDialog,
+			openPicker,
+			pickerOpen,
+			pickerUrl,
 			src,
+			submittedUrl,
 			t,
-			url,
-			urlField,
 		}
 	},
 })
@@ -287,14 +372,40 @@ export default defineComponent({
 		border-radius: var(--border-radius-large);
 	}
 
-	&__fields {
-		display: flex;
-		flex-direction: column;
-		gap: 8px;
+	&__missing {
+		background-color: var(--color-background-dark);
 	}
 
-	&__remove {
-		align-self: flex-start;
+	&--empty {
+		display: contents;
+	}
+
+	&__frame {
+		position: relative;
+	}
+
+	&__actions {
+		position: absolute;
+		inset-block-start: 8px;
+		inset-inline-end: 8px;
+		display: flex;
+		gap: 4px;
+	}
+
+	&__frame &__alt {
+		position: absolute;
+		inset-block-end: 8px;
+		inset-inline-start: 8px;
+	}
+
+	&__frame &__overlay.button-vue {
+		background-color: var(--color-main-background-blur);
+		backdrop-filter: var(--filter-background-blur);
+
+		&:hover:not(:disabled),
+		&:focus-visible {
+			background-color: var(--color-background-hover);
+		}
 	}
 }
 </style>

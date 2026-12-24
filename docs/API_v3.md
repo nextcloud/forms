@@ -74,6 +74,7 @@ When more than 100 questions lost jumps, which only a reorder can cause, `remove
 - Condensed forms in `GET /api/v3/forms` carry `labels`, the ids of the current user's labels on the form; `/api/v3/labels` lists, creates, renames, orders, collapses and deletes the user's labels and orders and collapses the built-in navigation sections, and `PUT /api/v3/forms/{formId}/labels` sets the labels of a form (see [Label Endpoints](#label-endpoints)).
 - Deleting a form moves it to the trash unless an admin turned the trash off: `DELETE /api/v3/forms/{formId}` takes `permanent` to delete the form permanently, `GET /api/v3/forms?type=trashed` lists the forms in the current user's trash, and `POST /api/v3/forms/{formId}/restore` takes a form out of it. A form in the trash is not found by any other endpoint, except `GET /api/v3/forms/{formId}` for its owner and users who may edit it, and carries `deletedAt` (see [Delete a form](#delete-a-form) and [Trash](DataStructure.md#trash)). The capability `forms.trash` tells clients whether deleting moves forms to the trash (`enabled`), for how many days (`retentionDays`) and whether a form not in the trash may be deleted permanently right away (`permanentDelete`); a server without it deletes permanently.
 - Forms carry a read-only `color`, set by the server from the header image or the title (see [Data Structure](DataStructure.md)). Condensed forms in `GET /api/v3/forms` also carry `lastUpdated`, `headerImage` and `color`.
+- `headerImage` of a form may name an image of the header image library with `library` instead of a share link with `url`, and `GET /api/v3/header-images` lists the library (see [List the header image library](#list-the-header-image-library) and [Header image](DataStructure.md#header-image)).
 - Questions and options carry a read-only `correlationId`, a UUID that form copies keep (see [Data Structure](DataStructure.md)). Sending `correlationId` in an update of a question or an option is rejected with **Status-Code Forbidden**.
 - In API version 3.0 the following endpoints were introduced/changed:
     - `GET /api/v3/forms/{formId}/questions` to get all questions of a form
@@ -400,6 +401,24 @@ Marks a form as favorite of the authenticated user, or removes it from the user'
 
 ```
 "data": 3
+```
+
+## Header Image Library Endpoints
+
+### List the header image library
+
+- Endpoint: `/api/v3/header-images`
+- Method: `GET`
+- Response: Array of the images of the [Header image library](DataStructure.md#header-image-library) in the order of the picker.
+
+```
+"data": [
+  {
+    "name": "nextcloud-event-registration.webp",
+    "title": "Event registration",
+    "alt": "Clipboard with a check mark and a calendar on a blue gradient"
+  }
+]
 ```
 
 ## Label Endpoints

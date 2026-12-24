@@ -2013,6 +2013,10 @@ export default defineComponent({
 			width: calc(100% - var(--default-clickable-area) * 1.5);
 			margin-block-start: 32px;
 			margin-inline-start: calc(var(--default-clickable-area) / 2);
+
+			+ .form-title {
+				margin-block-start: 16px;
+			}
 		}
 
 		.form-title,

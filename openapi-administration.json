@@ -356,6 +356,10 @@
     },
     "tags": [
         {
+            "name": "header_image_api",
+            "description": "The library of header images that editors pick from"
+        },
+        {
             "name": "label_api",
             "description": "Personal labels that group forms in the navigation of the current user"
         },

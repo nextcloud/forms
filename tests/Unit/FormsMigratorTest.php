@@ -20,12 +20,19 @@ use OCA\Forms\FormsMigrator;
 use OCA\Forms\Service\ConfigService;
 use OCA\Forms\Service\FormColorService;
 use OCA\Forms\Service\FormsService;
+use OCA\Forms\Service\HeaderImageService;
 use OCA\Forms\Service\MediaService;
 use OCA\Forms\Service\SubmissionService;
 use OCP\AppFramework\Db\Entity;
 use OCP\IL10N;
+use OCP\IPreview;
+use OCP\IRequest;
+use OCP\IURLGenerator;
 use OCP\IUser;
 use OCP\IUserManager;
+use OCP\Security\Bruteforce\IThrottler;
+use OCP\Security\ITrustedDomainHelper;
+use OCP\Share\IManager as IShareManager;
 use OCP\UserMigration\IExportDestination;
 use OCP\UserMigration\IImportSource;
 use OCP\UserMigration\UserMigrationException;
@@ -728,6 +735,57 @@ JSON
 		$migrator->import($user, $importSource, $output);
 
 		$this->assertSame(!$valid, in_array('Ignoring the header image of form "Link"', $lines, true));
+	}
+
+	public static function dataImportKeepsALibraryImageOnlyIfTheInstanceHasIt(): array {
+		return [
+			'shipped' => ['nextcloud-party.webp', true],
+			'missing' => ['board.png', false],
+		];
+	}
+
+	#[DataProvider('dataImportKeepsALibraryImageOnlyIfTheInstanceHasIt')]
+	public function testImportKeepsALibraryImageOnlyIfTheInstanceHasIt(string $name, bool $kept): void {
+		$headerImage = ['library' => $name, 'alt' => 'Our team'];
+		$inputJson = '[{"title":"Library","description":"","created":1646251830,"access":{"permitAllUsers":false,"showToAllUsers":false},"expires":0,"state":0,"isAnonymous":false,"submitMultiple":false,"allowEditSubmissions":false,"showExpiration":false,"lastUpdated":123456789,'
+			. '"headerImage":' . json_encode($headerImage) . ',"questions":[],"submissions":[]}]';
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('someUser');
+		$importSource = $this->createMock(IImportSource::class);
+		$importSource->method('getMigratorVersion')->willReturn(1);
+		$importSource->method('getFileContents')->willReturn($inputJson);
+
+		$l10n = $this->createMock(IL10N::class);
+		$l10n->method('t')->willReturnArgument(0);
+		$mediaService = new MediaService(
+			$this->createMock(IShareManager::class),
+			$this->createMock(ITrustedDomainHelper::class),
+			$this->createMock(IURLGenerator::class),
+			$this->createMock(IThrottler::class),
+			$this->createMock(IRequest::class),
+			$this->createMock(IPreview::class),
+			new HeaderImageService($l10n),
+		);
+		$this->formMapper->expects($this->once())
+			->method('insert')
+			->with($this->callback(fn ($form) => $form->getHeaderImage() === ($kept ? $headerImage : null)))
+			->willReturnArgument(0);
+
+		$migrator = new FormsMigrator(
+			$this->answerMapper,
+			$this->formMapper,
+			$this->optionMapper,
+			$this->questionMapper,
+			$this->submissionMapper,
+			$this->formsService,
+			$mediaService,
+			$this->formColorService,
+			$this->submissionService,
+			$this->l10n,
+			$this->userManager,
+			$this->configService,
+		);
+		$migrator->import($user, $importSource, $this->createMock(OutputInterface::class));
 	}
 
 	public function testImportKeepsTheMediaOfOptions(): void {

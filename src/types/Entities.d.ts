@@ -79,12 +79,20 @@ export interface FormsQuestionExtraSettings {
 	[key: string]: unknown
 }
 
-/** The image above the title of a form, from the public share link `url` */
+/** The image above the title of a form, from the public share link `url` or the library image of file name `library` */
 export interface FormsHeaderImage {
-	url: string
+	url?: string
+	library?: string
 	alt?: string | null
 	/** Whether the share link of the image currently also allows changing, adding or deleting files; only sent to editors */
 	editable?: boolean
+}
+
+/** An image of the header image library */
+export interface FormsLibraryImage {
+	name: string
+	title: string
+	alt: string
 }
 
 /** One image, video or audio item of a question, or the image of an option; the server sets `type` from `url` */

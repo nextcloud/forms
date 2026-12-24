@@ -315,12 +315,36 @@ With `showProgressBar` set, the submit page of a form with sections shows "Page 
 }
 ```
 
+Or the same with an image of the [Header image library](#header-image-library), by its file name instead of `url`:
+
+```json
+"headerImage": {
+  "library": "nextcloud-party.webp",
+  "alt": "Balloons on a purple to pink gradient"
+}
+```
+
 - `url` is the public share link of an image file on this instance (or its download address) that can be downloaded without a password, as for an image in [Media](#media), that the instance can make previews of (for example PNG, JPEG or WebP, but not SVG; it is shown as a still preview, so an animated GIF shows its first frame). The server checks it whenever `headerImage` is saved with a new `url` and keeps the stored `url` without checking it again.
+- `library` is the file name of an image of the header image library; it cannot be combined with `url`.
 - `alt` is the description for screen readers, a string or `null`; without it the image counts as decorative.
-- `editable` is only part of `headerImage` in the form sent to users who can edit the form: `true` when the share link of the image also allows changing, adding or deleting files, `false` otherwise. Like `editable` in [Media](#media), the server checks it with the current permissions of the share whenever it sends the form; it is not stored, and a value sent with `headerImage` is ignored.
-- `null` removes the header image. Other keys, values of other types, a `url` longer than 2048 or an `alt` longer than 1024 characters, and any other address are rejected with 400 "Invalid headerImage".
+- `editable` is only part of a `headerImage` with `url` in the form sent to users who can edit the form: `true` when the share link of the image also allows changing, adding or deleting files, `false` otherwise. Like `editable` in [Media](#media), the server checks it with the current permissions of the share whenever it sends the form; it is not stored, and a value sent with `headerImage` is ignored.
+- `null` removes the header image. Other keys, values of other types, a `url` longer than 2048 or an `alt` longer than 1024 characters, any other address and a `library` the library has no image of are rejected with 400 "Invalid headerImage".
 - Like the share pages, the server counts share links of this instance that lead to no such image per requesting address, and rejects further ones with 429 once the address reaches the limit of the instance.
 - A copy of the form keeps the header image; the results and the exports do not show it.
+
+### Header image library
+
+Forms ships images that editors can pick as header image, listed by `GET /api/v3/header-images` (see [List the header image library](API_v3.md#list-the-header-image-library)):
+
+| Property | Type   | Description                                                                                        |
+| -------- | ------ | -------------------------------------------------------------------------------------------------- |
+| name     | String | The file name, stored as `headerImage.library`                                                     |
+| title    | String | The title shown in the picker, in the language of the user                                         |
+| alt      | String | A description for screen readers, in the language of the user; the picker prefills `alt` with it |
+
+`/index.php/apps/forms/header-images/{name}` serves each image without login, so it shows in the app, on public share links and in embedded forms; `/index.php/apps/forms/header-images/{name}/preview` serves a copy of 800 × 200 pixels that the picker shows. The authorship and licence of the shipped images are recorded in `REUSE.toml`. A form whose library image is no longer available shows no header image.
+
+Exports of a form, such as the user migration, carry a library image by its file name only, not the image itself. Importing a form keeps `headerImage.library` only if the instance has an image of that name; otherwise the form is imported without header image, as with a share link that does not lead to an image of the instance.
 
 ## Extra Settings
 

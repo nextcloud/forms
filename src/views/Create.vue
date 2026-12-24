@@ -78,29 +78,29 @@
 			<!-- Forms title & description-->
 			<header>
 				<FormHeaderImage
-					v-if="form.headerImage || addingHeaderImage"
+					ref="headerImageEditor"
 					:key="form.id"
-					ref="headerImageFields"
 					:headerImage="form.headerImage"
 					:rejected="headerImageRejected"
 					:maxStringLengths="maxStringLengths"
-					@update:headerImage="onHeaderImageChange"
+					@update:headerImage="onUpdateHeaderImage"
 					@remove="onRemoveHeaderImage" />
-				<NcButton
-					v-else
-					ref="addHeaderImageButton"
-					class="add-header-image"
-					variant="tertiary"
-					@click="onAddHeaderImage">
-					<template #icon>
-						<NcIconSvgWrapper :svg="IconAddHeaderImage" />
-					</template>
-					{{ t('forms', 'Add header image') }}
-				</NcButton>
-				<h2>
+				<h2 :class="{ 'form-title-heading--add': !form.headerImage }">
 					<label class="hidden-visually" for="form-title">{{
 						t('forms', 'Form title')
 					}}</label>
+					<NcButton
+						v-if="!form.headerImage"
+						ref="addHeaderImageButton"
+						class="form-title-add-image"
+						:aria-label="t('forms', 'Add header image')"
+						:title="t('forms', 'Add header image')"
+						variant="tertiary"
+						@click="headerImageEditor?.openPicker()">
+						<template #icon>
+							<NcIconSvgWrapper :svg="IconAddHeaderImage" />
+						</template>
+					</NcButton>
 					<textarea
 						id="form-title"
 						ref="title"
@@ -793,22 +793,15 @@ export default defineComponent({
 			await viewForm.saveFormProperty('description')
 		}, INPUT_DEBOUNCE_MS)
 
-		const addingHeaderImage = ref(false)
 		const headerImageRejected = ref(false)
-		const headerImageFields = ref<{ focus: () => void } | null>(null)
+		const headerImageEditor = ref<{
+			focus: () => void
+			openPicker: () => void
+		} | null>(null)
 		const addHeaderImageButton = ref<{ $el: HTMLElement } | null>(null)
 		const latestHeaderImageRequests = new Map<number, number>()
 		let headerImageRequest = 0
 		let headerImageSaving = Promise.resolve()
-
-		/**
-		 * Show the fields of a new header image and move the focus to its address
-		 */
-		const onAddHeaderImage = async (): Promise<void> => {
-			addingHeaderImage.value = true
-			await nextTick()
-			headerImageFields.value?.focus()
-		}
 
 		/**
 		 * Store the header image of the current form after the saves before it, skipped once a later save of the same
@@ -856,9 +849,12 @@ export default defineComponent({
 					emitEvent('forms:last-updated:set', formId)
 					const image = headerImage
 					let saved = image
-					if (
+					if (image?.library) {
+						saved = image
+					} else if (
 						image !== null
-						&& image.url === props.form.headerImage?.url
+						&& props.form.headerImage
+						&& image.url === props.form.headerImage.url
 					) {
 						saved = {
 							...image,
@@ -899,35 +895,29 @@ export default defineComponent({
 		}
 
 		/**
-		 * Store the header image entered in its fields and keep them open, also while its address is empty
+		 * Save the header image and move the focus to the button to describe it once one is added
 		 *
-		 * @param headerImage the new header image, or null for an empty address
+		 * @param headerImage the new header image
 		 */
-		const onHeaderImageChange = async (
-			headerImage: FormsHeaderImage | null,
+		const onUpdateHeaderImage = async (
+			headerImage: FormsHeaderImage,
 		): Promise<void> => {
-			addingHeaderImage.value = true
+			const adding = !props.form.headerImage
 			await saveHeaderImage(headerImage)
+			await nextTick()
+			if (adding && props.form.headerImage) {
+				headerImageEditor.value?.focus()
+			}
 		}
 
 		/**
-		 * Remove the header image, close its fields and move the focus to the button to add one
+		 * Remove the header image and move the focus to the button to add one
 		 */
 		const onRemoveHeaderImage = async (): Promise<void> => {
-			const stored = Boolean(props.form.headerImage)
-			addingHeaderImage.value = false
 			headerImageRejected.value = false
-			const saving = saveHeaderImage(null)
-			if (stored) {
-				await saving
-			}
+			await saveHeaderImage(null)
 			await nextTick()
 			addHeaderImageButton.value?.$el.focus()
-			await saving
-			await nextTick()
-			if (document.activeElement === document.body) {
-				addHeaderImageButton.value?.$el.focus()
-			}
 		}
 
 		// Computed properties
@@ -1969,7 +1959,6 @@ export default defineComponent({
 		watch(
 			() => props.hash,
 			() => {
-				addingHeaderImage.value = false
 				headerImageRejected.value = false
 				viewForm.fetchFullForm(props.form.id)
 			},
@@ -2070,14 +2059,13 @@ export default defineComponent({
 			shuffleAnnouncement,
 			shuffleJumpWarning,
 			IconShuffle,
-			IconAddHeaderImage,
 			addHeaderImageButton,
-			addingHeaderImage,
-			headerImageFields,
+			headerImageEditor,
 			headerImageRejected,
-			onAddHeaderImage,
-			onHeaderImageChange,
+			IconAddHeaderImage,
 			onRemoveHeaderImage,
+			onUpdateHeaderImage,
+			saveHeaderImage,
 			sectionSticky,
 			stuckSection,
 			stuckSectionNumber,
@@ -2126,9 +2114,34 @@ export default defineComponent({
 			margin-block-start: 22px;
 		}
 
-		.add-header-image {
-			align-self: flex-start;
-			margin-block-start: 22px;
+		.form-title-heading--add {
+			position: relative;
+
+			.form-title {
+				/* stylelint-disable-next-line csstools/use-logical */
+				padding-right: calc(var(--default-clickable-area) + 12px);
+			}
+
+			&:dir(rtl) .form-title {
+				/* stylelint-disable-next-line csstools/use-logical */
+				padding-right: 10px;
+				/* stylelint-disable-next-line csstools/use-logical */
+				padding-left: calc(var(--default-clickable-area) + 12px);
+			}
+		}
+
+		.form-title-add-image {
+			position: absolute;
+			inset-block-start: 28px;
+			inset-inline-end: calc(46px + 6px);
+		}
+
+		.form-header-image:not(.form-header-image--empty) + h2 {
+			margin-block-start: 0;
+
+			.form-title {
+				margin-block-start: 10px;
+			}
 		}
 
 		h2 {
