@@ -198,6 +198,7 @@ A submission-object describes a single submission by a user to a form.
 | userId | String | | The nextcloud userId of the submitting user. If submission is anonymous, this contains `anon-user-<hash>` |
 | timestamp | unix timestamp | | When the user submitted, or last edited the submission |
 | answers | Array of [Answers](#answer) | | Array of the actual user answers, belonging to this submission.
+| answersByKey | Object | read-only | The answers by the [key](#answer-keys) of their question; not in the responses of a public link share
 | userDisplayName | String | | Display name of the nextcloud-user, derived from `userId`. Contains `Anonymous user` if submitted anonymously. Not stored in DB.
 
 ```
@@ -207,6 +208,7 @@ A submission-object describes a single submission by a user to a form.
   "userId": "jonas",
   "timestamp": 1611274433,
   "answers": [],
+  "answersByKey": {},
   "userDisplayName": "jonas"
 }
 ```
@@ -221,6 +223,8 @@ The actual answers of users on submission.
 | submissionId | Integer |               | The id of the submission, the answer belongs to      |
 | questionId   | Integer |               | The id of the question, the answer belongs to        |
 | questionName | String  |               | The technical name that was assigned to the question |
+| questionCorrelationId | String | read-only | The correlation ID of the question |
+| optionCorrelationId | String | read-only; optional | The correlation ID of the chosen option, for `multiple`, `multiple_unique` and `dropdown` answers that match an option |
 | text         | String  | max. 4096 ch. | The actual answer text, the user submitted           |
 
 ```json
@@ -229,11 +233,29 @@ The actual answers of users on submission.
 	"submissionId": 5,
 	"questionId": 1,
 	"questionName": "preference",
+	"questionCorrelationId": "0193b8e2-4c1a-7d2e-9f3b-6a2c41d0e1f6",
+	"optionCorrelationId": "0193b8e2-4c1a-7d2e-9f3b-6a2c41d0e1f8",
 	"text": "Option 2"
 }
 ```
 
 For a `datepoll` question, `text` is one JSON object. Each key is a slot id and each value is `yes`, `no`, or `maybe`, for example `{"10":"yes","11":"no"}`.
+
+### Answer keys
+
+`answersByKey` of a submission and of the `FormSubmittedEvent` webhook payload maps the key of each answered question to a list with one value per answer. The key of a question or option is its [technical name](#technical-names) where it is set, follows the rule and is unique, else its correlation ID.
+
+- `multiple`, `multiple_unique` and `dropdown`: the key of the chosen option, or `{"other": "<text>"}` for an answer that matches no option, such as an "Other" answer.
+- `grid`, `ranking` and `datepoll`: the stored answer with the option ids replaced by option keys, for example `["first", "second"]` for a ranking or `{"<slot key>": "yes"}` for a date poll.
+- All other questions: the answer text.
+
+```json
+{
+	"email": ["jane@example.com"],
+	"colour": ["red", { "other": "teal" }],
+	"0193b8e2-4c1a-7d2e-9f3b-6a2c41d0e1f9": ["Some text"]
+}
+```
 
 ## Permissions
 

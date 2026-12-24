@@ -53,6 +53,7 @@ use Psr\Log\LoggerInterface;
 
 /**
  * Trait for getting forms information in a service
+ * @psalm-import-type FormsAnswer from ResponseDefinitions
  * @psalm-import-type FormsQuestion from ResponseDefinitions
  * @psalm-import-type FormsOption from ResponseDefinitions
  * @psalm-import-type FormsForm from ResponseDefinitions
@@ -1142,8 +1143,9 @@ class FormsService {
 	 *
 	 * @param Form $form Related Form
 	 * @param Submission $submission the current submission
+	 * @param array{answers: list<FormsAnswer>, answersByKey: array<string, list<mixed>>|\stdClass} $keyedAnswers the answers of the submission, for the webhook payload
 	 */
-	public function notifyNewSubmission(Form $form, Submission $submission): void {
+	public function notifyNewSubmission(Form $form, Submission $submission, array $keyedAnswers = ['answers' => [], 'answersByKey' => []]): void {
 		try {
 			$this->activityManager->publishNewSubmission($form, $submission->getUserId());
 		} catch (\Exception $e) {
@@ -1209,7 +1211,7 @@ class FormsService {
 			}
 		}
 
-		$this->eventDispatcher->dispatchTyped(new FormSubmittedEvent($form, $submission));
+		$this->eventDispatcher->dispatchTyped(new FormSubmittedEvent($form, $submission, $keyedAnswers));
 
 		$this->confirmationEmailService->send($form, $submission);
 	}

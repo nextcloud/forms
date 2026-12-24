@@ -20,6 +20,7 @@ use OCA\Forms\Db\Question;
 use OCA\Forms\Db\QuestionMapper;
 use OCA\Forms\Db\Submission;
 use OCA\Forms\Db\SubmissionMapper;
+use OCA\Forms\Helper\AnswerKeys;
 use OCA\Forms\Helper\JumpHelper;
 use OCA\Forms\Helper\TechnicalNameHelper;
 use OCA\Forms\Service\ConfigService;
@@ -321,23 +322,7 @@ class FormsMigrator implements IMigrator {
 			return $answerText;
 		}
 
-		$map = static fn (mixed $id): mixed => (is_int($id) || is_string($id)) ? ($optionIdMap[$id] ?? $id) : $id;
-		if (array_is_list($value)) {
-			return json_encode(array_map($map, $value), JSON_THROW_ON_ERROR);
-		}
-
-		$mapped = [];
-		foreach ($value as $rowId => $cell) {
-			if (is_array($cell) && array_is_list($cell)) {
-				$cell = array_map($map, $cell);
-			} elseif (is_array($cell)) {
-				$cell = array_combine(array_map($map, array_keys($cell)), $cell);
-			} else {
-				$cell = $map($cell);
-			}
-			$mapped[$map($rowId)] = $cell;
-		}
-		return json_encode($mapped, JSON_THROW_ON_ERROR);
+		return json_encode(AnswerKeys::mapOptionIds($value, static fn (int|string $id): int|string => $optionIdMap[$id] ?? $id), JSON_THROW_ON_ERROR);
 	}
 
 	/**
