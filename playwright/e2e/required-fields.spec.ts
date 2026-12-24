@@ -160,6 +160,7 @@ test('The error of a question is part of the description of its fields', async (
 		multiple: 'Your pets',
 		linearscale: 'Rate the event',
 		datepoll: 'When can we meet?',
+		color: 'Your favorite color',
 	}
 	const optionTexts: Record<string, string[]> = {
 		multiple: ['One', 'Two'],
@@ -206,6 +207,15 @@ test('The error of a question is part of the description of its fields', async (
 	await expect(
 		submitView.getQuestion('When can we meet?').getByRole('radio').first(),
 	).toHaveAccessibleDescription(error)
+	const colorButton = submitView
+		.getQuestion('Your favorite color')
+		.getByRole('button', { name: 'Pick a color' })
+	await expect(colorButton).toHaveAccessibleDescription(error)
+	await colorButton.click()
+	await expect(colorButton).toHaveAttribute('aria-expanded', 'true')
+	await colorButton.click()
+	await expect(colorButton).toHaveAttribute('aria-expanded', 'false')
+	await expect(colorButton).toHaveAccessibleDescription(error)
 
 	await submitView.fillText('Your name', 'Ada')
 	await expect(

@@ -14,18 +14,16 @@
 		<div
 			class="question__content"
 			role="group"
-			:aria-labelledby="readOnly ? titleId : undefined"
-			:aria-describedby="describedBy">
+			:aria-labelledby="readOnly ? titleId : undefined">
 			<NcColorPicker
 				:modelValue="pickedColor"
 				advancedFields
-				:aria-required="isRequired"
-				:aria-errormessage="hasError ? errorId : undefined"
-				:aria-invalid="hasError ? 'true' : undefined"
 				@update:modelValue="onUpdatePickedColor">
-				<NcButton :disabled="!readOnly">
-					{{ colorPickerPlaceholder }}
-				</NcButton>
+				<span>
+					<NcButton :disabled="!readOnly" :aria-describedby="describedBy">
+						{{ colorPickerPlaceholder }}
+					</NcButton>
+				</span>
 			</NcColorPicker>
 			<div :style="{ 'background-color': pickedColor }" class="color__field">
 				<NcButton
