@@ -8398,6 +8398,10 @@
         {
             "name": "label_api",
             "description": "Personal labels that group forms in the navigation of the current user"
+        },
+        {
+            "name": "config",
+            "description": "The admin settings of Forms"
         }
     ]
 }

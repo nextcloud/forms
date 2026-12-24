@@ -11,6 +11,7 @@ namespace OCA\Forms\Controller;
 use OCA\Forms\AuditLog\AuditLogger;
 use OCA\Forms\AuditLog\Operation;
 use OCA\Forms\Constants;
+use OCA\Forms\ResponseDefinitions;
 use OCA\Forms\Service\ConfigService;
 use OCP\AppFramework\ApiController;
 use OCP\AppFramework\Http;
@@ -21,7 +22,12 @@ use OCP\AppFramework\Services\IAppConfig;
 use OCP\IRequest;
 use Psr\Log\LoggerInterface;
 
-#[OpenAPI(scope: OpenAPI::SCOPE_IGNORE)]
+/**
+ * The admin settings of Forms
+ *
+ * @psalm-import-type FormsAppConfig from ResponseDefinitions
+ */
+#[OpenAPI(scope: OpenAPI::SCOPE_ADMINISTRATION)]
 class ConfigController extends ApiController {
 	public function __construct(
 		protected $appName,
@@ -35,8 +41,11 @@ class ConfigController extends ApiController {
 	}
 
 	/**
-	 * Get the current AppConfig
-	 * @return DataResponse
+	 * Get the admin settings of Forms, and whether mail is configured and the current user may create forms
+	 *
+	 * @return DataResponse<Http::STATUS_OK, FormsAppConfig, array{}>
+	 *
+	 * 200: the settings
 	 */
 	#[FrontpageRoute(verb: 'GET', url: '/config')]
 	public function getAppConfig(): DataResponse {
@@ -44,12 +53,14 @@ class ConfigController extends ApiController {
 	}
 
 	/**
-	 * Update values on appConfig.
-	 * Admin required, thus not checking separately.
+	 * Change one admin setting of Forms; a boolean, a list of group IDs or a number, depending on the setting
 	 *
-	 * @param string $configKey AppConfig Key to store
-	 * @param mixed $configValue Corresponding AppConfig Value
+	 * @param string $configKey the setting to change
+	 * @param bool|int|list<string> $configValue its new value: a boolean, a number or a list of group IDs, depending on the setting
+	 * @return DataResponse<Http::STATUS_OK, list<empty>, array{}>|DataResponse<Http::STATUS_BAD_REQUEST, string, array{}>
 	 *
+	 * 200: the setting was changed
+	 * 400: the setting is unknown, or the value has the wrong type or is out of range, or confirmation emails are enabled without a configured mail server
 	 */
 	#[FrontpageRoute(verb: 'PATCH', url: '/config')]
 	public function updateAppConfig(string $configKey, mixed $configValue): DataResponse {
