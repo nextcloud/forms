@@ -387,7 +387,10 @@ test.describe('Accessibility: aria attributes on question inputs', () => {
 		const group = question.getByRole('group').first()
 
 		await expect(group).toHaveAttribute('aria-labelledby', 'q1_title')
-		await expect(group).toHaveAttribute('aria-describedby', 'q1_desc')
+		await expect(group).not.toHaveAttribute('aria-describedby')
+		await expect(
+			question.getByRole('button', { name: 'Pick a color' }),
+		).toHaveAttribute('aria-describedby', 'q1_desc')
 
 		await expect(
 			page.getByRole('heading', { name: 'My color question' }),
