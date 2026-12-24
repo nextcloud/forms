@@ -2131,16 +2131,21 @@ export default defineComponent({
 			margin-block-start: 22px;
 		}
 
+		h2 {
+			margin-block-end: 0;
+		}
+
 		.form-title {
 			font-size: 28px;
 			font-weight: bold;
 			line-height: 34px;
 			color: var(--color-main-text);
 			min-height: 36px;
-			// padding and margin should be aligned with the submit view (but keep the 2px border in mind)
+			// padding and top margin should be aligned with the submit view (but keep the 2px border in mind)
+			display: block;
 			padding-block: 4px;
 			padding-inline: 10px;
-			margin-block: 22px 14px;
+			margin-block: 22px 5px;
 			margin-inline: 0;
 			width: calc(100% - 46px);
 			overflow: hidden;
