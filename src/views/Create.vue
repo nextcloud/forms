@@ -856,9 +856,12 @@ export default defineComponent({
 					emitEvent('forms:last-updated:set', formId)
 					const image = headerImage
 					let saved = image
-					if (
+					if (image?.library) {
+						saved = image
+					} else if (
 						image !== null
-						&& image.url === props.form.headerImage?.url
+						&& props.form.headerImage
+						&& image.url === props.form.headerImage.url
 					) {
 						saved = {
 							...image,

@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+import type { FormsHeaderImage } from '../types/Entities.d.ts'
+
 import { generateUrl, getRootUrl } from '@nextcloud/router'
 
 /**
@@ -53,4 +55,39 @@ export function toMediaSrc(
 		? generateUrl('/apps/files_sharing/publicpreview/{token}', { token })
 				+ `?x=${previewSize.x}&y=${previewSize.y}&a=1`
 		: generateUrl('/s/{token}/download', { token })
+}
+
+/**
+ * Get the address that serves a header image: the library image of its file name, or the image of its share link
+ *
+ * @param headerImage the header image of a form
+ * @param previewSize the largest width and height of the preview of a shared image
+ * @return the address of the image, or an empty string for none
+ */
+export function toHeaderImageSrc(
+	headerImage: FormsHeaderImage | null | undefined,
+	previewSize = { x: 1600, y: 1600 },
+): string {
+	if (headerImage?.library) {
+		return generateUrl(
+			'/apps/forms/header-images/{name}',
+			{ name: headerImage.library },
+			{ noRewrite: true },
+		)
+	}
+	return headerImage?.url ? toMediaSrc(headerImage.url, 'image', previewSize) : ''
+}
+
+/**
+ * Get the address that serves the smaller copy of a library image that the picker shows
+ *
+ * @param name the file name of the library image
+ * @return the address of the copy
+ */
+export function toHeaderImagePreviewSrc(name: string): string {
+	return generateUrl(
+		'/apps/forms/header-images/{name}/preview',
+		{ name },
+		{ noRewrite: true },
+	)
 }

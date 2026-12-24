@@ -11,6 +11,7 @@ namespace OCA\Forms\Tests\Unit\Service;
 
 use OCA\Forms\Db\Form;
 use OCA\Forms\Service\FormColorService;
+use OCA\Forms\Service\HeaderImageService;
 use OCA\Forms\Service\MediaService;
 use OCP\Color;
 use OCP\IAvatar;
@@ -21,6 +22,7 @@ use Test\TestCase;
 class FormColorServiceTest extends TestCase {
 	private IAvatar|MockObject $avatar;
 	private MediaService|MockObject $mediaService;
+	private HeaderImageService|MockObject $headerImageService;
 	private FormColorService $formColorService;
 
 	public function setUp(): void {
@@ -30,7 +32,8 @@ class FormColorServiceTest extends TestCase {
 		$avatarManager = $this->createMock(IAvatarManager::class);
 		$avatarManager->method('getGuestAvatar')->willReturn($this->avatar);
 		$this->mediaService = $this->createMock(MediaService::class);
-		$this->formColorService = new FormColorService($avatarManager, $this->mediaService);
+		$this->headerImageService = $this->createMock(HeaderImageService::class);
+		$this->formColorService = new FormColorService($avatarManager, $this->mediaService, $this->headerImageService);
 	}
 
 	public function testColorOfATitle(): void {
@@ -55,6 +58,25 @@ class FormColorServiceTest extends TestCase {
 			->willReturn(new Color(182, 70, 157));
 
 		$this->assertSame('#b6469d', $this->formColorService->getColor(null, ['url' => 'https://cloud.example.com/s/Ab12Cd34', 'alt' => '']));
+	}
+
+	public function testColorOfALibraryImage(): void {
+		$this->headerImageService->expects($this->once())->method('getImage')->with('nextcloud-party.webp')
+			->willReturn(['content' => 'webp', 'mimeType' => 'image/webp', 'etag' => 'abc']);
+		$this->mediaService->expects($this->once())->method('getDominantColorOf')->with('webp')->willReturn('#7b2cbf');
+		$this->mediaService->expects($this->never())->method('getDominantColor');
+		$this->avatar->expects($this->never())->method('avatarBackgroundColor');
+
+		$this->assertSame('#7b2cbf', $this->formColorService->getColor('Team party', ['library' => 'nextcloud-party.webp', 'alt' => null]));
+	}
+
+	public function testColorOfAMissingLibraryImageComesFromTheTitle(): void {
+		$this->headerImageService->method('getImage')->willReturn(null);
+		$this->mediaService->expects($this->never())->method('getDominantColorOf');
+		$this->avatar->expects($this->once())->method('avatarBackgroundColor')->with('Team party')
+			->willReturn(new Color(0, 130, 201));
+
+		$this->assertSame('#0082c9', $this->formColorService->getColor('Team party', ['library' => 'team.webp']));
 	}
 
 	public function testUpdateColor(): void {

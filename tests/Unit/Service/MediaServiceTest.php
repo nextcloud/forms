@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace OCA\Forms\Tests\Unit\Service;
 
+use OCA\Forms\Service\HeaderImageService;
 use OCA\Forms\Service\MediaService;
 use OCP\Constants;
 use OCP\Files\File;
@@ -15,6 +16,7 @@ use OCP\Files\Folder;
 use OCP\Files\NotFoundException;
 use OCP\Files\NotPermittedException;
 use OCP\Files\SimpleFS\ISimpleFile;
+use OCP\IL10N;
 use OCP\IPreview;
 use OCP\IRequest;
 use OCP\IURLGenerator;
@@ -58,7 +60,9 @@ class MediaServiceTest extends TestCase {
 	private function createMediaService(string $remoteAddress): MediaService {
 		$request = $this->createMock(IRequest::class);
 		$request->method('getRemoteAddress')->willReturn($remoteAddress);
-		return new MediaService($this->shareManager, $this->trustedDomainHelper, $this->urlGenerator, $this->throttler, $request, $this->preview);
+		$l10n = $this->createMock(IL10N::class);
+		$l10n->method('t')->willReturnArgument(0);
+		return new MediaService($this->shareManager, $this->trustedDomainHelper, $this->urlGenerator, $this->throttler, $request, $this->preview, new HeaderImageService($l10n));
 	}
 
 	private function mockShare(string $mimeType, ?string $password = null): void {
@@ -246,6 +250,26 @@ class MediaServiceTest extends TestCase {
 		$this->mockPreview([[200, 10, 10, 0], [204, 14, 14, 0], [0, 0, 255, 0], [0, 0, 255, 127], [0, 0, 255, 127], [0, 0, 255, 127]]);
 
 		$this->assertSame('#ca0c0c', $this->mediaService->getDominantColor('https://cloud.example.com/nextcloud/s/Ab12Cd34'));
+	}
+
+	public function testDominantColorOfAWideImageIsTakenFromItsScaledCopy(): void {
+		$image = imagecreatetruecolor(400, 100);
+		imagefill($image, 0, 0, imagecolorallocate($image, 0, 130, 201));
+		imagefilledrectangle($image, 300, 0, 399, 99, imagecolorallocate($image, 255, 255, 255));
+		ob_start();
+		imagepng($image);
+
+		$this->assertSame('#0082c9', $this->mediaService->getDominantColorOf(ob_get_clean()));
+	}
+
+	public function testDominantColorOfContentThatIsNoImageIsNull(): void {
+		$this->assertNull($this->mediaService->getDominantColorOf('no image'));
+	}
+
+	public function testWithEditableHeaderImageKeepsALibraryImage(): void {
+		$this->shareManager->expects($this->never())->method('getShareByToken');
+
+		$this->assertSame(['library' => 'nextcloud-party.webp', 'alt' => null], $this->mediaService->withEditableHeaderImage(['library' => 'nextcloud-party.webp', 'alt' => null]));
 	}
 
 	public function testDominantColorOfATransparentImageIsNull(): void {
@@ -538,6 +562,14 @@ class MediaServiceTest extends TestCase {
 			'unknown key' => [['url' => $url, 'type' => 'image'], 'image/png', false],
 			'list' => [[$url], 'image/png', false],
 			'not an array' => [$url, 'image/png', false],
+			'library image' => [['library' => 'nextcloud-party.webp'], 'image/png', true],
+			'library image with a description' => [['library' => 'nextcloud-party.webp', 'alt' => 'Balloons'], 'image/png', true],
+			'library image without a description' => [['library' => 'nextcloud-party.webp', 'alt' => null], 'image/png', true],
+			'unknown library image' => [['library' => 'team.webp'], 'image/png', false],
+			'library path' => [['library' => '../../appinfo/info.xml'], 'image/png', false],
+			'library name not a string' => [['library' => 1], 'image/png', false],
+			'library image with an address' => [['library' => 'nextcloud-party.webp', 'url' => $url], 'image/png', false],
+			'library image with a description too long' => [['library' => 'nextcloud-party.webp', 'alt' => str_repeat('a', 1025)], 'image/png', false],
 		];
 	}
 

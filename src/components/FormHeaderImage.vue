@@ -20,10 +20,15 @@
 			:aria-label="t('forms', 'Header image')">
 			<NcNoteCard v-if="src && failed" type="warning">
 				{{
-					t(
-						'forms',
-						'The header image could not be loaded. Check that its share still exists and allows downloads.',
-					)
+					library
+						? t(
+								'forms',
+								'This image is no longer available in the library. Choose another one or remove it.',
+							)
+						: t(
+								'forms',
+								'The header image could not be loaded. Check that its share still exists and allows downloads.',
+							)
 				}}
 			</NcNoteCard>
 			<NcNoteCard v-if="editable" type="warning" showAlert>
@@ -57,6 +62,16 @@
 				@paste="address.onPaste"
 				@blur="address.commit()"
 				@keydown.enter="onUrlEnter" />
+			<NcButton
+				class="form-header-image__library"
+				variant="secondary"
+				@click="pickerOpen = true">
+				{{ t('forms', 'Choose from library') }}
+			</NcButton>
+			<HeaderImagePicker
+				v-model:open="pickerOpen"
+				:selected="library"
+				@select="onPick" />
 			<NcTextField
 				v-if="headerImage"
 				:label="t('forms', 'Description for screen readers')"
@@ -83,8 +98,9 @@
 
 <script lang="ts">
 import type { PropType } from 'vue'
-import type { FormsHeaderImage } from '../types/Entities.d.ts'
+import type { FormsHeaderImage, FormsLibraryImage } from '../types/Entities.d.ts'
 
+import { showError } from '@nextcloud/dialogs'
 import { t } from '@nextcloud/l10n'
 import debounce from 'debounce'
 import { computed, defineComponent, onBeforeUnmount, ref, watch } from 'vue'
@@ -92,15 +108,17 @@ import NcButton from '@nextcloud/vue/components/NcButton'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
+import HeaderImagePicker from './HeaderImagePicker.vue'
 import IconRemoveMedia from '../../img/symbols/hide_image.svg?raw'
 import { useMediaAddressInput } from '../composables/useMediaAddressInput.ts'
 import { INPUT_DEBOUNCE_MS } from '../models/Constants.ts'
-import { getShareToken, toMediaSrc } from '../utils/MediaSrc.ts'
+import { getShareToken, toHeaderImageSrc } from '../utils/MediaSrc.ts'
 
 export default defineComponent({
 	name: 'FormHeaderImage',
 
 	components: {
+		HeaderImagePicker,
 		NcButton,
 		NcIconSvgWrapper,
 		NcNoteCard,
@@ -146,15 +164,15 @@ export default defineComponent({
 	setup(props, { emit, expose }) {
 		const url = ref(props.headerImage?.url ?? '')
 		const alt = ref(props.headerImage?.alt ?? '')
+		const library = ref(props.headerImage?.library ?? '')
+		const pickerOpen = ref(false)
 		const committedUrl = ref(url.value)
 		const failed = ref(false)
 		let unmounted = false
 		const urlField = ref<{ focus: () => void } | null>(null)
 
 		const src = computed(() =>
-			props.headerImage?.url
-				? toMediaSrc(props.headerImage.url, 'image', { x: 1600, y: 1600 })
-				: '',
+			toHeaderImageSrc(props.headerImage, { x: 1600, y: 1600 }),
 		)
 		const editable = computed(() => props.headerImage?.editable === true)
 		const invalid = computed(
@@ -167,11 +185,17 @@ export default defineComponent({
 		})
 
 		/**
-		 * Save the committed address with the entered description; an empty address removes the image
+		 * Save the committed address with the entered description, or else the picked library image; an empty
+		 * address without a library image removes the image
 		 */
 		function save(): void {
 			if (committedUrl.value === '') {
-				emit('update:headerImage', null)
+				emit(
+					'update:headerImage',
+					library.value
+						? { library: library.value, alt: alt.value || null }
+						: null,
+				)
 			} else if (getShareToken(committedUrl.value) !== null) {
 				emit('update:headerImage', {
 					url: committedUrl.value,
@@ -181,10 +205,26 @@ export default defineComponent({
 		}
 
 		const saveAlt = debounce(() => {
-			if (!props.rejected) {
+			if (!props.rejected || committedUrl.value === '') {
 				save()
 			}
 		}, INPUT_DEBOUNCE_MS)
+
+		watch(
+			() => props.rejected,
+			(rejected) => {
+				if (rejected && committedUrl.value === '' && library.value) {
+					library.value = props.headerImage?.library ?? ''
+					alt.value = props.headerImage?.alt ?? ''
+					showError(
+						t(
+							'forms',
+							'This image is no longer available in the library. Choose another one or remove it.',
+						),
+					)
+				}
+			},
+		)
 		onBeforeUnmount(() => {
 			unmounted = true
 			saveAlt.clear()
@@ -205,6 +245,9 @@ export default defineComponent({
 				|| (retry && url.value !== (props.headerImage?.url ?? ''))
 			) {
 				committedUrl.value = url.value
+				if (getShareToken(url.value) !== null) {
+					library.value = ''
+				}
 				saveAlt.clear()
 				save()
 			}
@@ -237,6 +280,23 @@ export default defineComponent({
 		}
 
 		/**
+		 * Show a library image instead of the address, with its description for screen readers
+		 *
+		 * @param image the picked library image
+		 */
+		function onPick(image: FormsLibraryImage): void {
+			pickerOpen.value = false
+			address.cancel()
+			saveAlt.clear()
+			url.value = ''
+			committedUrl.value = ''
+			library.value = image.name
+			alt.value = image.alt
+			failed.value = false
+			save()
+		}
+
+		/**
 		 * Remove the image and close the fields
 		 */
 		function onRemove(): void {
@@ -259,10 +319,13 @@ export default defineComponent({
 			failed,
 			IconRemoveMedia,
 			invalid,
+			library,
 			onAltChange,
+			onPick,
 			onRemove,
 			onUrlEnter,
 			onUrlInput,
+			pickerOpen,
 			saveAlt,
 			src,
 			t,
@@ -293,6 +356,7 @@ export default defineComponent({
 		gap: 8px;
 	}
 
+	&__library,
 	&__remove {
 		align-self: flex-start;
 	}

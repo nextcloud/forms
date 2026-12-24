@@ -20,6 +20,7 @@ class FormColorService {
 	public function __construct(
 		private readonly IAvatarManager $avatarManager,
 		private readonly MediaService $mediaService,
+		private readonly HeaderImageService $headerImageService,
 	) {
 	}
 
@@ -31,8 +32,13 @@ class FormColorService {
 	 * @return string the colour as `#rrggbb`
 	 */
 	public function getColor(?string $title, ?array $headerImage): string {
-		$url = $headerImage['url'] ?? null;
-		$color = $url === null ? null : $this->mediaService->getDominantColor($url);
+		if (isset($headerImage['library'])) {
+			$image = $this->headerImageService->getImage($headerImage['library']);
+			$color = $image === null ? null : $this->mediaService->getDominantColorOf($image['content']);
+		} else {
+			$url = $headerImage['url'] ?? null;
+			$color = $url === null ? null : $this->mediaService->getDominantColor($url);
+		}
 		return $color ?? $this->avatarManager->getGuestAvatar('')->avatarBackgroundColor($title ?? '')->name();
 	}
 

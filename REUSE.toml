@@ -66,6 +66,12 @@ SPDX-FileCopyrightText = "2026 Google LLC"
 SPDX-License-Identifier = "Apache-2.0"
 
 [[annotations]]
+path = ["img/headers/*.webp", "img/headers/preview/*.webp"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Nextcloud GmbH and Nextcloud contributors"
+SPDX-License-Identifier = "CC-BY-SA-4.0"
+
+[[annotations]]
 path = ["screenshots/*"]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Nextcloud GmbH and Nextcloud contributors"

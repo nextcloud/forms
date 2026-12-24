@@ -43,6 +43,7 @@ class MediaService {
 		private readonly IThrottler $throttler,
 		private readonly IRequest $request,
 		private readonly IPreview $preview,
+		private readonly HeaderImageService $headerImageService,
 	) {
 	}
 
@@ -72,7 +73,8 @@ class MediaService {
 
 	/**
 	 * Whether a header image holds only an address and an optional description within their length limits, and a changed
-	 * address is the public share link of an image of this instance, see {@see getSharedFile()}, that previews can show
+	 * address is the public share link of an image of this instance, see {@see getSharedFile()}, that previews can show;
+	 * or holds the file name of an image of the library, see {@see HeaderImageService}, and an optional description
 	 *
 	 * @param mixed $headerImage the header image to store, or null to remove it
 	 * @param ?array<string, mixed> $stored the header image stored so far
@@ -81,13 +83,23 @@ class MediaService {
 		if ($headerImage === null) {
 			return true;
 		}
-		if (!is_array($headerImage) || array_diff(array_keys($headerImage), ['url', 'alt']) !== []) {
+		if (!is_array($headerImage)) {
+			return false;
+		}
+		$alt = $headerImage['alt'] ?? null;
+		if ($alt !== null && (!is_string($alt) || mb_strlen($alt) > Constants::MAX_STRING_LENGTHS['headerImageAlt'])) {
+			return false;
+		}
+		if (array_key_exists('library', $headerImage)) {
+			return array_diff(array_keys($headerImage), ['library', 'alt']) === []
+				&& is_string($headerImage['library'])
+				&& $this->headerImageService->exists($headerImage['library']);
+		}
+		if (array_diff(array_keys($headerImage), ['url', 'alt']) !== []) {
 			return false;
 		}
 		$url = $headerImage['url'] ?? null;
-		$alt = $headerImage['alt'] ?? null;
-		if (!is_string($url) || $url === '' || mb_strlen($url) > Constants::MAX_STRING_LENGTHS['headerImageUrl']
-			|| ($alt !== null && (!is_string($alt) || mb_strlen($alt) > Constants::MAX_STRING_LENGTHS['headerImageAlt']))) {
+		if (!is_string($url) || $url === '' || mb_strlen($url) > Constants::MAX_STRING_LENGTHS['headerImageUrl']) {
 			return false;
 		}
 		if ($url === ($stored['url'] ?? null)) {
@@ -132,9 +144,22 @@ class MediaService {
 			if (!$file instanceof File) {
 				return null;
 			}
-			$image = @imagecreatefromstring($this->preview->getPreview($file, 32, 32)->getContent());
+			return $this->getDominantColorOf($this->preview->getPreview($file, 32, 32)->getContent());
 		} catch (\Throwable) {
 			return null;
+		}
+	}
+
+	/**
+	 * The most frequent colour of an image, see {@see getDominantColor()}; a wide image is scaled down to 32 pixels wide first
+	 *
+	 * @param string $content the content of the image file
+	 * @return ?string the average of the most frequent colours as `#rrggbb`, or null if the image cannot be read
+	 */
+	public function getDominantColorOf(string $content): ?string {
+		$image = @imagecreatefromstring($content);
+		if ($image !== false && imagesx($image) > 32) {
+			$image = imagescale($image, 32);
 		}
 		if ($image === false || !imagepalettetotruecolor($image)) {
 			return null;
@@ -214,8 +239,8 @@ class MediaService {
 	 * @return ?FormsHeaderImage the header image with `editable` set, or null
 	 */
 	public function withEditableHeaderImage(?array $headerImage): ?array {
-		if ($headerImage === null) {
-			return null;
+		if ($headerImage === null || isset($headerImage['library'])) {
+			return $headerImage;
 		}
 		$headerImage['editable'] = $this->isEditableShare($headerImage['url'] ?? null);
 		return $headerImage;
