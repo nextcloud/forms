@@ -160,6 +160,7 @@ namespace OCA\Forms;
  *   name: string,
  *   title: string,
  *   alt: string,
+ *   shipped: bool,
  * }
  *
  * @psalm-type FormsAccess = array{
@@ -271,6 +272,8 @@ namespace OCA\Forms;
  *   allowTrash: bool,
  *   trashRetentionDays: int,
  *   allowPermanentDelete: bool,
+ *   hiddenHeaderImages: list<string>,
+ *   allowShippedHeaderImages: bool,
  *   canCreateForms: bool,
  * }
  */

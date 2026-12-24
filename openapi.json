@@ -385,7 +385,8 @@
                 "required": [
                     "name",
                     "title",
-                    "alt"
+                    "alt",
+                    "shipped"
                 ],
                 "properties": {
                     "name": {
@@ -396,6 +397,9 @@
                     },
                     "alt": {
                         "type": "string"
+                    },
+                    "shipped": {
+                        "type": "boolean"
                     }
                 }
             },
@@ -6692,6 +6696,15 @@
                 ],
                 "parameters": [
                     {
+                        "name": "includeHidden",
+                        "in": "query",
+                        "description": "whether to list the images an admin hid from the picker as well, and the shipped images while an admin turned them all off; only for admins",
+                        "schema": {
+                            "type": "boolean",
+                            "default": false
+                        }
+                    },
+                    {
                         "name": "OCS-APIRequest",
                         "in": "header",
                         "description": "Required to be true for the API request to pass",
@@ -6704,7 +6717,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "the images in the order of the picker",
+                        "description": "the uploaded images by name, then the shipped images in the order of the picker",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -8525,7 +8538,7 @@
     "tags": [
         {
             "name": "header_image_api",
-            "description": "The library of header images that editors pick from"
+            "description": "The library of header images that editors pick from and admins extend"
         },
         {
             "name": "label_api",

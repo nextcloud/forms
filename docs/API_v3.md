@@ -74,7 +74,7 @@ When more than 100 questions lost jumps, which only a reorder can cause, `remove
 - Condensed forms in `GET /api/v3/forms` carry `labels`, the ids of the current user's labels on the form; `/api/v3/labels` lists, creates, renames, orders, collapses and deletes the user's labels and orders and collapses the built-in navigation sections, and `PUT /api/v3/forms/{formId}/labels` sets the labels of a form (see [Label Endpoints](#label-endpoints)).
 - Deleting a form moves it to the trash unless an admin turned the trash off: `DELETE /api/v3/forms/{formId}` takes `permanent` to delete the form permanently, `GET /api/v3/forms?type=trashed` lists the forms in the current user's trash, and `POST /api/v3/forms/{formId}/restore` takes a form out of it. A form in the trash is not found by any other endpoint, except `GET /api/v3/forms/{formId}` for its owner and users who may edit it, and carries `deletedAt` (see [Delete a form](#delete-a-form) and [Trash](DataStructure.md#trash)). The capability `forms.trash` tells clients whether deleting moves forms to the trash (`enabled`), for how many days (`retentionDays`) and whether a form not in the trash may be deleted permanently right away (`permanentDelete`); a server without it deletes permanently.
 - Forms carry a read-only `color`, set by the server from the header image or the title (see [Data Structure](DataStructure.md)). Condensed forms in `GET /api/v3/forms` also carry `lastUpdated`, `headerImage` and `color`.
-- `headerImage` of a form may name an image of the header image library with `library` instead of a share link with `url`, and `GET /api/v3/header-images` lists the library (see [List the header image library](#list-the-header-image-library) and [Header image](DataStructure.md#header-image)).
+- `headerImage` of a form may name an image of the header image library with `library` instead of a share link with `url`, `GET /api/v3/header-images` lists the library, and admins add, replace, describe and delete images with `POST`, `PATCH` and `DELETE` (see [List the header image library](#list-the-header-image-library) and [Header image](DataStructure.md#header-image)).
 - Questions and options carry a read-only `correlationId`, a UUID that form copies keep (see [Data Structure](DataStructure.md)). Sending `correlationId` in an update of a question or an option is rejected with **Status-Code Forbidden**.
 - In API version 3.0 the following endpoints were introduced/changed:
     - `GET /api/v3/forms/{formId}/questions` to get all questions of a form
@@ -409,17 +409,79 @@ Marks a form as favorite of the authenticated user, or removes it from the user'
 
 - Endpoint: `/api/v3/header-images`
 - Method: `GET`
-- Response: Array of the images of the [Header image library](DataStructure.md#header-image-library) in the order of the picker.
+- Url-Parameters:
+  | Parameter       | Type    | Description                                                  |
+  | --------------- | ------- | ------------------------------------------------------------ |
+  | _includeHidden_ | Boolean | Optional: also list the images an admin hid from the picker, and the shipped images while an admin turned them all off; only for admins, ignored for other users |
+- Response: Array of the images of the [Header image library](DataStructure.md#header-image-library): the uploaded images by name, then the shipped images in the order of the picker.
 
 ```
 "data": [
   {
     "name": "nextcloud-event-registration.webp",
     "title": "Event registration",
-    "alt": "Clipboard with a check mark and a calendar on a blue gradient"
+    "alt": "Clipboard with a check mark and a calendar on a blue gradient",
+    "shipped": true
   }
 ]
 ```
+
+### Add an image to the header image library
+
+Admins only.
+
+- Endpoint: `/api/v3/header-images`
+- Method: `POST`
+- Body: `multipart/form-data` with the image file as `image`; its file name becomes the name of the image.
+- Restrictions: see [Header image library](DataStructure.md#header-image-library); an image that does not meet them, or a file name the library already has, is rejected with **Status-Code BAD_REQUEST** and a message for the admin.
+- Response: **Status-Code CREATED**, the added image.
+
+### Replace an image of the header image library
+
+Admins only. Replaces the file of an uploaded image and keeps its file name, title, description and hidden state, so forms that show the image show the new file from then on. Shipped images cannot be replaced.
+
+- Endpoint: `/api/v3/header-images/{name}`
+- Method: `POST`
+- Body: `multipart/form-data` with the image file as `image`; its own file name is ignored.
+- Restrictions: as for adding an image, and the file must be of the type the extension of `name` stands for; otherwise **Status-Code BAD_REQUEST** with a message for the admin.
+- Response: The image; **Status-Code NOT_FOUND** for a name the library has no uploaded image of.
+
+### Describe an image of the header image library
+
+Admins only. Sets the title and the description for screen readers of an uploaded image; those of the shipped images are fixed and translated.
+
+- Endpoint: `/api/v3/header-images/{name}`
+- Method: `PATCH`
+- Parameters:
+  | Parameter | Type   | Description                                                                                   |
+  | --------- | ------ | --------------------------------------------------------------------------------------------- |
+  | _title_   | String | The title shown in the picker, at most 200 characters; empty for the file name without extension |
+  | _alt_     | String | The description for screen readers that the picker prefills, at most 1024 characters; empty for none |
+- Response: The image; **Status-Code BAD_REQUEST** for a too long text, **Status-Code NOT_FOUND** for a name the library has no uploaded image of.
+
+### Count the forms showing a header image
+
+Admins only.
+
+- Endpoint: `/api/v3/header-images/{name}/usage`
+- Method: `GET`
+- Response: The number of forms, also those in the trash, that show the image as header image; **Status-Code NOT_FOUND** for a name the library does not have.
+
+```
+"data": {
+  "forms": 3
+}
+```
+
+### Delete an image of the header image library
+
+Admins only. Forms that show the image show no header image from then on. Shipped images cannot be deleted (**Status-Code BAD_REQUEST**), only hidden in the Forms admin settings.
+
+- Endpoint: `/api/v3/header-images/{name}`
+- Method: `DELETE`
+- Response: The file name of the deleted image; **Status-Code NOT_FOUND** for a name the library does not have.
+
+Adding, replacing and deleting images is written to the admin audit log.
 
 ## Label Endpoints
 
@@ -522,7 +584,7 @@ Stores whether the section of a label or built-in section is collapsed in the na
 
 - Endpoint: `/api/v3/labels/{labelId}/collapsed`
 - Method: `PUT`
-- Url-Parameter:
+- Url-Parameters:
   | Parameter | Type | Description |
   |-----------|---------|-------------|
   | _labelId_ | Integer | ID of the label or built-in section |
@@ -883,7 +945,7 @@ Update a single or all properties of an option-object
 
 - Endpoint: `/api/v3/forms/{formId}/questions/{questionId}/options`
 - Method: `PATCH`
-- Url-Parameter:
+- Url-Parameters:
   | Parameter | Type | Description |
   |-----------|---------|-------------|
   | _formId_ | Integer | ID of the form containing the question and option |

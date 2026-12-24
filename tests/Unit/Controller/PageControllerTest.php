@@ -15,6 +15,7 @@ use OCA\Forms\Db\FormMapper;
 use OCA\Forms\Db\Share;
 use OCA\Forms\Service\ConfigService;
 use OCA\Forms\Service\FormsService;
+use OCA\Forms\Service\HeaderImageService;
 use OCP\Accounts\IAccountManager;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Http\ContentSecurityPolicy;
@@ -39,6 +40,7 @@ class PageControllerTest extends TestCase {
 	private FormMapper|MockObject $formMapper;
 	private ConfigService|MockObject $configService;
 	private FormsService|MockObject $formsService;
+	private HeaderImageService|MockObject $headerImageService;
 	private IAccountManager|MockObject $accountManager;
 	private IInitialState|MockObject $initialState;
 	private ICommentsManager|MockObject $commentsManager;
@@ -55,6 +57,7 @@ class PageControllerTest extends TestCase {
 		$this->formMapper = $this->createMock(FormMapper::class);
 		$this->configService = $this->createMock(ConfigService::class);
 		$this->formsService = $this->createMock(FormsService::class);
+		$this->headerImageService = $this->createMock(HeaderImageService::class);
 		$this->accountManager = $this->createMock(IAccountManager::class);
 		$this->initialState = $this->createMock(IInitialState::class);
 		$this->commentsManager = $this->createMock(ICommentsManager::class);
@@ -70,6 +73,7 @@ class PageControllerTest extends TestCase {
 			$this->formMapper,
 			$this->configService,
 			$this->formsService,
+			$this->headerImageService,
 			$this->accountManager,
 			$this->initialState,
 			$this->commentsManager,
@@ -271,6 +275,39 @@ class PageControllerTest extends TestCase {
 		$response = $this->pageController->publicSummaryView('abcdefghijklmnop');
 
 		$this->assertTrue($response->isThrottled());
+	}
+
+	public static function dataPublicLinkViewHeaderImageVersions(): array {
+		return [
+			'library image' => [['library' => 'team.png', 'alt' => ''], ['team.png' => 'a1']],
+			'shared image' => [['url' => 'https://example.com/s/abc', 'alt' => ''], []],
+			'no image' => [null, []],
+		];
+	}
+
+	#[DataProvider('dataPublicLinkViewHeaderImageVersions')]
+	public function testPublicLinkViewGivesOnlyTheVersionOfTheImageOfTheForm(?array $headerImage, array $versions) {
+		$share = new Share();
+		$share->setFormId(5);
+		$share->setPermissions([Constants::PERMISSION_SUBMIT]);
+		$form = new Form();
+		$form->setId(5);
+		$form->setHeaderImage($headerImage);
+		$this->formsService->method('getPublicShare')->with('abcdefghijklmnop')->willReturn($share);
+		$this->formMapper->method('findById')->with(5)->willReturn($form);
+		$this->formsService->method('hasFormExpired')->willReturn(false);
+		$this->formsService->method('hasFormOpened')->willReturn(true);
+		$this->formsService->method('getPublicForm')->willReturn([]);
+		$this->headerImageService->method('getVersions')->with(true)->willReturn(['team.png' => 'a1', 'hidden.png' => 'b2']);
+		$initialStates = [];
+		$this->initialState->method('provideInitialState')
+			->willReturnCallback(function (string $key, $value) use (&$initialStates): void {
+				$initialStates[$key] = $value;
+			});
+
+		$this->pageController->publicLinkView('abcdefghijklmnop');
+
+		$this->assertSame($versions, $initialStates['headerImageVersions']);
 	}
 
 	public static function dataPublicLinkViewSummaryUrl(): array {

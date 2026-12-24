@@ -5,7 +5,13 @@
 
 import type { FormsHeaderImage } from '../types/Entities.d.ts'
 
+import { loadState } from '@nextcloud/initial-state'
 import { generateUrl, getRootUrl } from '@nextcloud/router'
+import { reactive } from 'vue'
+
+const headerImageVersions = reactive<Record<string, string>>(
+	loadState('forms', 'headerImageVersions', {}),
+)
 
 const HEADER_IMAGE_PREVIEW_WIDTH = 800
 
@@ -74,10 +80,13 @@ export function toHeaderImageSrc(
 	if (headerImage?.library) {
 		return previewSize.x <= HEADER_IMAGE_PREVIEW_WIDTH
 			? toHeaderImagePreviewSrc(headerImage.library)
-			: generateUrl(
-					'/apps/forms/header-images/{name}',
-					{ name: headerImage.library },
-					{ noRewrite: true },
+			: withHeaderImageVersion(
+					generateUrl(
+						'/apps/forms/header-images/{name}',
+						{ name: headerImage.library },
+						{ noRewrite: true },
+					),
+					headerImage.library,
 				)
 	}
 	return headerImage?.url ? toMediaSrc(headerImage.url, 'image', previewSize) : ''
@@ -90,9 +99,31 @@ export function toHeaderImageSrc(
  * @return the address of the copy
  */
 export function toHeaderImagePreviewSrc(name: string): string {
-	return generateUrl(
-		'/apps/forms/header-images/{name}/preview',
-		{ name },
-		{ noRewrite: true },
+	return withHeaderImageVersion(
+		generateUrl(
+			'/apps/forms/header-images/{name}/preview',
+			{ name },
+			{ noRewrite: true },
+		),
+		name,
 	)
+}
+
+/**
+ * Give a library image a new version, so that its addresses show its replaced file
+ *
+ * @param name the file name of the library image
+ */
+export function renewHeaderImageVersion(name: string): void {
+	headerImageVersions[name] = Date.now().toString(36)
+}
+
+/**
+ * @param src the address of a library image or of its smaller copy
+ * @param name the file name of the library image
+ * @return the address with the version of the image, if it has one
+ */
+function withHeaderImageVersion(src: string, name: string): string {
+	const version = headerImageVersions[name]
+	return version ? `${src}?v=${encodeURIComponent(version)}` : src
 }

@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OCA\Forms\Settings;
 
 use OCA\Forms\Service\ConfigService;
+use OCA\Forms\Service\HeaderImageService;
 use OCP\AppFramework\Http\TemplateResponse;
 use OCP\AppFramework\Services\IInitialState;
 use OCP\IGroupManager;
@@ -21,6 +22,7 @@ class Settings implements ISettings {
 		private readonly ConfigService $configService,
 		private readonly IGroupManager $groupManager,
 		private readonly IInitialState $initialState,
+		private readonly HeaderImageService $headerImageService,
 	) {
 	}
 
@@ -43,10 +45,12 @@ class Settings implements ISettings {
 
 	#[\Override]
 	public function getForm(): TemplateResponse {
+		Util::addStyle($this->appName, 'forms');
 		Util::addStyle($this->appName, 'forms-style');
 		Util::addScript($this->appName, 'forms-settings');
 		$this->initialState->provideInitialState('availableGroups', $this->getAvailableGroups());
 		$this->initialState->provideInitialState('appConfig', $this->configService->getAppConfig());
+		$this->initialState->provideInitialState('headerImageVersions', $this->headerImageService->getVersions(true));
 
 		return new TemplateResponse($this->appName, 'settings');
 	}
