@@ -90,6 +90,14 @@
 								</template>
 								{{ t('forms', 'Unlink spreadsheet') }}
 							</NcActionButton>
+							<NcActionCheckbox
+								:modelValue="!!form.fileTechnicalKeys"
+								:disabled="isFormLocked"
+								@update:modelValue="
+									onSpreadsheetTechnicalKeysChange
+								">
+								{{ t('forms', 'Technical keys in spreadsheet') }}
+							</NcActionCheckbox>
 							<NcActionSeparator v-if="!noSubmissions" />
 						</template>
 						<NcActionButton
@@ -111,6 +119,14 @@
 							</template>
 							{{ t('forms', 'Download') }}
 						</NcActionButton>
+						<NcActionCheckbox
+							v-if="
+								!noSubmissions
+								|| (canEditForm && !form.fileId && !isFormLocked)
+							"
+							v-model="exportTechnicalKeys">
+							{{ t('forms', 'Technical keys as column headers') }}
+						</NcActionCheckbox>
 						<NcActionButton
 							v-if="canDeleteSubmissions && !noSubmissions"
 							class="action--error"
@@ -289,6 +305,7 @@ import debounce from 'debounce'
 import { computed, defineComponent, nextTick, onBeforeMount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
+import NcActionCheckbox from '@nextcloud/vue/components/NcActionCheckbox'
 import NcActions from '@nextcloud/vue/components/NcActions'
 import NcActionSeparator from '@nextcloud/vue/components/NcActionSeparator'
 import NcAppContent from '@nextcloud/vue/components/NcAppContent'
@@ -393,6 +410,7 @@ export default defineComponent({
 
 	components: {
 		NcActionButton,
+		NcActionCheckbox,
 		NcActionSeparator,
 		NcActions,
 		NcAppContent,
@@ -445,6 +463,7 @@ export default defineComponent({
 		const filteredSubmissionsCount = ref(0)
 		const summaries = ref<Record<number, FormsQuestionSummary>>({})
 		const isDownloadActionOpened = ref(false)
+		const exportTechnicalKeys = ref(false)
 		const loadingResults = ref(true)
 		const skipReloadOnOffsetChange = ref(false)
 		const picker = ref<PickerLike | null>(null)
@@ -710,6 +729,8 @@ export default defineComponent({
 				+ encodeURIComponent(getRequestToken() ?? '')
 				+ '&fileFormat='
 				+ nextFileFormat
+				+ '&technicalKeys='
+				+ (exportTechnicalKeys.value ? 'true' : 'false')
 
 			window.open(exportUrl, '_self')
 		}
@@ -729,6 +750,7 @@ export default defineComponent({
 							keyValuePairs: {
 								path,
 								fileFormat,
+								fileTechnicalKeys: exportTechnicalKeys.value,
 							},
 						},
 					)
@@ -771,6 +793,7 @@ export default defineComponent({
 						{
 							path,
 							fileFormat,
+							technicalKeys: exportTechnicalKeys.value,
 						},
 					)
 
@@ -787,6 +810,34 @@ export default defineComponent({
 				}
 			} catch (error) {
 				logger.debug('No file selected', { error })
+			}
+		}
+
+		/**
+		 * Use technical keys as column headers in the linked spreadsheet
+		 *
+		 * @param checked whether to use technical keys
+		 */
+		async function onSpreadsheetTechnicalKeysChange(
+			checked: boolean,
+		): Promise<void> {
+			try {
+				await axios.patch(
+					generateOcsUrl('apps/forms/api/v3/forms/{id}', {
+						id: props.form.id,
+					}),
+					{ keyValuePairs: { fileTechnicalKeys: checked } },
+				)
+				await viewForm.fetchFullForm(props.form.id)
+				emitEvent('forms:last-updated:set', props.form.id)
+			} catch (error) {
+				logger.error('Error while changing the column headers', { error })
+				showError(
+					t(
+						'forms',
+						'There was an error while changing the column headers',
+					),
+				)
 			}
 		}
 
@@ -810,6 +861,7 @@ export default defineComponent({
 					{
 						path: props.form.filePath,
 						fileFormat: props.form.fileFormat,
+						technicalKeys: !!props.form.fileTechnicalKeys,
 					},
 				)
 
@@ -1076,6 +1128,8 @@ export default defineComponent({
 			summaries,
 			filteredSubmissionsCount,
 			isDownloadActionOpened,
+			exportTechnicalKeys,
+			onSpreadsheetTechnicalKeysChange,
 			loadingResults,
 			skipReloadOnOffsetChange,
 			showConfirmDeleteDialog,

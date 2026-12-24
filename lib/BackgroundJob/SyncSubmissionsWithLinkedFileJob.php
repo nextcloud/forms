@@ -70,7 +70,7 @@ class SyncSubmissionsWithLinkedFileJob extends QueuedJob {
 				return;
 			}
 
-			$file->putContent($this->submissionService->getSubmissionsData($form, $fileFormat, $file));
+			$file->putContent($this->submissionService->getSubmissionsData($form, $fileFormat, $file, (bool)$form->getFileTechnicalKeys()));
 		} catch (DoesNotExistException) {
 			$this->logger->info('Form {formId} does not exist anymore, skipping synchronization', [
 				'formId' => $formId

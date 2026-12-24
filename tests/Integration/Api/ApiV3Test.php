@@ -460,6 +460,7 @@ class ApiV3Test extends IntegrationBase {
 					'headerImage' => null,
 					'deletedAt' => null,
 					'color' => '#c37285',
+					'fileTechnicalKeys' => false,
 				]
 			]
 		];
@@ -610,6 +611,7 @@ class ApiV3Test extends IntegrationBase {
 					'headerImage' => null,
 					'deletedAt' => null,
 					'color' => null,
+					'fileTechnicalKeys' => false,
 				]
 			]
 		];

@@ -216,6 +216,7 @@ Returns the full-depth object of the requested form (without submissions).
   "fileFormat": "csv",
   "fileId": 157,
   "filePath": "foo/bar",
+  "fileTechnicalKeys": false,
   "isAnonymous": false,
   "submitMultiple": true,
   "allowEditSubmissions": false,
@@ -332,13 +333,14 @@ Update a single or multiple properties of a form-object. Concerns **only** the F
   |-----------|---------|-------------|
   | _keyValuePairs_ | Array | Array of key-value pairs to update |
 - Restrictions:
-    - Allowed keys are _title, description, access, opens, expires, isAnonymous, submitMultiple, allowEditSubmissions, showExpiration, submissionMessage, maxSubmissions, confirmationEmailEnabled, confirmationEmailSubject, confirmationEmailBody, confirmationEmailQuestionId, allowComments, shuffleQuestions, showProgressBar, headerImage, state, lockedUntil, ownerId, path, fileId, fileFormat_; any other key is rejected with **Status-Code FORBIDDEN**.
+    - Allowed keys are _title, description, access, opens, expires, isAnonymous, submitMultiple, allowEditSubmissions, showExpiration, submissionMessage, maxSubmissions, confirmationEmailEnabled, confirmationEmailSubject, confirmationEmailBody, confirmationEmailQuestionId, allowComments, shuffleQuestions, showProgressBar, headerImage, state, lockedUntil, ownerId, path, fileId, fileFormat, fileTechnicalKeys_; any other key is rejected with **Status-Code FORBIDDEN**.
     - `headerImage` is rejected with **Status-Code BAD_REQUEST** unless it is `null` or valid as described in [Header image](DataStructure.md#header-image).
     - To transfer the ownership of a form to another user, you must only send a single _keyValuePair_ containing the key `ownerId` and the user id of the new owner.
     - To link a file for submissions, the _keyValuePairs_ need to contain the keys `path` and `fileFormat`
     - To unlink a file for submissions, the _keyValuePairs_ need to contain the keys `fileId` and `fileFormat` need to contain the value `null`
+    - `fileTechnicalKeys` must be a boolean. With `true`, the linked file uses technical keys as described in [Get Submissions as csv](#get-submissions-as-csv-download). Changing it rewrites a linked file in the background; unlinking resets it to `false`.
     - `state` must be `0` (active), `1` (closed) or `2` (archived) and the only key. Only the owner can archive a form or change the state of an archived form.
-    - An archived form only accepts a new `state` from its owner, `ownerId`, `lockedUntil`, and linking or unlinking its file for submissions.
+    - An archived form only accepts a new `state` from its owner, `ownerId`, `lockedUntil`, and linking or unlinking its file for submissions, and `fileTechnicalKeys`.
     - `allowComments` can only be set to `true` while the administrator allows comments on forms.
     - `lockedUntil` as the only key locks the form permanently with `0` (owner only) or removes the lock with `null`. Only the owner can remove a permanent lock; a temporary lock can be removed by the owner or the user who holds it.
     - Only the owner can change `access`; other users may only send it unchanged.
@@ -1255,12 +1257,25 @@ Returns all submissions to the form in form of a csv-file.
   |--------------|---------|-------------|
   | _formId_ | Integer | Id of the form to get the submissions for |
   | _fileFormat_ | String | `csv|ods|xlsx` |
-- Response: A Data Download Response containing the headers `Content-Disposition: attachment; filename="Form 1 (responses).csv"` and `Content-Type: text/csv;charset=UTF-8`. The actual data contains all submissions to the referred form, without answers to deleted questions, formatted as comma separated and escaped csv. For file format `ods` or `xlsx` the Download Response contains an Open Document Spreadsheet or an Office Open XML Spreadsheet file. There is one column per question; sections have no column.
+  | _technicalKeys_ | Boolean | Optional, default `false`. Use technical keys instead of texts |
+- Response: A Data Download Response containing the headers `Content-Disposition: attachment; filename="Form 1 (responses).csv"` and `Content-Type: text/csv;charset=UTF-8`. The actual data contains all submissions to the referred form, without answers to deleted questions, formatted as comma separated and escaped csv. For file format `ods` or `xlsx` the Download Response contains an Open Document Spreadsheet or an Office Open XML Spreadsheet file.
+- Columns: _Submission ID_, _User ID_, _User display name_ and _Timestamp_, then one column per question; sections have no column. Grid, ranking and date poll questions have one column per row, option or grid cell. Anonymous submissions have an empty _User ID_ and the display name `Anonymous user`. In CSV the timestamp is in ISO 8601 format; in `ods` and `xlsx` it is a date cell.
+- Row 1 holds the column headers, row 2 the column IDs, hidden in `ods` and `xlsx`: `submission_id`, `user_id`, `user_display_name`, `timestamp` and `question-id-<questionId>`, followed by `-<optionId>` for a column per row or option and `-<rowId>-<columnId>` for a grid cell. The submissions follow from row 3 on, oldest first.
+- A file linked to the form is synchronized by these IDs: columns whose ID and rows whose submission ID are no longer part of the export are removed, then rows 1 and 2 are written in the order of the export, existing submissions are updated in their row and new ones are appended.
 
 ```
-"User display name","Timestamp","Question 1","Question 2"
-"jonas","Friday, January 22, 2021 at 12:47:29 AM GMT+0:00","Option 2","Answer"
-"jonas","Friday, January 22, 2021 at 12:45:57 AM GMT+0:00","Option 3","NextAnswer"
+"Submission ID","User ID","User display name","Timestamp","Question 1","Question 2"
+"submission_id","user_id","user_display_name","timestamp","question-id-1","question-id-2"
+"5","jonas","jonas","2021-01-22T00:45:57+00:00","Option 3","NextAnswer"
+"6","jonas","jonas","2021-01-22T00:47:29+00:00","Option 2","Answer"
+```
+
+With _technicalKeys_, the column headers of questions are their keys as described in [Answer keys](DataStructure.md#answer-keys), joined with a dot to the keys of the option or grid row and column for columns per option. The answers of a `multiple`, `multiple_unique` or `dropdown` question are one JSON list in its column, the same list as in [`answersByKey`](DataStructure.md#answer-keys): option keys, `{"other": "<text>"}` and `{"deleted": "<text>"}`, for example `["red",{"other":"teal"}]`, so that a text cannot be mistaken for an option key. Grid answers are the keys of their options. The columns for submission, user and timestamp and the column IDs in row 2 stay as they are.
+
+```
+"Submission ID","User ID","User display name","Timestamp","colour","email"
+"submission_id","user_id","user_display_name","timestamp","question-id-1","question-id-2"
+"6","jonas","jonas","2021-01-22T00:47:29+00:00","[""option_2""]","jonas@example.com"
 ```
 
 ### Export Submissions to Cloud (Files-App)
@@ -1278,6 +1293,7 @@ Creates a csv file and stores it to the cloud, resp. Files-App.
   |--------------|---------|-------------|
   | _path_ | String | Path within User-Dir, to store the file to |
   | _fileFormat_ | String | csv|ods|xlsx |
+  | _technicalKeys_ | Boolean | Optional, default `false`. Use technical keys as with the download |
 - Response: Stores the file to the given path and returns the fileName.
 
 ```

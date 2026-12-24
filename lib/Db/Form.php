@@ -28,6 +28,8 @@ use OCP\AppFramework\Db\Entity;
  * @method void setFileId(int|null $value)
  * @method string|null getFileFormat()
  * @method void setFileFormat(string|null $value)
+ * @method bool|null getFileTechnicalKeys()
+ * @method void setFileTechnicalKeys(bool|null $value)
  * @method int getCreated()
  * @method void setCreated(int $value)
  * @method int getExpires()
@@ -86,6 +88,7 @@ class Form extends Entity {
 	protected string $ownerId = '';
 	protected ?int $fileId = null;
 	protected ?string $fileFormat = null;
+	protected ?bool $fileTechnicalKeys = false;
 	protected ?int $accessEnum = null;
 	protected ?int $created = null;
 	protected ?int $expires = 0;
@@ -121,6 +124,7 @@ class Form extends Entity {
 		$this->addType('ownerId', 'string');
 		$this->addType('fileId', 'integer');
 		$this->addType('fileFormat', 'string');
+		$this->addType('fileTechnicalKeys', 'boolean');
 		$this->addType('accessEnum', 'integer');
 		$this->addType('created', 'integer');
 		$this->addType('expires', 'integer');
@@ -220,6 +224,7 @@ class Form extends Entity {
 	 *   ownerId: string,
 	 *   fileId: ?int,
 	 *   fileFormat: ?string,
+	 *   fileTechnicalKeys: bool,
 	 *   created: int,
 	 *   access: FormsAccess,
 	 *   expires: int,
@@ -255,6 +260,7 @@ class Form extends Entity {
 			'ownerId' => $this->getOwnerId(),
 			'fileId' => $this->getFileId(),
 			'fileFormat' => $this->getFileFormat(),
+			'fileTechnicalKeys' => (bool)$this->getFileTechnicalKeys(),
 			'created' => $this->getCreated(),
 			'access' => $this->getAccess(),
 			'expires' => (int)$this->getExpires(),
