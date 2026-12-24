@@ -242,6 +242,28 @@ namespace OCA\Forms;
  *   fileName: string,
  *   uploadToken: string,
  * }
+ *
+ * @psalm-type FormsAppConfigGroup = array{
+ *   groupId: string,
+ *   displayName: string,
+ * }
+ *
+ * @psalm-type FormsAppConfig = array{
+ *   allowPermitAll: bool,
+ *   allowPublicLink: bool,
+ *   allowCustomPublicShareTokens: bool,
+ *   allowShowToAll: bool,
+ *   creationAllowedGroups: list<FormsAppConfigGroup>,
+ *   restrictCreation: bool,
+ *   allowConfirmationEmail: bool,
+ *   confirmationEmailRateLimit: int,
+ *   isMailConfigured: bool,
+ *   allowComments: bool,
+ *   allowTrash: bool,
+ *   trashRetentionDays: int,
+ *   allowPermanentDelete: bool,
+ *   canCreateForms: bool,
+ * }
  */
 class ResponseDefinitions {
 }

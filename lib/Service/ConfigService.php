@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OCA\Forms\Service;
 
 use OCA\Forms\Constants;
+use OCA\Forms\ResponseDefinitions;
 use OCP\AppFramework\Services\IAppConfig;
 use OCP\IConfig;
 use OCP\IGroup;
@@ -16,6 +17,10 @@ use OCP\IGroupManager;
 use OCP\IUser;
 use OCP\IUserSession;
 
+/**
+ * @psalm-import-type FormsAppConfig from ResponseDefinitions
+ * @psalm-import-type FormsAppConfigGroup from ResponseDefinitions
+ */
 class ConfigService {
 	private readonly ?IUser $currentUser;
 
@@ -47,6 +52,9 @@ class ConfigService {
 	private function getUnformattedCreationAllowedGroups(): array {
 		return $this->appConfig->getAppValueArray(Constants::CONFIG_KEY_CREATIONALLOWEDGROUPS, []);
 	}
+	/**
+	 * @return list<FormsAppConfigGroup>
+	 */
 	public function getCreationAllowedGroups(): array {
 		return $this->formatGroupsForMultiselect($this->getUnformattedCreationAllowedGroups());
 	}
@@ -105,6 +113,8 @@ class ConfigService {
 
 	/**
 	 * Provide the full AppConfig
+	 *
+	 * @return FormsAppConfig
 	 */
 	public function getAppConfig(): array {
 		return [
@@ -131,7 +141,7 @@ class ConfigService {
 	 * Format the stored groups
 	 *
 	 * @param String[] $groups String Array of the groupIds
-	 * @return Array[] Array of GroupObjects
+	 * @return list<FormsAppConfigGroup> Array of GroupObjects
 	 */
 	private function formatGroupsForMultiselect(array $groups): array {
 		$formattedGroups = [];
