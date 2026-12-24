@@ -10,12 +10,15 @@ namespace OCA\Forms\Tests\Unit\Service;
 
 use OCA\Forms\Service\HeaderImageService;
 use OCA\Forms\Service\MediaService;
+use OCP\AppFramework\Services\IAppConfig;
 use OCP\Constants;
 use OCP\Files\File;
 use OCP\Files\Folder;
+use OCP\Files\IAppData;
 use OCP\Files\NotFoundException;
 use OCP\Files\NotPermittedException;
 use OCP\Files\SimpleFS\ISimpleFile;
+use OCP\IDBConnection;
 use OCP\IL10N;
 use OCP\IPreview;
 use OCP\IRequest;
@@ -57,12 +60,27 @@ class MediaServiceTest extends TestCase {
 		$this->mediaService = $this->createMediaService('192.0.2.1');
 	}
 
-	private function createMediaService(string $remoteAddress): MediaService {
+	/**
+	 * @param list<string> $hiddenHeaderImages the shipped header images an admin hid
+	 */
+	private function createMediaService(string $remoteAddress, array $hiddenHeaderImages = []): MediaService {
 		$request = $this->createMock(IRequest::class);
 		$request->method('getRemoteAddress')->willReturn($remoteAddress);
 		$l10n = $this->createMock(IL10N::class);
 		$l10n->method('t')->willReturnArgument(0);
-		return new MediaService($this->shareManager, $this->trustedDomainHelper, $this->urlGenerator, $this->throttler, $request, $this->preview, new HeaderImageService($l10n));
+		return new MediaService($this->shareManager, $this->trustedDomainHelper, $this->urlGenerator, $this->throttler, $request, $this->preview, $this->headerImageService($l10n, $hiddenHeaderImages));
+	}
+
+	/**
+	 * @param list<string> $hidden the shipped images an admin hid
+	 */
+	private function headerImageService(IL10N $l10n, array $hidden): HeaderImageService {
+		$appData = $this->createMock(IAppData::class);
+		$appData->method('getFolder')->willThrowException(new NotFoundException());
+		$appConfig = $this->createMock(IAppConfig::class);
+		$appConfig->method('getAppValueArray')->willReturn($hidden);
+		$appConfig->method('getAppValueBool')->willReturnArgument(1);
+		return new HeaderImageService($l10n, $appData, $appConfig, $this->createMock(IDBConnection::class));
 	}
 
 	private function mockShare(string $mimeType, ?string $password = null): void {
@@ -580,6 +598,16 @@ class MediaServiceTest extends TestCase {
 		$this->mockShare($mimeType);
 
 		$this->assertSame($expected, $this->mediaService->isHeaderImageValid($headerImage));
+	}
+
+	public function testIsHeaderImageValidRejectsAHiddenLibraryImageUnlessTheFormKeepsIt(): void {
+		$mediaService = $this->createMediaService('192.0.2.1', ['nextcloud-party.webp']);
+
+		$this->assertFalse($mediaService->isHeaderImageValid(['library' => 'nextcloud-party.webp']));
+		$this->assertFalse($mediaService->isHeaderImageValid(['library' => 'nextcloud-party.webp'], ['library' => 'nextcloud-wedding.webp']));
+		$this->assertTrue($mediaService->isHeaderImageValid(['library' => 'nextcloud-party.webp', 'alt' => 'Balloons'], ['library' => 'nextcloud-party.webp']));
+		$this->assertFalse($mediaService->isHeaderImageValid(['library' => 'gone.png'], ['library' => 'gone.png']));
+		$this->assertTrue($mediaService->isHeaderImageValid(['library' => 'nextcloud-wedding.webp']));
 	}
 
 	public static function dataIsHeaderImageValidCountsAnUnusableShare(): array {

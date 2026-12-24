@@ -84,7 +84,6 @@ export interface FormsHeaderImage {
 	url?: string
 	library?: string
 	alt?: string | null
-	/** Whether the share link of the image currently also allows changing, adding or deleting files; only sent to editors */
 	editable?: boolean
 }
 
@@ -93,6 +92,7 @@ export interface FormsLibraryImage {
 	name: string
 	title: string
 	alt: string
+	shipped: boolean
 }
 
 /** One image, video or audio item of a question, or the image of an option; the server sets `type` from `url` */

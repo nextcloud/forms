@@ -12,6 +12,7 @@ use OCA\Forms\Db\Form;
 use OCA\Forms\Db\FormMapper;
 use OCA\Forms\Service\ConfigService;
 use OCA\Forms\Service\FormsService;
+use OCA\Forms\Service\HeaderImageService;
 use OCP\Accounts\IAccountManager;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Db\DoesNotExistException;
@@ -47,6 +48,7 @@ class PageController extends Controller {
 		private readonly FormMapper $formMapper,
 		private readonly ConfigService $configService,
 		private readonly FormsService $formsService,
+		private readonly HeaderImageService $headerImageService,
 		private readonly IAccountManager $accountManager,
 		private readonly IInitialState $initialState,
 		private readonly ICommentsManager $commentsManager,
@@ -78,6 +80,7 @@ class PageController extends Controller {
 			'perForm' => Constants::MAX_LABELS_PER_FORM,
 		]);
 		$this->initialState->provideInitialState('appConfig', $this->configService->getAppConfig());
+		$this->initialState->provideInitialState('headerImageVersions', $this->headerImageService->getVersions());
 		$this->initialState->provideInitialState('gridView', $this->userConfig->getValueString(
 			$this->userSession->getUser()?->getUID() ?? '', $this->appName, Constants::USER_CONFIG_GRID_VIEW, '0') === '1');
 
@@ -341,6 +344,10 @@ class PageController extends Controller {
 		$this->initialState->provideInitialState('maxStringLengths', Constants::MAX_STRING_LENGTHS);
 		$this->initialState->provideInitialState('showsResponses', $showsResponses);
 		$this->initialState->provideInitialState('summaryUrl', $summaryUrl);
+		$library = $form->getHeaderImage()['library'] ?? null;
+		$this->initialState->provideInitialState('headerImageVersions', is_string($library)
+			? array_intersect_key($this->headerImageService->getVersions(true), [$library => true])
+			: []);
 		$response = $this->provideTemplate(self::TEMPLATE_MAIN, $form, ['id-app-navigation' => null]);
 		$response->setContentSecurityPolicy($this->createPolicy());
 
