@@ -161,6 +161,7 @@ class RespectAdminSettingsTest extends IntegrationBase {
 				'headerImage' => null,
 				'deletedAt' => null,
 				'color' => null,
+				'fileTechnicalKeys' => false,
 			],
 		];
 	}

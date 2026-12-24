@@ -284,6 +284,7 @@ class Constants {
 		'path',
 		'fileId',
 		'fileFormat',
+		'fileTechnicalKeys',
 	];
 
 	// Keys that can be updated on a question

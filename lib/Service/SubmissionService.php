@@ -394,10 +394,11 @@ class SubmissionService {
 	 * @param string $path The Cloud-Path to export to
 	 * @param string $fileFormat Format to export to
 	 * @param string $ownerId of the form creator
+	 * @param bool $technicalKeys use the keys of questions and options as column headers and choice values
 	 * @return File The written file
 	 * @throws NotPermittedException
 	 */
-	public function writeFileToCloud(Form $form, string $path, string $fileFormat, ?string $ownerId = null): File {
+	public function writeFileToCloud(Form $form, string $path, string $fileFormat, ?string $ownerId = null, bool $technicalKeys = false): File {
 		if (!isset(Constants::SUPPORTED_EXPORT_FORMATS[$fileFormat])) {
 			throw new \InvalidArgumentException('Invalid file format');
 		}
@@ -433,7 +434,7 @@ class SubmissionService {
 		}
 
 		// Get Data
-		$submissionsData = $this->getSubmissionsData($form, $fileFormat, $file);
+		$submissionsData = $this->getSubmissionsData($form, $fileFormat, $file, $technicalKeys);
 
 		// Write the data to file
 		try {
@@ -452,9 +453,12 @@ class SubmissionService {
 	 * @param Form $form Form to export
 	 * @param string $fileFormat Format to export to
 	 * @param File|null $file File with already exported submissions to append to
+	 * @param bool $technicalKeys use the keys of questions and options (technical name or correlation ID) as column
+	 *                            headers, joined with a dot, and the keys of options as values of choice, checkbox,
+	 *                            dropdown and grid answers
 	 * @return string File content
 	 */
-	public function getSubmissionsData(Form $form, string $fileFormat, ?File $file = null): string {
+	public function getSubmissionsData(Form $form, string $fileFormat, ?File $file = null, bool $technicalKeys = false): string {
 		if (!isset(Constants::SUPPORTED_EXPORT_FORMATS[$fileFormat])) {
 			throw new \InvalidArgumentException('Invalid file format');
 		}
@@ -507,9 +511,16 @@ class SubmissionService {
 
 		// Fetch all options of the form's questions at once, grouped by question
 		$optionsByQuestion = [];
-		foreach ($this->optionMapper->findByQuestions(array_keys($activeQuestionIds)) as $option) {
+		$allOptions = $this->optionMapper->findByQuestions(array_keys($activeQuestionIds));
+		foreach ($allOptions as $option) {
 			$optionsByQuestion[$option->getQuestionId()][] = $option;
 		}
+		$answerKeys = $technicalKeys ? new AnswerKeys($questions, $allOptions) : null;
+		$questionTitle = static fn (Question $question): string => $answerKeys?->questionKey($question->getId()) ?? $question->getText();
+		$optionTitle = static fn (Option $option): string => $answerKeys?->optionKey($option->getId()) ?? $option->getText();
+		$subTitle = static fn (Question $question, string ...$parts): string => $answerKeys !== null
+			? implode('.', [$questionTitle($question), ...$parts])
+			: $question->getText() . ' (' . implode(' - ', $parts) . ')';
 
 		// Process initial header
 		$header = [];
@@ -548,12 +559,12 @@ class SubmissionService {
 
 				foreach ($gridRowsPerQuestionId[$question->getId()] as $rowId) {
 					if ($gridCellType === Constants::ANSWER_GRID_TYPE_CHECKBOX || $gridCellType === Constants::ANSWER_GRID_TYPE_RADIO) {
-						$header[] = ['id' => 'question-id-' . $question->getId() . '-' . $rowId, 'title' => $question->getText() . ' (' . $optionPerOptionId[$rowId]->getText() . ')'];
+						$header[] = ['id' => 'question-id-' . $question->getId() . '-' . $rowId, 'title' => $subTitle($question, $optionTitle($optionPerOptionId[$rowId]))];
 					}
 
 					if ($gridCellType === Constants::ANSWER_GRID_TYPE_NUMBER) {
 						foreach ($gridColumnsPerQuestionId[$question->getId()] as $columnId) {
-							$header[] = ['id' => 'question-id-' . $question->getId() . '-' . $rowId . '-' . $columnId, 'title' => $question->getText() . ' (' . $optionPerOptionId[$rowId]->getText() . ' - ' . $optionPerOptionId[$columnId]->getText() . ')'];
+							$header[] = ['id' => 'question-id-' . $question->getId() . '-' . $rowId . '-' . $columnId, 'title' => $subTitle($question, $optionTitle($optionPerOptionId[$rowId]), $optionTitle($optionPerOptionId[$columnId]))];
 						}
 					}
 				}
@@ -568,7 +579,7 @@ class SubmissionService {
 				}
 				$exportColumnCountPerQuestionId[$question->getId()] = count($rankingOptionsPerQuestionId[$question->getId()] ?? []);
 				foreach ($rankingOptionsPerQuestionId[$question->getId()] as $optionId) {
-					$header[] = ['id' => 'question-id-' . $question->getId() . '-' . $optionId, 'title' => $question->getText() . ' (' . $optionPerOptionId[$optionId]->getText() . ')'];
+					$header[] = ['id' => 'question-id-' . $question->getId() . '-' . $optionId, 'title' => $subTitle($question, $optionTitle($optionPerOptionId[$optionId]))];
 				}
 			} elseif ($question->getType() === Constants::ANSWER_TYPE_DATEPOLL) {
 				$options = $optionsByQuestion[$question->getId()] ?? [];
@@ -578,11 +589,11 @@ class SubmissionService {
 					$datePollOptionsPerQuestionId[$question->getId()][] = $option->getId();
 				}
 				foreach ($datePollOptionsPerQuestionId[$question->getId()] as $optionId) {
-					$header[] = ['id' => 'question-id-' . $question->getId() . '-' . $optionId, 'title' => $question->getText() . ' (' . $this->formsService->formatDatePollSlot($optionPerOptionId[$optionId]->getText(), $userTimezone) . ')'];
+					$header[] = ['id' => 'question-id-' . $question->getId() . '-' . $optionId, 'title' => $subTitle($question, $answerKeys !== null ? $optionTitle($optionPerOptionId[$optionId]) : $this->formsService->formatDatePollSlot($optionPerOptionId[$optionId]->getText(), $userTimezone))];
 				}
 				$exportColumnCountPerQuestionId[$question->getId()] = count($datePollOptionsPerQuestionId[$question->getId()]);
 			} else {
-				$header[] = ['id' => 'question-id-' . $question->getId(), 'title' => $question->getText()];
+				$header[] = ['id' => 'question-id-' . $question->getId(), 'title' => $questionTitle($question)];
 			}
 
 			$questionPerQuestionId[$question->getId()] = $question;
@@ -616,7 +627,7 @@ class SubmissionService {
 
 			// Answers, make sure we keep the question order
 			$answers = array_reduce($answersBySubmission[$submission->getId()] ?? [],
-				function (array $carry, Answer $answer) use ($questionPerQuestionId, $gridRowsPerQuestionId, $gridColumnsPerQuestionId, $rankingOptionsPerQuestionId, $datePollOptionsPerQuestionId, $optionPerOptionId) {
+				function (array $carry, Answer $answer) use ($questionPerQuestionId, $gridRowsPerQuestionId, $gridColumnsPerQuestionId, $rankingOptionsPerQuestionId, $datePollOptionsPerQuestionId, $optionPerOptionId, $optionTitle, $answerKeys) {
 					$questionId = $answer->getQuestionId();
 					$questionType = isset($questionPerQuestionId[$questionId]) ? $questionPerQuestionId[$questionId]->getType() : null;
 
@@ -641,9 +652,9 @@ class SubmissionService {
 							}
 
 							if ($gridCellType === Constants::ANSWER_GRID_TYPE_RADIO) {
-								$columns[] = $optionPerOptionId[$answerText[$row]]->getText();
+								$columns[] = $optionTitle($optionPerOptionId[$answerText[$row]]);
 							} elseif ($gridCellType === Constants::ANSWER_GRID_TYPE_CHECKBOX) {
-								$columns[] = implode('; ', array_map(fn ($optionId) => $optionPerOptionId[$optionId]->getText(), $answerText[$row]));
+								$columns[] = implode('; ', array_map(fn ($optionId) => $optionTitle($optionPerOptionId[$optionId]), $answerText[$row]));
 							} elseif ($gridCellType === Constants::ANSWER_GRID_TYPE_NUMBER) {
 								// For number grids, we need to create a header for each cell in the grid
 								foreach ($gridColumnsPerQuestionId[$questionId] as $column) {
@@ -674,10 +685,11 @@ class SubmissionService {
 						}
 						$carry[$questionId] = ['columns' => $columns];
 					} else {
+						$text = ($answer->getOptionId() !== null ? $answerKeys?->optionKey($answer->getOptionId()) : null) ?? $answer->getText();
 						if (array_key_exists($questionId, $carry)) {
-							$carry[$questionId] .= '; ' . $answer->getText();
+							$carry[$questionId] .= '; ' . $text;
 						} else {
-							$carry[$questionId] = $answer->getText();
+							$carry[$questionId] = $text;
 						}
 					}
 

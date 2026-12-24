@@ -955,6 +955,7 @@ class ApiControllerTest extends TestCase {
 				'submissionMessage' => null,
 				'fileId' => null,
 				'fileFormat' => null,
+				'fileTechnicalKeys' => false,
 				'allowEditSubmissions' => false,
 				'lockedBy' => null,
 				'lockedUntil' => null,
@@ -2276,8 +2277,11 @@ class ApiControllerTest extends TestCase {
 		$form->setFileFormat('csv');
 		$this->formMapper->expects($this->once())->method('update')->with($form);
 
+		$form->setFileTechnicalKeys(true);
+
 		$this->assertEquals(new DataResponse(1), $this->apiController->updateForm(1, ['fileId' => null, 'fileFormat' => null]));
 		$this->assertNull($form->getFileId());
+		$this->assertFalse($form->getFileTechnicalKeys());
 	}
 
 	public static function dataUpdateFormRejectsInvalidConfirmationEmailQuestionId(): array {
@@ -5269,7 +5273,7 @@ class ApiControllerTest extends TestCase {
 		$file->method('getId')->willReturn(42);
 		$this->submissionService->expects($this->once())
 			->method('writeFileToCloud')
-			->with($form, '/Results', 'csv')
+			->with($form, '/Results', 'csv', null, false)
 			->willReturn($file);
 
 		$this->apiController->updateForm(1, ['path' => '/Results', 'fileFormat' => 'csv']);
@@ -5277,6 +5281,55 @@ class ApiControllerTest extends TestCase {
 		$this->assertAuditLogged([
 			[Operation::ResultsFileLinked, 'Results of form %s were linked to file %s', ['formId' => 1, 'fileId' => 42, 'fileFormat' => 'csv']],
 		]);
+	}
+
+	public function testUpdateFormLinksResultsFileWithTechnicalKeys(): void {
+		$form = $this->createUpdatableForm();
+		$this->formsService->method('getPermissions')
+			->willReturn([Constants::PERMISSION_SUBMIT, Constants::PERMISSION_EDIT, Constants::PERMISSION_RESULTS]);
+		$file = $this->createMock(File::class);
+		$file->method('getId')->willReturn(42);
+		$this->submissionService->expects($this->once())
+			->method('writeFileToCloud')
+			->with($form, '/Results', 'csv', null, true)
+			->willReturn($file);
+		$this->jobList->expects($this->never())->method('add');
+
+		$this->apiController->updateForm(1, ['path' => '/Results', 'fileFormat' => 'csv', 'fileTechnicalKeys' => true]);
+
+		$this->assertTrue($form->getFileTechnicalKeys());
+	}
+
+	public static function dataUpdateFormChangesTechnicalKeysOfLinkedFile(): array {
+		return [
+			'changed' => [false, true, 1],
+			'unchanged' => [true, true, 0],
+		];
+	}
+
+	/**
+	 * @dataProvider dataUpdateFormChangesTechnicalKeysOfLinkedFile
+	 */
+	public function testUpdateFormChangesTechnicalKeysOfLinkedFile(bool $before, bool $after, int $syncs): void {
+		$form = $this->createUpdatableForm();
+		$form->setFileId(42);
+		$form->setFileFormat('csv');
+		$form->setFileTechnicalKeys($before);
+		$this->jobList->expects($this->exactly($syncs))
+			->method('add')
+			->with(SyncSubmissionsWithLinkedFileJob::class, ['form_id' => 1]);
+
+		$this->apiController->updateForm(1, ['fileTechnicalKeys' => $after]);
+
+		$this->assertSame($after, $form->getFileTechnicalKeys());
+	}
+
+	public function testUpdateFormRejectsTechnicalKeysThatAreNoBoolean(): void {
+		$this->createUpdatableForm();
+
+		$this->expectException(OCSBadRequestException::class);
+		$this->expectExceptionMessage('fileTechnicalKeys must be a boolean');
+		$this->apiController->updateForm(1, ['fileTechnicalKeys' => 'yes']);
 	}
 
 	public function testUpdateFormRejectsLinkingResultsFileWithoutResultsPermission(): void {
