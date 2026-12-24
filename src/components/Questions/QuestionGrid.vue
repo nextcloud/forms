@@ -18,82 +18,110 @@
 				:name="name || undefined"
 				:aria-labelledby="titleId"
 				:aria-describedby="describedBy">
-				<table class="answer-grid">
-					<thead>
-						<tr>
-							<th class="first-column"></th>
+				<div
+					class="answer-grid-wrapper"
+					:class="{
+						'answer-grid-wrapper--fade-start': gridFadeStart,
+						'answer-grid-wrapper--fade-end': gridFadeEnd,
+					}">
+					<div
+						ref="gridScroll"
+						class="answer-grid-scroll"
+						@scroll.passive="updateGridScrollState">
+						<table ref="gridTable" class="answer-grid">
+							<thead>
+								<tr>
+									<th class="first-column"></th>
 
-							<th
-								v-for="column in columns"
-								:key="column.local ? 'option-local' : column.id">
-								{{ column.text }}
-							</th>
-						</tr>
-					</thead>
-					<tbody>
-						<tr
-							v-for="row in rows"
-							:key="row.local ? 'option-local' : row.id">
-							<td class="first-column">{{ row.text }}</td>
-							<td
-								v-for="column in columns"
-								:key="column.local ? 'option-local' : column.id">
-								<template v-if="questionType === 'radio'">
-									<NcCheckboxRadioSwitch
-										:aria-describedby="
-											hasError ? errorId : undefined
-										"
-										:aria-errormessage="
-											hasError ? errorId : undefined
-										"
-										:aria-invalid="hasError ? 'true' : undefined"
-										:modelValue="values[row.id]"
-										:value="column.id.toString()"
-										:name="`${id}-${row.id}-answer`"
-										:aria-label="`${row.text}, ${column.text}`"
-										type="radio"
-										@update:modelValue="
-											onChangeCheckboxRadio(row.id, $event)
-										" />
-								</template>
+									<th
+										v-for="column in columns"
+										:key="
+											column.local ? 'option-local' : column.id
+										">
+										{{ column.text }}
+									</th>
+								</tr>
+							</thead>
+							<tbody>
+								<tr
+									v-for="row in rows"
+									:key="row.local ? 'option-local' : row.id">
+									<td class="first-column">{{ row.text }}</td>
+									<td
+										v-for="column in columns"
+										:key="
+											column.local ? 'option-local' : column.id
+										">
+										<template v-if="questionType === 'radio'">
+											<NcCheckboxRadioSwitch
+												:aria-describedby="
+													hasError ? errorId : undefined
+												"
+												:aria-errormessage="
+													hasError ? errorId : undefined
+												"
+												:aria-invalid="
+													hasError ? 'true' : undefined
+												"
+												:modelValue="values[row.id]"
+												:value="column.id.toString()"
+												:name="`${id}-${row.id}-answer`"
+												:aria-label="`${row.text}, ${column.text}`"
+												type="radio"
+												@update:modelValue="
+													onChangeCheckboxRadio(
+														row.id,
+														$event,
+													)
+												" />
+										</template>
 
-								<template v-if="questionType === 'checkbox'">
-									<NcCheckboxRadioSwitch
-										:aria-describedby="
-											hasError ? errorId : undefined
-										"
-										:aria-errormessage="
-											hasError ? errorId : undefined
-										"
-										:aria-invalid="hasError ? 'true' : undefined"
-										:modelValue="values[row.id] || []"
-										:value="column.id.toString()"
-										:name="`${id}-${row.id}-answer`"
-										:aria-label="`${row.text}, ${column.text}`"
-										type="checkbox"
-										@update:modelValue="
-											onChangeCheckboxRadio(row.id, $event)
-										" />
-								</template>
+										<template v-if="questionType === 'checkbox'">
+											<NcCheckboxRadioSwitch
+												:aria-describedby="
+													hasError ? errorId : undefined
+												"
+												:aria-errormessage="
+													hasError ? errorId : undefined
+												"
+												:aria-invalid="
+													hasError ? 'true' : undefined
+												"
+												:modelValue="values[row.id] || []"
+												:value="column.id.toString()"
+												:name="`${id}-${row.id}-answer`"
+												:aria-label="`${row.text}, ${column.text}`"
+												type="checkbox"
+												@update:modelValue="
+													onChangeCheckboxRadio(
+														row.id,
+														$event,
+													)
+												" />
+										</template>
 
-								<template v-if="questionType === 'number'">
-									<NcInputField
-										type="number"
-										labelOutside
-										:aria-label="`${row.text}, ${column.text}`"
-										:modelValue="plainValues[row.id][column.id]"
-										@update:modelValue="
-											onChangeTextNumber(
-												row.id,
-												column.id,
-												$event,
-											)
-										" />
-								</template>
-							</td>
-						</tr>
-					</tbody>
-				</table>
+										<template v-if="questionType === 'number'">
+											<NcInputField
+												type="number"
+												labelOutside
+												:aria-label="`${row.text}, ${column.text}`"
+												:modelValue="
+													plainValues[row.id][column.id]
+												"
+												@update:modelValue="
+													onChangeTextNumber(
+														row.id,
+														column.id,
+														$event,
+													)
+												" />
+										</template>
+									</td>
+								</tr>
+							</tbody>
+						</table>
+					</div>
+				</div>
 			</fieldset>
 		</template>
 
@@ -190,7 +218,14 @@
 import type { FormsOption, GridQuestionValues } from '../../types/Entities.d.ts'
 
 import { n, t } from '@nextcloud/l10n'
-import { computed, defineComponent, nextTick, ref } from 'vue'
+import {
+	computed,
+	defineComponent,
+	nextTick,
+	onBeforeUnmount,
+	ref,
+	watch,
+} from 'vue'
 import { VueDraggable as Draggable } from 'vue-draggable-plus'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcInputField from '@nextcloud/vue/components/NcInputField'
@@ -250,6 +285,51 @@ export default defineComponent({
 			input,
 			isLoading,
 		})
+		// Horizontal scrolling of the grid on narrow screens, with fades
+		// hinting at columns outside the visible area
+		const gridScroll = ref<HTMLElement | null>(null)
+		const gridTable = ref<HTMLElement | null>(null)
+		const gridFadeStart = ref(false)
+		const gridFadeEnd = ref(false)
+		let gridResizeObserver: ResizeObserver | undefined
+
+		const updateGridScrollState = (): void => {
+			const el = gridScroll.value
+			if (!el) {
+				return
+			}
+			const wrapper = el.parentElement
+			const label = el.querySelector<HTMLElement>('.first-column')
+			if (wrapper && label) {
+				wrapper.style.setProperty(
+					'--grid-label-width',
+					label.offsetWidth + 'px',
+				)
+			}
+			// scrollLeft is negative in RTL in most browsers
+			const scrolled = Math.abs(el.scrollLeft)
+			const maxScroll = el.scrollWidth - el.clientWidth
+			gridFadeStart.value = scrolled > 1
+			gridFadeEnd.value = maxScroll - scrolled > 1
+		}
+
+		watch(gridScroll, async (el) => {
+			gridResizeObserver?.disconnect()
+			gridResizeObserver = undefined
+			if (!el) {
+				return
+			}
+			await nextTick()
+			updateGridScrollState()
+			gridResizeObserver = new ResizeObserver(updateGridScrollState)
+			gridResizeObserver.observe(el)
+			if (gridTable.value) {
+				gridResizeObserver.observe(gridTable.value)
+			}
+		})
+
+		onBeforeUnmount(() => gridResizeObserver?.disconnect())
+
 		const isDragging = ref(false)
 		const questionTypes = [
 			{ label: t('forms', 'Radio'), id: GridCellType.Radio },
@@ -399,6 +479,10 @@ export default defineComponent({
 			rootElement,
 			...questionMultiple,
 			columns,
+			gridFadeEnd,
+			gridFadeStart,
+			gridScroll,
+			gridTable,
 			input,
 			isDragging,
 			isLoading,
@@ -413,6 +497,7 @@ export default defineComponent({
 			questionTypes,
 			rows,
 			shiftDragHandle,
+			updateGridScrollState,
 			t,
 			validate,
 			values,
@@ -509,6 +594,54 @@ export default defineComponent({
 	position: absolute;
 }
 
+fieldset {
+	min-inline-size: 0;
+}
+
+.answer-grid-wrapper {
+	position: relative;
+}
+
+.answer-grid-scroll {
+	overflow-x: auto;
+	overscroll-behavior-x: contain;
+}
+
+.answer-grid-wrapper::before,
+.answer-grid-wrapper::after {
+	content: '';
+	position: absolute;
+	inset-block: 0;
+	width: 32px;
+	pointer-events: none;
+	opacity: 0;
+	transition: opacity var(--animation-quick) ease;
+	z-index: 2;
+}
+
+.answer-grid-wrapper::before {
+	inset-inline-start: var(--grid-label-width, 0);
+	background: linear-gradient(to right, var(--color-main-background), transparent);
+}
+
+.answer-grid-wrapper::after {
+	inset-inline-end: 0;
+	background: linear-gradient(to left, var(--color-main-background), transparent);
+}
+
+[dir='rtl'] .answer-grid-wrapper::before {
+	background: linear-gradient(to left, var(--color-main-background), transparent);
+}
+
+[dir='rtl'] .answer-grid-wrapper::after {
+	background: linear-gradient(to right, var(--color-main-background), transparent);
+}
+
+.answer-grid-wrapper--fade-start::before,
+.answer-grid-wrapper--fade-end::after {
+	opacity: 1;
+}
+
 .answer-grid {
 	border-collapse: collapse;
 	width: 100%;
@@ -540,6 +673,8 @@ export default defineComponent({
 		text-align: start;
 		position: sticky;
 		inset-inline-start: 0;
+		background-color: var(--color-main-background);
+		z-index: 1;
 	}
 }
 </style>
