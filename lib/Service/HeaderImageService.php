@@ -9,60 +9,333 @@ declare(strict_types=1);
 
 namespace OCA\Forms\Service;
 
+use OCA\Forms\Constants;
 use OCA\Forms\ResponseDefinitions;
+use OCP\AppFramework\Services\IAppConfig;
+use OCP\Files\IAppData;
+use OCP\Files\NotFoundException;
+use OCP\Files\SimpleFS\ISimpleFile;
+use OCP\Files\SimpleFS\ISimpleFolder;
+use OCP\IDBConnection;
 use OCP\IL10N;
 
 /**
- * The library of header images that editors pick from: the images shipped with Forms in `img/headers/`, with a smaller
- * copy for the picker in `img/headers/preview/`
+ * The library of header images that editors pick from: the images shipped with Forms in `img/headers/` that an admin
+ * did not hide, and the images admins uploaded into the app data folder `headers`. The picker shows a smaller copy of
+ * each image: `img/headers/preview/` for the shipped images, the app data folder `header-previews` for the uploaded ones.
  *
  * @psalm-import-type FormsLibraryImage from ResponseDefinitions
  */
 class HeaderImageService {
+	public const UPLOAD_MAX_WIDTH = 4096;
+	public const UPLOAD_MAX_PIXELS = 25_000_000;
+	public const UPLOAD_JPEG_QUALITY = 90;
+	public const UPLOAD_TYPES = [
+		'image/jpeg' => ['jpg', 'jpeg'],
+		'image/png' => ['png'],
+		'image/gif' => ['gif'],
+		'image/webp' => ['webp'],
+	];
+	public const PREVIEW_WIDTH = 800;
+	public const TITLE_MAX_LENGTH = 200;
 	private const SHIPPED_DIRECTORY = __DIR__ . '/../../img/headers/';
+	private const FOLDER = 'headers';
+	private const PREVIEW_FOLDER = 'header-previews';
+	private const CONFIG_KEY_TEXTS = 'header_image_texts';
+	private const MAX_NAME_LENGTH = 200;
 
 	public function __construct(
 		private readonly IL10N $l10n,
+		private readonly IAppData $appData,
+		private readonly IAppConfig $appConfig,
+		private readonly IDBConnection $db,
 	) {
 	}
 
 	/**
-	 * @return list<FormsLibraryImage> the images of the library in the order of the picker
+	 * @param bool $includeHidden whether to list the shipped images an admin hid as well
+	 * @return list<FormsLibraryImage> the shipped images in their order, then the uploaded images by name
 	 */
-	public function getImages(): array {
+	public function getImages(bool $includeHidden = false): array {
+		$hidden = $includeHidden ? [] : $this->getHiddenNames();
 		$images = [];
 		foreach ($this->getShippedImages() as $name => [$title, $alt]) {
-			$images[] = [
-				'name' => $name,
-				'title' => $title,
-				'alt' => $alt,
-			];
+			if (!in_array($name, $hidden, true)) {
+				$images[] = ['name' => $name, 'title' => $title, 'alt' => $alt, 'shipped' => true];
+			}
+		}
+		$uploaded = array_map(fn (ISimpleFile $file): string => $file->getName(), $this->getFolder(self::FOLDER)?->getDirectoryListing() ?? []);
+		sort($uploaded, SORT_NATURAL | SORT_FLAG_CASE);
+		$texts = $this->getTexts();
+		foreach ($uploaded as $name) {
+			$images[] = $this->toUploadedImage($name, $texts[$name] ?? null);
 		}
 		return $images;
 	}
 
 	/**
 	 * @param string $name the file name of an image
-	 * @return bool whether the library has an image of this file name
+	 * @return bool whether the library has an image of this file name, also a hidden one
 	 */
 	public function exists(string $name): bool {
+		return $this->isShipped($name) || $this->getUploadedFile($name) !== null;
+	}
+
+	/**
+	 * @param string $name the file name of an image
+	 * @return bool whether the library has an image of this file name that the picker offers, so a form can show it
+	 */
+	public function isAvailable(string $name): bool {
+		return $this->exists($name) && !in_array($name, $this->getHiddenNames(), true);
+	}
+
+	/**
+	 * @param string $name the file name of an image
+	 * @return bool whether Forms ships an image of this file name
+	 */
+	public function isShipped(string $name): bool {
 		return array_key_exists($name, $this->getShippedImages());
 	}
 
 	/**
 	 * @param string $name the file name of an image
-	 * @param bool $preview whether to get the smaller copy for the picker instead of the image
+	 * @param bool $preview whether to get the smaller copy for the picker instead of the image; an uploaded image
+	 *                      without copy is returned itself
 	 * @return ?array{content: string, mimeType: string, etag: string} the image, or null if the library has none of this name
 	 */
 	public function getImage(string $name, bool $preview = false): ?array {
-		if (!$this->exists($name)) {
+		if ($this->isShipped($name)) {
+			$content = file_get_contents(self::SHIPPED_DIRECTORY . ($preview ? 'preview/' : '') . $name);
+			return $content === false ? null : ['content' => $content, 'mimeType' => 'image/webp', 'etag' => md5($content)];
+		}
+		$file = $this->getUploadedFile($name);
+		if ($file === null) {
 			return null;
 		}
-		$content = file_get_contents(self::SHIPPED_DIRECTORY . ($preview ? 'preview/' : '') . $name);
+		$copy = $preview ? $this->getUploadedFile($name, self::PREVIEW_FOLDER) : null;
+		$content = ($copy ?? $file)->getContent();
+		return ['content' => $content, 'mimeType' => $file->getMimeType(), 'etag' => md5($content)];
+	}
+
+	/**
+	 * Add an uploaded image to the library under its file name. JPEG and PNG images are decoded and encoded again in
+	 * their format, which drops their metadata, turned as their EXIF orientation says and scaled down to
+	 * {@see UPLOAD_MAX_WIDTH} pixels wide; GIF and WebP images are stored as uploaded. Images of more than
+	 * {@see UPLOAD_MAX_PIXELS} pixels are rejected. An image wider than {@see PREVIEW_WIDTH} pixels gets a copy of
+	 * that width for the picker.
+	 *
+	 * @param string $name the file name of the uploaded image
+	 * @param string $path the path of the uploaded file
+	 * @return FormsLibraryImage the added image
+	 * @throws \InvalidArgumentException if the name is not a usable file name or already taken, or the file is no
+	 *                                   JPEG, PNG, GIF or WebP image with an extension of its type, or too large
+	 */
+	public function addImage(string $name, string $path): array {
+		if ($name === '' || mb_strlen($name) > self::MAX_NAME_LENGTH || str_starts_with($name, '.')
+			|| preg_match('/[\/\\\\\x00-\x1f\x7f]/', $name) === 1) {
+			throw new \InvalidArgumentException($this->l10n->t('The file name cannot be used.'));
+		}
+		$type = @mime_content_type($path);
+		$extension = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+		if ($type === false || !in_array($extension, self::UPLOAD_TYPES[$type] ?? [], true)) {
+			throw new \InvalidArgumentException($this->l10n->t('Upload a JPEG, PNG, GIF or WebP image whose file name ends in the extension of its type.'));
+		}
+		if ($this->exists($name)) {
+			throw new \InvalidArgumentException($this->l10n->t('An image named "%s" is already in the library.', [$name]));
+		}
+		$size = @getimagesize($path);
+		if ($size === false || $size[0] * $size[1] > self::UPLOAD_MAX_PIXELS) {
+			throw new \InvalidArgumentException($this->l10n->t('The image is too large. Use an image of at most %s megapixels.', [self::UPLOAD_MAX_PIXELS / 1_000_000]));
+		}
+		$content = file_get_contents($path);
 		if ($content === false) {
+			throw new \InvalidArgumentException($this->l10n->t('The image could not be read.'));
+		}
+		$image = @imagecreatefromstring($content);
+		if ($type === 'image/jpeg' || $type === 'image/png') {
+			if ($image === false) {
+				throw new \InvalidArgumentException($this->l10n->t('The image could not be read.'));
+			}
+			$exif = $type === 'image/jpeg' && function_exists('exif_read_data') ? @exif_read_data($path) : false;
+			$image = $this->turnUpright($image, is_array($exif) ? (int)($exif['Orientation'] ?? 1) : 1);
+			$content = $this->encode($this->scaleDown($image, self::UPLOAD_MAX_WIDTH), $type) ?? $content;
+		}
+		$this->getOrCreateFolder(self::FOLDER)->newFile($name, $content);
+		if ($image !== false && imagesx($image) > self::PREVIEW_WIDTH) {
+			$preview = $this->encode($this->scaleDown($image, self::PREVIEW_WIDTH), $type);
+			if ($preview !== null) {
+				$this->getOrCreateFolder(self::PREVIEW_FOLDER)->newFile($name, $preview);
+			}
+		}
+		return $this->toUploadedImage($name, null);
+	}
+
+	/**
+	 * Set the title and the description for screen readers of an uploaded image
+	 *
+	 * @param string $name the file name of the image
+	 * @param string $title the title shown in the picker, empty for the file name without extension
+	 * @param string $alt the description for screen readers that the picker prefills, empty for none
+	 * @return ?FormsLibraryImage the image, or null if the library has no uploaded image of this name
+	 * @throws \InvalidArgumentException if the title or the description is too long
+	 */
+	public function updateImage(string $name, string $title, string $alt): ?array {
+		if (mb_strlen($title) > self::TITLE_MAX_LENGTH || mb_strlen($alt) > Constants::MAX_STRING_LENGTHS['headerImageAlt']) {
+			throw new \InvalidArgumentException($this->l10n->t('The title or the description is too long.'));
+		}
+		if ($this->isShipped($name) || $this->getUploadedFile($name) === null) {
 			return null;
 		}
-		return ['content' => $content, 'mimeType' => 'image/webp', 'etag' => md5($content)];
+		$texts = $this->getTexts();
+		$texts[$name] = ['title' => $title, 'alt' => $alt];
+		$this->appConfig->setAppValueArray(self::CONFIG_KEY_TEXTS, $texts);
+		return $this->toUploadedImage($name, $texts[$name]);
+	}
+
+	/**
+	 * Delete an uploaded image with its copy, title and description; forms showing it show no header image from then on
+	 *
+	 * @param string $name the file name of the image
+	 * @return bool whether an uploaded image of this name was deleted
+	 */
+	public function deleteImage(string $name): bool {
+		$file = $this->getUploadedFile($name);
+		if ($file === null) {
+			return false;
+		}
+		$file->delete();
+		$this->getUploadedFile($name, self::PREVIEW_FOLDER)?->delete();
+		$texts = $this->getTexts();
+		if (array_key_exists($name, $texts)) {
+			unset($texts[$name]);
+			$this->appConfig->setAppValueArray(self::CONFIG_KEY_TEXTS, $texts);
+		}
+		return true;
+	}
+
+	/**
+	 * @param string $name the file name of an image of the library
+	 * @return int how many forms, also those in the trash, show the image as header image
+	 */
+	public function countForms(string $name): int {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select($qb->func()->count('*'))
+			->from('forms_v2_forms')
+			->where($qb->expr()->like('header_image_json', $qb->createNamedParameter(
+				'%' . $this->db->escapeLikeParameter('"library":' . json_encode($name, JSON_THROW_ON_ERROR)) . '%',
+			)));
+		$result = $qb->executeQuery();
+		$count = (int)$result->fetchOne();
+		$result->closeCursor();
+		return $count;
+	}
+
+	/**
+	 * @return list<string> the file names of the shipped images an admin hid from the picker
+	 */
+	private function getHiddenNames(): array {
+		return array_values(array_filter($this->appConfig->getAppValueArray(Constants::CONFIG_KEY_HIDDENHEADERIMAGES, []), 'is_string'));
+	}
+
+	/**
+	 * @return array<string, array{title: string, alt: string}> the title and the description of the uploaded images that have them, by file name
+	 */
+	private function getTexts(): array {
+		$texts = [];
+		foreach ($this->appConfig->getAppValueArray(self::CONFIG_KEY_TEXTS, []) as $name => $text) {
+			if (is_string($name) && is_array($text)) {
+				$texts[$name] = ['title' => (string)($text['title'] ?? ''), 'alt' => (string)($text['alt'] ?? '')];
+			}
+		}
+		return $texts;
+	}
+
+	/**
+	 * @param string $name the file name of an uploaded image
+	 * @param ?array{title: string, alt: string} $text its title and description, if set
+	 * @return FormsLibraryImage
+	 */
+	private function toUploadedImage(string $name, ?array $text): array {
+		$title = $text['title'] ?? '';
+		return [
+			'name' => $name,
+			'title' => $title !== '' ? $title : pathinfo($name, PATHINFO_FILENAME),
+			'alt' => $text['alt'] ?? '',
+			'shipped' => false,
+		];
+	}
+
+	/**
+	 * @param \GdImage $image an image
+	 * @param int $orientation its EXIF orientation, 1 to 8
+	 * @return \GdImage the image turned upright
+	 */
+	private function turnUpright(\GdImage $image, int $orientation): \GdImage {
+		$angle = [3 => 180, 5 => -90, 6 => -90, 7 => 90, 8 => 90][$orientation] ?? 0;
+		if ($angle !== 0) {
+			$rotated = imagerotate($image, $angle, 0);
+			$image = $rotated === false ? $image : $rotated;
+		}
+		if (in_array($orientation, [2, 5, 7], true)) {
+			imageflip($image, IMG_FLIP_HORIZONTAL);
+		} elseif ($orientation === 4) {
+			imageflip($image, IMG_FLIP_VERTICAL);
+		}
+		return $image;
+	}
+
+	/**
+	 * @param \GdImage $image an image
+	 * @param int $width the largest width
+	 * @return \GdImage the image, scaled down to the width if it is wider
+	 */
+	private function scaleDown(\GdImage $image, int $width): \GdImage {
+		if (imagesx($image) <= $width) {
+			return $image;
+		}
+		$scaled = imagescale($image, $width);
+		return $scaled === false ? $image : $scaled;
+	}
+
+	/**
+	 * @param \GdImage $image an image
+	 * @param string $type the type to encode it in, one of {@see UPLOAD_TYPES}
+	 * @return ?string the encoded image (a GIF without its animation), or null if this server cannot encode the type
+	 */
+	private function encode(\GdImage $image, string $type): ?string {
+		ob_start();
+		$encoded = match ($type) {
+			'image/png' => imagealphablending($image, false) && imagesavealpha($image, true) && imagepng($image),
+			'image/jpeg' => imagejpeg($image, null, self::UPLOAD_JPEG_QUALITY),
+			'image/gif' => imagegif($image),
+			'image/webp' => function_exists('imagewebp') && imagewebp($image),
+			default => false,
+		};
+		$content = (string)ob_get_clean();
+		return $encoded && $content !== '' ? $content : null;
+	}
+
+	private function getFolder(string $folder): ?ISimpleFolder {
+		try {
+			return $this->appData->getFolder($folder);
+		} catch (NotFoundException) {
+			return null;
+		}
+	}
+
+	private function getOrCreateFolder(string $folder): ISimpleFolder {
+		return $this->getFolder($folder) ?? $this->appData->newFolder($folder);
+	}
+
+	private function getUploadedFile(string $name, string $folder = self::FOLDER): ?ISimpleFile {
+		if ($name === '' || str_contains($name, '/') || str_contains($name, '\\') || str_starts_with($name, '.')) {
+			return null;
+		}
+		try {
+			return $this->getFolder($folder)?->getFile($name);
+		} catch (NotFoundException) {
+			return null;
+		}
 	}
 
 	/**

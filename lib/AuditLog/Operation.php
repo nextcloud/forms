@@ -34,6 +34,8 @@ enum Operation: string {
 	case SubmissionsDeletedAll = 'forms.submissions.deleted_all';
 	case SubmissionsDeletedBefore = 'forms.submissions.deleted_before';
 	case ConfigUpdated = 'forms.config.updated';
+	case HeaderImageUploaded = 'forms.header_image.uploaded';
+	case HeaderImageDeleted = 'forms.header_image.deleted';
 
 	/**
 	 * Short description of when the operation is logged, used for the documentation
@@ -58,7 +60,9 @@ enum Operation: string {
 			self::SubmissionDeleted => 'A submission was deleted',
 			self::SubmissionsDeletedAll => 'All submissions of a form were deleted',
 			self::SubmissionsDeletedBefore => 'The submissions of a form older than a given time were deleted',
-			self::ConfigUpdated => 'An admin setting of Forms (sharing, form creation, confirmation emails, comments) was changed',
+			self::ConfigUpdated => 'An admin setting of Forms (sharing, form creation, confirmation emails, comments, hidden header images) was changed',
+			self::HeaderImageUploaded => 'An admin added an image to the header image library',
+			self::HeaderImageDeleted => 'An admin deleted an uploaded image of the header image library, which removes it from every form showing it',
 		};
 	}
 }

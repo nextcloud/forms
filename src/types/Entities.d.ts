@@ -93,6 +93,8 @@ export interface FormsLibraryImage {
 	name: string
 	title: string
 	alt: string
+	/** Whether Forms ships the image; admins uploaded the others */
+	shipped: boolean
 }
 
 /** One image, video or audio item of a question, or the image of an option; the server sets `type` from `url` */

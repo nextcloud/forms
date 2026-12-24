@@ -74,7 +74,8 @@ class MediaService {
 	/**
 	 * Whether a header image holds only an address and an optional description within their length limits, and a changed
 	 * address is the public share link of an image of this instance, see {@see getSharedFile()}, that previews can show;
-	 * or holds the file name of an image of the library, see {@see HeaderImageService}, and an optional description
+	 * or holds the file name of an image of the library that the picker offers, see {@see HeaderImageService::isAvailable()},
+	 * and an optional description
 	 *
 	 * @param mixed $headerImage the header image to store, or null to remove it
 	 * @param ?array<string, mixed> $stored the header image stored so far
@@ -93,7 +94,7 @@ class MediaService {
 		if (array_key_exists('library', $headerImage)) {
 			return array_diff(array_keys($headerImage), ['library', 'alt']) === []
 				&& is_string($headerImage['library'])
-				&& $this->headerImageService->exists($headerImage['library']);
+				&& $this->headerImageService->isAvailable($headerImage['library']);
 		}
 		if (array_diff(array_keys($headerImage), ['url', 'alt']) !== []) {
 			return false;

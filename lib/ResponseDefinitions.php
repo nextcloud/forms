@@ -160,6 +160,7 @@ namespace OCA\Forms;
  *   name: string,
  *   title: string,
  *   alt: string,
+ *   shipped: bool,
  * }
  *
  * @psalm-type FormsAccess = array{

@@ -121,6 +121,7 @@ class ConfigService {
 			Constants::CONFIG_KEY_ALLOWTRASH => $this->getAllowTrash(),
 			Constants::CONFIG_KEY_TRASHRETENTIONDAYS => $this->getTrashRetentionDays(),
 			Constants::CONFIG_KEY_ALLOWPERMANENTDELETE => $this->appConfig->getAppValueBool(Constants::CONFIG_KEY_ALLOWPERMANENTDELETE, true),
+			Constants::CONFIG_KEY_HIDDENHEADERIMAGES => $this->appConfig->getAppValueArray(Constants::CONFIG_KEY_HIDDENHEADERIMAGES, []),
 
 			// Additional, calculated information out of Config
 			'canCreateForms' => $this->canCreateForms()

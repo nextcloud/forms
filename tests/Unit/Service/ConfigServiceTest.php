@@ -65,6 +65,7 @@ class ConfigServiceTest extends TestCase {
 					'allowConfirmationEmail' => 'false',
 					'confirmationEmailRateLimit' => '5',
 					'allowComments' => 'false',
+					'hiddenHeaderImages' => '["nextcloud-party.webp"]',
 				],
 				'groupDisplayNames' => [
 					'group1' => 'Group No. 1',
@@ -94,6 +95,7 @@ class ConfigServiceTest extends TestCase {
 					'allowTrash' => true,
 					'trashRetentionDays' => 30,
 					'allowPermanentDelete' => true,
+					'hiddenHeaderImages' => ['nextcloud-party.webp'],
 				]
 			]
 		];
@@ -178,6 +180,7 @@ class ConfigServiceTest extends TestCase {
 					'allowTrash' => true,
 					'trashRetentionDays' => 30,
 					'allowPermanentDelete' => true,
+					'hiddenHeaderImages' => [],
 				]
 			]
 		];
