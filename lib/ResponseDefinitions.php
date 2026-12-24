@@ -100,6 +100,8 @@ namespace OCA\Forms;
  *   fileId: ?int,
  *   questionId: int,
  *   questionName?: string,
+ *   questionCorrelationId: string,
+ *   optionCorrelationId?: string,
  *   text: string
  * }
  *
@@ -109,6 +111,7 @@ namespace OCA\Forms;
  *   userId: string,
  *   timestamp: int,
  *   answers: list<FormsAnswer>,
+ *   answersByKey: array<string, list<mixed>>|\stdClass,
  *   userDisplayName: string
  * }
  *

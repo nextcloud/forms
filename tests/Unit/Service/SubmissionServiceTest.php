@@ -322,11 +322,16 @@ class SubmissionServiceTest extends TestCase {
 		$question_1->setId(422);
 		$question_1->setFormId(5);
 		$question_1->setOrder(1);
+		$question_1->setType('short');
+		$question_1->setName('city');
+		$question_1->setCorrelationId('00000000-0000-7000-8000-000000000422');
 
 		$question_2 = new Question();
 		$question_2->setId(423);
 		$question_2->setFormId(5);
 		$question_2->setOrder(2);
+		$question_2->setType('short');
+		$question_2->setCorrelationId('00000000-0000-7000-8000-000000000423');
 
 		$this->submissionMapper->expects($this->any())
 			->method('findByForm')
@@ -363,6 +368,7 @@ class SubmissionServiceTest extends TestCase {
 						'id' => 35,
 						'submissionId' => 42,
 						'questionId' => 422,
+						'questionCorrelationId' => '00000000-0000-7000-8000-000000000422',
 						'text' => 'Just some Text',
 						'fileId' => null,
 					],
@@ -370,17 +376,23 @@ class SubmissionServiceTest extends TestCase {
 						'id' => 36,
 						'submissionId' => 42,
 						'questionId' => 423,
+						'questionCorrelationId' => '00000000-0000-7000-8000-000000000423',
 						'text' => 'Just some more Text',
 						'fileId' => null,
 					]
-				]
+				],
+				'answersByKey' => [
+					'city' => ['Just some Text'],
+					'00000000-0000-7000-8000-000000000423' => ['Just some more Text'],
+				],
 			],
 			[
 				'id' => 43,
 				'formId' => 5,
 				'userId' => 'someOtherUser',
 				'timestamp' => 1234,
-				'answers' => []
+				'answers' => [],
+				'answersByKey' => new \stdClass(),
 			]
 		];
 
@@ -444,11 +456,16 @@ class SubmissionServiceTest extends TestCase {
 		$question_1->setId(422);
 		$question_1->setFormId(5);
 		$question_1->setOrder(1);
+		$question_1->setType('short');
+		$question_1->setName('city');
+		$question_1->setCorrelationId('00000000-0000-7000-8000-000000000422');
 
 		$question_2 = new Question();
 		$question_2->setId(423);
 		$question_2->setFormId(5);
 		$question_2->setOrder(2);
+		$question_2->setType('short');
+		$question_2->setCorrelationId('00000000-0000-7000-8000-000000000423');
 
 		$this->submissionMapper->expects($this->once())
 			->method('findById')
@@ -476,6 +493,7 @@ class SubmissionServiceTest extends TestCase {
 					'id' => 35,
 					'submissionId' => 42,
 					'questionId' => 422,
+					'questionCorrelationId' => '00000000-0000-7000-8000-000000000422',
 					'text' => 'Just some Text',
 					'fileId' => null,
 				],
@@ -483,10 +501,15 @@ class SubmissionServiceTest extends TestCase {
 					'id' => 36,
 					'submissionId' => 42,
 					'questionId' => 423,
+					'questionCorrelationId' => '00000000-0000-7000-8000-000000000423',
 					'text' => 'Just some more Text',
 					'fileId' => null,
 				]
-			]
+			],
+			'answersByKey' => [
+				'city' => ['Just some Text'],
+				'00000000-0000-7000-8000-000000000423' => ['Just some more Text'],
+			],
 		];
 
 		$this->assertEquals($expected, $this->submissionService->getSubmission(42));
