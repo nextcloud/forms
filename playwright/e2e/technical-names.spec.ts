@@ -45,9 +45,7 @@ async function createForm(page: Page) {
 		{ optionTexts: ['Red', 'Blue'] },
 	)
 	await page.goto(`apps/forms/${created.hash}/edit`)
-	await expect(
-		page.getByRole('button', { name: 'Move option actions' }),
-	).toHaveCount(2)
+	await expect(page.getByRole('button', { name: 'Option actions' })).toHaveCount(2)
 	return created.id as number
 }
 
@@ -85,5 +83,53 @@ test.describe('Technical names', () => {
 				(storedQuestion: { name: string }) => storedQuestion.name,
 			),
 		).toEqual(['email', 'favourite_colour'])
+	})
+
+	test('Sets the technical name of an option', async ({ page, form }) => {
+		const formId = await createForm(page)
+		const question = (await form.getQuestions())[1]
+		const menus = question.section.getByRole('button', {
+			name: 'Option actions',
+		})
+		const field = page.getByRole('textbox', {
+			name: 'Technical name of the option',
+		})
+
+		await menus.nth(1).click()
+		await field.fill('other')
+		await expect(
+			page.getByText('The technical name "other" is reserved.'),
+		).toBeVisible()
+		const saved = page.waitForResponse(
+			(response) =>
+				response.request().method() === 'PATCH'
+				&& response.url().includes('/options/'),
+		)
+		await field.fill('blue')
+		expect((await saved).ok()).toBeTruthy()
+		await page.keyboard.press('Escape')
+
+		await menus.nth(0).click()
+		await field.fill('blue')
+		await expect(
+			page.getByText('This technical name is already used.'),
+		).toBeVisible()
+		await page.keyboard.press('Escape')
+
+		await menus.nth(1).click()
+		const cleared = page.waitForResponse(
+			(response) =>
+				response.request().method() === 'PATCH'
+				&& response.url().includes('/options/'),
+		)
+		await field.fill('')
+		expect((await cleared).ok()).toBeTruthy()
+
+		const stored = await api(page.request, 'GET', `/forms/${formId}`)
+		expect(
+			stored.questions[1].options.map(
+				(option: { name: string }) => option.name,
+			),
+		).toEqual(['', ''])
 	})
 })

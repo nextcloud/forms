@@ -23,6 +23,7 @@ use OCP\AppFramework\Db\Entity;
  * @method void setOrder(int $value)
  * @method string getOptionType()
  * @method void setOptionType(string $value)
+ * @method ?string getName()
  * @method ?string getMediaJson()
  * @method void setMediaJson(?string $value)
  */
@@ -35,6 +36,15 @@ class Option extends Entity {
 	protected ?int $order;
 	protected ?string $optionType;
 	protected ?string $mediaJson;
+	protected ?string $name;
+
+	/**
+	 * Set the technical name, empty for none
+	 */
+	public function setName(?string $name): void {
+		$this->setter('name', [$name === '' ? null : $name]);
+		$this->markFieldUpdated('name');
+	}
 
 	/**
 	 * Option constructor.
@@ -45,11 +55,13 @@ class Option extends Entity {
 		$this->order = null;
 		$this->optionType = null;
 		$this->mediaJson = null;
+		$this->name = null;
 		$this->addType('questionId', 'integer');
 		$this->addType('order', 'integer');
 		$this->addType('text', 'string');
 		$this->addType('optionType', 'string');
 		$this->addType('mediaJson', 'string');
+		$this->addType('name', 'string');
 	}
 
 	/**
@@ -81,6 +93,7 @@ class Option extends Entity {
 			'questionId' => $this->getQuestionId(),
 			'order' => $this->getOrder(),
 			'text' => (string)$this->getText(),
+			'name' => (string)$this->getName(),
 			'optionType' => $this->getOptionType(),
 			'media' => $this->getMedia(),
 		];

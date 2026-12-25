@@ -3184,6 +3184,59 @@ class ApiControllerTest extends TestCase {
 		$this->apiController->updateQuestion(1, 7, ['name' => $name]);
 	}
 
+	public static function dataUpdateOptionChecksTheTechnicalName(): array {
+		return [
+			'empty' => ['', Constants::ANSWER_TYPE_GRID, null, null],
+			'valid' => ['blue', Constants::ANSWER_TYPE_GRID, 'blue', null],
+			'invalid' => ['Blue', Constants::ANSWER_TYPE_GRID, null, 'Technical name must start with a lowercase letter and only contain lowercase letters, numbers, and underscores.'],
+			'reserved' => ['other', Constants::ANSWER_TYPE_GRID, null, 'The technical name "other" is reserved.'],
+			'used by a column of the question' => ['red', Constants::ANSWER_TYPE_GRID, null, 'Another option of this question uses this technical name.'],
+			'date poll' => ['blue', Constants::ANSWER_TYPE_DATEPOLL, null, 'Options of a date poll have no technical name.'],
+		];
+	}
+
+	/**
+	 * @dataProvider dataUpdateOptionChecksTheTechnicalName
+	 */
+	public function testUpdateOptionChecksTheTechnicalName(string $name, string $type, ?string $stored, ?string $message): void {
+		$form = new Form();
+		$form->setId(1);
+		$form->setOwnerId('currentUser');
+
+		$question = new Question();
+		$question->setId(7);
+		$question->setCorrelationId(self::q(7));
+		$question->setFormId(1);
+		$question->setType($type);
+
+		$row = new Option();
+		$row->setId(1);
+		$row->setQuestionId(7);
+		$row->setOptionType(Constants::OPTION_TYPE_ROW);
+		$column = new Option();
+		$column->setId(2);
+		$column->setQuestionId(7);
+		$column->setOptionType(Constants::OPTION_TYPE_COLUMN);
+		$column->setName('red');
+
+		$this->formsService->method('getFormIfAllowed')->with(1, Constants::PERMISSION_EDIT)->willReturn($form);
+		$this->formsService->method('isFormArchived')->with($form)->willReturn(false);
+		$this->questionMapper->method('findById')->with(7)->willReturn($question);
+		$this->optionMapper->method('findById')->with(1)->willReturn($row);
+		$this->optionMapper->method('findByQuestion')->with(7)->willReturn([$row, $column]);
+
+		if ($message !== null) {
+			$this->optionMapper->expects($this->never())->method('update');
+			$this->expectException(OCSBadRequestException::class);
+			$this->expectExceptionMessage($message);
+		} else {
+			$this->optionMapper->expects($this->once())->method('update')
+				->with($this->callback(fn (Option $updated): bool => $updated->getName() === $stored));
+		}
+
+		$this->apiController->updateOption(1, 7, 1, ['name' => $name]);
+	}
+
 	public function testCloneQuestionAtTheEndRemovesJumpsThatWouldGoBack(): void {
 		$form = new Form();
 		$form->setId(1);

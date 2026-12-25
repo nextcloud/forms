@@ -542,18 +542,21 @@ class ApiV3Test extends IntegrationBase {
 									'order' => 1,
 									'optionType' => 'choice',
 									'media' => null,
+									'name' => '',
 								],
 								[
 									'text' => 'Option 2',
 									'order' => 2,
 									'optionType' => 'choice',
 									'media' => null,
+									'name' => '',
 								],
 								[
 									'text' => '',
 									'order' => 3,
 									'optionType' => 'choice',
 									'media' => null,
+									'name' => '',
 								]
 							],
 							'accept' => [],
@@ -1411,6 +1414,7 @@ class ApiV3Test extends IntegrationBase {
 					// when none is provided.
 					'optionType' => 'choice',
 					'media' => null,
+					'name' => '',
 				]
 			]
 		];

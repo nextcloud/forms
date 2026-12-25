@@ -20,6 +20,7 @@ namespace OCA\Forms;
  *   correlationId: string,
  *   questionId: int|float,
  *   text: string,
+ *   name: string,
  *   order: ?int,
  *   optionType?: "choice"|"row"|"column",
  *   media?: ?FormsMedia,

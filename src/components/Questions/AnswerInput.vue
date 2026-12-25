@@ -52,7 +52,7 @@
 					:id="optionDragMenuId"
 					v-model:open="isMenuOpen"
 					:container="`#${optionDragMenuId}`"
-					:aria-label="t('forms', 'Move option actions')"
+					:aria-label="t('forms', 'Option actions')"
 					class="option__drag-handle"
 					variant="tertiary-no-background">
 					<template #icon>
@@ -76,6 +76,19 @@
 						</template>
 						{{ t('forms', 'Move option down') }}
 					</NcActionButton>
+					<NcActionInput
+						:label="t('forms', 'Technical name of the option')"
+						:labelOutside="false"
+						:showTrailingButton="false"
+						:modelValue="localName"
+						:error="!!nameError"
+						:helperText="nameError"
+						@update:modelValue="onNameChange">
+						<template #icon>
+							<NcIconSvgWrapper :svg="IconIdentifier" />
+						</template>
+						{{ t('forms', 'Technical name') }}
+					</NcActionInput>
 				</NcActions>
 			</div>
 			<div v-else class="option__actions">
@@ -170,6 +183,7 @@ import debounce from 'debounce'
 import PQueue from 'p-queue'
 import { computed, defineComponent, markRaw, nextTick, ref, watch } from 'vue'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
+import NcActionInput from '@nextcloud/vue/components/NcActionInput'
 import NcActions from '@nextcloud/vue/components/NcActions'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
@@ -177,6 +191,7 @@ import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import IconPlus from '../../../img/symbols/add.svg?raw'
 import IconAddMedia from '../../../img/symbols/add_photo_alternate.svg?raw'
+import IconIdentifier from '../../../img/symbols/badge.svg?raw'
 import IconCheckboxBlankOutline from '../../../img/symbols/check_box_outline_blank.svg?raw'
 import IconDelete from '../../../img/symbols/delete.svg?raw'
 import IconDragIndicator from '../../../img/symbols/drag_indicator.svg?raw'
@@ -192,6 +207,7 @@ import focusActionItem from '../../utils/FocusActionItem.ts'
 import logger from '../../utils/Logger.ts'
 import { toMediaSrc } from '../../utils/MediaSrc.ts'
 import OcsResponse2Data from '../../utils/OcsResponse2Data.ts'
+import { technicalNameError } from '../../utils/TechnicalName.ts'
 
 export default defineComponent({
 	name: 'AnswerInput',
@@ -200,6 +216,7 @@ export default defineComponent({
 		NcIconSvgWrapper,
 		NcActions,
 		NcActionButton,
+		NcActionInput,
 		NcButton,
 		NcNoteCard,
 		NcTextField,
@@ -214,6 +231,11 @@ export default defineComponent({
 		index: {
 			type: Number,
 			required: true,
+		},
+
+		takenNames: {
+			type: Array as PropType<string[]>,
+			default: () => [],
 		},
 
 		formId: {
@@ -280,6 +302,14 @@ export default defineComponent({
 		const isMenuOpen = ref(false)
 		const answer = computed(() => props.answer)
 		const localText = ref(answer.value.text ?? '')
+		const localName = ref(answer.value.name ?? '')
+		const nameError = computed(() =>
+			technicalNameError(
+				localName.value,
+				props.takenNames.filter((name) => name !== answer.value.name),
+				['other'],
+			),
+		)
 		const media = ref<FormsMedia | null>(answer.value.media ?? null)
 		const mediaAdded = ref(!!answer.value.media?.url)
 		const mediaPending = ref(false)
@@ -740,6 +770,40 @@ export default defineComponent({
 			return message || t('forms', 'Error while saving the answer')
 		}
 
+		const saveName = debounce(async (name: string) => {
+			try {
+				await axios.patch(
+					generateOcsUrl(
+						'apps/forms/api/v3/forms/{id}/questions/{questionId}/options/{optionId}',
+						{
+							id: props.formId,
+							questionId: props.answer.questionId,
+							optionId: props.answer.id,
+						},
+					),
+					{ keyValuePairs: { name } },
+				)
+				emit('update:answer', props.index, { ...props.answer, name })
+			} catch (error) {
+				logger.error('Error while saving the technical name', { error })
+				showError(answerSaveError(error))
+			}
+		}, INPUT_DEBOUNCE_MS)
+
+		/**
+		 * Keep the entered technical name and save it once it can be used
+		 *
+		 * @param value The entered name
+		 */
+		function onNameChange(value: string | number): void {
+			localName.value = String(value)
+			if (nameError.value) {
+				saveName.clear()
+				return
+			}
+			saveName(localName.value)
+		}
+
 		/**
 		 * Move the current answer down in the list.
 		 */
@@ -803,6 +867,7 @@ export default defineComponent({
 			IconDelete,
 			IconAddMedia,
 			IconDragIndicator,
+			IconIdentifier,
 			IconPlus,
 			IconRemoveMedia,
 			addMedia,
@@ -826,6 +891,9 @@ export default defineComponent({
 			pseudoIcon,
 			input,
 			localText,
+			localName,
+			nameError,
+			onNameChange,
 			isIMEComposing,
 			isMenuOpen,
 			debounceOnInput,

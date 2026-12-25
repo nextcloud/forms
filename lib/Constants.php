@@ -290,6 +290,7 @@ class Constants {
 	// Keys that can be updated on a option
 	public const UPDATABLE_OPTION_KEYS = [
 		'text',
+		'name',
 		'order',
 		'optionType',
 		'media',

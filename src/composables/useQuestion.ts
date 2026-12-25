@@ -288,6 +288,10 @@ export function useQuestion(props: QuestionPropsLike, options: UseQuestionOption
 		media: media.value,
 	}))
 
+	const optionNames = computed(() =>
+		props.options.flatMap((option) => (option.name ? [option.name] : [])),
+	)
+
 	const idPrefix = computed(() => getIdPrefix(props.type, props.index))
 
 	const titleId = computed(() => idPrefix.value + '_title')
@@ -485,6 +489,7 @@ export function useQuestion(props: QuestionPropsLike, options: UseQuestionOption
 	return {
 		errorMessage,
 		jumps,
+		optionNames,
 		questionProps,
 		titleId,
 		descriptionId,

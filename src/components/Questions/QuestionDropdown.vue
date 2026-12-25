@@ -75,6 +75,7 @@
 						:formId="formId"
 						isDropdown
 						:index="index"
+						:takenNames="optionNames"
 						:isUnique="!isMultiple"
 						:maxIndex="options.length - 1"
 						:maxOptionLength="maxStringLengths.optionText"

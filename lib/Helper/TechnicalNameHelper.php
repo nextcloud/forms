@@ -15,6 +15,7 @@ namespace OCA\Forms\Helper;
  */
 final class TechnicalNameHelper {
 	public const MAX_LENGTH = 200;
+	public const RESERVED_OPTION_NAMES = ['other'];
 	public const INVALID_MESSAGE = 'Technical name must start with a lowercase letter and only contain lowercase letters, numbers, and underscores.';
 	private const PATTERN = '/^[a-z][a-z0-9_]*$/D';
 
