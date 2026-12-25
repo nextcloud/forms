@@ -440,6 +440,32 @@ JSON
 		$this->formsMigrator->import($user, $importSource, $output);
 	}
 
+	public function testImportKeepsTechnicalNames(): void {
+		$inputJson = '[{"title":"Names","description":"","created":1646251830,"access":{"permitAllUsers":false,"showToAllUsers":false},"expires":0,"state":0,"isAnonymous":false,"submitMultiple":false,"allowEditSubmissions":false,"showExpiration":false,"lastUpdated":123456789,'
+			. '"questions":[{"id":14,"order":1,"type":"multiple","isRequired":false,"text":"Colour?","name":"colour","description":"","extraSettings":{},"options":[{"text":"Red","name":"red"},{"text":"Blue","name":["blue"]},{"text":"Green","name":"' . str_repeat('g', 201) . '"}]}],'
+			. '"submissions":[]}]';
+
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('someUser');
+		$importSource = $this->createMock(IImportSource::class);
+		$importSource->method('getMigratorVersion')->willReturn(1);
+		$importSource->method('getFileContents')->willReturn($inputJson);
+		$this->questionMapper->expects($this->once())->method('insert')->willReturnCallback(function ($question) {
+			$this->assertSame('colour', $question->getName());
+			$question->setId(100);
+			return $question;
+		});
+		$names = [];
+		$this->optionMapper->method('insert')->willReturnCallback(function ($option) use (&$names) {
+			$names[] = $option->getName();
+			return $option;
+		});
+
+		$this->formsMigrator->import($user, $importSource, $this->createMock(OutputInterface::class));
+
+		$this->assertSame(['red', null, null], $names);
+	}
+
 	public function testImportSkipsAnswersOfQuestionsNotExported(): void {
 		$inputJson = '[{"title":"Link","description":"","created":1646251830,"access":{"permitAllUsers":false,"showToAllUsers":false},"expires":0,"state":0,"isAnonymous":false,"submitMultiple":false,"allowEditSubmissions":false,"showExpiration":false,"lastUpdated":123456789,'
 			. '"questions":[{"id":14,"order":1,"type":"short","isRequired":false,"text":"Name?","description":"","extraSettings":{},"options":[]}],'
