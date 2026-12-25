@@ -2680,7 +2680,7 @@ class ApiControllerTest extends TestCase {
 	public static function dataUpdateQuestionRejectsTooLongStrings(): array {
 		return [
 			'text' => ['text', 2049, 'text exceeds maximum length of 2048 characters.'],
-			'name' => ['name', 256, 'name exceeds maximum length of 255 characters.'],
+			'name' => ['name', 201, 'name exceeds maximum length of 200 characters.'],
 		];
 	}
 
@@ -3089,6 +3089,99 @@ class ApiControllerTest extends TestCase {
 
 		$this->assertSame($header, $response->getHeaders()['X-Forms-Adjusted']);
 		$this->assertCount($changed, array_filter($response->getData(), static fn (array $order): bool => isset($order['extraSettings'])));
+	}
+
+	public function testCloneQuestionGivesTheNameAFreeSuffix(): void {
+		$form = new Form();
+		$form->setId(1);
+		$form->setOwnerId('currentUser');
+
+		$source = new Question();
+		$source->setId(7);
+		$source->setCorrelationId(self::q(7));
+		$source->setFormId(1);
+		$source->setOrder(1);
+		$source->setType(Constants::ANSWER_TYPE_SHORT);
+		$source->setName('email');
+
+		$other = new Question();
+		$other->setId(9);
+		$other->setCorrelationId(self::q(9));
+		$other->setFormId(1);
+		$other->setOrder(2);
+		$other->setType(Constants::ANSWER_TYPE_SHORT);
+		$other->setName('email_2');
+
+		$unnamed = new Question();
+		$unnamed->setId(11);
+		$unnamed->setFormId(1);
+		$unnamed->setOrder(3);
+		$unnamed->setType(Constants::ANSWER_TYPE_SHORT);
+
+		$this->formsService->method('getFormIfAllowed')->with(1, Constants::PERMISSION_EDIT)->willReturn($form);
+		$this->formsService->method('isFormArchived')->with($form)->willReturn(false);
+		$this->questionMapper->method('findById')->with(7)->willReturn($source);
+		$this->optionMapper->method('findByQuestion')->with(7)->willReturn([]);
+		$this->questionMapper->method('findByForm')->with(1)->willReturn([$source, $other, $unnamed]);
+		$this->questionMapper->expects($this->once())->method('insert')->willReturnCallback(function (Question $question) {
+			$question->setId(10);
+			return $question;
+		});
+
+		$response = $this->apiController->newQuestion(1, null, null, '', 7);
+
+		$this->assertSame('email_3', $response->getData()['name']);
+	}
+
+	public static function dataUpdateQuestionChecksTheTechnicalName(): array {
+		return [
+			'empty' => ['', null],
+			'valid' => ['street_2', null],
+			'invalid' => ['Street', 'Technical name must start with a lowercase letter and only contain lowercase letters, numbers, and underscores.'],
+			'used by another question' => ['email', 'Another question of this form uses this technical name.'],
+			'null' => [null, null],
+			'not a string' => [5, 'name must be a string'],
+		];
+	}
+
+	/**
+	 * @dataProvider dataUpdateQuestionChecksTheTechnicalName
+	 */
+	public function testUpdateQuestionChecksTheTechnicalName(mixed $name, ?string $message): void {
+		$form = new Form();
+		$form->setId(1);
+		$form->setOwnerId('currentUser');
+
+		$question = new Question();
+		$question->setId(7);
+		$question->setCorrelationId(self::q(7));
+		$question->setFormId(1);
+		$question->setOrder(1);
+		$question->setType(Constants::ANSWER_TYPE_SHORT);
+
+		$other = new Question();
+		$other->setId(9);
+		$other->setCorrelationId(self::q(9));
+		$other->setFormId(1);
+		$other->setOrder(2);
+		$other->setType(Constants::ANSWER_TYPE_SHORT);
+		$other->setName('email');
+
+		$this->formsService->method('getFormIfAllowed')->with(1, Constants::PERMISSION_EDIT)->willReturn($form);
+		$this->formsService->method('isFormArchived')->with($form)->willReturn(false);
+		$this->questionMapper->method('findById')->with(7)->willReturn($question);
+		$this->questionMapper->method('findByForm')->with(1)->willReturn([$question, $other]);
+
+		if ($message !== null) {
+			$this->questionMapper->expects($this->never())->method('update');
+			$this->expectException(OCSBadRequestException::class);
+			$this->expectExceptionMessage($message);
+		} else {
+			$this->questionMapper->expects($this->once())->method('update')
+				->with($this->callback(fn (Question $updated): bool => $updated->getName() === ($name ?? '')));
+		}
+
+		$this->apiController->updateQuestion(1, 7, ['name' => $name]);
 	}
 
 	public function testCloneQuestionAtTheEndRemovesJumpsThatWouldGoBack(): void {

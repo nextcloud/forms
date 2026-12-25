@@ -1,0 +1,89 @@
+/*!
+ * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+import type { Page } from '@playwright/test'
+
+import { expect, mergeTests } from '@playwright/test'
+import { test as formTest } from '../support/fixtures/form.ts'
+import { test as randomUserTest } from '../support/fixtures/random-user.ts'
+import { api } from '../support/helpers.ts'
+
+const test = mergeTests(randomUserTest, formTest)
+
+const RULE =
+	'Technical name must start with a lowercase letter and only contain lowercase letters, numbers, and underscores.'
+
+/**
+ * Create a form with a short question and a radio question with two options, and open its editor
+ *
+ * @param page the page of the logged in user
+ */
+async function createForm(page: Page) {
+	const created = await api(page.request, 'POST', '/forms')
+	await api(page.request, 'PATCH', `/forms/${created.id}`, {
+		keyValuePairs: { title: 'Technical names' },
+	})
+	const email = await api(page.request, 'POST', `/forms/${created.id}/questions`, {
+		type: 'short',
+		text: 'Email',
+	})
+	await api(page.request, 'PATCH', `/forms/${created.id}/questions/${email.id}`, {
+		keyValuePairs: { name: 'email' },
+	})
+	const colour = await api(
+		page.request,
+		'POST',
+		`/forms/${created.id}/questions`,
+		{ type: 'multiple_unique', text: 'Colour' },
+	)
+	await api(
+		page.request,
+		'POST',
+		`/forms/${created.id}/questions/${colour.id}/options`,
+		{ optionTexts: ['Red', 'Blue'] },
+	)
+	await page.goto(`apps/forms/${created.hash}/edit`)
+	await expect(
+		page.getByRole('button', { name: 'Move option actions' }),
+	).toHaveCount(2)
+	return created.id as number
+}
+
+test.describe('Technical names', () => {
+	test('Checks the technical name of a question', async ({ page, form }) => {
+		const formId = await createForm(page)
+		const question = (await form.getQuestions())[1]
+		const field = page.getByRole('textbox', {
+			name: 'Technical name of the question',
+		})
+
+		await question.openActionsMenu()
+		await field.fill('Colour')
+		await expect(page.getByText(RULE)).toBeVisible()
+		await field.fill('email')
+		await expect(
+			page.getByText('This technical name is already used.'),
+		).toBeVisible()
+
+		const saved = page.waitForResponse(
+			(response) =>
+				response.request().method() === 'PATCH'
+				&& response.url().includes('/questions/'),
+		)
+		await field.fill('favourite_colour')
+		await expect(page.getByText(RULE)).toHaveCount(0)
+		await expect(
+			page.getByText('This technical name is already used.'),
+		).toHaveCount(0)
+		expect((await saved).ok()).toBeTruthy()
+
+		const stored = await api(page.request, 'GET', `/forms/${formId}`)
+		expect(
+			stored.questions.map(
+				(storedQuestion: { name: string }) => storedQuestion.name,
+			),
+		).toEqual(['email', 'favourite_colour'])
+	})
+})

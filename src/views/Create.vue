@@ -227,6 +227,7 @@
 							:answerType="answerTypes[question.type]"
 							:index="questionNumbers.get(question.id)"
 							:maxStringLengths="maxStringLengths"
+							:otherQuestionNames="otherQuestionNames(index)"
 							@update:text="updateQuestionText(index, $event)"
 							@update:description="
 								updateQuestionDescription(index, $event)
@@ -1183,6 +1184,11 @@ export default defineComponent({
 			updateQuestionProperty(index, 'name', value)
 		}
 
+		const otherQuestionNames = (index: number): string[] =>
+			props.form.questions
+				.filter((question, other) => other !== index)
+				.flatMap((question) => (question.name ? [question.name] : []))
+
 		const updateQuestionExtraSettings = (
 			index: number,
 			value: Record<string, unknown> | null,
@@ -2031,6 +2037,7 @@ export default defineComponent({
 			updateQuestionDescription,
 			updateQuestionIsRequired,
 			updateQuestionName,
+			otherQuestionNames,
 			updateQuestionExtraSettings,
 			updateQuestionOptions,
 			onMoveUp,

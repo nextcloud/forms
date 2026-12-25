@@ -194,6 +194,8 @@
 							:labelOutside="false"
 							:showTrailingButton="false"
 							:modelValue="name"
+							:error="!!nameError"
+							:helperText="nameError"
 							@update:modelValue="onNameChange">
 							<template #icon>
 								<NcIconSvgWrapper :svg="IconIdentifier" />
@@ -453,6 +455,14 @@ export default defineComponent({
 		},
 
 		name: {
+			type: String,
+			default: '',
+		},
+
+		/**
+		 * Why the technical name cannot be used, empty if it can
+		 */
+		nameError: {
 			type: String,
 			default: '',
 		},
