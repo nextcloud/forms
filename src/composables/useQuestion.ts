@@ -25,7 +25,7 @@ import { INPUT_DEBOUNCE_MS } from '../models/Constants.ts'
 import logger from '../utils/Logger.ts'
 import OcsResponse2Data from '../utils/OcsResponse2Data.ts'
 import { getIdPrefix } from '../utils/Sections.ts'
-import { technicalNameError } from '../utils/TechnicalName.ts'
+import { suggestTechnicalName, technicalNameError } from '../utils/TechnicalName.ts'
 import { useJumps } from './useJumps.ts'
 
 export const QUESTION_EMITS = [
@@ -208,6 +208,7 @@ interface QuestionForwardedProps {
 	maxStringLengths: MaxStringLengths
 	name: string
 	nameError: string
+	suggestedName: string
 	type: string | null
 	canMoveUp: boolean
 	canMoveDown: boolean
@@ -281,6 +282,7 @@ export function useQuestion(props: QuestionPropsLike, options: UseQuestionOption
 		maxStringLengths: props.maxStringLengths,
 		name: props.name,
 		nameError: technicalNameError(props.name, props.otherQuestionNames),
+		suggestedName: suggestTechnicalName(props.text, props.otherQuestionNames),
 		type: props.type,
 		canMoveUp: props.canMoveUp,
 		canMoveDown: props.canMoveDown,

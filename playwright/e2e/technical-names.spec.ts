@@ -85,6 +85,56 @@ test.describe('Technical names', () => {
 		).toEqual(['email', 'favourite_colour'])
 	})
 
+	test('Suggests technical names from the texts', async ({ page, form }) => {
+		const formId = await createForm(page)
+		const question = (await form.getQuestions())[1]
+		const saved = (path: string) =>
+			page.waitForResponse(
+				(response) =>
+					response.request().method() === 'PATCH'
+					&& response.url().includes(path),
+			)
+
+		await question.openActionsMenu()
+		await expect(
+			page.getByRole('textbox', { name: 'Technical name of the question' }),
+		).toHaveAttribute('placeholder', 'colour')
+		const questionSaved = saved('/questions/')
+		await page
+			.getByRole('button', { name: 'Use the suggested name colour' })
+			.click()
+		expect((await questionSaved).ok()).toBeTruthy()
+		await page.keyboard.press('Escape')
+
+		await question.section
+			.getByRole('button', { name: 'Option actions' })
+			.nth(0)
+			.click()
+		const optionSaved = saved('/options/')
+		await page
+			.getByRole('button', { name: 'Use the suggested name red' })
+			.click()
+		expect((await optionSaved).ok()).toBeTruthy()
+
+		const stored = await api(page.request, 'GET', `/forms/${formId}`)
+		expect(stored.questions[1].name).toBe('colour')
+		expect(stored.questions[1].options[0].name).toBe('red')
+
+		await api(
+			page.request,
+			'POST',
+			`/forms/${formId}/questions/${stored.questions[1].id}/options`,
+			{ optionTexts: ['Red!'] },
+		)
+		await page.reload()
+		const menus = page.getByRole('button', { name: 'Option actions' })
+		await expect(menus).toHaveCount(3)
+		await menus.nth(2).click()
+		await expect(
+			page.getByRole('textbox', { name: 'Technical name of the option' }),
+		).toHaveAttribute('placeholder', 'red_2')
+	})
+
 	test('Sets the technical name of an option', async ({ page, form }) => {
 		const formId = await createForm(page)
 		const question = (await form.getQuestions())[1]
