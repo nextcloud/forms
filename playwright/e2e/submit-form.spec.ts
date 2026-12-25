@@ -186,6 +186,64 @@ async function createOfferedValuesForm(request: APIRequestContext) {
 	return { form, scale, ranking, options, grid, rows, columns }
 }
 
+test('Grid row labels wrap and stay visible on mobile', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 })
+	const form = await api(page.request, 'POST', '/forms')
+	const grid = await api(page.request, 'POST', `/forms/${form.id}/questions`, {
+		type: 'grid',
+		subtype: 'checkbox',
+		text: 'Skills',
+	})
+	const label =
+		'An exceptionally long row label with Supercalifragilisticexpialidocious'
+	await api(
+		page.request,
+		'POST',
+		`/forms/${form.id}/questions/${grid.id}/options`,
+		{
+			optionTexts: [label],
+			optionType: 'row',
+		},
+	)
+	await api(
+		page.request,
+		'POST',
+		`/forms/${form.id}/questions/${grid.id}/options`,
+		{
+			optionTexts: ['One', 'Two', 'Three', 'Four', 'Five'],
+			optionType: 'column',
+		},
+	)
+
+	await page.goto(`apps/forms/${form.hash}/submit`)
+	const row = page.locator('.answer-grid td.first-column')
+	await expect(row).toHaveText(label)
+	const dimensions = await row.evaluate((element) => {
+		const textRange = document.createRange()
+		textRange.selectNodeContents(element)
+		return {
+			width: element.getBoundingClientRect().width,
+			lines: textRange.getClientRects().length,
+			clientWidth: element.clientWidth,
+			scrollWidth: element.scrollWidth,
+		}
+	})
+	expect(dimensions.width).toBeLessThanOrEqual(130)
+	expect(dimensions.lines).toBeGreaterThan(1)
+	expect(dimensions.scrollWidth).toBeLessThanOrEqual(dimensions.clientWidth)
+
+	const scroll = page.locator('.answer-grid-scroll')
+	const leftBefore = (await row.boundingBox())!.x
+	await scroll.evaluate((element) => {
+		element.scrollLeft = element.scrollWidth
+	})
+	await expect
+		.poll(() => scroll.evaluate((element) => element.scrollLeft))
+		.toBeGreaterThan(0)
+	expect((await row.boundingBox())!.x).toBeCloseTo(leftBefore, 0)
+	await page.getByRole('checkbox', { name: `${label}, Five` }).check()
+})
+
 test('A restored draft leaves out values the questions no longer offer', async ({
 	page,
 	submitView,

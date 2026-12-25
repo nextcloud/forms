@@ -670,11 +670,20 @@ fieldset {
 
 	.first-column {
 		min-width: 200px;
+		max-width: 200px;
+		overflow-wrap: anywhere;
+		white-space: normal;
 		text-align: start;
 		position: sticky;
 		inset-inline-start: 0;
 		background-color: var(--color-main-background);
 		z-index: 1;
+
+		@media (max-width: 768px) {
+			min-width: 100px;
+			width: 120px;
+			max-width: 120px;
+		}
 	}
 }
 </style>
