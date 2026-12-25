@@ -455,6 +455,7 @@
                     "correlationId",
                     "questionId",
                     "text",
+                    "name",
                     "order"
                 ],
                 "properties": {
@@ -478,6 +479,9 @@
                         ]
                     },
                     "text": {
+                        "type": "string"
+                    },
+                    "name": {
                         "type": "string"
                     },
                     "order": {
@@ -4361,7 +4365,7 @@
                         }
                     },
                     "400": {
-                        "description": "This date is already an option",
+                        "description": "Options of a date poll have no technical name.",
                         "content": {
                             "application/json": {
                                 "schema": {

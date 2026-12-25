@@ -185,6 +185,7 @@
 						:answer="answer"
 						:formId="formId"
 						:index="index"
+						:takenNames="optionNames"
 						:isUnique="true"
 						:maxIndex="options.length - 1"
 						:maxOptionLength="maxStringLengths.optionText"

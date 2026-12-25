@@ -1361,6 +1361,10 @@ class ApiController extends OCSController {
 	 * @throws OCSBadRequestException A datepoll option must be a Unix timestamp in seconds, or a date YYYY-MM-DD in a poll of whole days
 	 * @throws OCSBadRequestException This date and time is already an option
 	 * @throws OCSBadRequestException This date is already an option
+	 * @throws OCSBadRequestException Technical name must start with a lowercase letter and only contain lowercase letters, numbers, and underscores.
+	 * @throws OCSBadRequestException The technical name "other" is reserved.
+	 * @throws OCSBadRequestException Another option of this question uses this technical name.
+	 * @throws OCSBadRequestException Options of a date poll have no technical name.
 	 * @throws OCSForbiddenException This form is archived and can not be modified
 	 * @throws OCSForbiddenException Current user has no permission to edit
 	 * @throws OCSForbiddenException Empty keyValuePairs, will not update
@@ -1418,6 +1422,9 @@ class ApiController extends OCSController {
 		}
 
 		self::checkStringLength('text', 'optionText', $keyValuePairs['text'] ?? null);
+		if (array_key_exists('name', $keyValuePairs)) {
+			$keyValuePairs['name'] = $this->checkOptionName($keyValuePairs['name'], $question, $optionId);
+		}
 
 		if ($question->getType() === Constants::ANSWER_TYPE_DATEPOLL
 			&& array_key_exists('text', $keyValuePairs)) {
@@ -3038,6 +3045,40 @@ class ApiController extends OCSController {
 		foreach ($this->questionMapper->findByForm($question->getFormId()) as $other) {
 			if ($other->getId() !== $question->getId() && $other->getName() === $name) {
 				throw new OCSBadRequestException('Another question of this form uses this technical name.');
+			}
+		}
+		return $name;
+	}
+
+	/**
+	 * Check a technical name for an option: the rule, `other` is reserved, and unique among the options,
+	 * rows and columns of the question
+	 *
+	 * @param mixed $name the name sent, empty or null for none
+	 * @param Question $question the question of the option
+	 * @param int $optionId the option to name
+	 * @return ?string the name to store, null for none
+	 * @throws OCSBadRequestException
+	 */
+	private function checkOptionName(mixed $name, Question $question, int $optionId): ?string {
+		if ($name === null || $name === '') {
+			return null;
+		}
+		if (!is_string($name)) {
+			throw new OCSBadRequestException('name must be a string');
+		}
+		if ($question->getType() === Constants::ANSWER_TYPE_DATEPOLL) {
+			throw new OCSBadRequestException('Options of a date poll have no technical name.');
+		}
+		if (!TechnicalNameHelper::isValid($name)) {
+			throw new OCSBadRequestException(TechnicalNameHelper::INVALID_MESSAGE);
+		}
+		if (in_array($name, TechnicalNameHelper::RESERVED_OPTION_NAMES, true)) {
+			throw new OCSBadRequestException('The technical name "' . $name . '" is reserved.');
+		}
+		foreach ($this->optionMapper->findByQuestion($question->getId()) as $other) {
+			if ($other->getId() !== $optionId && $other->getName() === $name) {
+				throw new OCSBadRequestException('Another option of this question uses this technical name.');
 			}
 		}
 		return $name;
