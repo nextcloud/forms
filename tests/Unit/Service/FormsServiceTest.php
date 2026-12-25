@@ -1747,6 +1747,32 @@ class FormsServiceTest extends TestCase {
 		$this->formsService->removeFormFavoritesAndLabelsWithoutAccess(self::formOf(42, 'owner'));
 	}
 
+	public function testRemoveFavoritesAndLabelsWithoutAccess(): void {
+		$this->formMapper->method('findById')
+			->willReturnCallback(fn (int $id, bool $includeTrashed) => match ([$id, $includeTrashed]) {
+				[41, true] => throw new DoesNotExistException('deleted meanwhile'),
+				[42, true] => self::formOf(42, 'owner'),
+			});
+		$this->favoriteMapper->method('findUserIdsByForm')->willReturn(['former', 'other']);
+		$this->formLabelMapper->method('findUserIdsByForm')->willReturn([]);
+		$this->jobList->expects($this->once())
+			->method('add')
+			->with(CleanUpFormAccessJob::class, ['formId' => 42, 'shareType' => null, 'shareWith' => null, 'userId' => 'former']);
+
+		$this->formsService->removeFavoritesAndLabelsWithoutAccess([41, 42], 'former');
+	}
+
+	public function testRemoveFavoritesAndLabelsWithoutAccess_EveryUser(): void {
+		$this->formMapper->method('findById')->willReturn(self::formOf(42, 'owner'));
+		$this->favoriteMapper->method('findUserIdsByForm')->willReturn(['member']);
+		$this->formLabelMapper->method('findUserIdsByForm')->willReturn([]);
+		$this->jobList->expects($this->once())
+			->method('add')
+			->with(CleanUpFormAccessJob::class, ['formId' => 42, 'shareType' => null, 'shareWith' => null, 'userId' => null]);
+
+		$this->formsService->removeFavoritesAndLabelsWithoutAccess([42]);
+	}
+
 	public static function dataHasFormExpired() {
 		return [
 			'hasExpired' => [time() - 3600, Constants::FORM_STATE_ACTIVE, true],

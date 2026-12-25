@@ -141,6 +141,24 @@ class ShareMapper extends QBMapper {
 	}
 
 	/**
+	 * @param int $shareType IShare::TYPE_USER or IShare::TYPE_GROUP
+	 * @param string $shareWith ID of the user or group
+	 * @return list<int> ids of the forms shared with the user or group
+	 */
+	public function findFormIdsByShareWith(int $shareType, string $shareWith): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->selectDistinct('form_id')
+			->from($this->getTableName())
+			->where($qb->expr()->eq('share_type', $qb->createNamedParameter($shareType, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->eq('share_with', $qb->createNamedParameter($shareWith, IQueryBuilder::PARAM_STR)));
+
+		$result = $qb->executeQuery();
+		$formIds = array_map(intval(...), $result->fetchFirstColumn());
+		$result->closeCursor();
+		return $formIds;
+	}
+
+	/**
 	 * Delete all Shares to one user or group, on every form.
 	 * @param int $shareType IShare::TYPE_USER or IShare::TYPE_GROUP
 	 * @param string $shareWith ID of the user or group

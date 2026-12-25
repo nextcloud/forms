@@ -17,6 +17,7 @@ use OCA\Forms\Listener\CommentsEntityListener;
 use OCA\Forms\Listener\GroupDeletedListener;
 use OCA\Forms\Listener\UserDeletedListener;
 use OCA\Forms\Listener\UserPreferenceListener;
+use OCA\Forms\Listener\UserRemovedFromGroupListener;
 use OCA\Forms\Middleware\ThrottleFormAccessMiddleware;
 use OCA\Forms\Search\SearchProvider;
 use OCA\Forms\ShareReview\ShareReviewListener;
@@ -27,6 +28,7 @@ use OCP\AppFramework\Bootstrap\IRegistrationContext;
 use OCP\Comments\CommentsEntityEvent;
 use OCP\Config\BeforePreferenceSetEvent;
 use OCP\Group\Events\GroupDeletedEvent;
+use OCP\Group\Events\UserRemovedEvent;
 use OCP\Share\ShareReview\RegisterShareReviewSourceEvent;
 use OCP\User\Events\UserDeletedEvent;
 
@@ -53,6 +55,7 @@ class Application extends App implements IBootstrap {
 		$context->registerCapability(Capabilities::class);
 		$context->registerEventListener(UserDeletedEvent::class, UserDeletedListener::class);
 		$context->registerEventListener(GroupDeletedEvent::class, GroupDeletedListener::class);
+		$context->registerEventListener(UserRemovedEvent::class, UserRemovedFromGroupListener::class);
 		$context->registerEventListener(DatasourceEvent::class, AnalyticsDatasourceListener::class);
 		$context->registerEventListener(CommentsEntityEvent::class, CommentsEntityListener::class);
 		$context->registerEventListener(RegisterShareReviewSourceEvent::class, ShareReviewListener::class);
