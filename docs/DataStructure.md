@@ -271,7 +271,7 @@ Questions and options can have an optional technical name, a readable alias for 
 - A name starts with a lowercase letter and only contains lowercase letters, numbers, and underscores, at most 200 characters.
 - Question names are unique within a form. Option names are unique within their question, across its options, rows and columns. `other` is reserved for option names. Options of a `datepoll` question have no names.
 - Names stored before these rules stay until they are edited, even if they break the rule. A name that more than one question of a form uses is kept by the oldest of them; the others get the first free suffix `_2`, `_3`, … on upgrade.
-- A cloned question keeps its name with the first free suffix `_2`, `_3`, …, shortened to 200 characters with it; copied forms keep the names as they are.
+- A cloned question keeps its name with the first free suffix `_2`, `_3`, …, shortened to 200 characters with it; copied forms keep the names as they are. Imported forms keep the names that follow the rules, are not reserved and are not used twice among their siblings, and drop the others.
 
 ## Question Types
 
