@@ -10,17 +10,14 @@ import { test as formTest } from '../support/fixtures/form.ts'
 import { test as appNavigationTest } from '../support/fixtures/navigation.ts'
 import { test as randomUserTest } from '../support/fixtures/random-user.ts'
 import { api } from '../support/helpers.ts'
-import {
-	createMedia,
-	setSharePermissions,
-	sharePublicly,
-} from '../support/media.ts'
+import { createMedia, setSharePermissions, sharePublicly } from '../support/media.ts'
 
 const test = mergeTests(randomUserTest, appNavigationTest, formTest)
 
 const ADD = 'Add header image'
 const LINK = 'Link of the header image'
 const ALT = 'Description for screen readers'
+const PICKER = 'Choose a header image'
 const INVALID =
 	'Use the public share link of an image from this instance, without a password and with downloads allowed.'
 const EDITABLE = 'can use this share link to change or delete the file'
@@ -39,6 +36,20 @@ function waitForHeaderImageSave(page: Page) {
 	)
 }
 
+/**
+ * Open the dialog to choose the header image on its tab for share links
+ *
+ * @param page the current page
+ * @param button the name of the button that opens the dialog
+ * @return the dialog and its share link field
+ */
+async function openLinkTab(page: Page, button = ADD) {
+	await page.getByRole('button', { name: button, exact: true }).click()
+	const dialog = page.getByRole('dialog', { name: PICKER })
+	await dialog.getByText('Link from Files').click()
+	return { dialog, address: dialog.getByRole('textbox', { name: LINK }) }
+}
+
 test.describe('Header image', () => {
 	test('Is added, described and removed in the editor', async ({
 		page,
@@ -55,14 +66,12 @@ test.describe('Header image', () => {
 		await appNavigation.clickNewForm()
 		await form.fillTitle('Header image test form')
 
-		await page.getByRole('button', { name: ADD }).click()
-		const address = page.getByRole('textbox', { name: LINK })
-		await expect(address).toBeFocused()
-
+		const { dialog, address } = await openLinkTab(page)
+		const use = dialog.getByRole('button', { name: 'Use image' })
 		await address.fill('https://example.com/photo.png')
-		await expect(page.getByText(INVALID)).toBeVisible()
+		await expect(dialog.getByText(INVALID)).toBeVisible()
 		await expect(address).toHaveAttribute('aria-invalid', 'true')
-		await expect(page.getByRole('textbox', { name: ALT })).toHaveCount(0)
+		await expect(use).toBeDisabled()
 
 		let saves = 0
 		const countSave = (request: Request) => {
@@ -74,21 +83,25 @@ test.describe('Header image', () => {
 			}
 		}
 		page.on('request', countSave)
-		await address.fill(link.slice(0, -2))
-		await page.waitForTimeout(2000)
+		await address.fill(link)
+		await expect(dialog.getByText(INVALID)).toHaveCount(0)
+		await expect(address).not.toHaveAttribute('aria-invalid')
+		await expect(dialog.locator('img')).toHaveAttribute(
+			'src',
+			/\/apps\/files_sharing\/publicpreview\/[A-Za-z0-9-]+\?x=1600&y=1600&a=1$/,
+		)
+		await page.waitForTimeout(1000)
 		page.off('request', countSave)
 		expect(saves).toBe(0)
-		const typedSave = await waitForHeaderImageSave(page)
-		expect(
-			typedSave.request().postDataJSON().keyValuePairs.headerImage.url,
-		).toBe(link.slice(0, -2))
 
 		const saved = waitForHeaderImageSave(page)
-		await address.fill(link)
-		await address.press('Enter')
-		expect((await saved).ok()).toBeTruthy()
-		await expect(page.getByText(INVALID)).toHaveCount(0)
-		await expect(address).not.toHaveAttribute('aria-invalid')
+		await use.click()
+		const request = (await saved).request()
+		expect(request.postDataJSON().keyValuePairs.headerImage).toEqual({
+			url: link,
+			alt: null,
+		})
+		await expect(dialog).toHaveCount(0)
 		const image = page.getByRole('main').locator('header img')
 		await expect(image).toHaveAttribute('alt', '')
 		await expect(image).toHaveAttribute(
@@ -96,22 +109,21 @@ test.describe('Header image', () => {
 			/\/apps\/files_sharing\/publicpreview\/[A-Za-z0-9-]+\?x=1600&y=1600&a=1$/,
 		)
 
-		const cleared = waitForHeaderImageSave(page)
-		await address.fill('')
-		await cleared
-		await expect(image).toHaveCount(0)
-		await expect(address).toBeFocused()
-		const restored = waitForHeaderImageSave(page)
-		await address.fill(link)
-		await address.press('Enter')
-		await restored
-
+		await page.getByRole('button', { name: 'Alt text' }).click()
+		const altDialog = page.getByRole('dialog', { name: 'Alt text' })
 		const described = waitForHeaderImageSave(page)
-		await page.getByRole('textbox', { name: ALT }).fill('Our team')
-		await described
+		await altDialog.getByRole('textbox', { name: ALT }).fill('Our team')
+		await altDialog.getByRole('button', { name: 'Save' }).click()
+		expect(
+			(await described).request().postDataJSON().keyValuePairs.headerImage,
+		).toEqual({ url: link, alt: 'Our team' })
 		await page.reload()
 		await expect(page.getByRole('img', { name: 'Our team' })).toBeVisible()
-		await expect(page.getByRole('textbox', { name: LINK })).toHaveValue(link)
+
+		await page.getByRole('button', { name: 'Change', exact: true }).click()
+		await expect(dialog.getByRole('textbox', { name: LINK })).toHaveValue(link)
+		await dialog.getByRole('button', { name: 'Cancel' }).click()
+		await expect(dialog).toHaveCount(0)
 
 		const removed = waitForHeaderImageSave(page)
 		await page.getByRole('button', { name: 'Remove header image' }).click()
@@ -135,23 +147,25 @@ test.describe('Header image', () => {
 		await page.waitForURL(/apps\/forms\/?$/)
 		await appNavigation.clickNewForm()
 		await form.fillTitle('Header image warning form')
-		await page.getByRole('button', { name: ADD }).click()
-		const address = page.getByRole('textbox', { name: LINK })
 		const warning = page.getByRole('alert').filter({ hasText: EDITABLE })
 
+		let picker = await openLinkTab(page)
 		const editableSave = waitForHeaderImageSave(page)
-		await address.fill(editableLink)
-		await address.press('Enter')
+		await picker.address.fill(editableLink)
+		await picker.dialog.getByRole('button', { name: 'Use image' }).click()
 		await editableSave
 		await expect(warning).toBeVisible()
+		await page.getByRole('button', { name: 'Alt text' }).click()
 		const described = waitForHeaderImageSave(page)
 		await page.getByRole('textbox', { name: ALT }).fill('Our team')
+		await page.getByRole('button', { name: 'Save' }).click()
 		await described
 		await expect(warning).toBeVisible()
 
+		picker = await openLinkTab(page, 'Change')
 		const readOnlySave = waitForHeaderImageSave(page)
-		await address.fill(readOnlyLink)
-		await address.press('Enter')
+		await picker.address.fill(readOnlyLink)
+		await picker.dialog.getByRole('button', { name: 'Use image' }).click()
 		await readOnlySave
 		await expect(page.getByRole('img', { name: 'Our team' })).toBeVisible()
 		await expect(warning).toHaveCount(0)
@@ -180,18 +194,19 @@ test.describe('Header image', () => {
 		await appNavigation.clickNewForm()
 		await form.fillTitle('Header image test form')
 
-		await page.getByRole('button', { name: ADD }).click()
+		const { dialog, address } = await openLinkTab(page)
 		const rejected = waitForHeaderImageSave(page)
-		await page.getByRole('textbox', { name: LINK }).fill(link)
-		await page.getByRole('textbox', { name: LINK }).press('Enter')
+		await address.fill(link)
+		await address.press('Enter')
 		expect((await rejected).status()).toBe(400)
-		await expect(page.getByText(INVALID)).toBeVisible()
-
-		const retried = waitForHeaderImageSave(page)
-		await page.getByRole('textbox', { name: LINK }).press('Enter')
-		expect((await retried).status()).toBe(400)
-		await expect(page.getByText(INVALID)).toBeVisible()
+		await expect(dialog.getByText(INVALID)).toBeVisible()
+		await expect(address).toHaveValue(link)
+		await expect(
+			dialog.getByRole('button', { name: 'Use image' }),
+		).toBeDisabled()
+		await dialog.getByRole('button', { name: 'Cancel' }).click()
 		await expect(page.getByRole('main').locator('header img')).toHaveCount(0)
+		await expect(page.getByRole('button', { name: ADD })).toBeVisible()
 	})
 })
 

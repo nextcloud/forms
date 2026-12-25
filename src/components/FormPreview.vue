@@ -27,7 +27,7 @@ import type { FormsForm } from '../types/Entities.d.ts'
 import { computed, defineComponent, ref, watch } from 'vue'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import FormsIcon from '../../img/forms-dark.svg?raw'
-import { toMediaSrc } from '../utils/MediaSrc.ts'
+import { toHeaderImageSrc } from '../utils/MediaSrc.ts'
 
 export default defineComponent({
 	name: 'FormPreview',
@@ -45,10 +45,9 @@ export default defineComponent({
 	},
 
 	setup(props) {
-		const imageSrc = computed(() =>
-			props.form.headerImage?.url
-				? toMediaSrc(props.form.headerImage.url, 'image', { x: 480, y: 270 })
-				: null,
+		const imageSrc = computed(
+			() =>
+				toHeaderImageSrc(props.form.headerImage, { x: 480, y: 270 }) || null,
 		)
 		const imageFailed = ref(false)
 		watch(imageSrc, () => {

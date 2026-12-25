@@ -151,6 +151,15 @@ namespace OCA\Forms;
  *   url: string,
  *   alt?: ?string,
  *   editable?: bool,
+ * }|array{
+ *   library: string,
+ *   alt?: ?string,
+ * }
+ *
+ * @psalm-type FormsLibraryImage = array{
+ *   name: string,
+ *   title: string,
+ *   alt: string,
  * }
  *
  * @psalm-type FormsAccess = array{

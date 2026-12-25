@@ -397,22 +397,41 @@
                 }
             },
             "HeaderImage": {
-                "type": "object",
-                "required": [
-                    "url"
-                ],
-                "properties": {
-                    "url": {
-                        "type": "string"
+                "anyOf": [
+                    {
+                        "type": "object",
+                        "required": [
+                            "url"
+                        ],
+                        "properties": {
+                            "url": {
+                                "type": "string"
+                            },
+                            "alt": {
+                                "type": "string",
+                                "nullable": true
+                            },
+                            "editable": {
+                                "type": "boolean"
+                            }
+                        }
                     },
-                    "alt": {
-                        "type": "string",
-                        "nullable": true
-                    },
-                    "editable": {
-                        "type": "boolean"
+                    {
+                        "type": "object",
+                        "required": [
+                            "library"
+                        ],
+                        "properties": {
+                            "library": {
+                                "type": "string"
+                            },
+                            "alt": {
+                                "type": "string",
+                                "nullable": true
+                            }
+                        }
                     }
-                }
+                ]
             },
             "Label": {
                 "type": "object",
@@ -441,6 +460,25 @@
                     },
                     "collapsed": {
                         "type": "boolean"
+                    }
+                }
+            },
+            "LibraryImage": {
+                "type": "object",
+                "required": [
+                    "name",
+                    "title",
+                    "alt"
+                ],
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "title": {
+                        "type": "string"
+                    },
+                    "alt": {
+                        "type": "string"
                     }
                 }
             },
@@ -6722,6 +6760,96 @@
                 }
             }
         },
+        "/ocs/v2.php/apps/forms/api/v3/header-images": {
+            "get": {
+                "operationId": "header_image_api-get-header-images",
+                "summary": "List the images of the header image library; a form stores one as `headerImage.library` with its file name, and `/index.php/apps/forms/header-images/{name}` serves it without login",
+                "description": "This endpoint allows CORS requests",
+                "tags": [
+                    "header_image_api"
+                ],
+                "security": [
+                    {
+                        "basic_auth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "OCS-APIRequest",
+                        "in": "header",
+                        "description": "Required to be true for the API request to pass",
+                        "required": true,
+                        "schema": {
+                            "type": "boolean",
+                            "default": true
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "the images in the order of the picker",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/LibraryImage"
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Current user is not logged in",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {}
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/ocs/v2.php/apps/forms/api/v3/labels": {
             "get": {
                 "operationId": "label_api-get-labels",
@@ -8678,6 +8806,10 @@
         }
     },
     "tags": [
+        {
+            "name": "header_image_api",
+            "description": "The library of header images that editors pick from"
+        },
         {
             "name": "label_api",
             "description": "Personal labels that group forms in the navigation of the current user"
