@@ -77,12 +77,30 @@
 						{{ t('forms', 'Move option down') }}
 					</NcActionButton>
 					<NcActionInput
+						class="technical-name"
 						:label="t('forms', 'Technical name of the option')"
 						:labelOutside="false"
-						:showTrailingButton="false"
+						:placeholder="suggestedName"
+						:showTrailingButton="!localName && !!suggestedName"
+						:trailingButtonLabel="
+							t('forms', 'Use the suggested name {name}', {
+								name: suggestedName,
+							})
+						"
 						:modelValue="localName"
 						:error="!!nameError"
-						:helperText="nameError"
+						:helperText="
+							nameError
+							|| (!localName && suggestedName
+								? t(
+										'forms',
+										'Press Enter to use the suggested name {name}',
+										{
+											name: suggestedName,
+										},
+									)
+								: '')
+						"
 						:aria-invalid="nameError ? 'true' : undefined"
 						@update:modelValue="onNameChange"
 						@submit="onNameSuggestionAccept">
@@ -209,7 +227,10 @@ import focusActionItem from '../../utils/FocusActionItem.ts'
 import logger from '../../utils/Logger.ts'
 import { toMediaSrc } from '../../utils/MediaSrc.ts'
 import OcsResponse2Data from '../../utils/OcsResponse2Data.ts'
-import { technicalNameError } from '../../utils/TechnicalName.ts'
+import {
+	suggestTechnicalName,
+	technicalNameError,
+} from '../../utils/TechnicalName.ts'
 
 export default defineComponent({
 	name: 'AnswerInput',
@@ -311,6 +332,9 @@ export default defineComponent({
 				props.takenNames.filter((name) => name !== answer.value.name),
 				['other'],
 			),
+		)
+		const suggestedName = computed(() =>
+			suggestTechnicalName(localText.value, props.takenNames, ['other']),
 		)
 		const media = ref<FormsMedia | null>(answer.value.media ?? null)
 		const mediaAdded = ref(!!answer.value.media?.url)
@@ -807,6 +831,15 @@ export default defineComponent({
 		}
 
 		/**
+		 * Take the suggested technical name while no name is entered
+		 */
+		function onNameSuggestionAccept(): void {
+			if (!localName.value && suggestedName.value) {
+				onNameChange(suggestedName.value)
+			}
+		}
+
+		/**
 		 * Move the current answer down in the list.
 		 */
 		const onMoveDown = (): void => {
@@ -896,6 +929,8 @@ export default defineComponent({
 			localName,
 			nameError,
 			onNameChange,
+			onNameSuggestionAccept,
+			suggestedName,
 			isIMEComposing,
 			isMenuOpen,
 			debounceOnInput,
@@ -1084,5 +1119,10 @@ export default defineComponent({
 	.question__item--with-target > .option__actions {
 		height: calc(var(--default-clickable-area) + 6px);
 	}
+}
+
+.technical-name :deep(.input-field__helper-text-message) {
+	white-space: normal;
+	contain: inline-size;
 }
 </style>
