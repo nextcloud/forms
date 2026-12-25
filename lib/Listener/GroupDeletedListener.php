@@ -10,19 +10,21 @@ declare(strict_types=1);
 namespace OCA\Forms\Listener;
 
 use OCA\Forms\Db\ShareMapper;
+use OCA\Forms\Service\FormsService;
 use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventListener;
 use OCP\Group\Events\GroupDeletedEvent;
 use OCP\Share\IShare;
 
 /**
- * Removes form shares to a deleted group.
+ * Removes form shares to a deleted group, and the favorites and labels of users who lost access to a form with it.
  *
  * @implements IEventListener<GroupDeletedEvent>
  */
 class GroupDeletedListener implements IEventListener {
 	public function __construct(
 		private readonly ShareMapper $shareMapper,
+		private readonly FormsService $formsService,
 	) {
 	}
 
@@ -32,6 +34,9 @@ class GroupDeletedListener implements IEventListener {
 			return;
 		}
 
-		$this->shareMapper->deleteByShareWith(IShare::TYPE_GROUP, $event->getGroup()->getGID());
+		$groupId = $event->getGroup()->getGID();
+		$formIds = $this->shareMapper->findFormIdsByShareWith(IShare::TYPE_GROUP, $groupId);
+		$this->shareMapper->deleteByShareWith(IShare::TYPE_GROUP, $groupId);
+		$this->formsService->removeFavoritesAndLabelsWithoutAccess($formIds);
 	}
 }

@@ -909,6 +909,25 @@ class FormsService {
 	}
 
 	/**
+	 * Remove the favorites and labels on each of the given forms of users who have no access to it any more
+	 *
+	 * Forms that do not exist any more are skipped.
+	 *
+	 * @param list<int> $formIds
+	 * @param ?string $userId the only user whose access changed, null to check every user
+	 */
+	public function removeFavoritesAndLabelsWithoutAccess(array $formIds, ?string $userId = null): void {
+		foreach ($formIds as $formId) {
+			try {
+				$form = $this->formMapper->findById($formId, true);
+			} catch (IMapperException) {
+				continue;
+			}
+			$this->removeFormFavoritesAndLabelsWithoutAccess($form, null, $userId);
+		}
+	}
+
+	/**
 	 * Remove the favorites and labels on a form of every user who has no access to it any more
 	 *
 	 * Errors are logged, not thrown. Unless $inline is set, the check is handed to a queued CleanUpFormAccessJob.

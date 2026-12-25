@@ -14,6 +14,7 @@ use OCP\DB\IResult;
 use OCP\DB\QueryBuilder\IExpressionBuilder;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IDBConnection;
+use OCP\Share\IShare;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
@@ -78,6 +79,36 @@ class ShareMapperTest extends TestCase {
 			->willReturn($result);
 
 		$this->assertSame($rows, $this->shareMapper->findAllForShareReview());
+	}
+
+	public function testFindFormIdsByShareWith(): void {
+		$this->qb->method('where')->willReturnSelf();
+		$this->qb->method('andWhere')->willReturnSelf();
+		$this->qb->expects($this->once())
+			->method('selectDistinct')
+			->with('form_id')
+			->willReturnSelf();
+		$this->qb->expects($this->once())
+			->method('from')
+			->with('forms_v2_shares');
+		$parameters = [];
+		$this->qb->method('createNamedParameter')
+			->willReturnCallback(function (mixed $value, mixed $type) use (&$parameters): string {
+				$parameters[] = [$value, $type];
+				return ':parameter';
+			});
+
+		$result = $this->createMock(IResult::class);
+		$result->method('fetchFirstColumn')->willReturn(['10', 12]);
+		$result->expects($this->once())
+			->method('closeCursor');
+		$this->qb->method('executeQuery')->willReturn($result);
+
+		$this->assertSame([10, 12], $this->shareMapper->findFormIdsByShareWith(IShare::TYPE_GROUP, 'someGroup'));
+		$this->assertSame([
+			[IShare::TYPE_GROUP, IQueryBuilder::PARAM_INT],
+			['someGroup', IQueryBuilder::PARAM_STR],
+		], $parameters);
 	}
 
 	public function testFindAllForShareReviewWithoutShares(): void {
