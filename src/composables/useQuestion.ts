@@ -25,6 +25,7 @@ import { INPUT_DEBOUNCE_MS } from '../models/Constants.ts'
 import logger from '../utils/Logger.ts'
 import OcsResponse2Data from '../utils/OcsResponse2Data.ts'
 import { getIdPrefix } from '../utils/Sections.ts'
+import { technicalNameError } from '../utils/TechnicalName.ts'
 import { useJumps } from './useJumps.ts'
 
 export const QUESTION_EMITS = [
@@ -73,6 +74,13 @@ export const QUESTION_PROPS = {
 	name: {
 		type: String,
 		default: '',
+	},
+	/**
+	 * Technical names of the other questions of the form
+	 */
+	otherQuestionNames: {
+		type: Array as PropType<string[]>,
+		default: () => [],
 	},
 	values: {
 		type: [Array, Object] as PropType<unknown[] | Record<string, unknown>>,
@@ -179,6 +187,7 @@ interface QuestionPropsLike {
 	isRequired: boolean
 	readOnly: boolean
 	name: string
+	otherQuestionNames: string[]
 	type: string | null
 	maxStringLengths: MaxStringLengths
 	canMoveUp: boolean
@@ -198,6 +207,7 @@ interface QuestionForwardedProps {
 	readOnly: boolean
 	maxStringLengths: MaxStringLengths
 	name: string
+	nameError: string
 	type: string | null
 	canMoveUp: boolean
 	canMoveDown: boolean
@@ -270,6 +280,7 @@ export function useQuestion(props: QuestionPropsLike, options: UseQuestionOption
 		readOnly: props.readOnly,
 		maxStringLengths: props.maxStringLengths,
 		name: props.name,
+		nameError: technicalNameError(props.name, props.otherQuestionNames),
 		type: props.type,
 		canMoveUp: props.canMoveUp,
 		canMoveDown: props.canMoveDown,
@@ -326,7 +337,9 @@ export function useQuestion(props: QuestionPropsLike, options: UseQuestionOption
 
 	const onNameChange = debounce(function (name: string) {
 		options.emit('update:name', name)
-		saveQuestionProperty('name', name)
+		if (!technicalNameError(name, props.otherQuestionNames)) {
+			saveQuestionProperty('name', name)
+		}
 	}, INPUT_DEBOUNCE_MS)
 
 	const onShuffleOptionsChange = (shuffle: boolean): void => {

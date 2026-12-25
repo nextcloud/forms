@@ -29,6 +29,7 @@ use OCA\Forms\Db\UploadedFileMapper;
 use OCA\Forms\Exception\NoSuchFormException;
 use OCA\Forms\Helper\FilePathHelper;
 use OCA\Forms\Helper\JumpHelper;
+use OCA\Forms\Helper\TechnicalNameHelper;
 use OCA\Forms\ResponseDefinitions;
 use OCA\Forms\Service\ConfigService;
 use OCA\Forms\Service\ConfirmationEmailService;
@@ -809,6 +810,9 @@ class ApiController extends OCSController {
 
 			$questionData = $sourceQuestion->read();
 			unset($questionData['id'], $questionData['correlationId']);
+			if ($questionData['name'] !== '') {
+				$questionData['name'] = TechnicalNameHelper::freeName($questionData['name'], array_map(static fn (Question $question): string => (string)$question->getName(), $allQuestions));
+			}
 
 			if ($position !== null) {
 				$position = $this->shiftQuestionsForInsert($allQuestions, $position);
@@ -884,6 +888,8 @@ class ApiController extends OCSController {
 	 * @throws OCSBadRequestException Duplicate key provided
 	 * @throws OCSBadRequestException Question doesn\'t belong to given Form
 	 * @throws OCSBadRequestException Invalid extraSettings, will not update.
+	 * @throws OCSBadRequestException Technical name must start with a lowercase letter and only contain lowercase letters, numbers, and underscores.
+	 * @throws OCSBadRequestException Another question of this form uses this technical name.
 	 * @throws OCSForbiddenException Empty keyValuePairs, will not update
 	 * @throws OCSForbiddenException Not allowed to update the given keys. Use reorderQuestions() to change order
 	 * @throws OCSForbiddenException Not allowed to update `id`, `formId` or `type`
@@ -951,6 +957,9 @@ class ApiController extends OCSController {
 
 		self::checkStringLength('text', 'questionText', $keyValuePairs['text'] ?? null);
 		self::checkStringLength('name', 'questionName', $keyValuePairs['name'] ?? null);
+		if (array_key_exists('name', $keyValuePairs)) {
+			$keyValuePairs['name'] = $this->checkQuestionName($keyValuePairs['name'], $question);
+		}
 
 		if (array_key_exists('extraSettings', $keyValuePairs)
 			&& ($keyValuePairs['extraSettings']['questionType'] ?? null) !== ($question->getExtraSettings()['questionType'] ?? null)) {
@@ -3006,6 +3015,32 @@ class ApiController extends OCSController {
 		if (is_string($value) && mb_strlen($value) > Constants::MAX_STRING_LENGTHS[$limit]) {
 			throw new OCSBadRequestException($field . ' exceeds maximum length of ' . Constants::MAX_STRING_LENGTHS[$limit] . ' characters.');
 		}
+	}
+
+	/**
+	 * Throw when a technical name for a question breaks the rule or is used by another question of the form
+	 *
+	 * @param mixed $name the name sent, empty or null for none
+	 * @param Question $question the question to name
+	 * @return string the name to store, empty for none
+	 * @throws OCSBadRequestException
+	 */
+	private function checkQuestionName(mixed $name, Question $question): string {
+		if ($name === null || $name === '') {
+			return '';
+		}
+		if (!is_string($name)) {
+			throw new OCSBadRequestException('name must be a string');
+		}
+		if (!TechnicalNameHelper::isValid($name)) {
+			throw new OCSBadRequestException(TechnicalNameHelper::INVALID_MESSAGE);
+		}
+		foreach ($this->questionMapper->findByForm($question->getFormId()) as $other) {
+			if ($other->getId() !== $question->getId() && $other->getName() === $name) {
+				throw new OCSBadRequestException('Another question of this form uses this technical name.');
+			}
+		}
+		return $name;
 	}
 
 	/**

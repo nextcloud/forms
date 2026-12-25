@@ -3480,7 +3480,7 @@
                         }
                     },
                     "400": {
-                        "description": "Invalid extraSettings, will not update.",
+                        "description": "Another question of this form uses this technical name.",
                         "content": {
                             "application/json": {
                                 "schema": {
