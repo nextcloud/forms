@@ -1338,17 +1338,17 @@ class ApiControllerTest extends TestCase {
 
 				switch ($answer->getQuestionId()) {
 					case 1:
-						if ($answer->getText() !== 'test id 3') {
+						if ($answer->getText() !== 'test id 3' || $answer->getOptionId() !== 3) {
 							return false;
 						}
 						break;
 					case 2:
-						if (!in_array($answer->getText(), ['other answer ' . Constants::QUESTION_EXTRASETTINGS_OTHER_PREFIX, 'test id 2'], true)) {
+						if (!in_array([$answer->getText(), $answer->getOptionId()], [['other answer ' . Constants::QUESTION_EXTRASETTINGS_OTHER_PREFIX, null], ['test id 2', 2]], true)) {
 							return false;
 						}
 						break;
 					case 3:
-						if ($answer->getText() !== 'short anwer') {
+						if ($answer->getText() !== 'short anwer' || $answer->getOptionId() !== null) {
 							return false;
 						}
 						break;

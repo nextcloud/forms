@@ -22,12 +22,15 @@ use OCP\AppFramework\Db\Entity;
  * @method void setFileId(?integer $value)
  * @method string getText()
  * @method void setText(string $value)
+ * @method int|null getOptionId()
+ * @method void setOptionId(?int $value)
  */
 class Answer extends Entity {
 	protected int $submissionId = 0;
 	protected int $questionId = 0;
 	protected ?int $fileId = null;
 	protected ?string $text = null;
+	protected ?int $optionId = null;
 
 	/**
 	 * Answer constructor.
@@ -37,6 +40,7 @@ class Answer extends Entity {
 		$this->addType('questionId', 'integer');
 		$this->addType('fileId', 'integer');
 		$this->addType('text', 'string');
+		$this->addType('optionId', 'integer');
 	}
 
 	/**
