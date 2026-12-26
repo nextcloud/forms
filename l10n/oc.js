@@ -7,6 +7,7 @@ OC.L10N.register(
     "Question" : "Question",
     "Copy" : "Copiar",
     "Party" : "Fèsta",
+    "Birthday" : "Data de naissença",
     "Wedding" : "Maridatge",
     "Graduation" : "Remesa dels diplòmas",
     "Feedback" : "Comentaris",
