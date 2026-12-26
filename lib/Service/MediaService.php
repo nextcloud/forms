@@ -378,7 +378,12 @@ class MediaService {
 			return null;
 		}
 		$path = parse_url($url, PHP_URL_PATH);
-		$pattern = '#^' . preg_quote($this->urlGenerator->getWebroot(), '#') . '(?:/index\.php)?/s/([A-Za-z0-9-]+)(?:/download(?:/[^/]+)?)?/?$#';
+		$webroot = preg_quote($this->urlGenerator->getWebroot(), '#');
+		if ($webroot === '') {
+			$configured = (string)preg_replace('#(/index\.php)?/?$#D', '', (string)parse_url($this->urlGenerator->getAbsoluteURL('/'), PHP_URL_PATH), 1);
+			$webroot = '(?:' . preg_quote($configured, '#') . ')?';
+		}
+		$pattern = '#^' . $webroot . '(?:/index\.php)?/s/([A-Za-z0-9-]+)(?:/download(?:/[^/]+)?)?/?$#';
 		return is_string($path) && preg_match($pattern, $path, $matches) === 1 ? $matches[1] : null;
 	}
 }

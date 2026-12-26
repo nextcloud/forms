@@ -40,6 +40,8 @@ class MediaServiceTest extends TestCase {
 	private IThrottler|MockObject $throttler;
 	private ITrustedDomainHelper|MockObject $trustedDomainHelper;
 	private IURLGenerator|MockObject $urlGenerator;
+	private string $webroot = '/nextcloud';
+	private string $absoluteUrl = 'http://localhost/';
 
 	public function setUp(): void {
 		parent::setUp();
@@ -49,7 +51,8 @@ class MediaServiceTest extends TestCase {
 		$this->trustedDomainHelper->method('isTrustedUrl')
 			->willReturnCallback(static fn (string $url): bool => parse_url($url, PHP_URL_HOST) === 'cloud.example.com');
 		$this->urlGenerator = $this->createMock(IURLGenerator::class);
-		$this->urlGenerator->method('getWebroot')->willReturn('/nextcloud');
+		$this->urlGenerator->method('getWebroot')->willReturnCallback(fn (): string => $this->webroot);
+		$this->urlGenerator->method('getAbsoluteURL')->willReturnCallback(fn (): string => $this->absoluteUrl);
 		$this->throttler = $this->createMock(IThrottler::class);
 		$this->preview = $this->createMock(IPreview::class);
 		$this->preview->method('isAvailable')
@@ -101,6 +104,28 @@ class MediaServiceTest extends TestCase {
 		$this->throttler->expects($this->never())->method('registerAttempt');
 
 		$this->assertSame('image', $this->mediaService->detectType('https://cloud.example.com/nextcloud/s/Ab12Cd34'));
+	}
+
+	public static function dataDetectTypeOnTheCommandLine(): array {
+		return [
+			'subfolder' => ['', 'https://cloud.example.com/nextcloud/', 'https://cloud.example.com/nextcloud/s/Ab12Cd34'],
+			'overwritten web root' => ['/nextcloud', 'http://localhost/', 'https://cloud.example.com/nextcloud/s/Ab12Cd34'],
+			'address with index.php' => ['', 'https://cloud.example.com/index.php/', 'https://cloud.example.com/s/Ab12Cd34'],
+			'outdated subfolder' => ['', 'https://cloud.example.com/old/', 'https://cloud.example.com/s/Ab12Cd34'],
+			'address without a scheme' => ['', 'cloud.example.com/', 'https://cloud.example.com/s/Ab12Cd34'],
+			'root' => ['', 'https://cloud.example.com/', 'https://cloud.example.com/index.php/s/Ab12Cd34'],
+		];
+	}
+
+	/**
+	 * @dataProvider dataDetectTypeOnTheCommandLine
+	 */
+	public function testDetectTypeOnTheCommandLine(string $webroot, string $absoluteUrl, string $url): void {
+		$this->webroot = $webroot;
+		$this->absoluteUrl = $absoluteUrl;
+		$this->mockShare('image/png');
+
+		$this->assertSame('image', $this->mediaService->detectType($url));
 	}
 
 	public static function dataDetectTypeCountsAFailedLookup(): array {
