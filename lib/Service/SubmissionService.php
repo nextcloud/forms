@@ -428,9 +428,9 @@ class SubmissionService {
 							}
 
 							if ($gridCellType === Constants::ANSWER_GRID_TYPE_RADIO) {
-								$columns[] = $optionPerOptionId[$answerText[$row]]->getText();
+								$columns[] = isset($optionPerOptionId[$answerText[$row]]) ? $optionPerOptionId[$answerText[$row]]->getText() : '';
 							} elseif ($gridCellType === Constants::ANSWER_GRID_TYPE_CHECKBOX) {
-								$columns[] = implode('; ', array_map(fn ($optionId) => $optionPerOptionId[$optionId]->getText(), $answerText[$row]));
+								$columns[] = implode('; ', array_map(fn ($optionId) => $optionPerOptionId[$optionId]->getText(), array_filter($answerText[$row], fn ($optionId) => isset($optionPerOptionId[$optionId]))));
 							} elseif ($gridCellType === Constants::ANSWER_GRID_TYPE_NUMBER) {
 								// For number grids, we need to create a header for each cell in the grid
 								foreach ($gridColumnsPerQuestionId[$questionId] as $column) {

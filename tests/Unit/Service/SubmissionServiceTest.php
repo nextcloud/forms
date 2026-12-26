@@ -626,6 +626,38 @@ class SubmissionServiceTest extends TestCase {
 				"1","user1","User 1","1973-11-29T22:33:09+01:00","","","","after"
 				'
 			],
+			'grid-deleted-columns' => [
+				// Questions
+				[
+					['id' => 1, 'type' => 'grid', 'text' => 'Question 1', 'extraSettings' => ['questionType' => 'radio'], 'options' => [
+						['id' => 2, 'text' => 'R1', 'optionType' => 'row'],
+						['id' => 3, 'text' => 'R2', 'optionType' => 'row'],
+						['id' => 55, 'text' => 'C1', 'optionType' => 'column'],
+					]],
+					['id' => 5, 'type' => 'grid', 'text' => 'Question 2', 'extraSettings' => ['questionType' => 'checkbox'], 'options' => [
+						['id' => 6, 'text' => 'R1', 'optionType' => 'row'],
+						['id' => 65, 'text' => 'C1', 'optionType' => 'column'],
+					]],
+				],
+				// Array of Submissions incl. Answers
+				[
+					[
+						'id' => 1,
+						'userId' => 'user1',
+						'timestamp' => 123456789,
+						'answers' => [
+							['questionId' => 1, 'text' => '{"2":55,"3":59}'],
+							['questionId' => 5, 'text' => '{"6":[69,65]}'],
+						]
+					],
+				],
+				// Expected CSV-Result
+				'
+				"Submission ID","User ID","User display name","Timestamp","Question 1 (R1)","Question 1 (R2)","Question 2 (R1)"
+				"submission_id","user_id","user_display_name","timestamp","question-id-1-2","question-id-1-3","question-id-5-6"
+				"1","user1","User 1","1973-11-29T22:33:09+01:00","C1","","C1"
+				'
+			],
 			'ranking-unanswered-before-another-question' => [
 				// Questions
 				[
