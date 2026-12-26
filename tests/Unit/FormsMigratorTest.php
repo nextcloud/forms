@@ -466,6 +466,37 @@ JSON
 		$this->assertSame(['red', null, null], $names);
 	}
 
+	public function testImportSetsTheOptionOfChoiceAnswers(): void {
+		$inputJson = '[{"title":"Options","description":"","created":1646251830,"access":{"permitAllUsers":false,"showToAllUsers":false},"expires":0,"state":0,"isAnonymous":false,"submitMultiple":false,"allowEditSubmissions":false,"showExpiration":false,"lastUpdated":123456789,'
+			. '"questions":[{"id":14,"order":1,"type":"multiple","isRequired":false,"text":"Colour?","description":"","extraSettings":{},"options":[{"text":"Red"},{"text":"Blue"}]},{"id":15,"order":2,"type":"short","isRequired":false,"text":"Name?","description":"","extraSettings":{},"options":[]}],'
+			. '"submissions":[{"userId":"anyUser@localhost","timestamp":1651354059,"answers":[{"questionId":14,"text":"Blue"},{"questionId":14,"text":"Green"},{"questionId":15,"text":"Blue"}]}]}]';
+
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('someUser');
+		$importSource = $this->createMock(IImportSource::class);
+		$importSource->method('getMigratorVersion')->willReturn(1);
+		$importSource->method('getFileContents')->willReturn($inputJson);
+		$questionId = 100;
+		$this->questionMapper->method('insert')->willReturnCallback(function ($question) use (&$questionId) {
+			$question->setId($questionId++);
+			return $question;
+		});
+		$optionId = 200;
+		$this->optionMapper->method('insert')->willReturnCallback(function ($option) use (&$optionId) {
+			$option->setId($optionId++);
+			return $option;
+		});
+		$stored = [];
+		$this->answerMapper->method('insert')->willReturnCallback(function ($answer) use (&$stored) {
+			$stored[] = [$answer->getQuestionId(), $answer->getText(), $answer->getOptionId()];
+			return $answer;
+		});
+
+		$this->formsMigrator->import($user, $importSource, $this->createMock(OutputInterface::class));
+
+		$this->assertSame([[100, 'Blue', 201], [100, 'Green', null], [101, 'Blue', null]], $stored);
+	}
+
 	public function testImportSkipsAnswersOfQuestionsNotExported(): void {
 		$inputJson = '[{"title":"Link","description":"","created":1646251830,"access":{"permitAllUsers":false,"showToAllUsers":false},"expires":0,"state":0,"isAnonymous":false,"submitMultiple":false,"allowEditSubmissions":false,"showExpiration":false,"lastUpdated":123456789,'
 			. '"questions":[{"id":14,"order":1,"type":"short","isRequired":false,"text":"Name?","description":"","extraSettings":{},"options":[]}],'

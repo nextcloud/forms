@@ -210,6 +210,7 @@ class FormsMigrator implements IMigrator {
 				$correlationIds = [];
 				$questionTypeMap = [];
 				$optionIdMap = [];
+				$optionIdsByText = [];
 				$optionCorrelationIds = [];
 				$questions = [];
 				foreach ($formData['questions'] as $questionData) {
@@ -251,6 +252,9 @@ class FormsMigrator implements IMigrator {
 
 						$this->optionMapper->insert($option);
 						$questionOptions[] = (string)$option->getCorrelationId();
+						if (in_array($questionData['type'], Constants::ANSWER_TYPES_OPTION_ID, true)) {
+							$optionIdsByText[$questionData['id']][(string)$option->getText()] ??= $option->getId();
+						}
 
 						if (isset($optionData['id'])) {
 							$optionIdMap[$optionData['id']] = $option->getId();
@@ -290,6 +294,7 @@ class FormsMigrator implements IMigrator {
 							$answerText = $this->mapOptionIdsOfAnswer($answerText, $optionIdMap);
 						}
 						$answer->setText($answerText);
+						$answer->setOptionId($optionIdsByText[$answerData['questionId']][$answerText] ?? null);
 
 						$this->answerMapper->insert($answer);
 					}
