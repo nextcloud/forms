@@ -23,13 +23,14 @@ class AuditLogger {
 	}
 
 	/**
-	 * The operation is only passed on to servers whose CriticalActionPerformedEvent supports it
+	 * The operation is only passed on to servers whose CriticalActionPerformedEvent supports it. Values that are null are
+	 * left out, as Nextcloud 33 and 34 drop an entry that has one.
 	 *
 	 * @param string $message format string with a %s placeholder for each of the first parameters
 	 * @param array<string, mixed> $parameters named values for the placeholders of $message, in order, optionally followed by more context
 	 */
 	public function log(Operation $operation, string $message, array $parameters = []): void {
-		$arguments = [$message, $parameters, false];
+		$arguments = [$message, array_filter($parameters, static fn (mixed $value): bool => $value !== null), false];
 		if (method_exists(CriticalActionPerformedEvent::class, 'getOperation')) {
 			$arguments[] = $operation->value;
 		}

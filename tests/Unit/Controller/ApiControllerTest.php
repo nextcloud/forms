@@ -998,7 +998,7 @@ class ApiControllerTest extends TestCase {
 			});
 		$this->assertEquals(new DataResponse([], Http::STATUS_CREATED), $this->apiController->newForm());
 		$this->assertAuditLogged([
-			[Operation::FormCreated, 'Form %s was created by "%s"', ['formId' => 7, 'ownerId' => 'currentUser', 'sourceFormId' => null]],
+			[Operation::FormCreated, 'Form %s was created by "%s"', ['formId' => 7, 'ownerId' => 'currentUser']],
 		]);
 	}
 
