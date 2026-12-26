@@ -23,6 +23,7 @@ use OCA\Forms\Tests\Unit\CorrelationIdsTrait;
 use OCP\AppFramework\Db\Entity;
 use OCP\IDBConnection;
 use OCP\Security\Bruteforce\MaxDelayReached;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use Test\TestCase;
 
@@ -212,5 +213,40 @@ class FormSerializerTest extends TestCase {
 		$this->assertNull($imported->form->getSubmissionMessage());
 		$this->assertSame(0, $imported->form->getOpens());
 		$this->assertNull($imported->form->getHeaderImage());
+	}
+
+	public function testDeserializeKeepsTheColor(): void {
+		$this->formColorService->expects($this->never())->method('updateColor');
+
+		$imported = $this->formSerializer->deserialize(self::formData(['color' => '#12ab34']), 'newOwner');
+
+		$this->assertSame('#12ab34', $imported->form->getColor());
+	}
+
+	#[DataProvider('dataNoColor')]
+	public function testDeserializeDerivesAMissingOrInvalidColor(array $formData): void {
+		$this->formColorService->expects($this->once())->method('updateColor');
+
+		$imported = $this->formSerializer->deserialize(self::formData($formData), 'newOwner');
+
+		$this->assertNull($imported->form->getColor());
+	}
+
+	public function testDeserializeDerivesTheColorOfAKeptHeaderImage(): void {
+		$this->mediaService->method('isHeaderImageValid')->willReturn(true);
+		$this->formColorService->expects($this->once())->method('updateColor');
+
+		$this->formSerializer->deserialize(self::formData(['color' => '#12ab34', 'headerImage' => ['library' => 'team.png']]), 'newOwner');
+	}
+
+	public static function dataNoColor(): array {
+		return [
+			'missing' => [[]],
+			'null' => [['color' => null]],
+			'name' => [['color' => 'red']],
+			'CSS' => [['color' => '#12ab34;x:y']],
+			'line break' => [['color' => "#12ab34\n"]],
+			'number' => [['color' => 123456]],
+		];
 	}
 }

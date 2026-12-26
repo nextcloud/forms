@@ -327,6 +327,7 @@ class FormsMigratorTest extends TestCase {
 	"shuffleQuestions": false,
 	"showProgressBar": false,
 	"headerImage": null,
+	"color": "#0082c9",
 	"questions": [
       {
         "id": 14,
@@ -406,6 +407,7 @@ JSON
 		$form->setConfirmationEmailBody('Body');
 		$form->setConfirmationEmailQuestionId(null);
 		$form->setAllowComments(false);
+		$form->setColor('#0082c9');
 
 		$this->formsService->expects($this->once())
 			->method('getQuestions')
