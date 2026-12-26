@@ -116,7 +116,7 @@ The form state is used for additional states, currently following states are def
 | type          | [Question-Type](#question-types)  |                               | Type of the question                                                                                                         |
 | isRequired    | Boolean                           |                               | If the question is required to fill the form                                                                                 |
 | text          | String                            | max. 2048 ch.                 | The question-text                                                                                                            |
-| name          | String                            |                               | Technical identifier of the question, e.g. used as HTML name attribute                                                       |
+| name          | String                            | see [Technical names](#technical-names) | Optional technical name of the question, e.g. used as HTML name attribute; empty for none                          |
 | options       | Array of [Options](#option)       |                               | Array of options belonging to the question. Only relevant for question-type with predefined options.                         |
 | extraSettings | [Extra Settings](#extra-settings) |                               | Additional settings for the question.                                                                                        |
 
@@ -148,6 +148,7 @@ Options are predefined answer-possibilities corresponding to questions with appr
 | questionId    | Integer                       |                               | The id of the question, the option belongs to                                                            |
 | order         | Integer                       |                               | The order of the option                                                                                  |
 | text          | String                        | max. 1024 ch.                 | The option-text                                                                                          |
+| name          | String                        | see [Technical names](#technical-names) | Optional technical name of the option; empty for none                                          |
 | optionType    | [Option Types](#option-types) |                               | The visual/semantic type of the option.                                                                  |
 | media         | Object / null                 |                               | The image shown with the option, see [Media](#media); only on `multiple` and `multiple_unique` questions |
 
@@ -158,6 +159,7 @@ Options are predefined answer-possibilities corresponding to questions with appr
   "questionId": 1,
   "order": 1,
   "text": "Option 1",
+  "name": "",
   "optionType": "choice",
   "media": null
 }
@@ -260,6 +262,16 @@ Defines some extended options of sharing / access
   "showToAllUsers": false
 }
 ```
+
+### Technical names
+
+Questions and options can have an optional technical name, a readable alias for integrations, like the technical names of Tables columns. A name is never an identifier: it can change at any time, and the correlation ID stays the identifier.
+
+- Empty means no name, and is the default.
+- A name starts with a lowercase letter and only contains lowercase letters, numbers, and underscores, at most 200 characters.
+- Question names are unique within a form. Option names are unique within their question, across its options, rows and columns. `other` is reserved for option names. Options of a `datepoll` question have no names.
+- Names stored before these rules stay until they are edited, even if they break the rule or appear twice.
+- A cloned question keeps its name with the first free suffix `_2`, `_3`, …; copied forms and imported forms keep the names as they are.
 
 ## Question Types
 

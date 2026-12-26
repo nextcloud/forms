@@ -208,6 +208,7 @@
 						:answer="answer"
 						:formId="formId"
 						:index="index"
+						:takenNames="optionNames"
 						:isUnique="isUnique"
 						allowMedia
 						:maxIndex="options.length - 1"

@@ -723,6 +723,7 @@ Update a single or multiple properties of a question-object.
   | _keyValuePairs_ | Array | Array of key-value pairs to update |
 - Restrictions:
     - Allowed keys are _isRequired, text, name, description, extraSettings_; any other key is rejected with **Status-Code FORBIDDEN**.
+    - `name` is empty, `null` or a technical name that follows the rule and is not used by another question of the form (see [Technical names](DataStructure.md#technical-names)), otherwise `400` is returned.
     - It is **not allowed** to update one of the following key-value pairs: _id, formId, order, type_. Use [Reorder questions](#reorder-questions) to change the order.
     - The sub type `extraSettings.questionType` is fixed when the question is created. An `extraSettings` value that adds, removes or changes `questionType` is rejected with **403 Forbidden**, so send the stored `questionType` with every `extraSettings` update.
     - `extraSettings.allDay` of a `datepoll` question can only change while the question has no options, otherwise the update is rejected with **403 Forbidden**. Send the stored `allDay` with every `extraSettings` update.
@@ -796,7 +797,7 @@ Creates a clone of a question with all its options.
   | Parameter | Type | Optional | Description |
   |-----------|---------|----------|-------------|
   | _position_ | Integer | yes | _(optional)_ 1-based position to insert the cloned question. When omitted the clone is appended at the end. |
-- Response: Returns cloned question object with the new ID set. Jumps that would go to the clone itself, to an earlier question or into the middle of another section, for example when it is appended at the end, are removed from its `extraSettings` (see [Jumps](DataStructure.md#jumps)), and the response header `X-Forms-Adjusted` then holds `removed-jumps=(<clone id>)` (see [Adjustments by the server](#adjustments-by-the-server)).
+- Response: Returns cloned question object with the new ID set. A technical name gets the first free suffix `_2`, `_3`, … Jumps that would go to the clone itself, to an earlier question or into the middle of another section, for example when it is appended at the end, are removed from its `extraSettings` (see [Jumps](DataStructure.md#jumps)), and the response header `X-Forms-Adjusted` then holds `removed-jumps=(<clone id>)` (see [Adjustments by the server](#adjustments-by-the-server)).
 
 ```
 See section 'Create a new question'.
@@ -853,7 +854,8 @@ Update a single or all properties of an option-object
   | Parameter | Type | Description |
   |-----------|---------|-------------|
   | _keyValuePairs_ | Array | Array of key-value pairs to update |
-- Restrictions: Allowed keys are _text, order, optionType, media_; any other key is rejected with **Status-Code FORBIDDEN**.
+- Restrictions: Allowed keys are _text, name, order, optionType, media_; any other key is rejected with **Status-Code FORBIDDEN**.
+  `name` is empty, `null` or a technical name that follows the rule, is not `other` and is not used by another option, row or column of the question (see [Technical names](DataStructure.md#technical-names)), otherwise `400` is returned. Options of a `datepoll` question take no name.
   For a `datepoll` question, a new `text` must be a Unix timestamp in seconds, or a date `YYYY-MM-DD` when `extraSettings.allDay` is `true`, that is not already a slot of the question, otherwise `400` is returned. The slots are ordered by time again after the update.
   `media` is an image object or `null` (see [Media](DataStructure.md#media)) and only allowed on options of `multiple` and `multiple_unique` questions; otherwise, or with an invalid object, `400` is returned.
 - Response: **Status-Code OK**, as well as the id of the updated option. The server sets `media.type` from `media.url`; when it differs from the type sent, the header `X-Forms-Adjusted` holds `media-type=(<question id>)` (see [Adjustments by the server](#adjustments-by-the-server)).

@@ -21,6 +21,7 @@ use OCA\Forms\Db\QuestionMapper;
 use OCA\Forms\Db\Submission;
 use OCA\Forms\Db\SubmissionMapper;
 use OCA\Forms\Helper\JumpHelper;
+use OCA\Forms\Helper\TechnicalNameHelper;
 use OCA\Forms\Service\ConfigService;
 use OCA\Forms\Service\FormColorService;
 use OCA\Forms\Service\FormsService;
@@ -219,6 +220,7 @@ class FormsMigrator implements IMigrator {
 					$question->setType($questionData['type']);
 					$question->setIsRequired($questionData['isRequired']);
 					$question->setText($questionData['text']);
+					$question->setName(self::importedName($questionData['name'] ?? null));
 					$question->setDescription($questionData['description']);
 					$extraSettings = $questionData['extraSettings'];
 					if (array_key_exists('media', $extraSettings) && !(is_array($extraSettings['media']) && FormsService::isMediaValid($extraSettings['media']))) {
@@ -239,6 +241,7 @@ class FormsMigrator implements IMigrator {
 						$option->setCorrelationId(self::importedCorrelationId($optionData['correlationId'] ?? null, $correlationIds));
 						$option->setQuestionId($question->getId());
 						$option->setText($optionData['text']);
+						$option->setName(self::importedName($optionData['name'] ?? null));
 						$option->setOrder($optionData['order'] ?? null);
 						$option->setOptionType($optionData['optionType'] ?? null);
 						$media = $optionData['media'] ?? null;
@@ -330,6 +333,13 @@ class FormsMigrator implements IMigrator {
 			$mapped[$map($rowId)] = $cell;
 		}
 		return json_encode($mapped, JSON_THROW_ON_ERROR);
+	}
+
+	/**
+	 * @return string the exported technical name, or empty if it is no string or too long to store
+	 */
+	private static function importedName(mixed $name): string {
+		return is_string($name) && strlen($name) <= TechnicalNameHelper::MAX_LENGTH ? $name : '';
 	}
 
 	/**
