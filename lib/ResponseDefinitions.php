@@ -38,6 +38,7 @@ namespace OCA\Forms;
  *   dateMin?: string|int,
  *   dateRange?: bool,
  *   goTo?: list<array{option?: string, other?: bool, value?: int<0, 10>, target: string}>,
+ *   hidden?: bool,
  *   lengthMax?: int,
  *   lengthMin?: int,
  *   maxAllowedFilesCount?: int,

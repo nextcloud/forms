@@ -2450,6 +2450,21 @@ class FormsServiceTest extends TestCase {
 
 	public static function dataAreExtraSettingsValid() {
 		return [
+			'hidden' => [
+				'extraSettings' => ['hidden' => true],
+				'questionType' => Constants::ANSWER_TYPE_SHORT,
+				'expected' => true,
+			],
+			'not hidden' => [
+				'extraSettings' => ['hidden' => false],
+				'questionType' => Constants::ANSWER_TYPE_GRID,
+				'expected' => true,
+			],
+			'hidden: wrong type' => [
+				'extraSettings' => ['hidden' => 'yes'],
+				'questionType' => Constants::ANSWER_TYPE_SHORT,
+				'expected' => false,
+			],
 			'jump: next to a question on a text question' => [
 				'extraSettings' => ['next' => self::q(5)],
 				'questionType' => Constants::ANSWER_TYPE_SHORT,

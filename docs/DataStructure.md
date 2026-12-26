@@ -393,6 +393,7 @@ Optional extra settings for some [Question Types](#question-types). How the rest
 | `goTo`                  | `dropdown, linearscale, multiple_unique`       | Array            | see [Jumps](#jumps)                         | Where to go next for an answer                                              |
 | `next`                  | `color, content, date, datepoll, file, grid, long, multiple, ranking, section, short, time` | String | question correlation ID, `'submit'` | Where to go after the question or, on a section, after the section, see [Jumps](#jumps) |
 | `media`                 | all                                            | Object / null    | see [Media](#media)                         | The image, video or audio item shown below the description                  |
+| `hidden`                | all                                            | boolean          | `true/false`                                | Whether the submit view hides the question, see [Hidden questions](#hidden-questions) |
 
 ### Jumps
 
@@ -444,3 +445,11 @@ Supported option types and their intended usage.
 | `column` | Represents a column header when rendering options in a grid-style question.                |
 
 `row` and `column` option types are primarily used together with `grid` question types to build a two-dimensional selection matrix. `choice` is the default for normal option lists.
+
+### Hidden questions
+
+The extra setting `hidden` tells clients not to show a question to respondents. Its answer comes from a [pre-filled link](Prefilled_links.md#hidden-questions) and is submitted with the others.
+
+The setting only concerns the submit view. The API treats these questions like any other: it returns them with the form, also to respondents, accepts any valid answer, and refuses a submission without an answer to a required one on the path.
+
+Clients should ignore the setting on `content`, `datepoll`, `file` and `section`, as a link cannot pre-fill them.

@@ -438,10 +438,12 @@ class Constants {
 	];
 
 	/**
-	 * Extra settings of every question type: one image, video or audio item shown below the description
+	 * Extra settings of every question type: one image, video or audio item shown below the description, and whether
+	 * the form hides the question from respondents
 	 */
 	public const EXTRA_SETTINGS_ALL_TYPES = [
 		'media' => ['array', 'NULL'],
+		'hidden' => ['boolean'],
 	];
 
 	/**

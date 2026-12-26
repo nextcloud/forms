@@ -1628,6 +1628,13 @@ file2.txt"
 				[],
 				"Question \"\u{0085}\u{180E}\" is required.",
 			],
+			'required-hidden-without-answer' => [
+				[
+					['id' => 1, 'type' => 'short', 'text' => 'Customer', 'isRequired' => true, 'extraSettings' => ['hidden' => true]]
+				],
+				[],
+				'Question "Customer" is required.',
+			],
 			'required-choice-without-options-is-not-shown' => [
 				[
 					['id' => 1, 'type' => 'multiple_unique', 'text' => 'q1', 'isRequired' => true, 'options' => []]

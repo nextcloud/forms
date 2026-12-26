@@ -76,6 +76,7 @@ export interface FormsQuestionExtraSettings {
 	goTo?: FormsJump[]
 	next?: FormsJumpTarget
 	media?: FormsMedia | null
+	hidden?: boolean
 	[key: string]: unknown
 }
 

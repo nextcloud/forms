@@ -17,6 +17,7 @@ import {
 } from '../models/Constants.ts'
 import validationTypes from '../models/ValidationTypes.ts'
 import { splitRegex, validateExpression } from './RegularExpression.ts'
+import { getPages, QUESTION_TYPE_SECTION } from './Sections.ts'
 
 type AnswerValue = string[] | GridQuestionValues | Record<string, DatePollVote>
 
@@ -34,8 +35,34 @@ const NUMBER = /^-?(\d+|\d*\.\d+)(e[+-]?\d+)?$/i
  *
  * @param question the question
  */
-export function isPrefillable(question: FormsQuestion): boolean {
+export function isPrefillable(question: Pick<FormsQuestion, 'type'>): boolean {
 	return !TYPES_WITHOUT_PREFILL.includes(question.type)
+}
+
+/**
+ * Whether the form hides a question from respondents and takes its answer from the link; question types a link cannot pre-fill are never hidden
+ *
+ * @param question the question
+ */
+export function isHidden(question: FormsQuestion): boolean {
+	return isPrefillable(question) && question.extraSettings?.hidden === true
+}
+
+/**
+ * The questions without the hidden ones, and without the sections that only have hidden ones
+ *
+ * @param questions the questions and sections in their order
+ */
+export function withoutHiddenQuestions<T extends FormsQuestion>(
+	questions: T[],
+): T[] {
+	return getPages(questions).flatMap((page) => {
+		const shown = page.filter((question) => !isHidden(question))
+		return shown.length === page.length
+			|| shown.some((question) => question.type !== QUESTION_TYPE_SECTION)
+			? shown
+			: []
+	})
 }
 
 /**
