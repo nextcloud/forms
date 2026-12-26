@@ -2096,7 +2096,7 @@ class ApiController extends OCSController {
 		$this->formMapper->update($form);
 
 		//Create Activity
-		$this->formsService->notifyNewSubmission($form, $submission);
+		$this->formsService->notifyNewSubmission($form, $submission, $this->submissionService->getKeyedAnswers($form->getId(), $submission->getId()));
 
 		$this->queueLinkedFileSync($form);
 
@@ -2203,7 +2203,7 @@ class ApiController extends OCSController {
 		$this->formMapper->update($form);
 
 		//Create Activity
-		$this->formsService->notifyNewSubmission($form, $submission);
+		$this->formsService->notifyNewSubmission($form, $submission, $this->submissionService->getKeyedAnswers($form->getId(), $submission->getId()));
 
 		$this->queueLinkedFileSync($form);
 

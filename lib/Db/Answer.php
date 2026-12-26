@@ -9,11 +9,9 @@ declare(strict_types=1);
 
 namespace OCA\Forms\Db;
 
-use OCA\Forms\ResponseDefinitions;
 use OCP\AppFramework\Db\Entity;
 
 /**
- * @psalm-import-type FormsAnswer from ResponseDefinitions
  * @method integer getSubmissionId()
  * @method void setSubmissionId(integer $value)
  * @method integer getQuestionId()
@@ -44,7 +42,7 @@ class Answer extends Entity {
 	}
 
 	/**
-	 * @return FormsAnswer
+	 * @return array{id: int, submissionId: int, fileId: ?int, questionId: int, text: string}
 	 */
 	public function read(): array {
 		return [

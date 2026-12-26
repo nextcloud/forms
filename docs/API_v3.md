@@ -1008,6 +1008,7 @@ Get all Submissions to a Form
 - Restrictions: _before_ and _after_ are Unix timestamps in seconds between 0 and 2147483647, otherwise the request is rejected with **400 Bad Request**. They cannot be combined with _fileFormat_, which always downloads all submissions; such a request is rejected with **400 Bad Request**. _before_ and _after_ need Forms 6.0; older versions ignore them and return all submissions, so check `capabilities.forms.version` first.
 - Response: An Array of all submissions, sorted as newest first, as well as an array of the corresponding questions, without content blocks and sections.
   Answers to deleted questions are left out, and the search does not match them.
+  Each answer carries the correlation ID of its question, and choice, checkbox and dropdown answers that match an option that of the option; each submission carries its answers by the key of their question in `answersByKey` (see [Answer keys](DataStructure.md#answer-keys)).
 
 ```
 "data": {
@@ -1284,7 +1285,7 @@ Get a specific submission of a form. Viewing another user's submission requires 
   |-----------|---------|-------------|
   | _formId_ | Integer | ID of the form containing the submission |
   | _submissionId_ | Integer | ID of the submission to get |
-- Response: The submission (the controller appends `userDisplayName`).
+- Response: The submission (the controller appends `userDisplayName`), with the answer fields and `answersByKey` as in [Get Form Submissions](#get-form-submissions).
 
 ```
 "data": {
