@@ -974,6 +974,7 @@ Store Submission to Database
     - For linear scale questions (`linearscale`), the array contains one value between `optionsLowest` and `optionsHighest`, as a number or as a string of exactly its digits, e.g. `4` or `"4"`, but not `"04"` or `4.0`.
     - For `datepoll`, the value is an object of slot id to `yes`, `no`, or `maybe`, not an array. `maybe` is valid only when the question allows it. Each slot is stored as a Unix timestamp in seconds.
     - For File-Uploads, the array contains objects with `uploadedFileId` and `uploadToken` (both from the [Upload a file] endpoint for the same `questionId`).
+    - The text of a `short` or `long` answer, of an answer "Other" and of each number in a grid can have at most 4096 characters. A longer one is rejected with **400 Bad Request**.
 
 ```
   {

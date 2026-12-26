@@ -794,9 +794,11 @@ class SubmissionService {
 					// Check if all grid rows, columns and values match the configured grid subtype
 					elseif ($question['type'] === Constants::ANSWER_TYPE_GRID) {
 						$this->validateGridQuestion($question, $answers[$questionId]);
+					} elseif (self::isOtherAnswer($question, $answer)) {
+						$this->validateLengthRestriction($question, substr($answer, strlen(Constants::QUESTION_EXTRASETTINGS_OTHER_PREFIX)));
 					}
 					// Search corresponding option, return false if non-existent
-					elseif (!self::isOtherAnswer($question, $answer)) {
+					else {
 						$answerId = $this->normalizeNumericOptionId($answer);
 						if ($answerId === null || !in_array($answerId, $optionIds, true)) {
 							throw new \InvalidArgumentException(sprintf('Answer "%s" for question "%s" is not a valid option.', is_scalar($answer) ? (string)$answer : gettype($answer), $question['text']));
@@ -810,6 +812,10 @@ class SubmissionService {
 				&& $answers[$questionId][0] !== ''
 				&& !$this->validateShortQuestion($question, $answers[$questionId][0])) {
 				throw new \InvalidArgumentException(sprintf('Invalid input for question "%s".', $question['text']));
+			}
+
+			if (in_array($question['type'], [Constants::ANSWER_TYPE_SHORT, Constants::ANSWER_TYPE_LONG], true)) {
+				$this->validateLengthRestriction($question, (string)$answers[$questionId][0]);
 			}
 
 			// Handle ranking questions: answers must be a permutation of all option IDs
@@ -1126,6 +1132,20 @@ class SubmissionService {
 		}
 	}
 
+	/**
+	 * Check that a text answer is not longer than the longest answer Forms stores
+	 *
+	 * @param array $question the question
+	 * @param string $answer the answer text
+	 * @throws \InvalidArgumentException if the answer is too long
+	 */
+	private function validateLengthRestriction(array $question, string $answer): void {
+		$lengthMax = Constants::MAX_STRING_LENGTHS['answerText'];
+		if (mb_strlen($answer) > $lengthMax) {
+			throw new \InvalidArgumentException(sprintf('The answer for question "%s" must be from 1 to %d characters long.', $question['text'], $lengthMax));
+		}
+	}
+
 	private function validateGridQuestion(array $question, array $answers): void {
 		$rowIds = $this->normalizeOptionIds($question['options'] ?? [], Constants::OPTION_TYPE_ROW);
 		$columnIds = $this->normalizeOptionIds($question['options'] ?? [], Constants::OPTION_TYPE_COLUMN);
@@ -1157,6 +1177,7 @@ class SubmissionService {
 					if ($value !== '' && (!is_numeric($value) || !is_finite((float)$value))) {
 						throw new \InvalidArgumentException(sprintf('Answer "%s" for question "%s" must be a number.', is_scalar($value) ? (string)$value : gettype($value), $question['text']));
 					}
+					$this->validateLengthRestriction($question, (string)$value);
 				}
 				continue;
 			} else {
