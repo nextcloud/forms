@@ -489,13 +489,11 @@ export default defineComponent({
 	min-height: 120px;
 
 	&__row {
-		align-items: center;
 		display: flex;
-		flex-wrap: wrap;
-		gap: 8px;
+		flex-direction: column;
+		gap: 4px;
 
 		select {
-			flex: 1 1 12ch;
 			min-height: var(--default-clickable-area);
 			min-width: 0;
 		}
@@ -513,13 +511,6 @@ export default defineComponent({
 
 	&__empty {
 		color: var(--color-text-maxcontrast);
-	}
-
-	@media (max-width: 512px) {
-		&__row {
-			align-items: stretch;
-			flex-direction: column;
-		}
 	}
 }
 </style>
