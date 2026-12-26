@@ -25,6 +25,8 @@ class Constants {
 	public const CONFIG_KEY_ALLOWTRASH = 'allowTrash';
 	public const CONFIG_KEY_TRASHRETENTIONDAYS = 'trashRetentionDays';
 	public const CONFIG_KEY_ALLOWPERMANENTDELETE = 'allowPermanentDelete';
+	public const CONFIG_KEY_HIDDENHEADERIMAGES = 'hiddenHeaderImages';
+	public const CONFIG_KEY_ALLOWSHIPPEDHEADERIMAGES = 'allowShippedHeaderImages';
 	public const CONFIG_KEYS = [
 		self::CONFIG_KEY_ALLOWPERMITALL,
 		self::CONFIG_KEY_ALLOWPUBLICLINK,
@@ -38,6 +40,8 @@ class Constants {
 		self::CONFIG_KEY_ALLOWTRASH,
 		self::CONFIG_KEY_TRASHRETENTIONDAYS,
 		self::CONFIG_KEY_ALLOWPERMANENTDELETE,
+		self::CONFIG_KEY_HIDDENHEADERIMAGES,
+		self::CONFIG_KEY_ALLOWSHIPPEDHEADERIMAGES,
 	];
 	public const CONFIG_KEY_TYPES = [
 		self::CONFIG_KEY_ALLOWPERMITALL => 'bool',
@@ -52,6 +56,8 @@ class Constants {
 		self::CONFIG_KEY_ALLOWTRASH => 'bool',
 		self::CONFIG_KEY_TRASHRETENTIONDAYS => 'int',
 		self::CONFIG_KEY_ALLOWPERMANENTDELETE => 'bool',
+		self::CONFIG_KEY_HIDDENHEADERIMAGES => 'array',
+		self::CONFIG_KEY_ALLOWSHIPPEDHEADERIMAGES => 'bool',
 	];
 
 	/**

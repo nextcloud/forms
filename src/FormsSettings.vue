@@ -148,6 +148,12 @@
 				class="forms-settings__number-input"
 				@change="onTrashRetentionDaysChange" />
 		</NcSettingsSection>
+		<HeaderImageSettings
+			:hidden="appConfig.hiddenHeaderImages"
+			:allowShipped="appConfig.allowShippedHeaderImages"
+			:allowShippedLoading="loading.allowShippedHeaderImages"
+			@update:hidden="onHiddenHeaderImagesChange"
+			@update:allowShipped="onAllowShippedHeaderImagesChange" />
 	</div>
 </template>
 
@@ -163,6 +169,7 @@ import NcInputField from '@nextcloud/vue/components/NcInputField'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcSettingsSection from '@nextcloud/vue/components/NcSettingsSection'
+import HeaderImageSettings from './components/HeaderImageSettings.vue'
 import logger from './utils/Logger.ts'
 
 const formsAppName = 'forms'
@@ -181,6 +188,8 @@ interface AppConfig {
 	allowTrash: boolean
 	trashRetentionDays?: number
 	allowPermanentDelete: boolean
+	hiddenHeaderImages: string[]
+	allowShippedHeaderImages: boolean
 }
 
 interface GroupOption {
@@ -192,6 +201,7 @@ export default defineComponent({
 	name: 'FormsSettings',
 
 	components: {
+		HeaderImageSettings,
 		NcCheckboxRadioSwitch,
 		NcInputField,
 		NcNoteCard,
@@ -356,6 +366,27 @@ export default defineComponent({
 			await saveAppConfig('trashRetentionDays', value)
 		}
 
+		let hiddenHeaderImagesSaving = Promise.resolve()
+		const onHiddenHeaderImagesChange = (newVal: string[]): Promise<void> => {
+			appConfig.value.hiddenHeaderImages = newVal
+			hiddenHeaderImagesSaving = hiddenHeaderImagesSaving.then(() =>
+				saveAppConfig(
+					'hiddenHeaderImages',
+					appConfig.value.hiddenHeaderImages,
+				),
+			)
+			return hiddenHeaderImagesSaving
+		}
+
+		const onAllowShippedHeaderImagesChange = async (
+			newVal: boolean,
+		): Promise<void> => {
+			appConfig.value.allowShippedHeaderImages = newVal
+			loading.value.allowShippedHeaderImages = true
+			await saveAppConfig('allowShippedHeaderImages', newVal)
+			loading.value.allowShippedHeaderImages = false
+		}
+
 		return {
 			appConfig,
 			availableGroups,
@@ -374,6 +405,8 @@ export default defineComponent({
 			onAllowConfirmationEmailChange,
 			onConfirmationEmailRateLimitChange,
 			onAllowCommentsChange,
+			onHiddenHeaderImagesChange,
+			onAllowShippedHeaderImagesChange,
 			t,
 		}
 	},
