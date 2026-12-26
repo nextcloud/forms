@@ -252,6 +252,13 @@ namespace OCA\Forms;
  *   color: ?string,
  * }
  *
+ * @psalm-type FormsImportedForm = array{
+ *   form: FormsForm,
+ *   labels: list<int>,
+ *   droppedKeys: list<string>,
+ *   skippedLabels: list<string>,
+ * }
+ *
  * @psalm-type FormsUploadedFile = array{
  *   uploadedFileId: int,
  *   fileName: string,

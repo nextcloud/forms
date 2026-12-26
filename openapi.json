@@ -361,6 +361,39 @@
                     }
                 ]
             },
+            "ImportedForm": {
+                "type": "object",
+                "required": [
+                    "form",
+                    "labels",
+                    "droppedKeys",
+                    "skippedLabels"
+                ],
+                "properties": {
+                    "form": {
+                        "$ref": "#/components/schemas/Form"
+                    },
+                    "labels": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    },
+                    "droppedKeys": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "skippedLabels": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                }
+            },
             "Label": {
                 "type": "object",
                 "required": [
@@ -1502,21 +1535,6 @@
                                         "nullable": true,
                                         "default": null,
                                         "description": "(optional) Id of the form that should be cloned"
-                                    },
-                                    "import": {
-                                        "type": "boolean",
-                                        "nullable": true,
-                                        "default": false,
-                                        "description": "(optional) If it should import the form from post body"
-                                    },
-                                    "formData": {
-                                        "type": "object",
-                                        "nullable": true,
-                                        "default": {},
-                                        "description": "(optional) The formdata to import",
-                                        "additionalProperties": {
-                                            "type": "object"
-                                        }
                                     }
                                 }
                             }
@@ -1568,34 +1586,6 @@
                     },
                     "403": {
                         "description": "The user is not allowed to create forms",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "required": [
-                                        "ocs"
-                                    ],
-                                    "properties": {
-                                        "ocs": {
-                                            "type": "object",
-                                            "required": [
-                                                "meta",
-                                                "data"
-                                            ],
-                                            "properties": {
-                                                "meta": {
-                                                    "$ref": "#/components/schemas/OCSMeta"
-                                                },
-                                                "data": {}
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    },
-                    "400": {
-                        "description": "Invalid option data: unknown properties",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -1678,16 +1668,6 @@
                         }
                     },
                     {
-                        "name": "export",
-                        "in": "query",
-                        "description": "if the form should get exported",
-                        "schema": {
-                            "type": "boolean",
-                            "nullable": true,
-                            "default": false
-                        }
-                    },
-                    {
                         "name": "OCS-APIRequest",
                         "in": "header",
                         "description": "Required to be true for the API request to pass",
@@ -1704,35 +1684,27 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "anyOf": [
-                                        {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
                                             "type": "object",
                                             "required": [
-                                                "ocs"
+                                                "meta",
+                                                "data"
                                             ],
                                             "properties": {
-                                                "ocs": {
-                                                    "type": "object",
-                                                    "required": [
-                                                        "meta",
-                                                        "data"
-                                                    ],
-                                                    "properties": {
-                                                        "meta": {
-                                                            "$ref": "#/components/schemas/OCSMeta"
-                                                        },
-                                                        "data": {
-                                                            "$ref": "#/components/schemas/Form"
-                                                        }
-                                                    }
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "$ref": "#/components/schemas/Form"
                                                 }
                                             }
-                                        },
-                                        {
-                                            "type": "string",
-                                            "format": "binary"
                                         }
-                                    ]
+                                    }
                                 }
                             }
                         }
@@ -7007,6 +6979,344 @@
                 }
             }
         },
+        "/ocs/v2.php/apps/forms/api/v3/forms/{formId}/export": {
+            "get": {
+                "operationId": "form_file_api-export-form",
+                "summary": "Export a form to a form file: its questions and settings, without responses and shares",
+                "description": "This endpoint allows CORS requests",
+                "tags": [
+                    "form_file_api"
+                ],
+                "security": [
+                    {
+                        "basic_auth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "formId",
+                        "in": "path",
+                        "description": "the form id",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    },
+                    {
+                        "name": "confirmationMail",
+                        "in": "query",
+                        "description": "(optional) Whether the file contains the confirmation mail. Defaults to `false`",
+                        "schema": {
+                            "type": "boolean",
+                            "default": false
+                        }
+                    },
+                    {
+                        "name": "datesAndAccess",
+                        "in": "query",
+                        "description": "(optional) Whether the file contains the opening and expiration date and the access of all users. Defaults to `false`",
+                        "schema": {
+                            "type": "boolean",
+                            "default": false
+                        }
+                    },
+                    {
+                        "name": "labels",
+                        "in": "query",
+                        "description": "(optional) Whether the file contains the names of the labels the current user gave the form. Defaults to `false`",
+                        "schema": {
+                            "type": "boolean",
+                            "default": false
+                        }
+                    },
+                    {
+                        "name": "OCS-APIRequest",
+                        "in": "header",
+                        "description": "Required to be true for the API request to pass",
+                        "required": true,
+                        "schema": {
+                            "type": "boolean",
+                            "default": true
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "the form file",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The current user has no permission to edit the form",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {}
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Could not find form, or it is in the trash",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {}
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Current user is not logged in",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {}
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/ocs/v2.php/apps/forms/api/v3/forms/import": {
+            "post": {
+                "operationId": "form_file_api-import-form",
+                "summary": "Create a form from a form file",
+                "description": "An optional part is only applied if it is in the file and requested here; otherwise the form gets the settings of a new form.\nThis endpoint allows CORS requests",
+                "tags": [
+                    "form_file_api"
+                ],
+                "security": [
+                    {
+                        "basic_auth": []
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "content"
+                                ],
+                                "properties": {
+                                    "content": {
+                                        "type": "string",
+                                        "description": "the content of the form file, at most 5 MB"
+                                    },
+                                    "confirmationMail": {
+                                        "type": "boolean",
+                                        "default": false,
+                                        "description": "(optional) Whether to apply the confirmation mail. Defaults to `false`"
+                                    },
+                                    "datesAndAccess": {
+                                        "type": "boolean",
+                                        "default": false,
+                                        "description": "(optional) Whether to apply the opening and expiration date and the access of all users. Defaults to `false`"
+                                    },
+                                    "labels": {
+                                        "type": "boolean",
+                                        "default": false,
+                                        "description": "(optional) Whether to give the form the labels in the file, creating the ones the current user does not have. Defaults to `false`"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "parameters": [
+                    {
+                        "name": "OCS-APIRequest",
+                        "in": "header",
+                        "description": "Required to be true for the API request to pass",
+                        "required": true,
+                        "schema": {
+                            "type": "boolean",
+                            "default": true
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "the created form, the ids of the labels it got, the keys in the file that were left out, and the labels that were skipped",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "$ref": "#/components/schemas/ImportedForm"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The content is no form file, is invalid or too large, or was exported by a newer version of Forms",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {}
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The user is not allowed to create forms",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {}
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Current user is not logged in",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {}
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/ocs/v2.php/apps/forms/api/v3/header-images": {
             "get": {
                 "operationId": "header_image_api-get-header-images",
@@ -8862,6 +9172,10 @@
         }
     },
     "tags": [
+        {
+            "name": "form_file_api",
+            "description": "Exports a form to a form file and creates a form from one"
+        },
         {
             "name": "header_image_api",
             "description": "The library of header images that editors pick from and admins extend"

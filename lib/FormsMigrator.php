@@ -166,7 +166,7 @@ class FormsMigrator implements IMigrator {
 					$output->writeln('Ignoring the header image of form "' . $title . '"', OutputInterface::OUTPUT_RAW);
 				}
 				if (array_intersect(['questions.extraSettings.media', 'questions.options.media'], $imported->ignored) !== []) {
-					$output->writeln('Ignoring media of form "' . $title . '" because of too many unknown share links', OutputInterface::OUTPUT_RAW);
+					$output->writeln('Some media of form "' . $title . '" cannot be shown on this server', OutputInterface::OUTPUT_RAW);
 				}
 				$this->auditLogger->log(Operation::FormCreated, 'Form %s of "%s" was created by an account import', [
 					'formId' => $imported->form->getId(),

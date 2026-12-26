@@ -1,0 +1,218 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "https://raw.githubusercontent.com/nextcloud/forms/main/schema/form-1.json",
+	"title": "Nextcloud Forms form file",
+	"description": "A form with its questions and settings, without responses and shares. Media types: application/json, file name ending: .form.json",
+	"type": "object",
+	"required": ["formatVersion", "form"],
+	"additionalProperties": false,
+	"properties": {
+		"$schema": { "type": "string" },
+		"formatVersion": {
+			"description": "Version of this format as major.minor. Minor versions only add keys.",
+			"type": "string",
+			"pattern": "^1\\.(0|[1-9][0-9]*)$"
+		},
+		"appVersion": {
+			"description": "Version of the Forms app that wrote the file, for information only",
+			"type": "string"
+		},
+		"form": { "$ref": "#/$defs/form" }
+	},
+	"$defs": {
+		"form": {
+			"type": "object",
+			"required": ["title", "questions"],
+			"additionalProperties": false,
+			"properties": {
+				"title": { "type": "string", "maxLength": 256 },
+				"description": { "type": "string", "maxLength": 8192 },
+				"isAnonymous": { "type": "boolean" },
+				"submitMultiple": { "type": "boolean" },
+				"allowEditSubmissions": { "type": "boolean" },
+				"showExpiration": { "type": "boolean" },
+				"submissionMessage": {
+					"type": ["string", "null"],
+					"maxLength": 2048
+				},
+				"maxSubmissions": {
+					"type": ["integer", "null"],
+					"minimum": 1,
+					"maximum": 2147483647
+				},
+				"allowComments": { "type": "boolean" },
+				"shuffleQuestions": { "type": "boolean" },
+				"showProgressBar": { "type": "boolean" },
+				"headerImage": { "$ref": "#/$defs/headerImage" },
+				"color": {
+					"description": "Colour of the form, derived from the header image or the title if it is missing",
+					"type": ["string", "null"],
+					"pattern": "^#[0-9a-f]{6}$"
+				},
+				"questions": {
+					"description": "The questions in their order",
+					"type": "array",
+					"items": { "$ref": "#/$defs/question" }
+				},
+				"confirmationEmailEnabled": {
+					"description": "Optional part: confirmation mail",
+					"type": "boolean"
+				},
+				"confirmationEmailSubject": {
+					"description": "Optional part: confirmation mail",
+					"type": ["string", "null"],
+					"maxLength": 255
+				},
+				"confirmationEmailBody": {
+					"description": "Optional part: confirmation mail",
+					"type": ["string", "null"],
+					"maxLength": 8192
+				},
+				"confirmationEmailQuestion": {
+					"description": "Optional part: confirmation mail. The correlation ID of the question that asks for the recipient's email address",
+					"type": ["string", "null"]
+				},
+				"opens": {
+					"description": "Optional part: dates and access. Unix timestamp, 0 for immediately",
+					"type": "integer",
+					"minimum": 0,
+					"maximum": 253402300799
+				},
+				"expires": {
+					"description": "Optional part: dates and access. Unix timestamp, 0 for never",
+					"type": "integer",
+					"minimum": 0,
+					"maximum": 2147483647
+				},
+				"access": {
+					"description": "Optional part: dates and access",
+					"type": "object",
+					"required": ["permitAllUsers", "showToAllUsers"],
+					"additionalProperties": false,
+					"properties": {
+						"permitAllUsers": { "type": "boolean" },
+						"showToAllUsers": { "type": "boolean" }
+					}
+				},
+				"labels": {
+					"description": "Optional part: labels. The names of the labels the exporting user gave the form",
+					"type": "array",
+					"maxItems": 100,
+					"items": { "type": "string", "maxLength": 1024 }
+				}
+			}
+		},
+		"headerImage": {
+			"description": "Either the public share link of an image or the file name of an image of the header image library",
+			"type": ["object", "null"],
+			"additionalProperties": false,
+			"properties": {
+				"url": { "type": "string", "maxLength": 2048 },
+				"library": { "type": "string", "maxLength": 200 },
+				"alt": { "type": ["string", "null"], "maxLength": 1024 }
+			}
+		},
+		"question": {
+			"type": "object",
+			"required": ["type", "text"],
+			"additionalProperties": false,
+			"properties": {
+				"correlationId": {
+					"description": "UUID that jumps and updates refer to. A missing, invalid or repeated one is replaced by a new one",
+					"type": "string"
+				},
+				"type": {
+					"enum": [
+						"color",
+						"content",
+						"date",
+						"datepoll",
+						"dropdown",
+						"file",
+						"grid",
+						"linearscale",
+						"long",
+						"multiple",
+						"multiple_unique",
+						"ranking",
+						"section",
+						"short",
+						"time"
+					]
+				},
+				"isRequired": { "type": "boolean" },
+				"text": { "type": "string", "maxLength": 2048 },
+				"name": {
+					"description": "Technical name: lower case letters, digits and underscores, starting with a letter, at most 200 characters. An invalid or repeated one is left out",
+					"type": "string"
+				},
+				"description": { "type": "string", "maxLength": 4096 },
+				"extraSettings": {
+					"description": "Settings of the question type, see docs/DataStructure.md. Only the settings with lists or objects are described here",
+					"type": "object",
+					"properties": {
+						"allowedFileTypes": { "$ref": "#/$defs/texts" },
+						"allowedFileExtensions": { "$ref": "#/$defs/texts" },
+						"goTo": {
+							"type": "array",
+							"items": { "$ref": "#/$defs/jump" }
+						},
+						"media": { "$ref": "#/$defs/media" }
+					}
+				},
+				"options": {
+					"description": "The options in their order; for a grid the rows and the columns",
+					"type": "array",
+					"items": { "$ref": "#/$defs/option" }
+				}
+			}
+		},
+		"option": {
+			"type": "object",
+			"required": ["text"],
+			"additionalProperties": false,
+			"properties": {
+				"correlationId": {
+					"description": "UUID that jumps and updates refer to. A missing, invalid or repeated one is replaced by a new one",
+					"type": "string"
+				},
+				"text": {
+					"description": "The text; for a date poll a Unix timestamp in seconds, or a date YYYY-MM-DD in a poll of whole days",
+					"type": "string",
+					"maxLength": 1024
+				},
+				"name": {
+					"description": "Technical name, see the question. The name \"other\" is reserved",
+					"type": "string"
+				},
+				"optionType": { "enum": ["choice", "row", "column"] },
+				"media": { "$ref": "#/$defs/media" }
+			}
+		},
+		"texts": {
+			"type": "array",
+			"items": { "type": "string", "minLength": 1 }
+		},
+		"jump": {
+			"description": "Where to go for one answer: the target and either option, other or value",
+			"type": "object",
+			"required": ["target"],
+			"additionalProperties": false,
+			"properties": {
+				"target": { "type": "string" },
+				"option": { "type": "string" },
+				"other": { "type": "boolean" },
+				"value": { "type": "integer" }
+			}
+		},
+		"media": {
+			"type": ["object", "null"],
+			"additionalProperties": false,
+			"properties": {
+				"url": { "type": ["string", "null"] },
+				"alt": { "type": ["string", "null"] },
+				"type": { "type": ["string", "null"] }
+			}
+		}
+	}
+}

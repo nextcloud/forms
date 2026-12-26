@@ -59,6 +59,7 @@ appstore:
 	$(project_dir)/js \
 	$(project_dir)/l10n \
 	$(project_dir)/lib \
+	$(project_dir)/schema \
 	$(project_dir)/templates \
 	$(project_dir)/vendor \
 	$(project_dir)/CHANGELOG.md

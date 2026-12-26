@@ -14,7 +14,6 @@ use OCA\Forms\Service\ConfigService;
 use OCA\Forms\Service\FormsService;
 use OCA\Forms\Service\HeaderImageService;
 use OCP\Accounts\IAccountManager;
-use OCP\App\IAppManager;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Http\Attribute\BruteForceProtection;
@@ -58,7 +57,6 @@ class PageController extends Controller {
 		private readonly IUserManager $userManager,
 		private readonly IUserSession $userSession,
 		private readonly IUserConfig $userConfig,
-		private readonly IAppManager $appManager,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -85,7 +83,6 @@ class PageController extends Controller {
 		$this->initialState->provideInitialState('headerImageVersions', $this->headerImageService->getVersions());
 		$this->initialState->provideInitialState('gridView', $this->userConfig->getValueString(
 			$this->userSession->getUser()?->getUID() ?? '', $this->appName, Constants::USER_CONFIG_GRID_VIEW, '0') === '1');
-		$this->initialState->provideInitialState('appVersion', $this->appManager->getAppVersion($this->appName));
 
 		if (isset($hash)) {
 			try {

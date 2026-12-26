@@ -112,6 +112,13 @@ class Constants {
 	public const MAX_LABELS_PER_FORM = 20;
 
 	/**
+	 * Largest form file in bytes, and most questions of a form created from one
+	 */
+	public const MAX_FORM_FILE_SIZE = 5 * 1024 * 1024;
+	public const MAX_IMPORTED_QUESTIONS = 1000;
+	public const MAX_IMPORTED_OPTIONS = 10000;
+
+	/**
 	 * Header image library: the image types admins can upload with their file extensions, the limits for storing an
 	 * upload, the width of the smaller copy the picker shows, and the most characters of a file name and of a title
 	 */
