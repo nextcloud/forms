@@ -7,6 +7,7 @@ OC.L10N.register(
     "Question" : "Asteqsi",
     "Count" : "Amḍan amatu",
     "Copy" : "Nɣel",
+    "Birthday" : "Azemz n tlalit",
     "School" : "Aɣerbaz",
     "Travel" : "Asikel",
     "Food" : "Tuččit",
