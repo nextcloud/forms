@@ -479,6 +479,10 @@ export default defineComponent({
 				)
 			}
 
+			if (route.name === 'prefill') {
+				return form?.permissions.includes(PERMISSION_TYPES.PERMISSION_EDIT)
+			}
+
 			return form?.permissions.includes(String(route.name ?? ''))
 		})
 

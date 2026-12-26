@@ -61,9 +61,39 @@
 					{{ expirationMessage }}
 				</p>
 				<!-- Generate form information message-->
-				<p v-if="infoMessage" class="info-message">
+				<p v-if="infoMessage && !isPrefillMode" class="info-message">
 					{{ infoMessage }}
 				</p>
+				<NcNoteCard
+					v-if="isPrefillMode"
+					class="prefill-note"
+					type="info"
+					:heading="t('forms', 'Get pre-filled link')">
+					<p>
+						{{
+							t(
+								'forms',
+								'Fill in the answers the link should contain and copy the link. Nothing is submitted, and people can change the answers. Everyone who gets the link can read them.',
+							)
+						}}
+					</p>
+					<p v-if="!prefillShareId">
+						{{
+							t(
+								'forms',
+								'The internal link only fills in the answers for people who are already logged in.',
+							)
+						}}
+					</p>
+					<p v-if="hasQuestionsWithoutPrefill">
+						{{
+							t(
+								'forms',
+								'File uploads and date polls cannot be pre-filled and are not shown.',
+							)
+						}}
+					</p>
+				</NcNoteCard>
 			</header>
 
 			<!-- Screen-reader-only live region for submission success announcement -->
@@ -84,8 +114,11 @@
 			</NcEmptyContent>
 			<NcEmptyContent
 				v-else-if="
-					success
-					|| (!form.canSubmit && !isMaxSubmissionsReached && !submissionId)
+					!isPrefillMode
+					&& (success
+						|| (!form.canSubmit
+							&& !isMaxSubmissionsReached
+							&& !submissionId))
 				"
 				class="forms-emptycontent"
 				:name="
@@ -106,7 +139,9 @@
 				</template>
 			</NcEmptyContent>
 			<NcEmptyContent
-				v-else-if="isMaxSubmissionsReached && !submissionId"
+				v-else-if="
+					!isPrefillMode && isMaxSubmissionsReached && !submissionId
+				"
 				class="forms-emptycontent"
 				:name="t('forms', 'Limit reached')"
 				:description="
@@ -123,7 +158,7 @@
 				</template>
 			</NcEmptyContent>
 			<NcEmptyContent
-				v-else-if="isExpired"
+				v-else-if="!isPrefillMode && isExpired"
 				class="forms-emptycontent"
 				:name="t('forms', 'Form expired')"
 				:description="
@@ -140,7 +175,7 @@
 				</template>
 			</NcEmptyContent>
 			<NcEmptyContent
-				v-else-if="isClosed || isArchived"
+				v-else-if="!isPrefillMode && (isClosed || isArchived)"
 				class="forms-emptycontent"
 				:name="t('forms', 'Form closed')"
 				:description="
@@ -157,7 +192,7 @@
 				</template>
 			</NcEmptyContent>
 			<NcEmptyContent
-				v-else-if="isNotYetOpen"
+				v-else-if="!isPrefillMode && isNotYetOpen"
 				class="forms-emptycontent"
 				:name="t('forms', 'Form not yet open')"
 				:description="openingMessage">
@@ -170,6 +205,7 @@
 			<form
 				v-else
 				ref="formElement"
+				:novalidate="isPrefillMode"
 				@invalid.capture="onInvalid"
 				@keydown.enter="onKeydownEnter"
 				@submit.prevent="onSubmit">
@@ -240,7 +276,32 @@
 						</template>
 						{{ t('forms', 'Back') }}
 					</NcButton>
+					<template v-if="isPrefillMode">
+						<NcButton
+							v-if="!isLastPage"
+							class="submit-button"
+							type="button"
+							@click="goToPage(pageIndex + 1)">
+							<template #icon>
+								<NcIconSvgWrapper
+									directional
+									:svg="IconArrowForwardSvg" />
+							</template>
+							{{ t('forms', 'Next') }}
+						</NcButton>
+						<NcButton
+							class="submit-button"
+							aria-keyshortcuts="Control+Enter Meta+Enter"
+							type="submit"
+							variant="primary">
+							<template #icon>
+								<NcIconSvgWrapper :svg="IconCopyAllSvg" />
+							</template>
+							{{ t('forms', 'Copy pre-filled link') }}
+						</NcButton>
+					</template>
 					<NcButton
+						v-else
 						alignment="center-reverse"
 						class="submit-button"
 						aria-keyshortcuts="Control+Enter Meta+Enter"
@@ -335,6 +396,7 @@ import type {
 	DatePollVote,
 	FormsOption,
 	FormsQuestion,
+	FormsShare,
 	GridQuestionValues,
 } from '../types/Entities.d.ts'
 
@@ -346,6 +408,7 @@ import { loadState } from '@nextcloud/initial-state'
 import { getLanguage, n, t } from '@nextcloud/l10n'
 import moment from '@nextcloud/moment'
 import { generateOcsUrl } from '@nextcloud/router'
+import { useIsMobile } from '@nextcloud/vue'
 import debounce from 'debounce'
 import {
 	computed,
@@ -385,9 +448,12 @@ import IconArrowBack from '../../img/symbols/arrow_back.svg?raw'
 import IconArrowForward from '../../img/symbols/arrow_forward.svg?raw'
 import IconCancel from '../../img/symbols/block.svg?raw'
 import IconCheck from '../../img/symbols/check.svg?raw'
+import IconCopyAll from '../../img/symbols/copy_all.svg?raw'
 import IconRefresh from '../../img/symbols/refresh.svg?raw'
 import IconSchedule from '../../img/symbols/schedule.svg?raw'
 import IconSend from '../../img/symbols/send.svg?raw'
+import { useShareLink } from '../composables/useShareLink.ts'
+import { useShareTypes } from '../composables/useShareTypes.ts'
 import { useViewForm } from '../composables/useViewForm.ts'
 import answerTypes from '../models/AnswerTypes.ts'
 import {
@@ -400,6 +466,11 @@ import { formatDatePollError, parseDatePollVotes } from '../utils/DatePoll.ts'
 import { formatList, getJumps, getVisibleQuestions } from '../utils/Jumps.ts'
 import logger from '../utils/Logger.ts'
 import OcsResponse2Data from '../utils/OcsResponse2Data.ts'
+import {
+	getPrefilledAnswers,
+	getPrefillParams,
+	isPrefillable,
+} from '../utils/PrefilledLink.ts'
 import { relativeDate } from '../utils/RelativeDate.ts'
 import {
 	getNumbers,
@@ -562,12 +633,18 @@ export default defineComponent({
 		},
 	},
 
-	emits: ['update:form', 'open-sharing', 'formPreloadConsumed'],
+	emits: [
+		'update:form',
+		'update:sidebarOpened',
+		'open-sharing',
+		'formPreloadConsumed',
+	],
 
 	setup(props, { emit }) {
 		// Public submit app has no vue-router; inject returns null there.
 		const route = inject(routeLocationKey, null)
 		const title = ref(null)
+		const isMobile = useIsMobile()
 		const formElement = ref<HTMLFormElement | null>(null)
 		const questionRefs = ref<
 			QuestionComponentRef[] | QuestionComponentRef | null
@@ -576,6 +653,20 @@ export default defineComponent({
 			form: () => props.form,
 			emit,
 			titleRef: title,
+		})
+
+		/**
+		 * Whether the view builds a link with the given answers instead of submitting them
+		 */
+		const isPrefillMode = computed<boolean>(() => route?.name === 'prefill')
+		/**
+		 * The id of the share whose link gets the answers, undefined for the internal link
+		 */
+		const prefillShareId = computed(() => route?.query.share)
+		const { SHARE_TYPES } = useShareTypes()
+		const { copyLink, getInternalShareLink, getPublicShareLink } = useShareLink({
+			PERMISSION_TYPES,
+			SHARE_TYPES,
 		})
 
 		const answers = ref<AnswersMap>({})
@@ -599,7 +690,9 @@ export default defineComponent({
 		const shuffleSeed = ref<number | null>(null)
 		const orderedQuestions = computed<FormsQuestion[]>(() => {
 			const questions = props.form.questions ?? []
-			return props.form.shuffleQuestions && shuffleSeed.value !== null
+			return props.form.shuffleQuestions
+				&& !isPrefillMode.value
+				&& shuffleSeed.value !== null
 				? shuffleQuestions(questions, seededRandom(shuffleSeed.value))
 				: questions
 		})
@@ -637,6 +730,14 @@ export default defineComponent({
 					return false
 				}
 
+				if (
+					isPrefillMode.value
+					&& !answerTypes[question.type].layout
+					&& !isPrefillable(question)
+				) {
+					return false
+				}
+
 				// If specific conditions provided, test against them
 				const answerType = answerTypes[question.type]
 				if (typeof answerType.validate === 'function') {
@@ -645,6 +746,13 @@ export default defineComponent({
 				return true
 			}) as SubmitQuestion[]
 		})
+
+		const hasQuestionsWithoutPrefill = computed<boolean>(() =>
+			(props.form.questions ?? []).some(
+				(question: FormsQuestion) =>
+					!answerTypes[question.type].layout && !isPrefillable(question),
+			),
+		)
 
 		const validQuestionsIds = computed<Set<number>>(() => {
 			return new Set(validQuestions.value.map((question) => question.id))
@@ -975,11 +1083,11 @@ export default defineComponent({
 		})
 
 		/**
-		 * LocalStorage key of the current user's answer draft, or null without a logged-in user
+		 * LocalStorage key of the current user's answer draft, or null without a logged-in user and while building a pre-filled link
 		 */
 		const draftStorageKey = computed<string | null>(() => {
 			const uid = getCurrentUser()?.uid
-			return uid
+			return uid && !isPrefillMode.value
 				? `nextcloud_forms_${uid}_${props.publicView ? props.shareHash : props.hash}`
 				: null
 		})
@@ -1180,28 +1288,36 @@ export default defineComponent({
 		}
 
 		/**
-		 * Save updated answers for question to LocalStorage in case of browser crash / closes / etc
-		 *
-		 * @param question Question to update
+		 * Initialize answers from the draft of the respondent, or from the fragment of a pre-filled link while there is none
 		 */
-		function addFormFieldToLocalStorage(question: SubmitQuestion): void {
-			if (!draftStorageKey.value) {
+		function initAnswers(): void {
+			if (isPrefillMode.value) {
 				return
 			}
-			// We make sure the values are updated by the `values.sync` handler
-			const state = {
-				...(getFormValuesFromLocalStorage() ?? {}),
-				[`${question.id}`]: {
-					value: answers.value[question.id],
-					type: answerTypes[question.type].component.name,
-				},
+			if (props.isLoggedIn) {
+				initFromLocalStorage()
 			}
-			const stringified = JSON.stringify(state)
-			localStorage.setItem(draftStorageKey.value, stringified)
+			if (getFormValuesFromLocalStorage() !== null) {
+				return
+			}
+
+			const prefilled = getPrefilledAnswers(
+				validQuestions.value,
+				new URLSearchParams(window.location.hash.slice(1)),
+			)
+			for (const question of validQuestions.value) {
+				const offered = withOfferedValues(
+					question,
+					prefilled[question.id] ?? [],
+				)
+				if (hasValues(offered)) {
+					answers.value[question.id] = offered
+				}
+			}
 		}
 
 		/**
-		 * Replace the stored draft with all current answers (e.g. after loading a submission)
+		 * Replace the stored draft with all current answers
 		 */
 		function saveAllAnswersToLocalStorage(): void {
 			if (!draftStorageKey.value) {
@@ -1440,7 +1556,7 @@ export default defineComponent({
 				[question.id]: values,
 			}
 			announcePathChange(shownBefore)
-			addFormFieldToLocalStorage(question)
+			saveAllAnswersToLocalStorage()
 		}
 
 		/**
@@ -1576,6 +1692,7 @@ export default defineComponent({
 		function beforeWindowUnload(e: BeforeUnloadEvent): void {
 			if (
 				isActive.value
+				&& !isPrefillMode.value
 				&& !submitForm.value
 				&& Object.keys(answers.value).length !== 0
 			) {
@@ -1591,6 +1708,7 @@ export default defineComponent({
 		 *
 		 * Conditions to show the confirmation dialog:
 		 * - The form is active.
+		 * - The view does not build a pre-filled link.
 		 * - The form is not currently submitted.
 		 * - There are answers provided in the form.
 		 *
@@ -1603,6 +1721,7 @@ export default defineComponent({
 		function confirmLeaveForm(): Promise<boolean> | boolean {
 			if (
 				isActive.value
+				&& !isPrefillMode.value
 				&& !submitForm.value
 				&& Object.keys(answers.value).length !== 0
 			) {
@@ -1619,9 +1738,41 @@ export default defineComponent({
 		}
 
 		/**
-		 * Submit the form after the browser validated it 🚀 or show confirmation modal if empty
+		 * Copy the link of the selected share, or the internal link without one, with the current answers in its fragment
+		 *
+		 * @param event The submit event of the form
 		 */
-		async function onSubmit(): Promise<void> {
+		async function copyPrefilledLink(event: Event): Promise<void> {
+			const share = (props.form.shares ?? []).find(
+				(share: FormsShare) => String(share.id) === prefillShareId.value,
+			)
+			if (prefillShareId.value && !share) {
+				showError(t('forms', 'This share link does not exist anymore'))
+				return
+			}
+			const link = new URL(
+				share
+					? getPublicShareLink(share)
+					: getInternalShareLink(props.form.hash),
+			)
+			link.hash = getPrefillParams(
+				props.form.questions,
+				submittedAnswers.value,
+			).toString()
+			await copyLink(event, link.href)
+		}
+
+		/**
+		 * Submit the form after the browser validated it 🚀 or show confirmation modal if empty
+		 *
+		 * @param event The submit event of the form
+		 */
+		async function onSubmit(event: Event): Promise<void> {
+			if (isPrefillMode.value) {
+				await copyPrefilledLink(event)
+				return
+			}
+
 			try {
 				const result = await validateQuestions()
 				if (result.some((v) => !v)) {
@@ -1831,12 +1982,22 @@ export default defineComponent({
 				if (hash !== props.hash) {
 					return
 				}
-				initFromLocalStorage()
+				initAnswers()
 				SetWindowTitle(viewForm.formTitle.value)
 			},
 		)
 
-		watch(submissionId, async (): Promise<void> => {
+		watch(
+			isPrefillMode,
+			(isActive: boolean): void => {
+				if (isActive && isMobile.value) {
+					emit('update:sidebarOpened', false)
+				}
+			},
+			{ immediate: true },
+		)
+
+		watch([submissionId, isPrefillMode], async (): Promise<void> => {
 			if (props.publicView || !props.isLoggedIn) {
 				return
 			}
@@ -1844,7 +2005,7 @@ export default defineComponent({
 			if (submissionId.value) {
 				await fetchSubmission()
 			} else {
-				initFromLocalStorage()
+				initAnswers()
 			}
 		})
 
@@ -1893,18 +2054,17 @@ export default defineComponent({
 				await viewForm.fetchFullForm(props.form.id)
 			}
 
-			if (props.isLoggedIn) {
-				if (
-					submissionId.value
-					&& (props.form.allowEditSubmissions
-						|| props.form.permissions.includes(
-							PERMISSION_TYPES.PERMISSION_RESULTS_DELETE,
-						))
-				) {
-					await fetchSubmission()
-				} else {
-					initFromLocalStorage()
-				}
+			if (
+				props.isLoggedIn
+				&& submissionId.value
+				&& (props.form.allowEditSubmissions
+					|| props.form.permissions.includes(
+						PERMISSION_TYPES.PERMISSION_RESULTS_DELETE,
+					))
+			) {
+				await fetchSubmission()
+			} else {
+				initAnswers()
 			}
 
 			SetWindowTitle(viewForm.formTitle.value)
@@ -1932,6 +2092,9 @@ export default defineComponent({
 			formElement,
 			hasAnswers,
 			infoMessage,
+			isPrefillMode,
+			prefillShareId,
+			hasQuestionsWithoutPrefill,
 			isArchived,
 			isClosed,
 			isExpired,
@@ -1965,6 +2128,7 @@ export default defineComponent({
 			IconArrowBackSvg: IconArrowBack,
 			IconArrowForwardSvg: IconArrowForward,
 			IconCheckSvg: IconCheck,
+			IconCopyAllSvg: IconCopyAll,
 			IconScheduleSvg: IconSchedule,
 			IconRefreshSvg: IconRefresh,
 			IconSendSvg: IconSend,
@@ -2048,6 +2212,10 @@ export default defineComponent({
 			color: var(--color-main-text);
 
 			@include markdown-output;
+		}
+
+		.prefill-note {
+			margin-inline: 18px;
 		}
 
 		.info-message {
