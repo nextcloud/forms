@@ -53,6 +53,8 @@ class FormFileApiController extends OCSController {
 	/**
 	 * Export a form to a form file: its questions and settings, without responses and shares
 	 *
+	 * An optional part is only in the file if it is requested here and has content.
+	 *
 	 * @param int $formId the form id
 	 * @param bool $confirmationMail (optional) Whether the file contains the confirmation mail. Defaults to `false`
 	 * @param bool $datesAndAccess (optional) Whether the file contains the opening and expiration date and the access of all users. Defaults to `false`

@@ -100,16 +100,19 @@ class FormFileService {
 		$formData = $this->formSerializer->serialize($form);
 
 		$fileForm = self::pick($formData, self::FORM_KEYS);
+		$parts = [];
 		if ($confirmationMail) {
-			$fileForm += self::pick($formData, self::CONFIRMATION_MAIL_KEYS);
-			$fileForm['confirmationEmailQuestion'] = array_column($formData['questions'], 'correlationId', 'id')[$formData['confirmationEmailQuestionId']] ?? null;
+			$parts[] = self::pick($formData, self::CONFIRMATION_MAIL_KEYS) + [
+				'confirmationEmailQuestion' => array_column($formData['questions'], 'correlationId', 'id')[$formData['confirmationEmailQuestionId']] ?? null,
+			];
 		}
 		if ($datesAndAccess) {
-			$fileForm += self::pick($formData, self::DATES_AND_ACCESS_KEYS);
+			$parts[] = self::pick($formData, self::DATES_AND_ACCESS_KEYS);
 		}
 		if ($labels) {
-			$fileForm['labels'] = $this->getLabelNames($form, $userId);
+			$parts[] = ['labels' => $this->getLabelNames($form, $userId)];
 		}
+		$fileForm = array_merge($fileForm, ...array_filter($parts, self::hasContent(...)));
 		$fileForm['questions'] = array_map(static function (array $question): array {
 			$optionTypes = Constants::OPTION_TYPES_PER_ANSWER_TYPE[$question['type']] ?? [];
 			return self::pick($question, self::QUESTION_KEYS) + [
@@ -476,6 +479,13 @@ class FormFileService {
 
 	private static function getSchema(): \stdClass {
 		return json_decode((string)file_get_contents(self::SCHEMA_FILE), false, 512, JSON_THROW_ON_ERROR);
+	}
+
+	/**
+	 * Whether the value, or anything in it, is set to something other than empty, zero or false
+	 */
+	private static function hasContent(mixed $value): bool {
+		return is_array($value) ? array_filter($value, self::hasContent(...)) !== [] : !in_array($value, [null, false, 0, ''], true);
 	}
 
 	/**

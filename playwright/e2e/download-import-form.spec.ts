@@ -3,7 +3,11 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+import type { Page } from '@playwright/test'
+
+import { runOcc } from '@nextcloud/e2e-test-server/docker'
 import { expect, mergeTests } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
 import { test as formTest } from '../support/fixtures/form.ts'
 import { test as appNavigationTest } from '../support/fixtures/navigation.ts'
 import { test as randomUserTest } from '../support/fixtures/random-user.ts'
@@ -11,299 +15,340 @@ import { QuestionType } from '../support/sections/QuestionType.ts'
 
 const test = mergeTests(randomUserTest, appNavigationTest, formTest)
 
-test.describe('Export form', () => {
-	test.beforeEach(async ({ page }) => {
-		await page.goto('apps/forms', { waitUntil: 'networkidle' })
-		await page.waitForURL(/apps\/forms\/$/)
+/**
+ * @param form The settings that differ from the default file.
+ * @param formatVersion The version of the format.
+ * @return A form file with one question.
+ */
+function formFile(form: object = {}, formatVersion = '1.0'): object {
+	return {
+		formatVersion,
+		form: {
+			title: 'Pets',
+			questions: [
+				{
+					type: 'multiple',
+					text: 'Which pets?',
+					options: [{ text: 'Cat' }, { text: 'Dog' }],
+				},
+			],
+			...form,
+		},
+	}
+}
+
+/**
+ * Hold back the answer to the next import.
+ *
+ * @param page The page.
+ * @param fails Whether the import fails.
+ * @return A function that lets the import continue.
+ */
+async function holdImport(page: Page, fails: boolean): Promise<() => void> {
+	let release = () => {}
+	const released = new Promise<void>((resolve) => {
+		release = resolve
 	})
+	await page.route(
+		'**/api/v3/forms/import',
+		async (route) => {
+			await released
+			await (fails ? route.fulfill({ status: 500 }) : route.continue())
+		},
+		{ times: 1 },
+	)
+	return release
+}
 
-	test('Export a form as JSON file', async ({ page, appNavigation, form }) => {
-		await appNavigation.clickNewForm()
-		await form.fillTitle('Export test')
-		await page.getByRole('button', { name: 'Add a question' }).click()
-		await page.getByRole('menuitem', { name: 'Checkboxes' }).click()
-		await page
-			.getByRole('textbox', { name: 'Title of question number 1' })
-			.fill('A')
-		await page
-			.getByRole('listitem', { name: 'Question number 1' })
-			.getByPlaceholder('Add a new answer option')
-			.fill('B')
-		await page
-			.getByRole('listitem', { name: 'Question number 1' })
-			.getByPlaceholder('Add a new answer option')
-			.press('Enter')
-		await page.waitForTimeout(100)
-
-		await page
-			.getByRole('listitem', { name: 'Question number 1' })
-			.getByPlaceholder('Add a new answer option')
-			.fill('C')
-		await page
-			.getByRole('listitem', { name: 'Question number 1' })
-			.getByPlaceholder('Add a new answer option')
-			.press('Enter')
-		await page.waitForTimeout(100)
-
-		await page
-			.getByRole('listitem', { name: 'Question number 1' })
-			.getByPlaceholder('Add a new answer option')
-			.fill('D')
-		await page
-			.getByRole('listitem', { name: 'Question number 1' })
-			.getByPlaceholder('Add a new answer option')
-			.press('Enter')
-		await page.waitForTimeout(100)
-
-		const downloadPromise = page.waitForEvent('download')
-
-		// Hover over the form to make the actions button visible
-		await appNavigation.getOwnForm('Export test').hover()
-		await page.getByRole('button', { name: 'Form actions' }).click()
-
-		// Click Export form in the popover menu
-		await page.getByRole('menuitem', { name: 'Export form' }).click()
-
-		const download = await downloadPromise
-		expect(download.suggestedFilename()).toMatch(/^Export test.*\.json$/)
-
-		const stream = await download.createReadStream()
-		const json = await new Promise<any>((resolve, reject) => {
-			let raw = ''
-			stream.on('data', (chunk) => (raw += chunk))
-			stream.on('end', () => resolve(JSON.parse(raw)))
-			stream.on('error', reject)
-		})
-		expect(json.form).toBeDefined()
-		expect(json.form.questions).toHaveLength(1)
-		expect(json.appVersion).toBeDefined()
-		// Deepen: verify the JSON content matches what we created
-		expect(json.form.title).toBe('Export test')
-		expect(json.form.questions[0].type).toBe('multiple')
-		expect(json.form.questions[0].text).toBe('A')
-		expect(json.form.questions[0].options).toHaveLength(3)
-		expect(json.form.questions[0].options[0].text).toBe('B')
-		expect(json.form.questions[0].options[1].text).toBe('C')
-		expect(json.form.questions[0].options[2].text).toBe('D')
-		// Verify stripped fields are absent
-		expect(json.form.id).toBeUndefined()
-		expect(json.form.hash).toBeUndefined()
-		expect(json.form.ownerId).toBeUndefined()
+/**
+ * Choose a file for the import.
+ *
+ * @param page The page.
+ * @param content The content of the file.
+ */
+async function chooseFile(page: Page, content: object | string): Promise<void> {
+	const fileChooser = page.waitForEvent('filechooser')
+	await page.getByRole('button', { name: 'Import form' }).click()
+	await (
+		await fileChooser
+	).setFiles({
+		name: 'pets.form.json',
+		mimeType: 'application/json',
+		buffer: Buffer.from(
+			typeof content === 'string' ? content : JSON.stringify(content),
+		),
 	})
+}
 
-	test('Export a form with multiple question types', async ({
-		page,
-		appNavigation,
-		form,
-	}) => {
-		await appNavigation.clickNewForm()
-		await form.fillTitle('Multi type form')
-		await form.addQuestion(QuestionType.ShortAnswer)
-		const q1 = await form.getQuestions()
-		await q1[0].fillTitle('Name')
-		await form.addQuestion(QuestionType.Dropdown)
-		const q2 = await form.getQuestions()
-		await q2[1].fillTitle('Country')
-		await q2[1].addAnswer('DE')
-		await q2[1].addAnswer('FR')
-		await q2[1].addAnswer('IT')
-
-		await page.waitForLoadState('networkidle')
-		const downloadPromise = page.waitForEvent('download')
-
-		await appNavigation.getOwnForm('Multi type form').hover()
-		await page.getByRole('button', { name: 'Form actions' }).click()
-		await page.getByRole('menuitem', { name: 'Export form' }).click()
-
-		const download = await downloadPromise
-		const stream = await download.createReadStream()
-		const json = await new Promise<any>((resolve, reject) => {
-			let raw = ''
-			stream.on('data', (chunk) => (raw += chunk))
-			stream.on('end', () => resolve(JSON.parse(raw)))
-			stream.on('error', reject)
-		})
-		expect(json.form.questions).toHaveLength(2)
-		expect(json.form.questions[0].type).toBe('short')
-		expect(json.form.questions[0].text).toBe('Name')
-		expect(json.form.questions[1].type).toBe('dropdown')
-		expect(json.form.questions[1].text).toBe('Country')
-		expect(json.form.questions[1].options).toHaveLength(3)
-	})
+test.beforeEach(async ({ page }) => {
+	await page.goto('apps/forms')
+	await page.waitForURL(/apps\/forms\/$/)
 })
 
-test.describe('Import form', () => {
-	test.beforeEach(async ({ page }) => {
-		await page.goto('apps/forms', { waitUntil: 'networkidle' })
-		await page.waitForURL(/apps\/forms\/$/)
+test('Export a form and import the file', async ({ page, appNavigation, form }) => {
+	await appNavigation.clickNewForm()
+	await form.fillTitle('Über pets')
+	await form.addQuestion(QuestionType.Dropdown)
+	const [question] = await form.getQuestions()
+	await question.fillTitle('Which pet?')
+	await question.addAnswer('Cat')
+	await question.addAnswer('Dog')
+
+	const downloading = page.waitForEvent('download')
+	await appNavigation.clickFormAction('Über pets', 'Export form')
+	const download = await downloading
+
+	expect(download.suggestedFilename()).toBe('Über pets.form.json')
+	const content = await readFile(await download.path(), 'utf8')
+	const file = JSON.parse(content)
+	expect(file.formatVersion).toBe('1.0')
+	expect(file.form.questions).toHaveLength(1)
+	expect(file.form.questions[0]).toMatchObject({
+		type: 'dropdown',
+		text: 'Which pet?',
+		options: [{ text: 'Cat' }, { text: 'Dog' }],
 	})
+	for (const key of ['id', 'hash', 'ownerId', 'shares', 'access', 'labels']) {
+		expect(file.form).not.toHaveProperty(key)
+	}
 
-	test('Import a form from JSON file', async ({ page, appNavigation }) => {
-		// Prepare JSON data matching the export format
-		const formData = {
-			appVersion: '5.3.0-rc.0',
-			form: {
-				title: 'Imported test form',
-				description: 'Description',
-				questions: [
-					{
-						id: 52,
-						order: 1,
-						type: 'multiple',
-						isRequired: false,
-						text: 'Checkbox',
-						name: '',
-						description: '',
-						extraSettings: [],
-						options: [
-							{
-								order: 1,
-								text: 'A',
-								optionType: 'choice',
-							},
-							{
-								order: 2,
-								text: 'B',
-								optionType: 'choice',
-							},
-						],
-					},
-					{
-						id: 53,
-						order: 2,
-						type: 'short',
-						isRequired: false,
-						text: 'Text',
-						name: '',
-						description: '',
-						extraSettings: [],
-						options: [],
-					},
-				],
-			},
-		}
+	await chooseFile(page, content)
 
-		const jsonContent = JSON.stringify(formData)
-
-		// Set up file chooser handler before clicking import
-		const fileChooserPromise = page.waitForEvent('filechooser')
-
-		// Click the Import form button in the navigation
-		await page.getByRole('button', { name: 'Import a form' }).click()
-
-		const fileChooser = await fileChooserPromise
-		await fileChooser.setFiles({
-			name: 'imported-form.json',
-			mimeType: 'application/json',
-			buffer: Buffer.from(jsonContent),
-		})
-
-		// Wait for the imported form to appear in the navigation
-		await expect(appNavigation.getOwnForm('Imported test form')).toBeVisible({
-			timeout: 10000,
-		})
-
-		await expect(
-			page.getByRole('textbox', { name: 'Title of question number 1' }),
-		).toHaveValue('Checkbox')
-		await expect(
-			page.getByRole('textbox', { name: 'Description', exact: true }),
-		).toHaveValue('Description')
-		await expect(
-			page.getByRole('textbox', { name: 'The text of option 1' }),
-		).toHaveValue('A')
-		await expect(
-			page.getByRole('textbox', { name: 'The text of option 2' }),
-		).toHaveValue('B')
-		await expect(
-			page.getByRole('textbox', { name: 'Title of question number 2' }),
-		).toHaveValue('Text')
-	})
-
-	test('Import a form with a long text question', async ({
-		page,
-		appNavigation,
-	}) => {
-		const formData = {
-			appVersion: '5.3.0-rc.0',
-			form: {
-				title: 'Long answer form',
-				description: 'Testing long text import',
-				questions: [
-					{
-						id: 10,
-						order: 1,
-						type: 'long',
-						text: 'Your biography',
-						isRequired: true,
-						options: [],
-					},
-				],
-			},
-		}
-
-		const jsonContent = JSON.stringify(formData)
-
-		const fileChooserPromise = page.waitForEvent('filechooser')
-
-		// Click the Import form button in the navigation
-		await page.getByRole('button', { name: 'Import a form' }).click()
-
-		const fileChooser = await fileChooserPromise
-		await fileChooser.setFiles({
-			name: 'long-text.json',
-			mimeType: 'application/json',
-			buffer: Buffer.from(jsonContent),
-		})
-
-		await expect(appNavigation.getOwnForm('Long answer form')).toBeVisible()
-		await expect(
-			page.getByRole('textbox', { name: 'Title of question number 1' }),
-		).toHaveValue('Your biography')
-		await expect(
-			page.getByRole('textbox', { name: 'Description', exact: true }),
-		).toHaveValue('Testing long text import')
-	})
-
-	test('Import a form with confirmation email question remapping', async ({
-		page,
-		appNavigation,
-	}) => {
-		const formData = {
-			appVersion: '5.3.0-rc.0',
-			form: {
-				title: 'Email confirmation',
-				description: '',
-				confirmationEmailQuestionId: 99,
-				questions: [
-					{
-						id: 99,
-						order: 1,
-						type: 'short',
-						text: 'Your email',
-						options: [],
-					},
-				],
-			},
-		}
-
-		const jsonContent = JSON.stringify(formData)
-
-		const fileChooserPromise = page.waitForEvent('filechooser')
-
-		// Click the Import form button in the navigation
-		await page.getByRole('button', { name: 'Import a form' }).click()
-
-		const fileChooser = await fileChooserPromise
-		await fileChooser.setFiles({
-			name: 'email-confirm.json',
-			mimeType: 'application/json',
-			buffer: Buffer.from(jsonContent),
-		})
-
-		await expect(appNavigation.getOwnForm('Email confirmation')).toBeVisible()
-		await expect(
-			page.getByRole('textbox', { name: 'Title of question number 1' }),
-		).toHaveValue('Your email')
-	})
+	await expect(appNavigation.getOwnForm('Über pets (2)')).toBeVisible()
+	await expect(form.titleField).toHaveValue('Über pets (2)')
+	await expect(
+		page.getByRole('textbox', { name: 'Title of question number 1' }),
+	).toHaveValue('Which pet?')
+	await expect(
+		page.getByRole('textbox', { name: 'The text of option 2' }),
+	).toHaveValue('Dog')
 })
+
+test('Export offers the optional parts with content', async ({
+	page,
+	appNavigation,
+}) => {
+	await chooseFile(
+		page,
+		formFile({
+			title: 'Dinner; RSVP',
+			labels: ['Animals'],
+			expires: 1893456000,
+		}),
+	)
+	const importDialog = page.getByRole('dialog', { name: 'Import form' })
+	for (const part of ['Opening date', 'Labels']) {
+		await importDialog
+			.getByRole('checkbox', { name: part })
+			.check({ force: true })
+	}
+	await importDialog.getByRole('button', { name: 'Import' }).click()
+	await expect(importDialog).toBeHidden()
+
+	await appNavigation.clickFormAction('Dinner; RSVP', 'Export form')
+	const dialog = page.getByRole('dialog', { name: 'Export form' })
+	await expect(
+		dialog.getByRole('group', { name: 'Choose what else to include' }),
+	).toBeVisible()
+	await expect(dialog.getByRole('checkbox')).toHaveCount(2)
+	await dialog.getByRole('checkbox', { name: 'Labels' }).check({ force: true })
+	const downloading = page.waitForEvent('download')
+	await dialog.getByRole('button', { name: 'Export' }).click()
+	const download = await downloading
+
+	expect(download.suggestedFilename()).toBe('Dinner; RSVP.form.json')
+	const file = JSON.parse(await readFile(await download.path(), 'utf8'))
+	expect(file.form).toMatchObject({ labels: ['Animals'] })
+	expect(file.form).not.toHaveProperty('expires')
+	expect(file.form).not.toHaveProperty('confirmationEmailEnabled')
+})
+
+test('Import offers the optional parts of the file', async ({
+	page,
+	appNavigation,
+}) => {
+	await chooseFile(page, formFile({ labels: ['Animals'], expires: 1893456000 }))
+
+	const dialog = page.getByRole('dialog', { name: 'Import form' })
+	await expect(dialog.getByRole('checkbox')).toHaveCount(2)
+	await expect(dialog.getByRole('checkbox', { name: 'Labels' })).not.toBeChecked()
+	await dialog.getByRole('checkbox', { name: 'Labels' }).check({ force: true })
+	await dialog.getByRole('button', { name: 'Import' }).click()
+
+	await expect(appNavigation.getLabelForm('Animals', 'Pets')).toBeVisible()
+})
+
+test('Import shows a confirmation email that is not allowed', async ({
+	page,
+	appNavigation,
+}) => {
+	const file = formFile({
+		confirmationEmailEnabled: true,
+		confirmationEmailSubject: 'Thanks',
+		labels: ['Animals'],
+	})
+	const dialog = page.getByRole('dialog', { name: 'Import form' })
+	const email = dialog.getByRole('checkbox', { name: 'Confirmation email' })
+
+	await chooseFile(page, file)
+	await expect(email).toBeDisabled()
+	await expect(email).toHaveAccessibleDescription('Not allowed on this server')
+	await expect(dialog.getByRole('checkbox', { name: 'Labels' })).toBeEnabled()
+	await dialog.getByRole('button', { name: 'Import' }).click()
+	await expect(appNavigation.getOwnForm('Pets')).toBeVisible()
+	await expect(
+		page.getByRole('dialog', { name: 'Form imported with changes' }),
+	).toBeHidden()
+
+	const setting = ['forms', 'allowConfirmationEmail']
+	await runOcc(['config:app:set', ...setting, '--value=true', '--type=boolean'])
+	try {
+		await expect(async () => {
+			await page.reload()
+			await chooseFile(page, file)
+			await expect(email).toBeEnabled({ timeout: 1000 })
+		}).toPass()
+		await expect(email).toHaveAccessibleDescription('')
+	} finally {
+		await runOcc(['config:app:delete', ...setting])
+	}
+})
+
+test('Import does not offer optional parts without content', async ({
+	page,
+	appNavigation,
+}) => {
+	const emptyParts = {
+		confirmationEmailEnabled: false,
+		confirmationEmailSubject: null,
+		confirmationEmailBody: null,
+		confirmationEmailQuestion: null,
+		opens: 0,
+		expires: 0,
+		access: { permitAllUsers: false, showToAllUsers: false },
+		labels: [],
+	}
+	await chooseFile(page, formFile(emptyParts))
+	await expect(appNavigation.getOwnForm('Pets')).toBeVisible()
+
+	await chooseFile(
+		page,
+		formFile({
+			...emptyParts,
+			access: { permitAllUsers: true, showToAllUsers: false },
+		}),
+	)
+	const dialog = page.getByRole('dialog', { name: 'Import form' })
+	await expect(dialog.getByRole('checkbox')).toHaveCount(1)
+	await expect(
+		dialog.getByRole('checkbox', { name: 'Opening date' }),
+	).toBeVisible()
+})
+
+test('Import shows its progress until the form opens or the import fails', async ({
+	page,
+	appNavigation,
+}) => {
+	const progress = page.getByText('Importing form …')
+	const importButton = page.getByRole('button', { name: 'Import form' })
+
+	const fail = await holdImport(page, true)
+	await chooseFile(page, formFile())
+	await expect(progress).toBeVisible()
+	await expect(importButton).toBeDisabled()
+	fail()
+	await expect(page.getByText('Unable to import form')).toBeVisible()
+	await expect(progress).toBeHidden()
+	await expect(importButton).toBeEnabled()
+
+	const succeed = await holdImport(page, false)
+	await chooseFile(page, formFile())
+	await expect(progress).toBeVisible()
+	succeed()
+	await expect(appNavigation.getOwnForm('Pets')).toBeVisible()
+	await expect(progress).toBeHidden()
+	await expect(page).toHaveURL(/\/edit$/)
+})
+
+test('A failed import keeps the open form without loading it again', async ({
+	page,
+	appNavigation,
+	form,
+}) => {
+	await chooseFile(page, formFile())
+	await expect(appNavigation.getOwnForm('Pets')).toBeVisible()
+	const question = page.getByRole('textbox', {
+		name: 'Title of question number 1',
+	})
+	await expect(question).toHaveValue('Which pets?')
+
+	const fail = await holdImport(page, true)
+	const loaded: string[] = []
+	page.on('request', (request) => {
+		if (/\/api\/v3\/forms\/\d+$/.test(request.url())) {
+			loaded.push(request.url())
+		}
+	})
+
+	await chooseFile(page, formFile())
+	await expect(page.getByText('Importing form …')).toBeVisible()
+	await expect(form.titleField).toBeHidden()
+	await expect(question).toBeHidden()
+	fail()
+	await expect(form.titleField).toHaveValue('Pets')
+	await expect(question).toHaveValue('Which pets?')
+	expect(loaded).toEqual([])
+})
+
+test('Cancelling the import creates no form', async ({ page, appNavigation }) => {
+	await chooseFile(page, formFile({ labels: ['Animals'] }))
+
+	const dialog = page.getByRole('dialog', { name: 'Import form' })
+	await dialog.getByRole('button', { name: 'Cancel' }).click()
+
+	await expect(dialog).toBeHidden()
+	await expect(appNavigation.ownFormsLocator).toHaveCount(0)
+})
+
+test('Import names the settings that were left out', async ({
+	page,
+	appNavigation,
+}) => {
+	await chooseFile(page, formFile({ allowComments: true, theme: 'dark' }, '1.9'))
+
+	const notice = page.getByRole('dialog', { name: 'Form imported with changes' })
+	await expect(notice.getByRole('list')).toHaveCount(2)
+	await expect(
+		notice
+			.getByRole('list', {
+				name: 'Not available or not allowed on this server',
+			})
+			.getByRole('listitem'),
+	).toHaveText(['Comments'])
+	await expect(
+		notice
+			.getByRole('list', {
+				name: 'Unknown settings of a newer version of Forms',
+			})
+			.getByRole('listitem'),
+	).toHaveText(['form.theme'])
+	await notice.getByRole('button', { name: 'Close' }).last().click()
+	await expect(appNavigation.getOwnForm('Pets')).toBeVisible()
+})
+
+for (const [name, content, message] of [
+	['other JSON', { name: 'pets' }, 'This is not a form file.'],
+	['no JSON', 'pets', 'This is not a form file.'],
+	[
+		'an invalid form',
+		formFile({ questions: [{ type: 'mood', text: 'How?' }] }),
+		'The form file is invalid at "form.questions[0].type"',
+	],
+] as const) {
+	test(`Import refuses ${name}`, async ({ page, appNavigation }) => {
+		await chooseFile(page, content)
+
+		await expect(page.getByText(message)).toBeVisible()
+		await expect(appNavigation.ownFormsLocator).toHaveCount(0)
+	})
+}

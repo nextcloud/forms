@@ -173,6 +173,30 @@ class FormFileServiceTest extends TestCase {
 		$this->assertSame(['Team', 'Events'], $file['form']['labels']);
 	}
 
+	public function testExportLeavesOutOptionalPartsWithoutContent(): void {
+		$this->formSerializer->method('serialize')->willReturn([
+			'access' => ['permitAllUsers' => false, 'showToAllUsers' => false], 'opens' => 0, 'expires' => 0,
+			'confirmationEmailEnabled' => false, 'confirmationEmailSubject' => null, 'confirmationEmailBody' => '', 'confirmationEmailQuestionId' => null,
+		] + self::serializedForm());
+
+		$this->assertSame(
+			$this->formFileService->export(new Form(), 'someUser'),
+			$this->formFileService->export(new Form(), 'someUser', true, true, true),
+		);
+	}
+
+	public function testExportKeepsAllValuesOfAnOptionalPartWithContent(): void {
+		$this->formSerializer->method('serialize')->willReturn([
+			'access' => ['permitAllUsers' => false, 'showToAllUsers' => false], 'opens' => 0, 'expires' => 20,
+			'confirmationEmailEnabled' => false, 'confirmationEmailSubject' => '0', 'confirmationEmailBody' => null, 'confirmationEmailQuestionId' => null,
+		] + self::serializedForm());
+
+		$form = json_decode($this->formFileService->export(new Form(), 'someUser', true, true), true)['form'];
+
+		$this->assertSame([0, 20, ['permitAllUsers' => false, 'showToAllUsers' => false]], [$form['opens'], $form['expires'], $form['access']]);
+		$this->assertSame([false, '0', null, null], [$form['confirmationEmailEnabled'], $form['confirmationEmailSubject'], $form['confirmationEmailBody'], $form['confirmationEmailQuestion']]);
+	}
+
 	public function testExportOfTheMostQuestionsAndOptionsCanBeImported(): void {
 		$optionsPerQuestion = intdiv(Constants::MAX_IMPORTED_OPTIONS, Constants::MAX_IMPORTED_QUESTIONS);
 		$questions = array_map(static fn (int $id): array => [

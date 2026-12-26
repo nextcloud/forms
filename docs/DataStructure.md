@@ -520,7 +520,7 @@ A form file holds one form without responses, shares, ids and state, to create t
 - A file has at most 5 MB, 1000 questions and 10000 options.
 - Questions of the deprecated type `datetime` are exported, but a file with one is refused by the import. Replace it in the file by a `date` and a `time` question to import the form.
 - `headerImage` keeps the share link or the file name in the header image library, not the image itself. It is left out if this server cannot show it. Media keep their address, but share links of another server are only shown as a link, and not at all on options; the import reports that. If many share links of media are unknown to this server, the media looked up after them are left out.
-- The confirmation email, the dates and access, and the labels are only in the file if they were chosen for the export, and only applied if they are chosen for the import.
+- The confirmation email, the dates and access, and the labels are only in the file if they were chosen for the export and have content, and only applied if they are chosen for the import.
 
 ### Format version
 

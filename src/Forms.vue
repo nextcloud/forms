@@ -16,9 +16,10 @@
 					<template v-if="canCreateForms" #actions>
 						<NcButton
 							:aria-label="t('forms', 'Import form')"
+							:disabled="importing"
 							:title="t('forms', 'Import form')"
 							variant="tertiary"
-							@click="onUploadForm()">
+							@click="onImportForm">
 							<template #icon>
 								<NcIconSvgWrapper :svg="IconUpload" />
 							</template>
@@ -178,6 +179,16 @@
 			</template>
 		</NcAppNavigation>
 
+		<NcAppContent v-if="importing" class="forms-importing">
+			<NcEmptyContent
+				class="forms-emptycontent"
+				:name="t('forms', 'Importing form …')">
+				<template #icon>
+					<NcLoadingIcon :size="64" />
+				</template>
+			</NcEmptyContent>
+		</NcAppContent>
+
 		<NcAppContent
 			v-if="!loading && formsList"
 			:pageHeading="
@@ -237,7 +248,7 @@
 						<NcButton variant="primary" @click="onNewForm">
 							{{ t('forms', 'Create a form') }}
 						</NcButton>
-						<NcButton variant="secondary" @click="onUploadForm">
+						<NcButton variant="secondary" @click="onImportForm">
 							{{ t('forms', 'Import a form') }}
 						</NcButton>
 					</div>
@@ -260,7 +271,7 @@
 						<NcButton variant="primary" @click="onNewForm">
 							{{ t('forms', 'Create new form') }}
 						</NcButton>
-						<NcButton variant="secondary" @click="onUploadForm">
+						<NcButton variant="secondary" @click="onImportForm">
 							{{ t('forms', 'Import a form') }}
 						</NcButton>
 					</div>
@@ -312,30 +323,6 @@
 				@update:sidebarOpened="sidebarOpened = $event"
 				@update:active="sidebarActive = $event" />
 		</template>
-
-		<!-- Import form modal -->
-		<NcDialog
-			v-model:open="showVersionMismatch"
-			contentClasses="modal-content"
-			:name="t('forms', 'Version mismatch')"
-			outTransition
-			@close="closeModal">
-			<template #default>
-				<p>
-					{{
-						t(
-							'forms',
-							'The version of the uploaded form is newer than the installed app version. Do you still want to import the form?',
-						)
-					}}
-				</p>
-			</template>
-			<template #actions>
-				<NcButton variant="error" @click="onImportForm">
-					{{ t('forms', 'I understand, import this form') }}
-				</NcButton>
-			</template>
-		</NcDialog>
 	</NcContent>
 </template>
 
@@ -352,8 +339,6 @@ import { t } from '@nextcloud/l10n'
 import moment from '@nextcloud/moment'
 import { generateOcsUrl } from '@nextcloud/router'
 import { useIsMobile } from '@nextcloud/vue'
-import semverCompare from 'semver/functions/compare'
-import semverValid from 'semver/functions/valid'
 import { defineComponent } from 'vue'
 import {
 	computed,
@@ -373,7 +358,6 @@ import NcAppNavigationItem from '@nextcloud/vue/components/NcAppNavigationItem'
 import NcAppNavigationSearch from '@nextcloud/vue/components/NcAppNavigationSearch'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcContent from '@nextcloud/vue/components/NcContent'
-import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
@@ -405,6 +389,7 @@ import {
 } from './composables/useTrash.ts'
 import { FormState } from './models/Constants.ts'
 import { PERMISSION_TYPES } from './models/Permissions.ts'
+import { importForm } from './utils/FormFile.ts'
 import logger from './utils/Logger.ts'
 import OcsResponse2Data from './utils/OcsResponse2Data.ts'
 
@@ -431,7 +416,6 @@ export default defineComponent({
 		NcButton,
 		NcContent,
 		NcEmptyContent,
-		NcDialog,
 		NcLoadingIcon,
 		Sidebar,
 	},
@@ -442,6 +426,7 @@ export default defineComponent({
 		const isMobile = useIsMobile()
 
 		const loading = ref(true)
+		const importing = ref(false)
 		const formsLoaded = ref(false)
 		const formLoadingError = ref<'rate-limit' | 'generic' | null>(null)
 		const preloadedFormHash = ref<string | null>(null)
@@ -477,9 +462,6 @@ export default defineComponent({
 			() => trashEnabled.value || trashedForms.value.length > 0,
 		)
 		const filterText = ref('')
-		const showVersionMismatch = ref(false)
-		let formForImport: Record<string, unknown> | undefined
-		const appVersion = loadState(formsAppName, 'appVersion', '') as string
 		const appConfig = loadState(formsAppName, 'appConfig') as {
 			canCreateForms?: boolean
 			allowComments?: boolean
@@ -1201,82 +1183,28 @@ export default defineComponent({
 			}
 		}
 
-		const onImportForm = async () => {
-			showVersionMismatch.value = false
+		const onImportForm = async (): Promise<void> => {
 			try {
-				const response = await axios.post(
-					generateOcsUrl('apps/forms/api/v3/forms?import=1'),
-					{ formData: formForImport },
-				)
-				const newForm = OcsResponse2Data<FormsForm>(response)
+				const newForm = await importForm(() => {
+					importing.value = true
+					mobileCloseNavigation()
+				})
+				if (!newForm) {
+					return
+				}
+				if (newForm.labels?.length) {
+					await loadLabels()
+				}
 				forms.value.unshift(newForm)
-				router.push({
+				filterText.value = ''
+				await router.push({
 					name: 'edit',
 					params: { hash: newForm.hash },
 				})
-				mobileCloseNavigation()
-			} catch (error) {
-				logger.error(`Unable to import form`, { error })
-				showError(t('forms', 'Unable to import form'))
+				await nextTick()
+			} finally {
+				importing.value = false
 			}
-		}
-
-		const onUploadForm = () => {
-			// Open file pickers
-			const fileInput = document.createElement('input')
-			fileInput.type = 'file'
-			fileInput.accept = '.json,application/json'
-
-			fileInput.addEventListener('change', () => {
-				const file = fileInput.files?.[0]
-				if (!file) return
-				const isJson =
-					file.type === 'application/json'
-					|| (file.type === ''
-						&& file.name.toLowerCase().endsWith('.json'))
-				if (!isJson || file.size > 1000 * 1000) {
-					showError(t('forms', 'Invalid file type or file too large'))
-					return
-				}
-
-				const reader = new FileReader()
-				reader.addEventListener('load', async () => {
-					let formObject
-					try {
-						formObject = JSON.parse(
-							(reader.result as string | null) ?? '',
-						)
-					} catch (error) {
-						logger.error('Invalid JSON in uploaded file', { error })
-						showError(t('forms', 'Invalid JSON file'))
-						return
-					}
-					if (
-						!semverValid(formObject?.appVersion)
-						|| typeof formObject.form !== 'object'
-						|| formObject.form === null
-					) {
-						showError(t('forms', 'Invalid form file format'))
-						return
-					}
-					formForImport = formObject.form
-					if (
-						!semverValid(appVersion)
-						|| semverCompare(appVersion, formObject.appVersion) === -1
-					) {
-						showVersionMismatch.value = true
-					} else {
-						await onImportForm()
-					}
-				})
-				reader.readAsText(file)
-			})
-			fileInput.click()
-		}
-
-		const closeModal = () => {
-			showVersionMismatch.value = false
-			formForImport = undefined
 		}
 
 		const onDeleteForm = async (id: number): Promise<void> => {
@@ -1475,6 +1403,7 @@ export default defineComponent({
 
 		return {
 			t,
+			importing,
 			loading,
 			formLoadingError,
 			preloadedFormHash,
@@ -1488,7 +1417,6 @@ export default defineComponent({
 			hasNoFilterResults,
 			filterField,
 			isFiltering,
-			showVersionMismatch,
 			canCreateForms,
 			allowComments,
 			isMobile,
@@ -1519,7 +1447,6 @@ export default defineComponent({
 			loadForms,
 			onNewForm,
 			onCloneForm,
-			onUploadForm,
 			onDeleteForm,
 			onFormDeleted,
 			onRestoreForm,
@@ -1530,7 +1457,6 @@ export default defineComponent({
 			isOwnSelectedForm,
 			trashedFormDescription,
 			onImportForm,
-			closeModal,
 			onLastUpdatedByEventBus,
 			IconArrowBack,
 			IconArrowDown,
@@ -1550,8 +1476,9 @@ export default defineComponent({
 <style scoped lang="scss">
 .form-buttons {
 	display: flex;
-	justify-content: flex-end;
-	gap: 6px;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: var(--default-grid-baseline);
 }
 
 .forms-navigation-footer {
@@ -1573,5 +1500,10 @@ export default defineComponent({
 
 .forms-emptycontent {
 	height: 100%;
+}
+
+/* Hides the open form, which stays mounted during an import */
+.forms-importing ~ :deep(*) {
+	display: none !important;
 }
 </style>

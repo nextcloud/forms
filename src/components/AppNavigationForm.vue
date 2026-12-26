@@ -167,7 +167,10 @@
 				</template>
 				{{ t('forms', 'Labels') }}
 			</NcActionButton>
-			<NcActionButton v-if="canEdit" closeAfterClick @click="onExportForm">
+			<NcActionButton
+				v-if="canEdit"
+				closeAfterClick
+				@click="exportForm(form.id)">
 				<template #icon>
 					<NcIconSvgWrapper :svg="IconDownload" />
 				</template>
@@ -221,7 +224,7 @@
 import type { PropType } from 'vue'
 import type { FormsForm } from '../types/Entities.d.ts'
 
-import { getCurrentUser, getRequestToken } from '@nextcloud/auth'
+import { getCurrentUser } from '@nextcloud/auth'
 import axios, { isAxiosError } from '@nextcloud/axios'
 import { showError } from '@nextcloud/dialogs'
 import { n, t } from '@nextcloud/l10n'
@@ -263,6 +266,7 @@ import { permanentDeleteEnabled, trashEnabled } from '../composables/useTrash.ts
 import { FormState } from '../models/Constants.ts'
 import { PERMISSION_TYPES } from '../models/Permissions.ts'
 import confirmDestructive from '../utils/ConfirmDestructive.ts'
+import { exportForm } from '../utils/FormFile.ts'
 import logger from '../utils/Logger.ts'
 import { relativeDate } from '../utils/RelativeDate.ts'
 
@@ -474,17 +478,6 @@ export default defineComponent({
 
 		const onCloneForm = (): void => {
 			emit('clone', props.form.id)
-		}
-
-		const onExportForm = () => {
-			const downloadUrl =
-				generateOcsUrl('apps/forms/api/v3/forms/{id}', {
-					id: props.form.id,
-				})
-				+ '?requesttoken='
-				+ encodeURIComponent(getRequestToken() ?? '')
-				+ '&export=true'
-			window.open(downloadUrl, '_self')
 		}
 
 		/**
@@ -711,7 +704,7 @@ export default defineComponent({
 			responses,
 			routerTarget,
 			mobileCloseNavigation,
-			onExportForm,
+			exportForm,
 			onShareForm,
 			onCloneForm,
 			onConfirmDeletePermanently,

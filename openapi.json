@@ -6983,7 +6983,7 @@
             "get": {
                 "operationId": "form_file_api-export-form",
                 "summary": "Export a form to a form file: its questions and settings, without responses and shares",
-                "description": "This endpoint allows CORS requests",
+                "description": "An optional part is only in the file if it is requested here and has content.\nThis endpoint allows CORS requests",
                 "tags": [
                     "form_file_api"
                 ],

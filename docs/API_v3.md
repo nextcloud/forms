@@ -337,7 +337,7 @@ Exports the questions and settings of a form, without responses and shares, to a
   | _confirmationMail_ | Boolean | yes | Whether to include the confirmation email. Defaults to `false`. |
   | _datesAndAccess_ | Boolean | yes | Whether to include `opens`, `expires` and `access`. Defaults to `false`. |
   | _labels_ | Boolean | yes | Whether to include the names of the labels the current user gave the form. Defaults to `false`. |
-- Response: The form file as a download, without the OCS envelope.
+- Response: The form file as a download, without the OCS envelope. Requested parts without content are left out, for example `opens`, `expires` and `access` if none of them is set.
 
 ### Import a form
 
