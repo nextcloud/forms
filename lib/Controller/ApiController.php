@@ -29,6 +29,7 @@ use OCA\Forms\Db\UploadedFileMapper;
 use OCA\Forms\Exception\NoSuchFormException;
 use OCA\Forms\Helper\FilePathHelper;
 use OCA\Forms\Helper\JumpHelper;
+use OCA\Forms\Helper\TechnicalNameHelper;
 use OCA\Forms\ResponseDefinitions;
 use OCA\Forms\Service\ConfigService;
 use OCA\Forms\Service\ConfirmationEmailService;
@@ -809,6 +810,9 @@ class ApiController extends OCSController {
 
 			$questionData = $sourceQuestion->read();
 			unset($questionData['id'], $questionData['correlationId']);
+			if ($questionData['name'] !== '') {
+				$questionData['name'] = TechnicalNameHelper::freeName($questionData['name'], array_map(static fn (Question $question): string => (string)$question->getName(), $allQuestions));
+			}
 
 			if ($position !== null) {
 				$position = $this->shiftQuestionsForInsert($allQuestions, $position);
@@ -884,6 +888,8 @@ class ApiController extends OCSController {
 	 * @throws OCSBadRequestException Duplicate key provided
 	 * @throws OCSBadRequestException Question doesn\'t belong to given Form
 	 * @throws OCSBadRequestException Invalid extraSettings, will not update.
+	 * @throws OCSBadRequestException Technical name must start with a lowercase letter and only contain lowercase letters, numbers, and underscores.
+	 * @throws OCSBadRequestException Another question of this form uses this technical name.
 	 * @throws OCSForbiddenException Empty keyValuePairs, will not update
 	 * @throws OCSForbiddenException Not allowed to update the given keys. Use reorderQuestions() to change order
 	 * @throws OCSForbiddenException Not allowed to update `id`, `formId` or `type`
@@ -951,6 +957,9 @@ class ApiController extends OCSController {
 
 		self::checkStringLength('text', 'questionText', $keyValuePairs['text'] ?? null);
 		self::checkStringLength('name', 'questionName', $keyValuePairs['name'] ?? null);
+		if (array_key_exists('name', $keyValuePairs)) {
+			$keyValuePairs['name'] = $this->checkQuestionName($keyValuePairs['name'], $question);
+		}
 
 		if (array_key_exists('extraSettings', $keyValuePairs)
 			&& ($keyValuePairs['extraSettings']['questionType'] ?? null) !== ($question->getExtraSettings()['questionType'] ?? null)) {
@@ -1352,6 +1361,10 @@ class ApiController extends OCSController {
 	 * @throws OCSBadRequestException A datepoll option must be a Unix timestamp in seconds, or a date YYYY-MM-DD in a poll of whole days
 	 * @throws OCSBadRequestException This date and time is already an option
 	 * @throws OCSBadRequestException This date is already an option
+	 * @throws OCSBadRequestException Technical name must start with a lowercase letter and only contain lowercase letters, numbers, and underscores.
+	 * @throws OCSBadRequestException The technical name "other" is reserved.
+	 * @throws OCSBadRequestException Another option of this question uses this technical name.
+	 * @throws OCSBadRequestException Options of a date poll have no technical name.
 	 * @throws OCSForbiddenException This form is archived and can not be modified
 	 * @throws OCSForbiddenException Current user has no permission to edit
 	 * @throws OCSForbiddenException Empty keyValuePairs, will not update
@@ -1409,6 +1422,9 @@ class ApiController extends OCSController {
 		}
 
 		self::checkStringLength('text', 'optionText', $keyValuePairs['text'] ?? null);
+		if (array_key_exists('name', $keyValuePairs)) {
+			$keyValuePairs['name'] = $this->checkOptionName($keyValuePairs['name'], $question, $optionId);
+		}
 
 		if ($question->getType() === Constants::ANSWER_TYPE_DATEPOLL
 			&& array_key_exists('text', $keyValuePairs)) {
@@ -3006,6 +3022,66 @@ class ApiController extends OCSController {
 		if (is_string($value) && mb_strlen($value) > Constants::MAX_STRING_LENGTHS[$limit]) {
 			throw new OCSBadRequestException($field . ' exceeds maximum length of ' . Constants::MAX_STRING_LENGTHS[$limit] . ' characters.');
 		}
+	}
+
+	/**
+	 * Throw when a technical name for a question breaks the rule or is used by another question of the form
+	 *
+	 * @param mixed $name the name sent, empty or null for none
+	 * @param Question $question the question to name
+	 * @return string the name to store, empty for none
+	 * @throws OCSBadRequestException
+	 */
+	private function checkQuestionName(mixed $name, Question $question): string {
+		if ($name === null || $name === '') {
+			return '';
+		}
+		if (!is_string($name)) {
+			throw new OCSBadRequestException('name must be a string');
+		}
+		if (!TechnicalNameHelper::isValid($name)) {
+			throw new OCSBadRequestException(TechnicalNameHelper::INVALID_MESSAGE);
+		}
+		foreach ($this->questionMapper->findByForm($question->getFormId()) as $other) {
+			if ($other->getId() !== $question->getId() && $other->getName() === $name) {
+				throw new OCSBadRequestException('Another question of this form uses this technical name.');
+			}
+		}
+		return $name;
+	}
+
+	/**
+	 * Check a technical name for an option: the rule, `other` is reserved, and unique among the options,
+	 * rows and columns of the question
+	 *
+	 * @param mixed $name the name sent, empty or null for none
+	 * @param Question $question the question of the option
+	 * @param int $optionId the option to name
+	 * @return ?string the name to store, null for none
+	 * @throws OCSBadRequestException
+	 */
+	private function checkOptionName(mixed $name, Question $question, int $optionId): ?string {
+		if ($name === null || $name === '') {
+			return null;
+		}
+		if (!is_string($name)) {
+			throw new OCSBadRequestException('name must be a string');
+		}
+		if ($question->getType() === Constants::ANSWER_TYPE_DATEPOLL) {
+			throw new OCSBadRequestException('Options of a date poll have no technical name.');
+		}
+		if (!TechnicalNameHelper::isValid($name)) {
+			throw new OCSBadRequestException(TechnicalNameHelper::INVALID_MESSAGE);
+		}
+		if (in_array($name, TechnicalNameHelper::RESERVED_OPTION_NAMES, true)) {
+			throw new OCSBadRequestException('The technical name "' . $name . '" is reserved.');
+		}
+		foreach ($this->optionMapper->findByQuestion($question->getId()) as $other) {
+			if ($other->getId() !== $optionId && $other->getName() === $name) {
+				throw new OCSBadRequestException('Another option of this question uses this technical name.');
+			}
+		}
+		return $name;
 	}
 
 	/**

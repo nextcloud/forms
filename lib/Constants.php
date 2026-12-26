@@ -92,7 +92,7 @@ class Constants {
 		'confirmationEmailBody' => 8192,
 		'questionText' => 2048,
 		'questionDescription' => 4096,
-		'questionName' => 255,
+		'questionName' => 200,
 		'optionText' => 1024,
 		'answerText' => 4096,
 		'labelName' => 64,
@@ -313,6 +313,7 @@ class Constants {
 	// Keys that can be updated on a option
 	public const UPDATABLE_OPTION_KEYS = [
 		'text',
+		'name',
 		'order',
 		'optionType',
 		'media',

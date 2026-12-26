@@ -21,6 +21,7 @@ use OCA\Forms\Db\QuestionMapper;
 use OCA\Forms\Db\Submission;
 use OCA\Forms\Db\SubmissionMapper;
 use OCA\Forms\Helper\JumpHelper;
+use OCA\Forms\Helper\TechnicalNameHelper;
 use OCA\Forms\Service\ConfigService;
 use OCA\Forms\Service\FormColorService;
 use OCA\Forms\Service\FormsService;
@@ -211,6 +212,7 @@ class FormsMigrator implements IMigrator {
 				$optionIdMap = [];
 				$optionCorrelationIds = [];
 				$questions = [];
+				$questionNames = [];
 				foreach ($formData['questions'] as $questionData) {
 					$question = new Question();
 					$question->setCorrelationId(self::importedCorrelationId($questionData['correlationId'] ?? null, $correlationIds));
@@ -219,6 +221,7 @@ class FormsMigrator implements IMigrator {
 					$question->setType($questionData['type']);
 					$question->setIsRequired($questionData['isRequired']);
 					$question->setText($questionData['text']);
+					$question->setName(self::importedName($questionData['name'] ?? null, $questionNames));
 					$question->setDescription($questionData['description']);
 					$extraSettings = $questionData['extraSettings'];
 					if (array_key_exists('media', $extraSettings) && !(is_array($extraSettings['media']) && FormsService::isMediaValid($extraSettings['media']))) {
@@ -233,12 +236,14 @@ class FormsMigrator implements IMigrator {
 					$questionTypeMap[$questionData['id']] = $questionData['type'];
 					$questions[] = $question;
 					$questionOptions = [];
+					$optionNames = [];
 
 					foreach ($questionData['options'] as $optionData) {
 						$option = new Option();
 						$option->setCorrelationId(self::importedCorrelationId($optionData['correlationId'] ?? null, $correlationIds));
 						$option->setQuestionId($question->getId());
 						$option->setText($optionData['text']);
+						$option->setName($questionData['type'] === Constants::ANSWER_TYPE_DATEPOLL ? '' : self::importedName($optionData['name'] ?? null, $optionNames, TechnicalNameHelper::RESERVED_OPTION_NAMES));
 						$option->setOrder($optionData['order'] ?? null);
 						$option->setOptionType($optionData['optionType'] ?? null);
 						$media = $optionData['media'] ?? null;
@@ -330,6 +335,19 @@ class FormsMigrator implements IMigrator {
 			$mapped[$map($rowId)] = $cell;
 		}
 		return json_encode($mapped, JSON_THROW_ON_ERROR);
+	}
+
+	/**
+	 * @param array<string, true> $taken names already used among the siblings, extended by the returned one
+	 * @param list<string> $reserved names that are not allowed
+	 * @return string the exported technical name, or empty if it is no string, breaks the rule, is reserved or already used
+	 */
+	private static function importedName(mixed $name, array &$taken, array $reserved = []): string {
+		if (!is_string($name) || !TechnicalNameHelper::isValid($name) || isset($taken[$name]) || in_array($name, $reserved, true)) {
+			return '';
+		}
+		$taken[$name] = true;
+		return $name;
 	}
 
 	/**

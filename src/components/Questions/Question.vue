@@ -190,11 +190,33 @@
 						</NcActionButton>
 						<NcActionInput
 							v-if="!displayOnly && !isSection"
+							class="technical-name"
 							:label="t('forms', 'Technical name of the question')"
 							:labelOutside="false"
-							:showTrailingButton="false"
+							:placeholder="suggestedName"
+							:showTrailingButton="!name && !!suggestedName"
+							:trailingButtonLabel="
+								t('forms', 'Use the suggested name {name}', {
+									name: suggestedName,
+								})
+							"
 							:modelValue="name"
-							@update:modelValue="onNameChange">
+							:error="!!nameError"
+							:helperText="
+								nameError
+								|| (!name && suggestedName
+									? t(
+											'forms',
+											'Press Enter to use the suggested name {name}',
+											{
+												name: suggestedName,
+											},
+										)
+									: '')
+							"
+							:aria-invalid="nameError ? 'true' : undefined"
+							@update:modelValue="onNameChange"
+							@submit="onNameSuggestionAccept">
 							<template #icon>
 								<NcIconSvgWrapper :svg="IconIdentifier" />
 							</template>
@@ -457,6 +479,22 @@ export default defineComponent({
 			default: '',
 		},
 
+		/**
+		 * Why the technical name cannot be used, empty if it can
+		 */
+		nameError: {
+			type: String,
+			default: '',
+		},
+
+		/**
+		 * The technical name suggested from the question text, empty for none
+		 */
+		suggestedName: {
+			type: String,
+			default: '',
+		},
+
 		type: {
 			type: String as PropType<string | null>,
 			default: '',
@@ -618,6 +656,12 @@ export default defineComponent({
 
 		const onNameChange = (name: string): void => {
 			emit('update:name', name)
+		}
+
+		const onNameSuggestionAccept = (): void => {
+			if (!props.name && props.suggestedName) {
+				onNameChange(props.suggestedName)
+			}
 		}
 
 		const onRequiredChange = (isRequired: boolean): void => {
@@ -792,6 +836,7 @@ export default defineComponent({
 			startEditingDescription,
 			stopEditingDescription,
 			onNameChange,
+			onNameSuggestionAccept,
 			onRequiredChange,
 			isActionsOpen,
 			mediaFields,
@@ -1039,5 +1084,10 @@ export default defineComponent({
 			border-block-end: 1px solid var(--color-border);
 		}
 	}
+}
+
+.technical-name :deep(.input-field__helper-text-message) {
+	white-space: normal;
+	contain: inline-size;
 }
 </style>

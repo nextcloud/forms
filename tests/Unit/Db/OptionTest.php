@@ -13,6 +13,20 @@ use OCA\Forms\Db\Option;
 use Test\TestCase;
 
 class OptionTest extends TestCase {
+	public function testStoresAnEmptyNameAsNoName(): void {
+		$option = Option::fromParams(['text' => 'Red', 'name' => '']);
+
+		$this->assertNull($option->getName());
+		$this->assertSame('', $option->read()['name']);
+	}
+
+	public function testMarksAClearedNameAsUpdated(): void {
+		$option = new Option();
+		$option->setName(null);
+
+		$this->assertArrayHasKey('name', $option->getUpdatedFields());
+	}
+
 	public function testStoresMediaAsJson(): void {
 		$option = new Option();
 		$option->setMedia(['url' => 'https://cloud.example/s/abc', 'alt' => 'A cat', 'type' => 'image']);

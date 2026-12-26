@@ -8,6 +8,7 @@ export interface FormsOption {
 	id: number
 	correlationId: string
 	text: string
+	name?: string
 	order?: number
 	questionId: number
 	optionType: string

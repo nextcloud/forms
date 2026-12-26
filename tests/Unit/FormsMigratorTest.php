@@ -446,6 +446,37 @@ JSON
 		$this->formsMigrator->import($user, $importSource, $output);
 	}
 
+	public function testImportKeepsTechnicalNames(): void {
+		$inputJson = '[{"title":"Names","description":"","created":1646251830,"access":{"permitAllUsers":false,"showToAllUsers":false},"expires":0,"state":0,"isAnonymous":false,"submitMultiple":false,"allowEditSubmissions":false,"showExpiration":false,"lastUpdated":123456789,'
+			. '"questions":[{"id":14,"order":1,"type":"multiple","isRequired":false,"text":"Colour?","name":"colour","description":"","extraSettings":{},"options":[{"text":"Red","name":"red"},{"text":"Blue","name":["blue"]},{"text":"Green","name":"' . str_repeat('g', 201) . '"},{"text":"Other","name":"other"},{"text":"Again","name":"red"},{"text":"Upper","name":"Red"}]},'
+			. '{"id":15,"order":2,"type":"short","isRequired":false,"text":"Colour again?","name":"colour","description":"","extraSettings":{},"options":[]},'
+			. '{"id":16,"order":3,"type":"datepoll","isRequired":false,"text":"When?","name":"Bad Name","description":"","extraSettings":{},"options":[{"text":"2026-01-01","name":"slot"}]}],'
+			. '"submissions":[]}]';
+
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('someUser');
+		$importSource = $this->createMock(IImportSource::class);
+		$importSource->method('getMigratorVersion')->willReturn(1);
+		$importSource->method('getFileContents')->willReturn($inputJson);
+		$questionNames = [];
+		$questionId = 100;
+		$this->questionMapper->method('insert')->willReturnCallback(function ($question) use (&$questionNames, &$questionId) {
+			$questionNames[] = $question->getName();
+			$question->setId($questionId++);
+			return $question;
+		});
+		$names = [];
+		$this->optionMapper->method('insert')->willReturnCallback(function ($option) use (&$names) {
+			$names[] = $option->getName();
+			return $option;
+		});
+
+		$this->formsMigrator->import($user, $importSource, $this->createMock(OutputInterface::class));
+
+		$this->assertSame(['colour', '', ''], $questionNames);
+		$this->assertSame(['red', null, null, null, null, null, null], $names);
+	}
+
 	public function testImportSkipsAnswersOfQuestionsNotExported(): void {
 		$inputJson = '[{"title":"Link","description":"","created":1646251830,"access":{"permitAllUsers":false,"showToAllUsers":false},"expires":0,"state":0,"isAnonymous":false,"submitMultiple":false,"allowEditSubmissions":false,"showExpiration":false,"lastUpdated":123456789,'
 			. '"questions":[{"id":14,"order":1,"type":"short","isRequired":false,"text":"Name?","description":"","extraSettings":{},"options":[]}],'
