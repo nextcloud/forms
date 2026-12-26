@@ -350,6 +350,8 @@
 					v-if="showCopyDialog"
 					v-model:open="showCopyDialog"
 					:formId="form.id"
+					:firstQuestionType="form.questions[0]?.type ?? null"
+					@sectionAdded="insertQuestion($event, { answers: [] })"
 					@copied="onQuestionsCopied" />
 			</section>
 		</template>
