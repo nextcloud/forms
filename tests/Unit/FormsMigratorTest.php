@@ -539,6 +539,37 @@ JSON
 		$this->assertSame([[101, 201]], $stored);
 	}
 
+	public function testImportSetsTheOptionByItsCorrelationId(): void {
+		$inputJson = '[{"title":"Options","description":"","created":1646251830,"access":{"permitAllUsers":false,"showToAllUsers":false},"expires":0,"state":0,"isAnonymous":false,"submitMultiple":false,"allowEditSubmissions":false,"showExpiration":false,"lastUpdated":123456789,'
+			. '"questions":[{"id":14,"order":1,"type":"multiple","isRequired":false,"text":"Colour?","description":"","extraSettings":{},"options":[{"text":"Crimson","correlationId":"' . self::o(1) . '"},{"text":"Blue","correlationId":"' . self::o(2) . '"}]}],'
+			. '"submissions":[{"userId":"anyUser@localhost","timestamp":1651354059,"answersByKey":{},"answers":['
+			. '{"questionId":14,"text":"Red","optionCorrelationId":"' . self::o(1) . '"},{"questionId":14,"text":"Blue"},{"questionId":14,"text":"Gone","optionCorrelationId":"' . self::o(3) . '"}]}]}]';
+
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('someUser');
+		$importSource = $this->createMock(IImportSource::class);
+		$importSource->method('getMigratorVersion')->willReturn(1);
+		$importSource->method('getFileContents')->willReturn($inputJson);
+		$this->questionMapper->method('insert')->willReturnCallback(function ($question) {
+			$question->setId(100);
+			return $question;
+		});
+		$optionId = 200;
+		$this->optionMapper->method('insert')->willReturnCallback(function ($option) use (&$optionId) {
+			$option->setId($optionId++);
+			return $option;
+		});
+		$stored = [];
+		$this->answerMapper->method('insert')->willReturnCallback(function ($answer) use (&$stored) {
+			$stored[] = [$answer->getText(), $answer->getOptionId()];
+			return $answer;
+		});
+
+		$this->formsMigrator->import($user, $importSource, $this->createMock(OutputInterface::class));
+
+		$this->assertSame([['Red', 200], ['Blue', null], ['Gone', null]], $stored);
+	}
+
 	public function testImportSkipsAnswersOfQuestionsNotExported(): void {
 		$inputJson = '[{"title":"Link","description":"","created":1646251830,"access":{"permitAllUsers":false,"showToAllUsers":false},"expires":0,"state":0,"isAnonymous":false,"submitMultiple":false,"allowEditSubmissions":false,"showExpiration":false,"lastUpdated":123456789,'
 			. '"questions":[{"id":14,"order":1,"type":"short","isRequired":false,"text":"Name?","description":"","extraSettings":{},"options":[]}],'

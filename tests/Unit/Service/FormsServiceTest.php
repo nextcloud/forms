@@ -2345,6 +2345,51 @@ class FormsServiceTest extends TestCase {
 		$formsService->notifyNewSubmission($form, $submission);
 	}
 
+	public function testNotifyNewSubmissionKeepsGoingWhenTheEventFails(): void {
+		$submission = new Submission();
+		$submission->setUserId('someUser');
+		$form = Form::fromParams(['id' => 42, 'ownerId' => 'ownerUser']);
+		$userSession = $this->createMock(IUserSession::class);
+		$eventDispatcher = $this->createMock(IEventDispatcher::class);
+		$eventDispatcher->method('dispatchTyped')->willThrowException(new \InvalidArgumentException('Background job arguments can\'t exceed 32000 characters (json encoded)'));
+		$formsService = $this->getMockBuilder(FormsService::class)
+			->onlyMethods(['getShares'])
+			->setConstructorArgs([
+				$userSession,
+				$this->activityManager,
+				$this->formMapper,
+				$this->optionMapper,
+				$this->questionMapper,
+				$this->shareMapper,
+				$this->submissionMapper,
+				$this->configService,
+				$this->groupManager,
+				$this->userManager,
+				$this->secureRandom,
+				$this->circlesService,
+				$this->filePathHelper,
+				$this->rootFolder,
+				$this->l10n,
+				$this->logger,
+				$eventDispatcher,
+				$this->confirmationEmailService,
+				$this->userMountCache,
+				$this->jobList,
+				$this->favoriteMapper,
+				$this->formLabelMapper,
+				$this->auditLogger,
+				$this->mediaService,
+				$this->uploadedFilesShareService,
+			])
+			->getMock();
+		$formsService->method('getShares')->willReturn([]);
+
+		$this->logger->expects($this->once())->method('error')->with('Error while dispatching the event of a new submission');
+		$this->confirmationEmailService->expects($this->once())->method('send')->with($form, $submission);
+
+		$formsService->notifyNewSubmission($form, $submission);
+	}
+
 	/**
 	 * @param array $extraSettings input settings
 	 * @param string $questionType question type

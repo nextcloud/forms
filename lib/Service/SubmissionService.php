@@ -20,6 +20,7 @@ use OCA\Forms\Db\QuestionMapper;
 use OCA\Forms\Db\Submission;
 use OCA\Forms\Db\SubmissionMapper;
 use OCA\Forms\Db\UploadedFileMapper;
+use OCA\Forms\Helper\AnswerKeys;
 use OCA\Forms\Helper\JumpHelper;
 use OCA\Forms\ResponseDefinitions;
 use OCP\AppFramework\Db\DoesNotExistException;
@@ -81,27 +82,28 @@ class SubmissionService {
 	}
 
 	/**
-	 * Get all the answers of a given submission
+	 * The keys of the given questions and their options
 	 *
-	 * @param int $submissionId the submission id
-	 * @param array<int, true> $activeQuestionIds ids of the active questions as keys, to filter answers
-	 * @return list<FormsAnswer>
+	 * @param list<Question> $questions questions that are not deleted
 	 */
-	private function getAnswers(int $submissionId, array $activeQuestionIds): array {
-		$answerList = [];
-		try {
-			$answerEntities = $this->answerMapper->findBySubmission($submissionId);
-			foreach ($answerEntities as $answerEntity) {
-				if (!isset($activeQuestionIds[$answerEntity->getQuestionId()])) {
-					continue;
-				}
-				$answerList[] = $answerEntity->read();
-			}
-		} catch (DoesNotExistException) {
-			//Just ignore, if no Data. Returns empty Answers-Array
-		}
+	private function getAnswerKeys(array $questions): AnswerKeys {
+		$questionIds = array_map(static fn (Question $question): int => $question->getId(), $questions);
+		return new AnswerKeys($questions, $questionIds === [] ? [] : $this->optionMapper->findByQuestions($questionIds));
+	}
 
-		return $answerList;
+	/**
+	 * The answers of a submission to the given questions, with their correlation IDs, and by the key of their question
+	 *
+	 * @param list<Answer> $answers the answers of one submission
+	 * @param array<int, true> $activeQuestionIds ids of the active questions as keys, to filter answers
+	 * @return array{answers: list<FormsAnswer>, answersByKey: array<string, list<mixed>>|\stdClass}
+	 */
+	private function keyedAnswers(array $answers, array $activeQuestionIds, AnswerKeys $answerKeys): array {
+		$answers = array_values(array_filter($answers, static fn (Answer $answer): bool => isset($activeQuestionIds[$answer->getQuestionId()])));
+		return [
+			'answers' => array_map($answerKeys->annotate(...), $answers),
+			'answersByKey' => $answerKeys->byKey($answers) ?: new \stdClass(),
+		];
 	}
 
 	/**
@@ -130,6 +132,7 @@ class SubmissionService {
 	 *     userId: string,
 	 *     timestamp: int,
 	 *     answers: list<FormsAnswer>,
+	 *     answersByKey: array<string, list<mixed>>|\stdClass,
 	 * }>
 	 */
 	public function getSubmissions(int $formId, ?string $userId = null, ?string $query = null, ?int $limit = null, int $offset = 0, ?int $before = null, ?int $after = null): array {
@@ -143,18 +146,13 @@ class SubmissionService {
 				$answersBySubmission[$answer->getSubmissionId()][] = $answer;
 			}
 
-			$activeQuestionIds = $this->getActiveQuestionIds($this->questionMapper->findByForm($formId));
+			$questions = $this->questionMapper->findByForm($formId);
+			$activeQuestionIds = $this->getActiveQuestionIds($questions);
+			$answerKeys = $this->getAnswerKeys($questions);
 
 			foreach ($submissionEntities as $submissionEntity) {
 				$submission = $submissionEntity->read();
-				$answers = [];
-				foreach ($answersBySubmission[$submission['id']] ?? [] as $answer) {
-					if (isset($activeQuestionIds[$answer->getQuestionId()])) {
-						$answers[] = $answer->read();
-					}
-				}
-				$submission['answers'] = $answers;
-				$submissionList[] = $submission;
+				$submissionList[] = $submission + $this->keyedAnswers($answersBySubmission[$submission['id']] ?? [], $activeQuestionIds, $answerKeys);
 			}
 		} catch (DoesNotExistException) {
 			// Just ignore, if no Data. Returns empty Submissions-Array
@@ -355,6 +353,18 @@ class SubmissionService {
 	}
 
 	/**
+	 * The answers of a submission, with their correlation IDs, and by the key of their question
+	 *
+	 * @param int $formId the form of the submission
+	 * @param int $submissionId the submission
+	 * @return array{answers: list<FormsAnswer>, answersByKey: array<string, list<mixed>>|\stdClass}
+	 */
+	public function getKeyedAnswers(int $formId, int $submissionId): array {
+		$questions = $this->questionMapper->findByForm($formId);
+		return $this->keyedAnswers($this->answerMapper->findBySubmission($submissionId), $this->getActiveQuestionIds($questions), $this->getAnswerKeys($questions));
+	}
+
+	/**
 	 * Load specific submission
 	 *
 	 * @param integer $submissionId id of the submission
@@ -364,15 +374,14 @@ class SubmissionService {
 	 *     userId: string,
 	 *     timestamp: int,
 	 *     answers: list<FormsAnswer>,
+	 *     answersByKey: array<string, list<mixed>>|\stdClass,
 	 * }
 	 */
 	public function getSubmission(int $submissionId): ?array {
 		try {
 			$submissionEntity = $this->submissionMapper->findById($submissionId);
 			$submission = $submissionEntity->read();
-			$activeQuestionIds = $this->getActiveQuestionIds($this->questionMapper->findByForm($submission['formId']));
-			$submission['answers'] = $this->getAnswers($submission['id'], $activeQuestionIds);
-			return $submission;
+			return $submission + $this->getKeyedAnswers($submission['formId'], $submission['id']);
 		} catch (DoesNotExistException) {
 			return null;
 		}

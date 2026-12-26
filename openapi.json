@@ -38,6 +38,7 @@
                     "submissionId",
                     "fileId",
                     "questionId",
+                    "questionCorrelationId",
                     "text"
                 ],
                 "properties": {
@@ -59,6 +60,12 @@
                         "format": "int64"
                     },
                     "questionName": {
+                        "type": "string"
+                    },
+                    "questionCorrelationId": {
+                        "type": "string"
+                    },
+                    "optionCorrelationId": {
                         "type": "string"
                     },
                     "text": {
@@ -1226,6 +1233,7 @@
                     "userId",
                     "timestamp",
                     "answers",
+                    "answersByKey",
                     "userDisplayName"
                 ],
                 "properties": {
@@ -1248,6 +1256,15 @@
                         "type": "array",
                         "items": {
                             "$ref": "#/components/schemas/Answer"
+                        }
+                    },
+                    "answersByKey": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                                "type": "object"
+                            }
                         }
                     },
                     "userDisplayName": {

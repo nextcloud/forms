@@ -1840,10 +1840,16 @@ class ApiV3Test extends IntegrationBase {
 				$this->assertEquals($this->testForms[0]['questions'][
 					$this->testForms[0]['submissions'][$sIndex]['answers'][$aIndex]['questionIndex']
 				]['id'], $answer['questionId']);
+				$question = current(array_filter($data['questions'], fn (array $question): bool => $question['id'] === $answer['questionId']));
+				$this->assertSame($question['correlationId'], $answer['questionCorrelationId']);
+				unset($data['submissions'][$sIndex]['answers'][$aIndex]['questionCorrelationId']);
+				unset($data['submissions'][$sIndex]['answers'][$aIndex]['optionCorrelationId']);
 				unset($data['submissions'][$sIndex]['answers'][$aIndex]['submissionId']);
 				unset($data['submissions'][$sIndex]['answers'][$aIndex]['questionId']);
 				unset($data['submissions'][$sIndex]['answers'][$aIndex]['id']);
 			}
+			$this->assertIsArray($submission['answersByKey']);
+			unset($data['submissions'][$sIndex]['answersByKey']);
 			unset($data['submissions'][$sIndex]['id']);
 		}
 		foreach ($data['questions'] as $qIndex => $question) {
@@ -2137,6 +2143,10 @@ class ApiV3Test extends IntegrationBase {
 		// Store for deletion
 		$this->testForms[0]['submissions'][] = $data['submissions'][0];
 
+		$form = $this->OcsResponse2Data($this->http->request('GET', "api/v3/forms/{$this->testForms[0]['id']}"));
+		$questionKeys = array_column($form['questions'], 'correlationId');
+		$optionKey = $form['questions'][1]['options'][0]['correlationId'];
+
 		// Check Ids
 		foreach ($data['submissions'][0]['answers'] as $aIndex => $answer) {
 			$this->assertEquals($data['submissions'][0]['id'], $answer['submissionId']);
@@ -2163,19 +2173,28 @@ class ApiV3Test extends IntegrationBase {
 					'questionId' => $this->testForms[0]['questions'][0]['id'],
 					'text' => 'ShortAnswer!',
 					'fileId' => null,
+					'questionCorrelationId' => $questionKeys[0],
 				],
 				[
 					'questionId' => $this->testForms[0]['questions'][1]['id'],
 					'text' => 'Option 1',
 					'fileId' => null,
 					'questionName' => 'city',
+					'questionCorrelationId' => $questionKeys[1],
+					'optionCorrelationId' => $optionKey,
 				],
 				[
 					'questionId' => $this->testForms[0]['questions'][2]['id'],
 					'text' => 'test.txt',
 					'questionName' => 'file',
+					'questionCorrelationId' => $questionKeys[2],
 				],
-			]
+			],
+			'answersByKey' => [
+				$questionKeys[0] => ['ShortAnswer!'],
+				'city' => [$optionKey],
+				'file' => ['test.txt'],
+			],
 		], $data['submissions'][0]);
 	}
 
