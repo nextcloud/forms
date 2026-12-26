@@ -28,8 +28,17 @@
 		</template>
 
 		<!-- Submit mode -->
+		<ol v-if="fixedAnswer" class="fixed-ranking" :aria-labelledby="titleId">
+			<li
+				v-for="(option, index) in rankedOptions"
+				:key="option.id"
+				class="fixed-ranking__item">
+				<span>{{ index + 1 }}.</span>
+				{{ option.text }}
+			</li>
+		</ol>
 		<div
-			v-if="readOnly"
+			v-else-if="readOnly"
 			class="question__content"
 			role="group"
 			:aria-labelledby="titleId"
@@ -556,6 +565,18 @@ export default defineComponent({
 </script>
 
 <style lang="scss" scoped>
+.fixed-ranking {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+
+	&__item {
+		display: flex;
+		gap: calc(2 * var(--default-grid-baseline));
+		padding-block: var(--default-grid-baseline);
+	}
+}
+
 .question__content {
 	display: flex;
 	flex-direction: column;

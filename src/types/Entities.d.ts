@@ -21,6 +21,10 @@ export interface FormsShare {
 	permissions?: string[]
 	shareWith?: string
 	displayName?: string
+	/** Answers respondents cannot change by question id, only on link shares */
+	readOnlyAnswers?: Record<number, string[] | GridQuestionValues> | null
+	/** Ids of the questions whose read-only answer is not valid anymore, the link takes no responses with any */
+	invalidReadOnlyAnswers?: number[]
 }
 
 export interface FormsAnswer {

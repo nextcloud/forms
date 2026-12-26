@@ -69,6 +69,7 @@ When more than 100 questions lost jumps, which only a reorder can cause, `remove
 - `GET /api/v3/forms/{formId}/submissions` takes the optional parameters `before` and `after` to get only the submissions of a time range, and `DELETE /api/v3/forms/{formId}/submissions` takes `before` to delete only the submissions older than a given time.
 - Questions can jump to a later question or to the end of the form with the extra settings `goTo` (per answer, on dropdown, radio and linear scale questions) or `next` (after the question, on the other types with jumps), never both (see [Jumps](DataStructure.md#jumps)). Jumps to questions of other forms are rejected, jumps for options that are not options of the question are removed, deleting an option removes its jumps, and narrowing a linear scale removes the jumps of the values that are gone. Submissions and submission updates ignore answers to the questions the jumps skip and do not require them, the path ends at an unanswered question with a jump per answer past the following question, and an answer "Other" needs a text where the question has a jump for "Other". Updating, reordering and copying questions removes jumps to the question itself, to an earlier question or into the middle of another section; the response header `X-Forms-Adjusted` then lists the questions concerned under `removed-jumps` (see [Adjustments by the server](#adjustments-by-the-server)). Copying or importing a form drops such jumps as well, without the header, as these create a new form.
 - Link shares may have the permission `results_summary`: anyone with the link can see the summary of the responses at `/apps/forms/s/{shareHash}/summary` and through `GET /api/v3/forms/{formId}/summary/{shareHash}` (see [Get the public summary of Form Submissions](#get-the-public-summary-of-form-submissions)). Together with `results_summary`, the permission `results_responses` also shows the answers to the other questions and every response, through `GET /api/v3/forms/{formId}/responses/{shareHash}` (see [Get the public Form Submissions](#get-the-public-form-submissions)).
+- Link shares can have read-only answers (`readOnlyAnswers`). `POST /api/v3/forms/{formId}/submissions` with the `shareHash` of such a link always stores these answers, whatever the request has for these questions, and gets a **Forbidden** response while one of them is not valid anymore (see [Read-only answers](Prefilled_links.md#read-only-answers)).
 - `GET /api/v3/forms/{formId}/summary` returns the answer totals per question for the results summary, so clients no longer need to load every submission for it (see [Get the summary of Form Submissions](#get-the-summary-of-form-submissions)).
 - Condensed forms in `GET /api/v3/forms` carry `favorite`, and `POST` and `DELETE /api/v3/forms/{formId}/favorite` mark a form as favorite of the current user or remove it (see [Favorite a form](#favorite-a-form)).
 - Condensed forms in `GET /api/v3/forms` carry `labels`, the ids of the current user's labels on the form; `/api/v3/labels` lists, creates, renames, orders, collapses and deletes the user's labels and orders and collapses the built-in navigation sections, and `PUT /api/v3/forms/{formId}/labels` sets the labels of a form (see [Label Endpoints](#label-endpoints)).
@@ -913,6 +914,7 @@ Update a single or all properties of an option-object
   | _shareType_ | String | NC-shareType, out of the used shareTypes. |
   | _shareWith_ | String | User/Group for the share. Not used for link-shares. |
   | _permissions_ | String[] | Permissions of the sharees as a list, see [DataStructure](DataStructure.md#Permissions). |
+  | _readOnlyAnswers_ | Object | _optional_, only for link shares: the answers respondents cannot change, by question id and in the format of a submission. |
 - Response: **Status-Code OK**, as well as the new share object.
 
 ```
@@ -922,6 +924,7 @@ Update a single or all properties of an option-object
   "shareType": 0,
   "shareWith": "user3",
   "permissions": ["submit"],
+  "readOnlyAnswers": null,
   "displayName": "User 3 Displayname"
 }
 ```
@@ -940,13 +943,14 @@ Update a single or all properties of an option-object
   |------------------|----------|-------------|
   | _keyValuePairs_ | Array | Array of key-value pairs to update |
 - Restrictions:
-  - Allowed keys are _permissions_ and _token_.
+  - Allowed keys are _permissions_, _token_ and _readOnlyAnswers_.
   - _token_ updates are only available when the admin setting _allowCustomPublicShareTokens_ is enabled.
   - _token_ can only be updated on link shares.
   - _token_ must be unique among link shares and only contain alphanumeric characters.
   - _token_ length must be between 8 and 256 characters.
   - _permissions_ must be a list (a JSON array, not an object).
   - _permissions_ of a link share may only contain `submit`, `embed`, `results_summary` and `results_responses`; these last two are only allowed on link shares, and `results_responses` only together with `results_summary`.
+  - _readOnlyAnswers_ can only be updated on link shares. It replaces all read-only answers of the link; `null` or an empty object removes them. Each question must exist and each answer must be complete and valid, also for questions that are not required. Section, content, file and date poll questions cannot have one.
 - Response: **Status-Code OK**, as well as the id of the share object.
 
 ```

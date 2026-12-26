@@ -392,6 +392,7 @@ import IconShuffle from '../../img/symbols/shuffle.svg?raw'
 import { FORM_JUMP_ISSUES_KEY, FORM_QUESTIONS_KEY } from '../composables/useJumps.ts'
 import { useMarkdownPreview } from '../composables/useMarkdownPreview.ts'
 import { queueQuestionRequest } from '../composables/useQuestion.ts'
+import { provideReadOnlyAnswers } from '../composables/useReadOnlyAnswers.ts'
 import { useViewForm } from '../composables/useViewForm.ts'
 import answerTypes from '../models/AnswerTypes.ts'
 import { FormState, INPUT_DEBOUNCE_MS } from '../models/Constants.ts'
@@ -510,6 +511,10 @@ export default defineComponent({
 				: null,
 		)
 		provide(FORM_QUESTIONS_KEY, formQuestions)
+		provideReadOnlyAnswers(
+			() => props.form,
+			(shares) => emit('update:form', { ...props.form, shares }),
+		)
 		provide(STUCK_SECTION_KEY, stuckSectionNumber)
 		provide(
 			FORM_JUMP_ISSUES_KEY,

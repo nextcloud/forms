@@ -498,6 +498,23 @@ class FormsService {
 		return $share;
 	}
 
+	/**
+	 * The read-only answers of a public link share by question id, empty if the form has no share with this hash
+	 *
+	 * @return array<array>
+	 */
+	public function getReadOnlyAnswers(int $formId, string $shareHash): array {
+		if ($shareHash === '') {
+			return [];
+		}
+		try {
+			$share = $this->getPublicShare($shareHash);
+		} catch (DoesNotExistException) {
+			return [];
+		}
+		return $share->getFormId() === $formId ? $share->getReadOnlyAnswers() : [];
+	}
+
 	public function loadFormForSubmission(int $formId, string $shareHash): Form {
 		try {
 			$form = $this->formMapper->findById($formId);

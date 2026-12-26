@@ -1267,6 +1267,7 @@
                     "shareType",
                     "shareWith",
                     "permissions",
+                    "readOnlyAnswers",
                     "displayName"
                 ],
                 "properties": {
@@ -1289,6 +1290,20 @@
                         "type": "array",
                         "items": {
                             "$ref": "#/components/schemas/Permission"
+                        }
+                    },
+                    "readOnlyAnswers": {
+                        "type": "object",
+                        "nullable": true,
+                        "additionalProperties": {
+                            "type": "object"
+                        }
+                    },
+                    "invalidReadOnlyAnswers": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer",
+                            "format": "int64"
                         }
                     },
                     "displayName": {
@@ -5239,7 +5254,7 @@
             "post": {
                 "operationId": "api-new-submission",
                 "summary": "Process a new submission",
-                "description": "This endpoint allows CORS requests",
+                "description": "The read-only answers of the public link share replace the submitted answers to these questions\nThis endpoint allows CORS requests",
                 "tags": [
                     "api"
                 ],
@@ -7904,6 +7919,15 @@
                                         "items": {
                                             "type": "string"
                                         }
+                                    },
+                                    "readOnlyAnswers": {
+                                        "type": "object",
+                                        "nullable": true,
+                                        "default": null,
+                                        "description": "the answers respondents cannot change, by question id and in the format of a submission, only for link shares",
+                                        "additionalProperties": {
+                                            "type": "object"
+                                        }
                                     }
                                 }
                             }
@@ -8103,7 +8127,7 @@
                                 "properties": {
                                     "keyValuePairs": {
                                         "type": "object",
-                                        "description": "Array of key=>value pairs to update.",
+                                        "description": "Array of key=>value pairs to update: `permissions`, `token` and `readOnlyAnswers`",
                                         "additionalProperties": {
                                             "type": "object"
                                         }
@@ -8178,7 +8202,7 @@
                         }
                     },
                     "400": {
-                        "description": "Invalid share token",
+                        "description": "Invalid share token or read-only answers",
                         "content": {
                             "application/json": {
                                 "schema": {

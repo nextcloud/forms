@@ -43,6 +43,7 @@ use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 use Test\TestCase;
@@ -3046,6 +3047,32 @@ file2.txt"
 
 		$this->submissionService->validateSubmission($questions, $answers, 'admin', 1);
 		$this->assertTrue(true);
+	}
+
+	public static function dataInvalidReadOnlyAnswers(): array {
+		$options = ['options' => [['id' => 7, 'text' => 'A'], ['id' => 8, 'text' => 'B']]];
+		return [
+			'text' => [['type' => 'short'], ['A'], true],
+			'empty text' => [['type' => 'short'], [''], false],
+			'no values' => [['type' => 'short'], [], false],
+			'no list' => [['type' => 'short'], 'A', false],
+			'optional question without title' => [['type' => 'short', 'text' => ''], ['A'], false],
+			'option' => [['type' => 'multiple'] + $options, ['7', '8'], true],
+			'deleted option' => [['type' => 'multiple'] + $options, ['7', '9'], false],
+			'too few options' => [['type' => 'multiple', 'extraSettings' => ['optionsLimitMin' => 2]] + $options, ['7'], false],
+			'date' => [['type' => 'date'], ['2026-12-24'], true],
+			'date after the limit' => [['type' => 'date', 'extraSettings' => ['dateMax' => 1766534400]], ['2026-12-24'], false],
+			'file' => [['type' => 'file'], [['uploadedFileId' => 1, 'uploadToken' => 'a']], false],
+			'date poll' => [['type' => 'datepoll'] + $options, ['7' => 'yes'], false],
+			'content' => [['type' => 'content'], ['A'], false],
+		];
+	}
+
+	#[DataProvider('dataInvalidReadOnlyAnswers')]
+	public function testGetInvalidReadOnlyAnswers(array $question, mixed $answer, bool $isValid): void {
+		$question += ['id' => 3, 'text' => 'Question', 'isRequired' => false, 'options' => [], 'extraSettings' => []];
+		$this->assertSame($isValid ? [] : [3], $this->submissionService->getInvalidReadOnlyAnswers([$question], [3 => $answer, 99 => ['of a deleted question']], 1));
+		$this->assertSame([], $this->submissionService->getInvalidReadOnlyAnswers([$question], [99 => ['of a deleted question']], 1));
 	}
 
 	public function testValidateSubmissionNormalizesLegacyDateLimitAsUtcDate(): void {

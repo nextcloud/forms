@@ -5,7 +5,7 @@
 
 # Pre-filled links
 
-A link to a form can carry answers in its fragment, the part after the `#`. The form opens with these answers filled in, and people can still change them before submitting, except those of [hidden questions](#hidden-questions).
+A link to a form can carry answers in its fragment, the part after the `#`. The form opens with these answers filled in, and people can still change them before submitting, except those of [hidden questions](#hidden-questions) and [read-only answers](#read-only-answers).
 
 ## Getting a pre-filled link
 
@@ -73,7 +73,27 @@ The setting is available for all questions a link can pre-fill. When building a 
 - If a person takes a path with a required hidden question that was not on the path of the link, and the link has no answer for it, they get a message when submitting.
 - A section with only hidden questions is skipped.
 
-Hidden does not mean secret or protected: whoever has the link can read and change the answer there. With a dropdown or radio buttons instead of a text question, only existing options are accepted. Use share links to people or groups and the account of the respondent for anything you have to rely on.
+Hidden does not mean secret or protected: whoever has the link can read and change the answer there. With a dropdown or radio buttons instead of a text question, only existing options are accepted. If the value is the same for everyone who uses the link, make it [read-only](#read-only-answers) to protect it from changes. Use share links to people or groups and the account of the respondent for anything you have to rely on.
+
+## Read-only answers
+
+When building a link from a share link or an embeddable link, the owner of the form can set each answer to _Read-only_. Such an answer is not part of the address: it is stored on the server with the link, and the server saves it with every response submitted through this link, whatever was sent. The form shows the question with a lock and its answer, but nobody can change it.
+
+|                       | Hidden                                                   | Read-only                                   |
+| --------------------- | -------------------------------------------------------- | ------------------------------------------- |
+| Set for               | The question, in all links of the form                   | One link                                    |
+| Answer                | In the address, can be different each time               | Stored with the link, the same for everyone |
+| Can people change it? | The form does not offer it, but they can change the link | No                                          |
+
+Both can be combined: a hidden question with a read-only answer is not shown, and its answer cannot be changed.
+
+- The question needs a valid answer first, whether it is required or not.
+- Read-only answers can be changed or removed later without sending a new link. As this affects everyone who has the link, Forms asks whether to change the link or to create a new one.
+- A read-only answer takes precedence over a value in the address and over a draft.
+- The address still carries the answers that are not read-only.
+- If a read-only answer is not valid anymore, for example because its option was deleted, the link takes no more responses until the answer is changed. The sharing sidebar shows which question is concerned. If the question was deleted, its answer is ignored.
+- Read-only answers only apply to their link. A person who can open the form in another way, for example with another link, can answer freely there, also when editing a response.
+- Read-only answers are not secret, also not for a hidden question: the browser of the respondent gets them with the form.
 
 ## Internal links need a logged-in person
 
@@ -84,7 +104,7 @@ Share links and embeddable links do not need a login and are not affected.
 ## Good to know
 
 - Unknown questions and values that do not fit the question are ignored.
-- Answers a person already started to give in the browser take precedence over the link, except for hidden questions.
+- Answers a person already started to give in the browser take precedence over the link, except for hidden questions and read-only answers.
 - Changing the text of a question or an option does not break a link. Changing a technical name breaks the links that use it.
 - Browsers do not send the fragment to the server, so the values do not show up in the logs of Nextcloud, the web server or a proxy. They are still readable for everyone who has the link and stay in the browser history. Do not put confidential data into a link, and do not rely on the values, for example to identify a person.
 - Mail programs and browsers may limit the length of a link.

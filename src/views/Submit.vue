@@ -77,6 +77,14 @@
 							)
 						}}
 					</p>
+					<p v-if="prefillShare && isOwner">
+						{{
+							t(
+								'forms',
+								'Answers you make read-only are stored with the link, and people cannot change them. You can change them later without sending a new link.',
+							)
+						}}
+					</p>
 					<p v-if="!prefillShareId">
 						{{
 							t(
@@ -227,7 +235,7 @@
 				<ul>
 					<KeepAlive v-for="question in validQuestions" :key="question.id">
 						<component
-							:is="answerTypes[question.type].component"
+							:is="getComponent(question)"
 							v-if="
 								pageQuestionIds.has(question.id)
 								&& !isEmptySection(question)
@@ -239,6 +247,7 @@
 								|| answersToChooseAgain.has(question.id)
 							"
 							:answerError="getAnswerError(question)"
+							:fixedAnswer="isFixed(question)"
 							readOnly
 							:answerType="answerTypes[question.type]"
 							:index="shownNumbers.get(question.id)"
@@ -249,7 +258,39 @@
 							:values="answers[question.id]"
 							@update:values="
 								(values: AnswerValue) => onUpdate(question, values)
-							" />
+							">
+							<template v-if="canBeReadOnly(question)" #insert>
+								<NcCheckboxRadioSwitch
+									class="read-only-switch"
+									type="switch"
+									:modelValue="readOnlyIds.has(question.id)"
+									:disabled="
+										!readOnlyIds.has(question.id)
+										&& !hasValidAnswer(question)
+									"
+									:description="
+										readOnlyIds.has(question.id)
+										|| hasValidAnswer(question)
+											? undefined
+											: t('forms', 'Enter an answer first')
+									"
+									:aria-label="
+										t(
+											'forms',
+											'Read-only: {question}',
+											{ question: question.text },
+											{ escape: false, sanitize: false },
+										)
+									"
+									@update:modelValue="
+										(readOnly: boolean) =>
+											setReadOnly(question, readOnly)
+									">
+									<!-- TRANSLATORS Setting of an answer on a link: people who use the link cannot change it -->
+									{{ t('forms', 'Read-only') }}
+								</NcCheckboxRadioSwitch>
+							</template>
+						</component>
 					</KeepAlive>
 				</ul>
 				<div class="form-buttons">
@@ -356,6 +397,17 @@
 				:buttons="confirmLeaveFormButtons"
 				noClose
 				:closeOnClickOutside="false" />
+			<!-- Whether changed read-only answers go to a new link -->
+			<NcDialog
+				v-model:open="showReadOnlyDialog"
+				:name="t('forms', 'Change read-only answers')"
+				:message="
+					t(
+						'forms',
+						'This link already has read-only answers. If you change them, they change for everyone who already has the link.',
+					)
+				"
+				:buttons="readOnlyDialogButtons" />
 			<!-- Confirmation dialog for clear form -->
 			<NcDialog
 				v-model:open="showClearFormDialog"
@@ -407,6 +459,7 @@
 </template>
 
 <script lang="ts">
+import type { PropType } from 'vue'
 import type {
 	DatePollVote,
 	FormsOption,
@@ -441,9 +494,11 @@ import {
 	onBeforeRouteLeave,
 	onBeforeRouteUpdate,
 	routeLocationKey,
+	routerKey,
 } from 'vue-router'
 import NcAppContent from '@nextcloud/vue/components/NcAppContent'
 import NcButton from '@nextcloud/vue/components/NcButton'
+import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
@@ -454,6 +509,7 @@ import NcRichText from '@nextcloud/vue/components/NcRichText'
 import FormHeaderImage from '../components/FormHeaderImage.vue'
 import PublicTopBar from '../components/PublicTopBar.vue'
 import Question from '../components/Questions/Question.vue'
+import QuestionFixedField from '../components/Questions/QuestionFixedField.vue'
 import QuestionLong from '../components/Questions/QuestionLong.vue'
 import QuestionMultiple from '../components/Questions/QuestionMultiple.vue'
 import QuestionShort from '../components/Questions/QuestionShort.vue'
@@ -512,6 +568,19 @@ type AnswerValue = string[] | GridQuestionValues | DatePollVotes
 type AnswersMap = Record<number, AnswerValue>
 
 /**
+ * The question types whose read-only answer is shown in a single field instead of their own controls
+ */
+const SINGLE_FIELD_TYPES = [
+	'short',
+	'long',
+	'dropdown',
+	'date',
+	'datetime',
+	'time',
+	'color',
+]
+
+/**
  * Whether an answer has values
  *
  * @param value the values of the answer
@@ -566,7 +635,7 @@ interface QuestionComponentRef {
 
 interface DialogButton {
 	label: string
-	icon: string
+	icon?: string
 	variant?:
 		| 'primary'
 		| 'secondary'
@@ -586,6 +655,7 @@ export default defineComponent({
 	components: {
 		NcAppContent,
 		NcButton,
+		NcCheckboxRadioSwitch,
 		NcDialog,
 		NcEmptyContent,
 		NcLoadingIcon,
@@ -649,6 +719,14 @@ export default defineComponent({
 			type: String,
 			default: '',
 		},
+
+		/**
+		 * The answers of the public link respondents cannot change, by question id
+		 */
+		readOnlyAnswers: {
+			type: Object as PropType<Record<number, AnswerValue>>,
+			default: () => ({}),
+		},
 	},
 
 	emits: [
@@ -681,6 +759,18 @@ export default defineComponent({
 		 * The id of the share whose link gets the answers, undefined for the internal link
 		 */
 		const prefillShareId = computed(() => route?.query.share)
+		const prefillShare = computed<FormsShare | undefined>(() =>
+			(props.form.shares ?? []).find(
+				(share: FormsShare) => String(share.id) === prefillShareId.value,
+			),
+		)
+		const router = inject(routerKey, null)
+		const isOwner = computed(() => getCurrentUser()?.uid === props.form.ownerId)
+		/**
+		 * The questions whose answers will be read-only in the link being built
+		 */
+		const readOnlyIds = ref<Set<number>>(new Set())
+		const showReadOnlyDialog = ref(false)
 		const { SHARE_TYPES } = useShareTypes()
 		const { copyLink, getInternalShareLink, getPublicShareLink } = useShareLink({
 			PERMISSION_TYPES,
@@ -1101,7 +1191,7 @@ export default defineComponent({
 		const hasAnswers = computed<boolean>(() => {
 			return (
 				Object.keys(answers.value).length
-				> Object.keys(getHiddenAnswers()).length
+				> Object.keys(getLinkAnswers()).length
 			)
 		})
 
@@ -1319,9 +1409,9 @@ export default defineComponent({
 		}
 
 		/**
-		 * The answers of the hidden questions, none while building a pre-filled link
+		 * The answers respondents cannot change: those of hidden questions and read-only ones, none while building a pre-filled link
 		 */
-		function getHiddenAnswers(): AnswersMap {
+		function getLinkAnswers(): AnswersMap {
 			if (isPrefillMode.value) {
 				return {}
 			}
@@ -1329,10 +1419,122 @@ export default defineComponent({
 				validQuestions.value
 					.filter(
 						(question) =>
-							isHidden(question)
+							isFromLink(question)
 							&& answers.value[question.id] !== undefined,
 					)
 					.map((question) => [question.id, answers.value[question.id]]),
+			)
+		}
+
+		/**
+		 * Whether the answer to a question only comes from the link
+		 *
+		 * @param question the question
+		 */
+		function isFromLink(question: SubmitQuestion): boolean {
+			return isHidden(question) || question.id in props.readOnlyAnswers
+		}
+
+		/**
+		 * Whether the view shows the answer to a question without letting the user change it: respondents of a link with a read-only answer, and users building such a link who do not own the form
+		 *
+		 * @param question the question
+		 */
+		function isFixed(question: SubmitQuestion): boolean {
+			return isPrefillMode.value
+				? readOnlyIds.value.has(question.id) && !isOwner.value
+				: question.id in props.readOnlyAnswers
+		}
+
+		/**
+		 * The component that shows a question
+		 *
+		 * @param question the question
+		 */
+		function getComponent(question: SubmitQuestion) {
+			return isFixed(question) && SINGLE_FIELD_TYPES.includes(question.type)
+				? QuestionFixedField
+				: answerTypes[question.type].component
+		}
+
+		/**
+		 * Whether the user can make the answer to a question read-only in the link being built
+		 *
+		 * @param question the question
+		 */
+		function canBeReadOnly(question: SubmitQuestion): boolean {
+			return !!prefillShare.value && isOwner.value && isPrefillable(question)
+		}
+
+		/**
+		 * Whether a link can pre-fill the current answer to a question
+		 *
+		 * @param question the question
+		 */
+		function hasValidAnswer(question: SubmitQuestion): boolean {
+			const params = getPrefillParams(props.form.questions, {
+				[question.id]: answers.value[question.id],
+			})
+			return question.id in getPrefilledAnswers(props.form.questions, params)
+		}
+
+		/**
+		 * Make the answer to a question read-only in the link being built, or editable
+		 *
+		 * @param question the question
+		 * @param readOnly whether the answer is read-only
+		 */
+		function setReadOnly(question: SubmitQuestion, readOnly: boolean): void {
+			const ids = new Set(readOnlyIds.value)
+			if (readOnly) {
+				ids.add(question.id)
+			} else {
+				ids.delete(question.id)
+			}
+			readOnlyIds.value = ids
+		}
+
+		/**
+		 * The stored read-only answers of a share to questions that still exist
+		 *
+		 * @param share the share
+		 */
+		function getStoredReadOnlyAnswers(share?: FormsShare): AnswersMap {
+			return Object.fromEntries(
+				Object.entries(share?.readOnlyAnswers ?? {}).filter(([questionId]) =>
+					validQuestionsIds.value.has(Number(questionId)),
+				),
+			)
+		}
+
+		/**
+		 * Take over the read-only answers of the share whose link is being built
+		 */
+		function loadReadOnlyAnswers(): void {
+			const stored = getStoredReadOnlyAnswers(prefillShare.value)
+			readOnlyIds.value = new Set(Object.keys(stored).map(Number))
+			answers.value = { ...answers.value, ...toOfferedAnswers(stored) }
+		}
+
+		/**
+		 * The parts of answers the form still offers
+		 *
+		 * @param linkAnswers the answers by question id
+		 */
+		function toOfferedAnswers(linkAnswers: AnswersMap): AnswersMap {
+			return Object.fromEntries(
+				validQuestions.value
+					.filter((question) => question.id in linkAnswers)
+					.map((question) => {
+						const answer = linkAnswers[question.id]
+						return [
+							question.id,
+							withOfferedValues(
+								question,
+								Array.isArray(answer) ? answer.map(String) : answer,
+							),
+						]
+					}),
 			)
 		}
 
@@ -1350,10 +1552,11 @@ export default defineComponent({
 		}
 
 		/**
-		 * Initialize answers from the draft of the respondent, or from the fragment of a pre-filled link while there is none; the answers of hidden questions always come from the link
+		 * Initialize answers from the draft of the respondent, or from the fragment of a pre-filled link while there is none; the answers of hidden questions always come from the link, and read-only ones from the server
 		 */
 		function initAnswers(): void {
 			if (isPrefillMode.value) {
+				loadReadOnlyAnswers()
 				return
 			}
 			if (props.isLoggedIn) {
@@ -1379,11 +1582,15 @@ export default defineComponent({
 					answers.value[question.id] = offered
 				}
 			}
+			answers.value = {
+				...answers.value,
+				...toOfferedAnswers(props.readOnlyAnswers),
+			}
 			needsPersonalLink.value = lacksHiddenAnswer()
 		}
 
 		/**
-		 * Replace the stored draft with all current answers, except those of hidden questions
+		 * Replace the stored draft with all current answers, except those that only come from the link
 		 */
 		function saveAllAnswersToLocalStorage(): void {
 			if (!draftStorageKey.value) {
@@ -1392,7 +1599,11 @@ export default defineComponent({
 			const state: StoredAnswersMap = {}
 			for (const question of validQuestions.value) {
 				const value = answers.value[question.id]
-				if (value === undefined || !hasValues(value) || isHidden(question)) {
+				if (
+					value === undefined
+					|| !hasValues(value)
+					|| isFromLink(question)
+				) {
 					continue
 				}
 				state[`${question.id}`] = {
@@ -1572,11 +1783,18 @@ export default defineComponent({
 		}
 
 		/**
-		 * The error of a question whose earlier answer the form no longer offers, while it has no new answer
+		 * The error of a question without the answer it needs: it is read-only in the link being built, or the form no longer offers its earlier answer
 		 *
 		 * @param question the question
 		 */
 		function getAnswerError(question: SubmitQuestion): string | null {
+			if (
+				isPrefillMode.value
+				&& readOnlyIds.value.has(question.id)
+				&& !hasValidAnswer(question)
+			) {
+				return t('forms', 'Enter an answer or turn off read-only.')
+			}
 			return answersToChooseAgain.value.has(question.id)
 				&& !hasValues(answers.value[question.id])
 				? t(
@@ -1800,18 +2018,12 @@ export default defineComponent({
 		}
 
 		/**
-		 * Copy the link of the selected share, or the internal link without one, with the current answers in its fragment
+		 * Copy the link of a share, or the internal link without one, with the current editable answers in its fragment
 		 *
-		 * @param event The submit event of the form
+		 * @param event the event that asked for the link
+		 * @param share the link share
 		 */
-		async function copyPrefilledLink(event: Event): Promise<void> {
-			const share = (props.form.shares ?? []).find(
-				(share: FormsShare) => String(share.id) === prefillShareId.value,
-			)
-			if (prefillShareId.value && !share) {
-				showError(t('forms', 'This share link does not exist anymore'))
-				return
-			}
+		async function copyLinkOf(event: Event, share?: FormsShare): Promise<void> {
 			const link = new URL(
 				share
 					? getPublicShareLink(share)
@@ -1819,10 +2031,163 @@ export default defineComponent({
 			)
 			link.hash = getPrefillParams(
 				props.form.questions,
-				submittedAnswers.value,
+				Object.fromEntries(
+					Object.entries(submittedAnswers.value).filter(
+						([questionId]) => !readOnlyIds.value.has(Number(questionId)),
+					),
+				),
 			).toString()
 			await copyLink(event, link.href)
 		}
+
+		/**
+		 * The answers that will be read-only in the link being built
+		 */
+		function getChosenReadOnlyAnswers(): AnswersMap {
+			return Object.fromEntries(
+				Object.entries(submittedAnswers.value).filter(([questionId]) =>
+					readOnlyIds.value.has(Number(questionId)),
+				),
+			)
+		}
+
+		/**
+		 * The event that opened the dialog about changed read-only answers
+		 */
+		let copyEvent: Event
+
+		/**
+		 * Copy the pre-filled link after saving changed read-only answers; if the link already has some, ask first whether to change it or to create a new one
+		 *
+		 * @param event The submit event of the form
+		 */
+		async function copyPrefilledLink(event: Event): Promise<void> {
+			const share = prefillShare.value
+			if (prefillShareId.value && !share) {
+				showError(t('forms', 'This share link does not exist anymore'))
+				return
+			}
+
+			const incomplete = shownQuestions.value.find(
+				(question) =>
+					readOnlyIds.value.has(question.id) && !hasValidAnswer(question),
+			)
+			if (incomplete) {
+				showError(
+					t(
+						'forms',
+						'Enter an answer for "{question}" or turn off read-only.',
+						{ question: incomplete.text },
+						{ escape: false, sanitize: false },
+					),
+				)
+				const page = pages.value.findIndex((questions) =>
+					questions.includes(incomplete),
+				)
+				if (page !== pageIndex.value) {
+					await goToPage(page)
+				}
+				return
+			}
+
+			const stored = JSON.stringify(getStoredReadOnlyAnswers(share))
+			if (
+				!share
+				|| !isOwner.value
+				|| JSON.stringify(getChosenReadOnlyAnswers()) === stored
+			) {
+				await copyLinkOf(event, share)
+			} else if (stored === '{}') {
+				await saveReadOnlyAnswers(event, false)
+			} else {
+				copyEvent = event
+				showReadOnlyDialog.value = true
+			}
+		}
+
+		/**
+		 * Save the read-only answers on the link being built or on a new one with the same permissions, and copy it
+		 *
+		 * @param event the event that asked for the link
+		 * @param onNewLink whether to create a new link
+		 */
+		async function saveReadOnlyAnswers(
+			event: Event,
+			onNewLink: boolean,
+		): Promise<void> {
+			const share = prefillShare.value!
+			const readOnlyAnswers = getChosenReadOnlyAnswers()
+			const url = generateOcsUrl('apps/forms/api/v3/forms/{id}/shares', {
+				id: props.form.id,
+			})
+			let saved: FormsShare
+			try {
+				if (onNewLink) {
+					saved = OcsResponse2Data<FormsShare>(
+						await axios.post(url, {
+							shareType: SHARE_TYPES.SHARE_TYPE_LINK,
+							permissions: share.permissions,
+							readOnlyAnswers,
+						}),
+					)
+				} else {
+					await axios.patch(`${url}/${share.id}`, {
+						keyValuePairs: { readOnlyAnswers },
+					})
+					saved = {
+						...share,
+						readOnlyAnswers:
+							Object.keys(readOnlyAnswers).length > 0
+								? (readOnlyAnswers as FormsShare['readOnlyAnswers'])
+								: null,
+
+						invalidReadOnlyAnswers: [],
+					}
+				}
+			} catch (error) {
+				logger.error('Error while saving read-only answers', { error })
+				showError(
+					t(
+						'forms',
+						'The read-only answers could not be saved. Check that they are complete and valid.',
+					),
+				)
+				return
+			}
+
+			await copyLinkOf(event, saved)
+			emit('update:form', {
+				...props.form,
+				shares: onNewLink
+					? [...props.form.shares, saved]
+					: props.form.shares.map((other: FormsShare) =>
+							other.id === saved.id ? saved : other,
+						),
+			})
+			if (onNewLink) {
+				await nextTick()
+				await router?.replace({ query: { share: saved.id } })
+			}
+		}
+
+		/**
+		 * Buttons for the dialog about changed read-only answers
+		 */
+		const readOnlyDialogButtons = computed<DialogButton[]>(() => [
+			{
+				label: t('forms', 'Change this link'),
+				callback: () => {
+					void saveReadOnlyAnswers(copyEvent, false)
+				},
+			},
+			{
+				label: t('forms', 'Create a new link'),
+				variant: 'primary',
+				callback: () => {
+					void saveReadOnlyAnswers(copyEvent, true)
+				},
+			},
+		])
 
 		/**
 		 * Submit the form after the browser validated it 🚀 or show confirmation modal if empty
@@ -1995,10 +2360,10 @@ export default defineComponent({
 		 * Clear the answers the respondent can change and the draft
 		 */
 		function onResetSubmission(): void {
-			const hiddenAnswers = getHiddenAnswers()
+			const linkAnswers = getLinkAnswers()
 			deleteFormFieldFromLocalStorage()
 			resetData()
-			answers.value = hiddenAnswers
+			answers.value = linkAnswers
 		}
 
 		/**
@@ -2006,6 +2371,7 @@ export default defineComponent({
 		 */
 		function resetData(): void {
 			answers.value = {}
+			readOnlyIds.value = new Set()
 			currentPage.value = 0
 			clearPathAnnouncement()
 			loading.value = false
@@ -2019,6 +2385,12 @@ export default defineComponent({
 			success.value = false
 			submitForm.value = false
 		}
+
+		watch(prefillShareId, (): void => {
+			if (isPrefillMode.value) {
+				loadReadOnlyAnswers()
+			}
+		})
 
 		watch(showClearFormDueToChangeDialog, (open: boolean): void => {
 			if (!open) {
@@ -2154,6 +2526,16 @@ export default defineComponent({
 			hasAnswersToDeletedQuestions,
 			answersToChooseAgain,
 			getAnswerError,
+			getComponent,
+			isFixed,
+			canBeReadOnly,
+			hasValidAnswer,
+			setReadOnly,
+			readOnlyIds,
+			isOwner,
+			prefillShare,
+			showReadOnlyDialog,
+			readOnlyDialogButtons,
 			jumpAnnouncement,
 			shownQuestions,
 			questionIdsInSection,
@@ -2314,6 +2696,10 @@ export default defineComponent({
 		.question {
 			// Less padding needed as submit view does not have drag handles
 			padding-inline: var(--default-clickable-area);
+		}
+
+		.read-only-switch {
+			margin-block-start: calc(var(--default-grid-baseline) * 2);
 		}
 
 		.form-buttons {

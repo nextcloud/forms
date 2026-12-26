@@ -15,13 +15,14 @@ import { emit as emitEvent } from '@nextcloud/event-bus'
 import { t } from '@nextcloud/l10n'
 import { generateOcsUrl } from '@nextcloud/router'
 import debounce from 'debounce'
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, inject, nextTick, ref, watch } from 'vue'
 import { INPUT_DEBOUNCE_MS, OptionType } from '../models/Constants.ts'
 import { getJumps, isJumpOf } from '../utils/Jumps.ts'
 import logger from '../utils/Logger.ts'
 import OcsResponse2Data from '../utils/OcsResponse2Data.ts'
 import { shuffleArray } from '../utils/Shuffle.ts'
 import { queueQuestionRequest } from './useQuestion.ts'
+import { READ_ONLY_ANSWERS_KEY } from './useReadOnlyAnswers.ts'
 
 export const QUESTION_MULTIPLE_EMITS = ['update:options']
 
@@ -294,6 +295,8 @@ export function useQuestionMultiple(
 		})
 	}
 
+	const readOnlyAnswers = inject(READ_ONLY_ANSWERS_KEY, null)
+
 	function deleteOption(optionToDelete: FormsOption) {
 		const optionType = optionToDelete.optionType
 		const sortedOptions = sortedOptionsPerType.value[optionType]
@@ -332,6 +335,7 @@ export function useQuestionMultiple(
 				),
 			)
 				.then(() => {
+					readOnlyAnswers?.onOptionDeleted(props.id, option.id)
 					const goTo = getJumps(props.extraSettings)
 					const kept = goTo.filter(
 						(jump) => !isJumpOf(jump, { option: option.correlationId }),

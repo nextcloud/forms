@@ -901,6 +901,40 @@ class SubmissionService {
 	}
 
 	/**
+	 * The ids of the questions whose read-only answer respondents could not submit; answers to other questions are ignored
+	 *
+	 * @param array $questions the questions of the form
+	 * @param array $readOnlyAnswers the read-only answers by question id
+	 * @return list<int>
+	 */
+	public function getInvalidReadOnlyAnswers(array $questions, array $readOnlyAnswers, int $formId): array {
+		$invalid = [];
+		foreach ($questions as $question) {
+			$questionId = $question['id'];
+			if (array_key_exists($questionId, $readOnlyAnswers) && !$this->isValidReadOnlyAnswer($question, $readOnlyAnswers[$questionId], $formId)) {
+				$invalid[] = $questionId;
+			}
+		}
+		return $invalid;
+	}
+
+	/**
+	 * Whether a question can have a read-only answer and the answer is complete and valid
+	 */
+	private function isValidReadOnlyAnswer(array $question, mixed $answer, int $formId): bool {
+		if (in_array($question['type'], [...Constants::ANSWER_TYPES_DISPLAY_ONLY, Constants::ANSWER_TYPE_FILE, Constants::ANSWER_TYPE_DATEPOLL], true)
+			|| !self::isShownToRespondents($question)) {
+			return false;
+		}
+		try {
+			$this->validateSubmission([['isRequired' => true] + $question], [$question['id'] => $answer], '', $formId);
+		} catch (\InvalidArgumentException) {
+			return false;
+		}
+		return true;
+	}
+
+	/**
 	 * Validate all answers against the questions
 	 * Required questions the submit view does not show to respondents need no answer
 	 * Only the questions on the path of the respondent are checked, answers to skipped questions are ignored

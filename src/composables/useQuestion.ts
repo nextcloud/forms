@@ -20,12 +20,13 @@ import { emit as emitEvent } from '@nextcloud/event-bus'
 import { t } from '@nextcloud/l10n'
 import { generateOcsUrl } from '@nextcloud/router'
 import debounce from 'debounce'
-import { computed, nextTick, onDeactivated, ref, watch } from 'vue'
+import { computed, inject, nextTick, onDeactivated, ref, watch } from 'vue'
 import { INPUT_DEBOUNCE_MS } from '../models/Constants.ts'
 import logger from '../utils/Logger.ts'
 import OcsResponse2Data from '../utils/OcsResponse2Data.ts'
 import { getIdPrefix } from '../utils/Sections.ts'
 import { useJumps } from './useJumps.ts'
+import { READ_ONLY_ANSWERS_KEY } from './useReadOnlyAnswers.ts'
 
 export const QUESTION_EMITS = [
 	'update:text',
@@ -130,6 +131,13 @@ export const QUESTION_PROPS = {
 		type: String,
 		default: null,
 	},
+	/**
+	 * Whether respondents see the answer but cannot change it
+	 */
+	fixedAnswer: {
+		type: Boolean,
+		default: false,
+	},
 } as const
 
 const questionRequests = new Map<number, Promise<unknown>>()
@@ -186,6 +194,7 @@ interface QuestionPropsLike {
 	extraSettings: Record<string, unknown>
 	options: FormsOption[]
 	answerError?: string | null
+	fixedAnswer?: boolean
 	[key: string]: unknown
 }
 
@@ -204,6 +213,8 @@ interface QuestionForwardedProps {
 	jumps: Jumps
 	media: FormsMedia | null
 	hidden: boolean
+	fixedAnswer: boolean
+	readOnlyLinks: number
 }
 
 /**
@@ -258,6 +269,8 @@ export function useQuestion(props: QuestionPropsLike, options: UseQuestionOption
 		saveExtraSettings.flush()
 	})
 
+	const readOnlyAnswers = inject(READ_ONLY_ANSWERS_KEY, null)
+
 	const media = computed(
 		() => (props.extraSettings?.media as FormsMedia | undefined) ?? null,
 	)
@@ -277,6 +290,8 @@ export function useQuestion(props: QuestionPropsLike, options: UseQuestionOption
 		jumps,
 		media: media.value,
 		hidden: props.extraSettings?.hidden === true,
+		fixedAnswer: props.fixedAnswer === true,
+		readOnlyLinks: readOnlyAnswers?.countLinks(props.id) ?? 0,
 	}))
 
 	const idPrefix = computed(() => getIdPrefix(props.type, props.index))

@@ -176,6 +176,8 @@ namespace OCA\Forms;
  *   shareType: int,
  *   shareWith: string,
  *   permissions: list<FormsPermission>,
+ *   readOnlyAnswers: array<string, mixed>|null,
+ *   invalidReadOnlyAnswers?: list<int>,
  *   displayName: string
  * }
  *
