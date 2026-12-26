@@ -15,6 +15,7 @@ use OCA\Forms\Db\Label;
 use OCA\Forms\Db\LabelMapper;
 use OCA\Forms\ResponseDefinitions;
 use OCA\Forms\Service\FormsService;
+use OCA\Forms\Service\LabelService;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\ApiRoute;
@@ -26,7 +27,6 @@ use OCP\AppFramework\OCS\OCSBadRequestException;
 use OCP\AppFramework\OCS\OCSForbiddenException;
 use OCP\AppFramework\OCS\OCSNotFoundException;
 use OCP\AppFramework\OCSController;
-use OCP\DB\Exception;
 use OCP\IRequest;
 use OCP\IUserSession;
 
@@ -45,6 +45,7 @@ class LabelApiController extends OCSController {
 		private readonly LabelMapper $labelMapper,
 		private readonly FormLabelMapper $formLabelMapper,
 		private readonly FormsService $formsService,
+		private readonly LabelService $labelService,
 	) {
 		parent::__construct($appName, $request);
 		$this->userId = $userSession->getUser()?->getUID() ?? '';
@@ -77,20 +78,13 @@ class LabelApiController extends OCSController {
 	#[NoAdminRequired()]
 	#[ApiRoute(verb: 'POST', url: '/api/v3/labels')]
 	public function createLabel(string $name): DataResponse {
-		$sections = $this->labelMapper->findOrCreateByUser($this->userId);
-		$labels = array_filter($sections, fn (Label $label) => $label->isCustom());
-		if (count($labels) >= Constants::MAX_LABELS_PER_USER) {
-			throw new OCSBadRequestException('Too many labels');
+		try {
+			$label = $this->labelService->createLabel($this->userId, $name);
+		} catch (\InvalidArgumentException $e) {
+			throw new OCSBadRequestException($e->getMessage(), $e);
 		}
 
-		$label = new Label();
-		$label->setUserId($this->userId);
-		$label->setName($this->checkName($name, $labels));
-		$anchors = $labels !== [] ? $labels : array_filter($sections, fn (Label $label) => $label->getType() === Constants::LABEL_TYPE_FAVORITES);
-		$sortOrder = max(array_map(fn (Label $label) => $label->getSortOrder(), $anchors !== [] ? $anchors : $sections)) + 1;
-		$label->setSortOrder($sortOrder);
-
-		return new DataResponse($this->saveLabel($label, true)->read(), Http::STATUS_CREATED);
+		return new DataResponse($label->read(), Http::STATUS_CREATED);
 	}
 
 	/**
@@ -109,13 +103,13 @@ class LabelApiController extends OCSController {
 	#[ApiRoute(verb: 'PATCH', url: '/api/v3/labels/{labelId}', requirements: ['labelId' => '\d+'])]
 	public function updateLabel(int $labelId, string $name): DataResponse {
 		$label = $this->findCustomLabel($labelId);
-		$otherLabels = array_filter(
-			$this->labelMapper->findByUser($this->userId),
-			fn (Label $other) => $other->isCustom() && $other->getId() !== $label->getId(),
-		);
-		$label->setName($this->checkName($name, $otherLabels));
+		try {
+			$label = $this->labelService->renameLabel($label, $name);
+		} catch (\InvalidArgumentException $e) {
+			throw new OCSBadRequestException($e->getMessage(), $e);
+		}
 
-		return new DataResponse($this->saveLabel($label, false)->read());
+		return new DataResponse($label->read());
 	}
 
 	/**
@@ -250,38 +244,6 @@ class LabelApiController extends OCSController {
 			throw new OCSBadRequestException('Built-in sections cannot be changed');
 		}
 		return $label;
-	}
-
-	/**
-	 * @param array<Label> $otherLabels the user's labels the name must differ from
-	 * @return string the trimmed name
-	 * @throws OCSBadRequestException
-	 */
-	private function checkName(string $name, array $otherLabels): string {
-		$name = preg_replace('/^[\s\p{Z}]+|[\s\p{Z}]+$/u', '', $name) ?? '';
-		if ($name === '' || mb_strlen($name) > Constants::MAX_STRING_LENGTHS['labelName']) {
-			throw new OCSBadRequestException('Invalid label name');
-		}
-		foreach ($otherLabels as $other) {
-			if (mb_strtolower($other->getName()) === mb_strtolower($name)) {
-				throw new OCSBadRequestException('Label name already used');
-			}
-		}
-		return $name;
-	}
-
-	/**
-	 * @throws OCSBadRequestException a label of the user got the same name meanwhile
-	 */
-	private function saveLabel(Label $label, bool $new): Label {
-		try {
-			return $new ? $this->labelMapper->insertAt($label) : $this->labelMapper->update($label);
-		} catch (Exception $e) {
-			if ($e->getReason() === Exception::REASON_UNIQUE_CONSTRAINT_VIOLATION) {
-				throw new OCSBadRequestException('Label name already used');
-			}
-			throw $e;
-		}
 	}
 
 	/**
