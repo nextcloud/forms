@@ -97,6 +97,12 @@ class FormSerializer {
 		$form->setSubmitMultiple($formData['submitMultiple']);
 		$form->setAllowEditSubmissions($formData['allowEditSubmissions']);
 		$form->setShowExpiration($formData['showExpiration']);
+		$submissionMessage = $formData['submissionMessage'] ?? null;
+		if ($submissionMessage !== null && mb_strlen($submissionMessage) > Constants::MAX_STRING_LENGTHS['submissionMessage']) {
+			$ignored[] = 'submissionMessage';
+			$submissionMessage = null;
+		}
+		$form->setSubmissionMessage($submissionMessage);
 		$form->setMaxSubmissions($formData['maxSubmissions'] ?? null);
 		$form->setConfirmationEmailEnabled($formData['confirmationEmailEnabled'] ?? false);
 		$form->setConfirmationEmailSubject($formData['confirmationEmailSubject'] ?? null);

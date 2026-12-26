@@ -159,6 +159,9 @@ class FormsMigrator implements IMigrator {
 				if (in_array('opens', $imported->ignored, true)) {
 					$output->writeln('Ignoring invalid opening date of form "' . $title . '"', OutputInterface::OUTPUT_RAW);
 				}
+				if (in_array('submissionMessage', $imported->ignored, true)) {
+					$output->writeln('Ignoring the too long submission message of form "' . $title . '"', OutputInterface::OUTPUT_RAW);
+				}
 				if (in_array('headerImage', $imported->ignored, true)) {
 					$output->writeln('Ignoring the header image of form "' . $title . '"', OutputInterface::OUTPUT_RAW);
 				}

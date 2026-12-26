@@ -135,10 +135,12 @@ class FormSerializerTest extends TestCase {
 		$imported = $this->formSerializer->deserialize(self::formData([
 			'opens' => 1700003600,
 			'expires' => 1700000000,
+			'submissionMessage' => str_repeat('ä', 2049),
 			'headerImage' => ['library' => 'missing.png', 'alt' => null],
 		]), 'newOwner');
 
-		$this->assertSame(['headerImage', 'opens'], $imported->ignored);
+		$this->assertSame(['headerImage', 'opens', 'submissionMessage'], $imported->ignored);
+		$this->assertNull($imported->form->getSubmissionMessage());
 		$this->assertSame(0, $imported->form->getOpens());
 		$this->assertNull($imported->form->getHeaderImage());
 	}

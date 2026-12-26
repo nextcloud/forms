@@ -10,6 +10,7 @@ namespace OCA\Forms\Tests\Unit;
 
 use OCA\Forms\AuditLog\AuditLogger;
 use OCA\Forms\AuditLog\Operation;
+use OCA\Forms\Constants;
 use OCA\Forms\Db\Answer;
 use OCA\Forms\Db\AnswerMapper;
 use OCA\Forms\Db\Form;
@@ -564,7 +565,7 @@ JSON
 	}
 
 	public static function dataImport() {
-		$base = '[{"title":"Link","description":"","created":1646251830,"access":{"permitAllUsers":false,"showToAllUsers":false},"expires":0,"state":0,"lockedBy":null,"lockedUntil":null,"maxSubmissions":null,"isAnonymous":false,"submitMultiple":false,"allowEditSubmissions":false,"showExpiration":false,"lastUpdated":123456789,"confirmationEmailEnabled":true,"confirmationEmailSubject":"Thanks","confirmationEmailBody":"Body","confirmationEmailQuestionId":null,"allowComments":false,"questions":[{"id":14,"order":2,"type":"multiple","isRequired":false,"text":"checkbox","description":"huhu","extraSettings":{},"options":[{"text":"ans1"}]}],"submissions":[{"userId":"anyUser@localhost","timestamp":1651354059,"answers":[{"questionId":14,"text":"ans1"}]}]}]';
+		$base = '[{"title":"Link","description":"","created":1646251830,"access":{"permitAllUsers":false,"showToAllUsers":false},"expires":0,"state":0,"lockedBy":null,"lockedUntil":null,"maxSubmissions":null,"isAnonymous":false,"submitMultiple":false,"allowEditSubmissions":false,"showExpiration":false,"lastUpdated":123456789,"submissionMessage":"Thank you!","confirmationEmailEnabled":true,"confirmationEmailSubject":"Thanks","confirmationEmailBody":"Body","confirmationEmailQuestionId":null,"allowComments":false,"questions":[{"id":14,"order":2,"type":"multiple","isRequired":false,"text":"checkbox","description":"huhu","extraSettings":{},"options":[{"text":"ans1"}]}],"submissions":[{"userId":"anyUser@localhost","timestamp":1651354059,"answers":[{"questionId":14,"text":"ans1"}]}]}]';
 		$withOpeningDate = json_decode($base, true);
 		$withOpeningDate[0]['opens'] = 1700000000;
 		$withOpeningDateAfterExpiration = json_decode($base, true);
@@ -617,6 +618,7 @@ JSON
 			->method('insert')
 			->willReturnCallback(function (Form $form) use ($expectedOpens) {
 				$this->assertSame($expectedOpens, $form->getOpens());
+				$this->assertSame('Thank you!', $form->getSubmissionMessage());
 				$this->assertTrue($form->getConfirmationEmailEnabled());
 				$this->assertSame('Thanks', $form->getConfirmationEmailSubject());
 				$this->assertSame('Body', $form->getConfirmationEmailBody());
@@ -628,6 +630,31 @@ JSON
 		$this->answerMapper->expects($this->once())->method('insert');
 
 		$this->formsMigrator->import($user, $importSource, $output);
+	}
+
+	public function testImportReportsATooLongSubmissionMessage(): void {
+		$formData = json_decode(self::dataImport()['exactlyOneOfEach']['inputJson'], true);
+		$formData[0]['submissionMessage'] = str_repeat('a', Constants::MAX_STRING_LENGTHS['submissionMessage'] + 1);
+
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('someUser');
+		$importSource = $this->createMock(IImportSource::class);
+		$importSource->method('getMigratorVersion')->willReturn(1);
+		$importSource->method('getFileContents')->willReturn(json_encode($formData));
+		$this->formMapper->expects($this->once())
+			->method('insert')
+			->with($this->callback(fn (Form $form): bool => $form->getSubmissionMessage() === null))
+			->willReturnArgument(0);
+		$output = $this->createMock(OutputInterface::class);
+		$output->expects($this->exactly(2))
+			->method('writeln')
+			->willReturnCallback(function (string $line) use (&$lines): void {
+				$lines[] = $line;
+			});
+
+		$this->formsMigrator->import($user, $importSource, $output);
+
+		$this->assertSame('Ignoring the too long submission message of form "Link"', $lines[1]);
 	}
 
 	public function testImportKeepsTechnicalNames(): void {

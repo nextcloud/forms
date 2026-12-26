@@ -22,7 +22,7 @@ final class ImportedForm {
 	 * @param array<int, int> $optionIds ids of the inserted options by serialized option id
 	 * @param array<int, array<string, int>> $optionIdsByText ids of the options answers refer to, by inserted question id and option text
 	 * @param array<int, array<string, int>> $optionIdsByCorrelationId ids of the options answers refer to, by inserted question id and correlation ID
-	 * @param list<string> $ignored keys of the form whose invalid value was left out: `opens`, `headerImage`, `questions.extraSettings.media`, `questions.options.media`
+	 * @param list<string> $ignored keys of the form whose invalid value was left out: `opens`, `submissionMessage`, `headerImage`, `questions.extraSettings.media`, `questions.options.media`
 	 */
 	public function __construct(
 		public readonly Form $form,
