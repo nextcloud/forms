@@ -25,6 +25,8 @@ class Constants {
 	public const CONFIG_KEY_ALLOWTRASH = 'allowTrash';
 	public const CONFIG_KEY_TRASHRETENTIONDAYS = 'trashRetentionDays';
 	public const CONFIG_KEY_ALLOWPERMANENTDELETE = 'allowPermanentDelete';
+	public const CONFIG_KEY_HIDDENHEADERIMAGES = 'hiddenHeaderImages';
+	public const CONFIG_KEY_ALLOWSHIPPEDHEADERIMAGES = 'allowShippedHeaderImages';
 	public const CONFIG_KEYS = [
 		self::CONFIG_KEY_ALLOWPERMITALL,
 		self::CONFIG_KEY_ALLOWPUBLICLINK,
@@ -38,6 +40,8 @@ class Constants {
 		self::CONFIG_KEY_ALLOWTRASH,
 		self::CONFIG_KEY_TRASHRETENTIONDAYS,
 		self::CONFIG_KEY_ALLOWPERMANENTDELETE,
+		self::CONFIG_KEY_HIDDENHEADERIMAGES,
+		self::CONFIG_KEY_ALLOWSHIPPEDHEADERIMAGES,
 	];
 	public const CONFIG_KEY_TYPES = [
 		self::CONFIG_KEY_ALLOWPERMITALL => 'bool',
@@ -52,6 +56,8 @@ class Constants {
 		self::CONFIG_KEY_ALLOWTRASH => 'bool',
 		self::CONFIG_KEY_TRASHRETENTIONDAYS => 'int',
 		self::CONFIG_KEY_ALLOWPERMANENTDELETE => 'bool',
+		self::CONFIG_KEY_HIDDENHEADERIMAGES => 'array',
+		self::CONFIG_KEY_ALLOWSHIPPEDHEADERIMAGES => 'bool',
 	];
 
 	/**
@@ -99,6 +105,23 @@ class Constants {
 	 */
 	public const MAX_LABELS_PER_USER = 100;
 	public const MAX_LABELS_PER_FORM = 20;
+
+	/**
+	 * Header image library: the image types admins can upload with their file extensions, the limits for storing an
+	 * upload, the width of the smaller copy the picker shows, and the most characters of a file name and of a title
+	 */
+	public const HEADER_IMAGE_UPLOAD_TYPES = [
+		'image/jpeg' => ['jpg', 'jpeg'],
+		'image/png' => ['png'],
+		'image/gif' => ['gif'],
+		'image/webp' => ['webp'],
+	];
+	public const HEADER_IMAGE_UPLOAD_MAX_WIDTH = 4096;
+	public const HEADER_IMAGE_UPLOAD_MAX_PIXELS = 25_000_000;
+	public const HEADER_IMAGE_UPLOAD_JPEG_QUALITY = 90;
+	public const HEADER_IMAGE_PREVIEW_WIDTH = 800;
+	public const HEADER_IMAGE_NAME_MAX_LENGTH = 200;
+	public const HEADER_IMAGE_TITLE_MAX_LENGTH = 200;
 
 	/**
 	 * Types of the rows of a user's navigation sections: their own labels, and the

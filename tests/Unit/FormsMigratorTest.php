@@ -24,6 +24,12 @@ use OCA\Forms\Service\HeaderImageService;
 use OCA\Forms\Service\MediaService;
 use OCA\Forms\Service\SubmissionService;
 use OCP\AppFramework\Db\Entity;
+use OCP\AppFramework\Services\IAppConfig;
+use OCP\Files\IAppData;
+use OCP\Files\NotFoundException;
+use OCP\Files\SimpleFS\ISimpleFile;
+use OCP\Files\SimpleFS\ISimpleFolder;
+use OCP\IDBConnection;
 use OCP\IL10N;
 use OCP\IPreview;
 use OCP\IRequest;
@@ -740,6 +746,8 @@ JSON
 	public static function dataImportKeepsALibraryImageOnlyIfTheInstanceHasIt(): array {
 		return [
 			'shipped' => ['nextcloud-party.webp', true],
+			'hidden shipped' => ['nextcloud-wedding.webp', false],
+			'uploaded' => ['team.png', true],
 			'missing' => ['board.png', false],
 		];
 	}
@@ -757,6 +765,16 @@ JSON
 
 		$l10n = $this->createMock(IL10N::class);
 		$l10n->method('t')->willReturnArgument(0);
+		$folder = $this->createMock(ISimpleFolder::class);
+		$folder->method('getFile')->willReturnCallback(fn (string $file): ISimpleFile => $file === 'team.png'
+			? $this->createMock(ISimpleFile::class)
+			: throw new NotFoundException());
+		$appData = $this->createMock(IAppData::class);
+		$appData->method('getFolder')->with('headers')->willReturn($folder);
+		$appConfig = $this->createMock(IAppConfig::class);
+		$appConfig->method('getAppValueArray')->willReturn(['nextcloud-wedding.webp']);
+		$appConfig->method('getAppValueBool')->willReturnArgument(1);
+		$headerImageService = new HeaderImageService($l10n, $appData, $appConfig, $this->createMock(IDBConnection::class));
 		$mediaService = new MediaService(
 			$this->createMock(IShareManager::class),
 			$this->createMock(ITrustedDomainHelper::class),
@@ -764,7 +782,7 @@ JSON
 			$this->createMock(IThrottler::class),
 			$this->createMock(IRequest::class),
 			$this->createMock(IPreview::class),
-			new HeaderImageService($l10n),
+			$headerImageService,
 		);
 		$this->formMapper->expects($this->once())
 			->method('insert')

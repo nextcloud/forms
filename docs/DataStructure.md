@@ -328,23 +328,29 @@ Or the same with an image of the [Header image library](#header-image-library), 
 - `library` is the file name of an image of the header image library; it cannot be combined with `url`.
 - `alt` is the description for screen readers, a string or `null`; without it the image counts as decorative.
 - `editable` is only part of a `headerImage` with `url` in the form sent to users who can edit the form: `true` when the share link of the image also allows changing, adding or deleting files, `false` otherwise. Like `editable` in [Media](#media), the server checks it with the current permissions of the share whenever it sends the form; it is not stored, and a value sent with `headerImage` is ignored.
-- `null` removes the header image. Other keys, values of other types, a `url` longer than 2048 or an `alt` longer than 1024 characters, any other address and a `library` the library has no image of are rejected with 400 "Invalid headerImage".
+- `null` removes the header image. Other keys, values of other types, a `url` longer than 2048 or an `alt` longer than 1024 characters, any other address and a `library` the library has no image of, or one an admin hid, are rejected with 400 "Invalid headerImage".
 - Like the share pages, the server counts share links of this instance that lead to no such image per requesting address, and rejects further ones with 429 once the address reaches the limit of the instance.
 - A copy of the form keeps the header image; the results and the exports do not show it.
 
 ### Header image library
 
-Forms ships images that editors can pick as header image, listed by `GET /api/v3/header-images` (see [List the header image library](API_v3.md#list-the-header-image-library)):
+Forms ships images that editors can pick as header image, and admins add their own in the Forms admin settings. Both are listed by `GET /api/v3/header-images` (see [List the header image library](API_v3.md#list-the-header-image-library)):
 
-| Property | Type   | Description                                                                                        |
-| -------- | ------ | -------------------------------------------------------------------------------------------------- |
-| name     | String | The file name, stored as `headerImage.library`                                                     |
-| title    | String | The title shown in the picker, in the language of the user                                         |
-| alt      | String | A description for screen readers, in the language of the user; the picker prefills `alt` with it |
+| Property | Type    | Description                                                                                                         |
+| -------- | ------- | ------------------------------------------------------------------------------------------------------------------- |
+| name     | String  | The file name, stored as `headerImage.library`                                                                      |
+| title    | String  | The title shown in the picker: in the language of the user for shipped images, as the admin set it for uploads    |
+| alt      | String  | A description for screen readers, as `title`; empty if the admin set none for an upload; the picker prefills `alt` with it |
+| shipped  | Boolean | Whether Forms ships the image; admins uploaded the others                                                           |
 
-`/index.php/apps/forms/header-images/{name}` serves each image without login, so it shows in the app, on public share links and in embedded forms; `/index.php/apps/forms/header-images/{name}/preview` serves a copy of 800 × 200 pixels that the picker shows. The authorship and licence of the shipped images are recorded in `REUSE.toml`. A form whose library image is no longer available shows no header image.
+`/index.php/apps/forms/header-images/{name}` serves each image without login, so it shows in the app, on public share links and in embedded forms; `/index.php/apps/forms/header-images/{name}/preview` serves a copy of 800 pixels wide that the picker shows (an uploaded image of at most that width serves itself). A form whose library image is no longer available shows no header image. The authorship and licence of the shipped images are recorded in `REUSE.toml`.
 
-Exports of a form, such as the user migration, carry a library image by its file name only, not the image itself. Importing a form keeps `headerImage.library` only if the instance has an image of that name; otherwise the form is imported without header image, as with a share link that does not lead to an image of the instance.
+- File names are one namespace for shipped and uploaded images: an upload under a name the library already has is rejected. A form refers to an image by its file name only, so a form file naming `team.png` shows whatever image of that name the instance it is imported into has.
+- Admins can hide shipped images: a hidden image is no longer listed for the picker and is rejected like an unknown one when a form is saved with it as a new header image or imported. Forms showing it keep it, and can still change its description, until their header image is changed.
+- Uploads are JPEG, PNG, GIF or WebP images, checked by their content, whose file name ends in an extension of their type; SVG is not accepted. JPEG and PNG images are decoded and encoded again in their type (JPEG at quality 90), which drops their metadata such as GPS positions, and scaled down to 4096 pixels wide. GIF and WebP images are stored as uploaded. Images of more than 25 megapixels are rejected; otherwise only the upload limit of PHP applies. Images wider than 800 pixels get a copy of that width for the picker, in their type (the first frame of a GIF).
+- An upload's title is its file name without extension until an admin sets one with its description for screen readers; see [Describe an image of the header image library](API_v3.md#describe-an-image-of-the-header-image-library).
+- Exports of a form, such as the user migration, carry a library image by its file name only, not the image itself. Importing a form keeps `headerImage.library` only if the instance has an image of that name that its admin did not hide; otherwise the form is imported without header image, as with a share link that does not lead to an image of the instance.
+- Deleting an uploaded image removes it from every form that shows it; `GET /api/v3/header-images/{name}/usage` tells how many forms that are.
 
 ## Extra Settings
 
