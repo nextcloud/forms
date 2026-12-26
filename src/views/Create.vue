@@ -331,11 +331,11 @@
 					<NcButton
 						:disabled="isLoadingQuestions"
 						variant="secondary"
-						@click="showImportDialog = true">
+						@click="showCopyDialog = true">
 						<template #icon>
-							<NcIconSvgWrapper :svg="IconImport" />
+							<NcIconSvgWrapper :svg="IconLibraryAdd" />
 						</template>
-						{{ t('forms', 'Import questions') }}
+						{{ t('forms', 'Copy from another form') }}
 					</NcButton>
 				</div>
 				<p class="hidden-visually" aria-live="polite">
@@ -346,11 +346,11 @@
 					:sections="sections"
 					@update:open="closeReorderSections"
 					@save="onReorderSections" />
-				<ImportQuestionsDialog
-					v-if="showImportDialog"
-					v-model:open="showImportDialog"
+				<CopyQuestionsDialog
+					v-if="showCopyDialog"
+					v-model:open="showCopyDialog"
 					:formId="form.id"
-					@imported="onQuestionsImported" />
+					@copied="onQuestionsCopied" />
 			</section>
 		</template>
 	</NcAppContent>
@@ -393,8 +393,8 @@ import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcRichText from '@nextcloud/vue/components/NcRichText'
 import AddQuestionMenu from '../components/AddQuestionMenu.vue'
+import CopyQuestionsDialog from '../components/CopyQuestionsDialog.vue'
 import FormHeaderImage from '../components/FormHeaderImage.vue'
-import ImportQuestionsDialog from '../components/ImportQuestionsDialog.vue'
 import Question from '../components/Questions/Question.vue'
 import QuestionLong from '../components/Questions/QuestionLong.vue'
 import QuestionMultiple from '../components/Questions/QuestionMultiple.vue'
@@ -403,7 +403,7 @@ import ReorderSectionsDialog from '../components/ReorderSectionsDialog.vue'
 import TopBar from '../components/TopBar.vue'
 import IconPlus from '../../img/symbols/add.svg?raw'
 import IconAddHeaderImage from '../../img/symbols/add_photo_alternate.svg?raw'
-import IconImport from '@material-symbols/svg-400/outlined/library_add.svg?raw'
+import IconLibraryAdd from '@material-symbols/svg-400/outlined/library_add.svg?raw'
 import IconLock from '../../img/symbols/lock.svg?raw'
 import IconShuffle from '../../img/symbols/shuffle.svg?raw'
 import { FORM_JUMP_ISSUES_KEY, FORM_QUESTIONS_KEY } from '../composables/useJumps.ts'
@@ -452,7 +452,7 @@ export default defineComponent({
 	name: 'Create',
 	components: {
 		Draggable,
-		ImportQuestionsDialog,
+		CopyQuestionsDialog,
 		NcIconSvgWrapper,
 		AddQuestionMenu,
 		FormHeaderImage,
@@ -1700,7 +1700,7 @@ export default defineComponent({
 		 * @param subtype the question subtype, see AnswerTypes.subtypes
 		 * @param position where the new question should be added
 		 */
-		const showImportDialog = ref(false)
+		const showCopyDialog = ref(false)
 
 		/**
 		 * Append questions copied from another form.
@@ -1710,7 +1710,7 @@ export default defineComponent({
 		 *
 		 * @param created the questions the server returned
 		 */
-		const onQuestionsImported = (created: FormsQuestion[]): void => {
+		const onQuestionsCopied = (created: FormsQuestion[]): void => {
 			const questions = [
 				...props.form.questions,
 				...created.map((question) => ({ ...question, answers: [] })),
@@ -2107,9 +2107,9 @@ export default defineComponent({
 			reorderSectionsFrom,
 			sections,
 			onDelete,
-			showImportDialog,
-			onQuestionsImported,
-			IconImport,
+			showCopyDialog,
+			onQuestionsCopied,
+			IconLibraryAdd,
 			insertQuestion,
 			cloneQuestion,
 			questionNumbers,

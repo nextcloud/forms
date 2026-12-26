@@ -6,27 +6,27 @@
 <template>
 	<NcDialog
 		:open="open"
-		:name="t('forms', 'Import questions')"
+		:name="t('forms', 'Copy from another form')"
 		size="normal"
 		@update:open="$emit('update:open', $event)">
-		<div class="import">
+		<div class="copy">
 			<NcLoadingIcon v-if="loadingForms" :size="32" />
 
 			<NcEmptyContent
 				v-else-if="otherForms.length === 0"
-				:name="t('forms', 'No other forms to import from')">
+				:name="t('forms', 'No other forms to copy from')">
 				<template #description>
 					{{
 						t(
 							'forms',
-							'Questions can be imported from any form you are able to edit.',
+							'Questions can be copied from any form you are able to edit.',
 						)
 					}}
 				</template>
 			</NcEmptyContent>
 
 			<template v-else>
-				<label class="import__row">
+				<label class="copy__row">
 					<span>{{ t('forms', 'Copy from') }}</span>
 					<select
 						:value="selectedFormId ?? ''"
@@ -47,7 +47,7 @@
 				<NcLoadingIcon v-if="loadingQuestions" :size="32" />
 
 				<template v-else-if="selectedFormId">
-					<p v-if="questions.length === 0" class="import__empty">
+					<p v-if="questions.length === 0" class="copy__empty">
 						{{ t('forms', 'That form has no questions to copy.') }}
 					</p>
 					<template v-else>
@@ -56,7 +56,7 @@
 							@update:modelValue="onToggleAll">
 							{{ t('forms', 'Select all') }}
 						</NcCheckboxRadioSwitch>
-						<ul class="import__list">
+						<ul class="copy__list">
 							<li v-for="question in questions" :key="question.id">
 								<NcCheckboxRadioSwitch
 									:modelValue="chosen.includes(question.id)"
@@ -67,7 +67,7 @@
 										question.text
 										|| t('forms', 'Untitled question')
 									}}
-									<span class="import__type">
+									<span class="copy__type">
 										{{ typeLabel(question.type) }}
 									</span>
 								</NcCheckboxRadioSwitch>
@@ -80,10 +80,10 @@
 
 		<template #actions>
 			<NcButton
-				:disabled="chosen.length === 0 || importing"
+				:disabled="chosen.length === 0 || copying"
 				variant="primary"
-				@click="onImport">
-				<template v-if="importing" #icon>
+				@click="onCopy">
+				<template v-if="copying" #icon>
 					<NcLoadingIcon :size="20" />
 				</template>
 				{{ t('forms', 'Copy') }}
@@ -111,7 +111,7 @@ import logger from '../utils/Logger.ts'
 import OcsResponse2Data from '../utils/OcsResponse2Data.ts'
 
 export default defineComponent({
-	name: 'ImportQuestionsDialog',
+	name: 'CopyQuestionsDialog',
 
 	components: {
 		NcButton,
@@ -133,7 +133,7 @@ export default defineComponent({
 		},
 	},
 
-	emits: ['update:open', 'imported'],
+	emits: ['update:open', 'copied'],
 
 	setup(props, { emit }) {
 		const forms = ref<FormsForm[]>([])
@@ -142,7 +142,7 @@ export default defineComponent({
 		const selectedFormId = ref<number | null>(null)
 		const loadingForms = ref(false)
 		const loadingQuestions = ref(false)
-		const importing = ref(false)
+		const copying = ref(false)
 
 		const otherForms = computed(() =>
 			forms.value.filter((form) => form.id !== props.formId),
@@ -172,7 +172,7 @@ export default defineComponent({
 				)
 				forms.value = OcsResponse2Data(response) ?? []
 			} catch (error) {
-				logger.error('Could not load forms to import from', { error })
+				logger.error('Could not load forms to copy from', { error })
 				showError(t('forms', 'Could not load your forms'))
 			} finally {
 				loadingForms.value = false
@@ -195,7 +195,7 @@ export default defineComponent({
 				questions.value =
 					OcsResponse2Data<FormsForm>(response)?.questions ?? []
 			} catch (error) {
-				logger.error('Could not load questions to import', { error })
+				logger.error('Could not load questions to copy', { error })
 				showError(t('forms', 'Could not load the questions of that form'))
 				questions.value = []
 			} finally {
@@ -223,8 +223,8 @@ export default defineComponent({
 		/**
 		 *
 		 */
-		async function onImport(): Promise<void> {
-			importing.value = true
+		async function onCopy(): Promise<void> {
+			copying.value = true
 			const created = []
 			try {
 				// Sequential rather than parallel: each copy is appended at the end of the
@@ -241,10 +241,10 @@ export default defineComponent({
 					)
 					created.push(OcsResponse2Data(response))
 				}
-				emit('imported', created)
+				emit('copied', created)
 				emit('update:open', false)
 			} catch (error) {
-				logger.error('Could not import questions', { error })
+				logger.error('Could not copy questions', { error })
 				// Some may already have been copied, so do not imply that none were.
 				showError(
 					created.length
@@ -252,10 +252,10 @@ export default defineComponent({
 						: t('forms', 'Could not copy the questions'),
 				)
 				if (created.length) {
-					emit('imported', created)
+					emit('copied', created)
 				}
 			} finally {
-				importing.value = false
+				copying.value = false
 			}
 		}
 
@@ -272,10 +272,10 @@ export default defineComponent({
 		return {
 			allChosen,
 			chosen,
-			importing,
+			copying,
 			loadingForms,
 			loadingQuestions,
-			onImport,
+			onCopy,
 			onSelectForm,
 			onToggle,
 			onToggleAll,
@@ -290,7 +290,7 @@ export default defineComponent({
 </script>
 
 <style lang="scss" scoped>
-.import {
+.copy {
 	display: flex;
 	flex-direction: column;
 	gap: 8px;
