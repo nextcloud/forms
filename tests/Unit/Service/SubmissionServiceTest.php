@@ -2057,6 +2057,38 @@ file2.txt"
 				['1' => ['abcde']],
 				'The answer for question "q1" must be from 2 to 4 characters long.',
 			],
+			'long-default-length' => [
+				[['id' => 1, 'type' => 'long', 'text' => 'q1', 'isRequired' => false, 'extraSettings' => []]],
+				['1' => [str_repeat('ä', 4096)]],
+				null,
+			],
+			'long-default-length-too-long' => [
+				[['id' => 1, 'type' => 'long', 'text' => 'q1', 'isRequired' => false, 'extraSettings' => []]],
+				['1' => [str_repeat('ä', 4097)]],
+				'The answer for question "q1" must be from 1 to 4096 characters long.',
+			],
+			'short-default-length-too-long' => [
+				[['id' => 1, 'type' => 'short', 'text' => 'q1', 'isRequired' => false, 'extraSettings' => []]],
+				['1' => [str_repeat('a', 4097)]],
+				'The answer for question "q1" must be from 1 to 4096 characters long.',
+			],
+			'other-answer-default-length-too-long' => [
+				[['id' => 1, 'type' => 'multiple', 'text' => 'q1', 'isRequired' => false, 'extraSettings' => ['allowOtherAnswer' => true], 'options' => [
+					['id' => 3]
+				]]],
+				['1' => [Constants::QUESTION_EXTRASETTINGS_OTHER_PREFIX . str_repeat('a', 4097)]],
+				'The answer for question "q1" must be from 1 to 4096 characters long.',
+			],
+			'number-grid-default-length-too-long' => [
+				[
+					['id' => 1, 'type' => 'grid', 'text' => 'q1', 'isRequired' => false, 'extraSettings' => ['questionType' => Constants::ANSWER_GRID_TYPE_NUMBER], 'options' => [
+						['id' => 10, 'optionType' => 'row'],
+						['id' => 20, 'optionType' => 'column'],
+					]],
+				],
+				['1' => ['10' => ['20' => str_repeat('0', 4097)]]],
+				'The answer for question "q1" must be from 1 to 4096 characters long.',
+			],
 			'long-length-within-limits' => [
 				[['id' => 1, 'type' => 'long', 'text' => 'q1', 'isRequired' => false, 'extraSettings' => ['lengthMin' => 3, 'lengthMax' => 5]]],
 				['1' => ['abc']],
