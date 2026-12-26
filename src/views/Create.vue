@@ -1225,7 +1225,6 @@ export default defineComponent({
 							getLanguage(),
 						),
 					},
-					undefined,
 					options,
 				)
 			}
@@ -1234,14 +1233,12 @@ export default defineComponent({
 						'forms',
 						'Move the section "{title}" back, or remove these jumps?',
 						{ title: moved[0].text || t('forms', 'Untitled section') },
-						undefined,
 						options,
 					)
 				: t(
 						'forms',
 						'Move the question "{title}" back, or remove these jumps?',
 						{ title: moved[0]?.text || t('forms', 'Untitled question') },
-						undefined,
 						options,
 					)
 		}

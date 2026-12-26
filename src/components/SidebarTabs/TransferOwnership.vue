@@ -28,7 +28,6 @@
 							{
 								name: `<strong>${escapedString(form.title)}</strong>`,
 							},
-							undefined,
 							{ escape: false },
 						)
 					" />
@@ -58,7 +57,6 @@
 							{
 								text: `<strong>${escapedString(confirmationString)}</strong>`,
 							},
-							undefined,
 							{ escape: false },
 						)
 					" />
