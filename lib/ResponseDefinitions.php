@@ -220,6 +220,7 @@ namespace OCA\Forms;
  *   expires: int,
  *   opens: int,
  *   fileFormat: ?string,
+ *   fileTechnicalKeys: bool,
  *   fileId: ?int,
  *   filePath?: ?string,
  *   isAnonymous: bool,

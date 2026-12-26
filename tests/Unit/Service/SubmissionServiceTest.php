@@ -1219,6 +1219,42 @@ file2.txt"
 		$this->assertEquals($dataExpectation, $this->submissionService->getSubmissionsData($form, 'csv'));
 	}
 
+	public function testGetSubmissionsDataWithTechnicalKeys(): void {
+		$questions = [
+			['id' => 1, 'type' => 'short', 'text' => 'Mail', 'name' => 'email'],
+			['id' => 2, 'type' => 'multiple', 'text' => 'Colour', 'name' => 'colour', 'options' => [
+				['id' => 21, 'text' => 'Red', 'name' => 'red', 'correlationId' => '00000000-0000-7000-8001-000000000021'],
+				['id' => 22, 'text' => 'Blue', 'correlationId' => '00000000-0000-7000-8001-000000000022'],
+			]],
+			['id' => 3, 'type' => 'grid', 'text' => 'Grid', 'name' => 'grid', 'extraSettings' => ['questionType' => 'radio'], 'options' => [
+				['id' => 31, 'text' => 'R1', 'name' => 'r1', 'optionType' => 'row'],
+				['id' => 32, 'text' => 'Yes', 'name' => 'yes', 'optionType' => 'column'],
+			]],
+			['id' => 4, 'type' => 'short', 'text' => 'Unnamed', 'correlationId' => '00000000-0000-7000-8000-000000000004'],
+		];
+		$submissions = [[
+			'id' => 1,
+			'userId' => 'user1',
+			'timestamp' => 123456789,
+			'answers' => [
+				['questionId' => 1, 'text' => 'jane@example.com'],
+				['questionId' => 2, 'text' => 'Red', 'optionId' => 21],
+				['questionId' => 2, 'text' => 'Blue', 'optionId' => 22],
+				['questionId' => 2, 'text' => 'Teal'],
+				['questionId' => 3, 'text' => '{"31":32}'],
+				['questionId' => 4, 'text' => 'Text'],
+			],
+		]];
+		$dataExpectation = $this->setUpCsvTest($questions, $submissions, '
+			"Submission ID","User ID","User display name","Timestamp","email","colour","grid.r1","00000000-0000-7000-8000-000000000004"
+			"submission_id","user_id","user_display_name","timestamp","question-id-1","question-id-2","question-id-3-31","question-id-4"
+			"1","user1","User 1","1973-11-29T22:33:09+01:00","jane@example.com","red; 00000000-0000-7000-8001-000000000022; Teal","yes","Text"
+			', 'Some nice Form Title');
+		$this->tempManager->method('getTemporaryFile')->willReturn('/tmp/abcdefg.csv');
+
+		$this->assertEquals($dataExpectation, $this->submissionService->getSubmissionsData($this->formMapper->findByHash('abcdefg'), 'csv', null, true));
+	}
+
 	public function testGetSubmissionsDataThrowsExceptionOnInvalidFormat() {
 		$form = $this->formMapper->findByHash('abcdefg');
 

@@ -159,6 +159,7 @@ export interface FormsForm {
 	expires: number
 	opens: number
 	fileFormat?: string | null
+	fileTechnicalKeys?: boolean
 	fileId?: number | null
 	filePath?: string | null
 	isAnonymous: boolean

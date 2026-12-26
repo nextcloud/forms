@@ -412,6 +412,7 @@ class FormsService {
 		unset($formData['fileId']);
 		unset($formData['filePath']);
 		unset($formData['fileFormat']);
+		unset($formData['fileTechnicalKeys']);
 		unset($formData['lockedBy']);
 		unset($formData['lockedUntil']);
 		unset($formData['confirmationEmailSubject']);

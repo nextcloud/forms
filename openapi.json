@@ -133,6 +133,7 @@
                     "expires",
                     "opens",
                     "fileFormat",
+                    "fileTechnicalKeys",
                     "fileId",
                     "isAnonymous",
                     "isMaxSubmissionsReached",
@@ -195,6 +196,9 @@
                     "fileFormat": {
                         "type": "string",
                         "nullable": true
+                    },
+                    "fileTechnicalKeys": {
+                        "type": "boolean"
                     },
                     "fileId": {
                         "type": "integer",
@@ -4796,6 +4800,15 @@
                         }
                     },
                     {
+                        "name": "technicalKeys",
+                        "in": "query",
+                        "description": "(optional) With `fileFormat`, use the keys of questions and options (technical name or correlation ID) as column headers and choice values. Defaults to `false`",
+                        "schema": {
+                            "type": "boolean",
+                            "default": false
+                        }
+                    },
+                    {
                         "name": "OCS-APIRequest",
                         "in": "header",
                         "description": "Required to be true for the API request to pass",
@@ -6368,6 +6381,11 @@
                                     "fileFormat": {
                                         "type": "string",
                                         "description": "File format used for export"
+                                    },
+                                    "technicalKeys": {
+                                        "type": "boolean",
+                                        "default": false,
+                                        "description": "Use the keys of questions and options (technical name or correlation ID) as column headers and choice values"
                                     }
                                 }
                             }
