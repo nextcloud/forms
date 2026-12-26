@@ -7,10 +7,17 @@
 	<NcDialog
 		:open="open"
 		:name="t('forms', 'Copy from another form')"
+		:noClose="copying"
 		size="normal"
-		@update:open="$emit('update:open', $event)">
+		@update:open="copying || $emit('update:open', $event)">
 		<div class="copy">
-			<NcLoadingIcon v-if="loadingForms" :size="32" />
+			<p class="hidden-visually" role="status">
+				{{ status }}
+			</p>
+			<NcLoadingIcon
+				v-if="loadingForms"
+				:name="t('forms', 'Loading forms …')"
+				:size="32" />
 
 			<NcEmptyContent
 				v-else-if="otherForms.length === 0"
@@ -28,10 +35,7 @@
 			<template v-else>
 				<label class="copy__row">
 					<span>{{ t('forms', 'Copy from') }}</span>
-					<select
-						:value="selectedFormId ?? ''"
-						:aria-label="t('forms', 'Form to copy questions from')"
-						@change="onSelectForm">
+					<select :value="selectedFormId ?? ''" @change="onSelectForm">
 						<option disabled value="">
 							{{ t('forms', 'Choose a form') }}
 						</option>
@@ -44,7 +48,10 @@
 					</select>
 				</label>
 
-				<NcLoadingIcon v-if="loadingQuestions" :size="32" />
+				<NcLoadingIcon
+					v-if="loadingQuestions"
+					:name="t('forms', 'Loading questions …')"
+					:size="32" />
 
 				<template v-else-if="selectedFormId">
 					<p v-if="questions.length === 0" class="copy__empty">
@@ -73,6 +80,20 @@
 								</NcCheckboxRadioSwitch>
 							</li>
 						</ul>
+						<p v-if="tooMany" :id="limitId" class="copy__empty">
+							{{ limitMessage }}
+						</p>
+						<label v-if="targetSections.length > 0" class="copy__row">
+							<span>{{ t('forms', 'Paste into') }}</span>
+							<select v-model="targetSectionIndex">
+								<option
+									v-for="section in targetSections"
+									:key="section.index"
+									:value="section.index">
+									{{ section.label }}
+								</option>
+							</select>
+						</label>
 					</template>
 				</template>
 			</template>
@@ -80,11 +101,14 @@
 
 		<template #actions>
 			<NcButton
-				:disabled="chosen.length === 0 || copying"
+				:disabled="chosen.length === 0 || tooMany || copying"
+				:aria-describedby="tooMany ? limitId : undefined"
 				variant="primary"
 				@click="onCopy">
 				<template v-if="copying" #icon>
-					<NcLoadingIcon :size="20" />
+					<NcLoadingIcon
+						:name="t('forms', 'Copying questions …')"
+						:size="20" />
 				</template>
 				{{ t('forms', 'Copy') }}
 			</NcButton>
@@ -96,20 +120,26 @@
 import type { PropType } from 'vue'
 import type { FormsForm, FormsQuestion } from '../types/Entities.d.ts'
 
-import axios from '@nextcloud/axios'
-import { showError } from '@nextcloud/dialogs'
+import axios, { isAxiosError } from '@nextcloud/axios'
+import { showError, showWarning } from '@nextcloud/dialogs'
 import { t } from '@nextcloud/l10n'
 import { generateOcsUrl } from '@nextcloud/router'
-import { computed, defineComponent, ref, watch } from 'vue'
+import { computed, defineComponent, ref, useId, watch } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import answerTypes from '../models/AnswerTypes.ts'
+import { PERMISSION_TYPES } from '../models/Permissions.ts'
 import logger from '../utils/Logger.ts'
 import OcsResponse2Data from '../utils/OcsResponse2Data.ts'
 import { QUESTION_TYPE_SECTION } from '../utils/Sections.ts'
+
+/**
+ * Most questions one request can copy, as `Constants::MAX_COPIED_QUESTIONS` on the server
+ */
+const MAX_COPIED_QUESTIONS = 1000
 
 export default defineComponent({
 	name: 'CopyQuestionsDialog',
@@ -134,15 +164,23 @@ export default defineComponent({
 		},
 
 		/**
-		 * Type of the first question of the form, `null` for a form without questions
+		 * The questions of the form the questions are copied into, in their order
 		 */
-		firstQuestionType: {
-			type: String as PropType<string | null>,
-			default: null,
+		targetQuestions: {
+			type: Array as PropType<Pick<FormsQuestion, 'type' | 'text'>[]>,
+			default: () => [],
+		},
+
+		/**
+		 * Runs the requests of the copy once the pending requests for the questions of the form are done
+		 */
+		runRequests: {
+			type: Function as PropType<<T>(request: () => Promise<T>) => Promise<T>>,
+			required: true,
 		},
 	},
 
-	emits: ['update:open', 'copied', 'sectionAdded'],
+	emits: ['update:open', 'copied', 'reload'],
 
 	setup(props, { emit }) {
 		const forms = ref<FormsForm[]>([])
@@ -152,6 +190,54 @@ export default defineComponent({
 		const loadingForms = ref(false)
 		const loadingQuestions = ref(false)
 		const copying = ref(false)
+		const limitId = useId()
+		const tooMany = computed(() => chosen.value.length > MAX_COPIED_QUESTIONS)
+		const limitMessage = computed(() =>
+			t('forms', 'You can copy at most {max} questions at once.', {
+				max: MAX_COPIED_QUESTIONS,
+			}),
+		)
+		const status = computed(() => {
+			if (loadingForms.value) {
+				return t('forms', 'Loading forms …')
+			}
+			if (loadingQuestions.value) {
+				return t('forms', 'Loading questions …')
+			}
+			if (copying.value) {
+				return t('forms', 'Copying questions …')
+			}
+			if (selectedFormId.value && questions.value.length === 0) {
+				return t('forms', 'That form has no questions to copy.')
+			}
+			return tooMany.value ? limitMessage.value : ''
+		})
+
+		const targetSections = computed(() =>
+			props.targetQuestions
+				.map((question, index) => ({
+					index,
+					type: question.type,
+					label: question.text || t('forms', 'Untitled section'),
+				}))
+				.filter(({ type }) => type === QUESTION_TYPE_SECTION),
+		)
+		const targetSectionIndex = ref<number | null>(
+			targetSections.value.at(-1)?.index ?? null,
+		)
+
+		/**
+		 * The 1-based position at the end of the chosen section, `null` to append at the end of the form
+		 */
+		const position = computed<number | null>(() => {
+			if (targetSectionIndex.value === null) {
+				return null
+			}
+			const next = targetSections.value.find(
+				({ index }) => index > targetSectionIndex.value!,
+			)
+			return next ? next.index + 1 : null
+		})
 
 		const otherForms = computed(() =>
 			forms.value.filter((form) => form.id !== props.formId),
@@ -176,10 +262,21 @@ export default defineComponent({
 		async function loadForms(): Promise<void> {
 			loadingForms.value = true
 			try {
-				const response = await axios.get(
-					generateOcsUrl('apps/forms/api/v3/forms'),
+				const [owned, shared] = await Promise.all(
+					['owned', 'shared'].map((type) =>
+						axios.get(
+							generateOcsUrl('apps/forms/api/v3/forms?type={type}', {
+								type,
+							}),
+						),
+					),
 				)
-				forms.value = OcsResponse2Data(response) ?? []
+				forms.value = [
+					...(OcsResponse2Data<FormsForm[]>(owned) ?? []),
+					...(OcsResponse2Data<FormsForm[]>(shared) ?? []).filter((form) =>
+						form.permissions?.includes(PERMISSION_TYPES.PERMISSION_EDIT),
+					),
+				]
 			} catch (error) {
 				logger.error('Could not load forms to copy from', { error })
 				showError(t('forms', 'Could not load your forms'))
@@ -192,23 +289,31 @@ export default defineComponent({
 		 * @param event the select change
 		 */
 		async function onSelectForm(event: Event): Promise<void> {
-			selectedFormId.value = Number((event.target as HTMLSelectElement).value)
+			const formId = Number((event.target as HTMLSelectElement).value)
+			selectedFormId.value = formId
 			chosen.value = []
 			loadingQuestions.value = true
 			try {
 				const response = await axios.get(
-					generateOcsUrl('apps/forms/api/v3/forms/{id}', {
-						id: selectedFormId.value,
-					}),
+					generateOcsUrl('apps/forms/api/v3/forms/{id}', { id: formId }),
 				)
-				questions.value =
-					OcsResponse2Data<FormsForm>(response)?.questions ?? []
+				if (selectedFormId.value === formId) {
+					questions.value = (
+						OcsResponse2Data<FormsForm>(response)?.questions ?? []
+					).filter(({ type }) => type !== 'datetime')
+				}
 			} catch (error) {
-				logger.error('Could not load questions to copy', { error })
-				showError(t('forms', 'Could not load the questions of that form'))
-				questions.value = []
+				if (selectedFormId.value === formId) {
+					logger.error('Could not load questions to copy', { error })
+					showError(
+						t('forms', 'Could not load the questions of that form'),
+					)
+					questions.value = []
+				}
 			} finally {
-				loadingQuestions.value = false
+				if (selectedFormId.value === formId) {
+					loadingQuestions.value = false
+				}
 			}
 		}
 
@@ -230,53 +335,113 @@ export default defineComponent({
 		}
 
 		/**
-		 *
+		 * Copy the chosen questions into the form, after adding a leading section when a section is copied into a form that starts without one.
+		 * When the server refuses the copy, the added section is deleted again. When a section was added or the outcome is unknown, the dialog closes and the form is loaded again.
 		 */
 		async function onCopy(): Promise<void> {
 			copying.value = true
-			const created = []
+			const formId = props.formId
 			const url = generateOcsUrl('apps/forms/api/v3/forms/{id}/questions', {
-				id: props.formId,
+				id: formId,
 			})
 			const chosenQuestions = questions.value.filter((question) =>
 				chosen.value.includes(question.id),
 			)
-			try {
-				if (
-					chosenQuestions.some(
-						({ type }) => type === QUESTION_TYPE_SECTION,
+			let addedSection: FormsQuestion | null = null
+			let copyPosition = position.value
+			const response = await props.runRequests(async () => {
+				try {
+					if (
+						chosenQuestions.some(
+							({ type }) => type === QUESTION_TYPE_SECTION,
+						)
+						&& (props.targetQuestions[0]?.type
+							?? chosenQuestions[0].type) !== QUESTION_TYPE_SECTION
+					) {
+						addedSection = OcsResponse2Data<FormsQuestion>(
+							await axios.post(url, {
+								type: QUESTION_TYPE_SECTION,
+								text: '',
+								position: 1,
+							}),
+						)
+						if (copyPosition !== null) {
+							copyPosition += 1
+						}
+					}
+					return await axios.post(
+						generateOcsUrl(
+							'apps/forms/api/v3/forms/{id}/questions/copy',
+							{
+								id: formId,
+							},
+						),
+						{
+							fromIds: chosenQuestions.map(({ id }) => id),
+							position: copyPosition,
+						},
 					)
-					&& (props.firstQuestionType ?? chosenQuestions[0].type)
-						!== QUESTION_TYPE_SECTION
-				) {
-					const response = await axios.post(url, {
-						type: QUESTION_TYPE_SECTION,
-						text: '',
-						position: 1,
-					})
-					emit('sectionAdded', OcsResponse2Data<FormsQuestion>(response))
+				} catch (error) {
+					logger.error('Could not copy questions', { error })
+					showError(t('forms', 'Could not copy the questions'))
+					const rejected =
+						isAxiosError(error) && (error.response?.status ?? 500) < 500
+					if (rejected && addedSection) {
+						await axios
+							.delete(
+								generateOcsUrl(
+									'apps/forms/api/v3/forms/{id}/questions/{questionId}',
+									{
+										id: formId,
+										questionId: addedSection.id,
+									},
+								),
+							)
+							.catch((deleteError) =>
+								logger.error('Could not remove the added section', {
+									error: deleteError,
+								}),
+							)
+					}
+					if (addedSection || !rejected) {
+						emit('update:open', false)
+						emit('reload', formId)
+					}
+					return null
 				}
-				// Sequential rather than parallel: each copy is appended at the end of the
-				// form, so firing them at once would give an unpredictable order.
-				for (const question of chosenQuestions) {
-					const response = await axios.post(url, { fromId: question.id })
-					created.push(OcsResponse2Data(response))
-				}
-				emit('copied', created)
-				emit('update:open', false)
-			} catch (error) {
-				logger.error('Could not copy questions', { error })
-				// Some may already have been copied, so do not imply that none were.
-				showError(
-					created.length
-						? t('forms', 'Only some questions could be copied')
-						: t('forms', 'Could not copy the questions'),
-				)
-				if (created.length) {
-					emit('copied', created)
-				}
-			} finally {
-				copying.value = false
+			})
+			copying.value = false
+			if (!response) {
+				return
+			}
+
+			emit(
+				'copied',
+				OcsResponse2Data<FormsQuestion[]>(response),
+				copyPosition,
+				formId,
+				addedSection,
+			)
+			emit('update:open', false)
+			const adjusted = new Set(
+				String(response.headers['x-forms-adjusted'] ?? '')
+					.split(',')
+					.map((member) => member.split('=')[0].trim()),
+			)
+			const warnings = [
+				adjusted.has('removed-jumps')
+					&& t(
+						'forms',
+						'Jumps to questions that are not in this form were removed. Please review the jumps.',
+					),
+				adjusted.has('removed-media')
+					&& t(
+						'forms',
+						'Images, videos or audio that could not be copied were removed.',
+					),
+			].filter(Boolean)
+			if (warnings.length > 0) {
+				showWarning(warnings.join(' '))
 			}
 		}
 
@@ -294,6 +459,8 @@ export default defineComponent({
 			allChosen,
 			chosen,
 			copying,
+			limitId,
+			limitMessage,
 			loadingForms,
 			loadingQuestions,
 			onCopy,
@@ -303,7 +470,11 @@ export default defineComponent({
 			otherForms,
 			questions,
 			selectedFormId,
+			status,
 			t,
+			targetSectionIndex,
+			targetSections,
+			tooMany,
 			typeLabel,
 		}
 	},
