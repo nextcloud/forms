@@ -59,6 +59,7 @@ use OCA\Forms\Tests\Unit\CorrelationIdsTrait;
 use OCA\Forms\Tests\Unit\UserFolderMockTrait;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Http;
+use OCP\AppFramework\Http\DataDownloadResponse;
 use OCP\AppFramework\OCS\OCSForbiddenException;
 use OCP\AppFramework\OCS\OCSNotFoundException;
 use OCP\BackgroundJob\IJobList;
@@ -3639,6 +3640,27 @@ class FormsServiceTest extends TestCase {
 		$form->setTitle("Form \n new line");
 
 		$this->assertSame('Form - new line (responses).xlsx', $this->formsService->getFileName($form, 'xlsx'));
+	}
+
+	public static function dataGetFileNameCanBeDownloaded(): array {
+		return [
+			'tab' => ["Name\tDate", 'Name Date'],
+			'fraction' => ['½ Tag', '- Tag'],
+			'full-width slash' => ['Ja／Nein', 'Ja-Nein'],
+			'other characters' => ['Größe 100 % ²', 'Größe 100 % ²'],
+		];
+	}
+
+	/**
+	 * @dataProvider dataGetFileNameCanBeDownloaded
+	 */
+	public function testGetFileNameCanBeDownloaded(string $title, string $expected): void {
+		$form = new Form();
+		$form->setTitle($title);
+
+		$fileName = $this->formsService->getFileName($form, 'xlsx');
+		$this->assertSame($expected . ' (responses).xlsx', $fileName);
+		$this->assertArrayHasKey('Content-Disposition', (new DataDownloadResponse('', $fileName, ''))->getHeaders());
 	}
 
 	public function testGetFileName() {

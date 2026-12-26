@@ -1899,7 +1899,7 @@ class FormsService {
 		// TRANSLATORS Appendix for CSV-Export: 'Form Title (responses).csv'
 		$fileName = $form->getTitle() . ' (' . $this->l10n->t('responses') . ').' . $fileFormat;
 
-		return $this->filePathHelper->normalizeFileName($fileName);
+		return $this->filePathHelper->normalizeDownloadName($fileName);
 	}
 
 	public function getFormUploadedFilesFolderPath(Form $form): string {
