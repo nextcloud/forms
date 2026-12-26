@@ -2815,7 +2815,7 @@
             "post": {
                 "operationId": "api-new-question",
                 "summary": "Add a new question",
-                "description": "A clone loses its jumps to itself, to an earlier question or into the middle of another section, and the header `X-Forms-Adjusted` then holds `removed-jumps` with its id. A section inserted or cloned at a position removes the jumps of other questions that would go into its middle, and the header then holds `removed-jumps` with their ids.\nThis endpoint allows CORS requests",
+                "description": "A clone is a copy of one question, see {@see copyQuestions()}. A section inserted at a position removes the jumps of other questions that would go into its middle, and the header `X-Forms-Adjusted` then holds `removed-jumps` with their ids.\nThis endpoint allows CORS requests",
                 "tags": [
                     "api"
                 ],
@@ -2851,7 +2851,7 @@
                                         "format": "int64",
                                         "nullable": true,
                                         "default": null,
-                                        "description": "(optional) id of the question that should be cloned"
+                                        "description": "(optional) id of the question that should be cloned, of this form or of another form the user can edit"
                                     },
                                     "position": {
                                         "type": "integer",
@@ -3794,6 +3794,232 @@
                     },
                     "403": {
                         "description": "User has no permissions to get this form",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {}
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Could not find question",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {}
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Current user is not logged in",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {}
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/ocs/v2.php/apps/forms/api/v3/forms/{formId}/questions/copy": {
+            "post": {
+                "operationId": "api-copy-questions",
+                "summary": "Copy questions",
+                "description": "Copies questions of this form or of other forms the user can edit into this form, with their options, in the order of `fromIds`. A copy keeps the correlation IDs of the question and its options unless this form holds the question's correlation ID already, deleted questions included; then it gets new ones. A copy keeps the technical name of the question unless this form uses it already, deleted questions included; then the name gets the first free suffix `_2`, `_3`, …, shortened to 200 characters. Jumps between copied questions go to the copies. Jumps to questions that are not in this form, to the copy itself, to an earlier question or into the middle of another section are removed, and the header `X-Forms-Adjusted` then holds `removed-jumps` with the ids of the copies and of other questions of the form whose jumps were removed. The media of the copies and of their options is checked as when it is saved: media that is not valid is removed, with `removed-media` and the ids of the copies in the header, and the type of the other media is detected again, with `media-type` and the ids of the copies whose media type changed.\nThis endpoint allows CORS requests",
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "basic_auth": []
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "fromIds"
+                                ],
+                                "properties": {
+                                    "fromIds": {
+                                        "type": "array",
+                                        "description": "ids of the questions to copy, in the order of the copies, at most 1000",
+                                        "items": {
+                                            "type": "integer",
+                                            "format": "int64"
+                                        }
+                                    },
+                                    "position": {
+                                        "type": "integer",
+                                        "format": "int64",
+                                        "nullable": true,
+                                        "default": null,
+                                        "description": "(optional) the 1-based position of the first copy; the copies are appended when it is omitted"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "parameters": [
+                    {
+                        "name": "formId",
+                        "in": "path",
+                        "description": "the form id",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    },
+                    {
+                        "name": "OCS-APIRequest",
+                        "in": "header",
+                        "description": "Required to be true for the API request to pass",
+                        "required": true,
+                        "schema": {
+                            "type": "boolean",
+                            "default": true
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "the copies, in their order",
+                        "headers": {
+                            "X-Forms-Adjusted": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "Access-Control-Expose-Headers": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/Question"
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Datetime question type no longer supported",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {}
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "This form is archived and can not be modified",
                         "content": {
                             "application/json": {
                                 "schema": {

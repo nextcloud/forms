@@ -1344,7 +1344,7 @@ test.describe('Sections', () => {
 		).toBeVisible()
 	})
 
-	test('The add menu groups question types into categories under "Questions" and Section under "Layout"', async ({
+	test('The add menu groups question types into categories under "Questions", Section under "Layout" and ends with "Import questions"', async ({
 		page,
 	}) => {
 		const form = await api(page.request, 'POST', '/forms')
@@ -1365,10 +1365,11 @@ test.describe('Sections', () => {
 			'File',
 			'Content',
 			'Section',
+			'Import questions',
 		])
 		await expect(menu.getByText('Questions', { exact: true })).toBeVisible()
 		await expect(menu.getByText('Layout', { exact: true })).toBeVisible()
-		await expect(items.last()).toHaveAccessibleName('Section')
+		await expect(items.last()).toHaveAccessibleName('Import questions')
 		await expect(items.first()).toBeFocused()
 
 		await page.keyboard.press('ArrowUp')

@@ -297,7 +297,8 @@
 													? index
 													: null)
 										"
-										@addQuestion="addQuestion" />
+										@addQuestion="addQuestion"
+										@importQuestions="openImportDialog" />
 								</div>
 							</template>
 						</component>
@@ -326,7 +327,8 @@
 						:answerTypesFilter="answerTypesFilter"
 						:hasSubtypes="hasSubtypes"
 						primary
-						@addQuestion="addQuestion" />
+						@addQuestion="addQuestion"
+						@importQuestions="openImportDialog" />
 				</div>
 				<p class="hidden-visually" aria-live="polite">
 					{{ shuffleAnnouncement }}
@@ -336,6 +338,16 @@
 					:sections="sections"
 					@update:open="closeReorderSections"
 					@save="onReorderSections" />
+				<ImportQuestionsDialog
+					v-if="showImportDialog"
+					v-model:open="showImportDialog"
+					:formId="form.id"
+					:targetQuestions="form.questions"
+					:initialSectionIndex="importSectionIndex"
+					:insertPosition="importPosition"
+					:runRequests="runImportRequests"
+					@imported="onQuestionsImported"
+					@reload="onImportReload" />
 			</section>
 		</template>
 	</NcAppContent>
@@ -379,6 +391,7 @@ import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcRichText from '@nextcloud/vue/components/NcRichText'
 import AddQuestionMenu from '../components/AddQuestionMenu.vue'
 import FormHeaderImage from '../components/FormHeaderImage.vue'
+import ImportQuestionsDialog from '../components/ImportQuestionsDialog.vue'
 import Question from '../components/Questions/Question.vue'
 import QuestionLong from '../components/Questions/QuestionLong.vue'
 import QuestionMultiple from '../components/Questions/QuestionMultiple.vue'
@@ -434,6 +447,7 @@ export default defineComponent({
 	name: 'Create',
 	components: {
 		Draggable,
+		ImportQuestionsDialog,
 		NcIconSvgWrapper,
 		AddQuestionMenu,
 		FormHeaderImage,
@@ -1651,6 +1665,94 @@ export default defineComponent({
 			)
 		}
 
+		const showImportDialog = ref(false)
+		const importSectionIndex = ref<number | null>(null)
+		const importPosition = ref<number | null>(null)
+
+		/**
+		 * Open the dialog to import questions, choosing the section of the add menu it was opened from, or its position in a form without sections
+		 *
+		 * @param position the index of the question the add menu belongs to, `null` for the menu at the end of the form
+		 */
+		const openImportDialog = (position: number | null): void => {
+			importSectionIndex.value =
+				position === null
+					? null
+					: (props.form.questions
+							.map((question, index) =>
+								question.type === QUESTION_TYPE_SECTION ? index : -1,
+							)
+							.filter((index) => index >= 0 && index <= position)
+							.at(-1) ?? null)
+			importPosition.value = position === null ? null : position + 2
+			showImportDialog.value = true
+		}
+
+		/**
+		 * Run the requests of an import after the pending requests for the questions of the form, showing the questions as loading meanwhile
+		 *
+		 * @param request the requests of the import
+		 */
+		const runImportRequests = async <T,>(
+			request: () => Promise<T>,
+		): Promise<T> => {
+			const formId = props.form.id
+			isLoadingQuestions.value = true
+			startChangingQuestions(formId)
+			try {
+				return await queueQuestionRequest(
+					props.form.questions.map(({ id }) => id),
+					request,
+				)
+			} finally {
+				isLoadingQuestions.value = false
+				endChangingQuestions(formId)
+			}
+		}
+
+		/**
+		 * Load the form again after an import that failed, unless another form is shown by now
+		 *
+		 * @param formId the id of the form the questions were copied into
+		 */
+		const onImportReload = (formId: number): void => {
+			if (props.form.id === formId) {
+				viewForm.fetchFullForm(formId)
+			}
+		}
+
+		/**
+		 * Show questions copied into the form, without the jumps of other questions that the copies made disallowed, as the server removed them; unless another form is shown by now
+		 *
+		 * @param created the copies the server returned, in their order
+		 * @param position the 1-based position of the first copy, `null` when they were appended
+		 * @param formId the id of the form the questions were copied into
+		 * @param addedSection the section the import added at the start of the form first, if any
+		 */
+		const onQuestionsImported = (
+			created: FormsQuestion[],
+			position: number | null,
+			formId: number,
+			addedSection: FormsQuestion | null,
+		): void => {
+			if (props.form.id !== formId) {
+				return
+			}
+			const questions = addedSection
+				? [{ ...addedSection, answers: [] }, ...props.form.questions]
+				: [...props.form.questions]
+			questions.splice(
+				position === null ? questions.length : position - 1,
+				0,
+				...created.map((question) => ({ ...question, answers: [] })),
+			)
+			emit('update:form', {
+				...props.form,
+				questions: withoutDisallowedJumps(questions),
+			})
+			emitEvent('forms:last-updated:set', formId)
+		}
+
 		/**
 		 * Add a new question to the current form
 		 *
@@ -2047,6 +2149,13 @@ export default defineComponent({
 			reorderSectionsFrom,
 			sections,
 			onDelete,
+			showImportDialog,
+			importSectionIndex,
+			importPosition,
+			openImportDialog,
+			onQuestionsImported,
+			onImportReload,
+			runImportRequests,
 			insertQuestion,
 			cloneQuestion,
 			questionNumbers,

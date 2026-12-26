@@ -1,0 +1,332 @@
+/*!
+ * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+import type { Page } from '@playwright/test'
+
+import { createRandomUser, login } from '@nextcloud/e2e-test-server/playwright'
+import { expect } from '@playwright/test'
+import { test } from '../support/fixtures/random-user.ts'
+import { api } from '../support/helpers.ts'
+
+/**
+ * Create a form with questions
+ *
+ * @param page the current page
+ * @param title the title of the form
+ * @param questions the type, text and optional technical name of each question
+ */
+async function createForm(
+	page: Page,
+	title: string,
+	questions: [string, string, string?][],
+) {
+	const form = await api(page.request, 'POST', '/forms')
+	await api(page.request, 'PATCH', `/forms/${form.id}`, {
+		keyValuePairs: { title },
+	})
+	const created = []
+	for (const [type, text, name] of questions) {
+		const question = await api(
+			page.request,
+			'POST',
+			`/forms/${form.id}/questions`,
+			{ type, text },
+		)
+		if (name) {
+			await api(
+				page.request,
+				'PATCH',
+				`/forms/${form.id}/questions/${question.id}`,
+				{ keyValuePairs: { name } },
+			)
+		}
+		created.push(question)
+	}
+	return { form, questions: created }
+}
+
+/**
+ * Open the import dialog from an add menu and choose the form to copy from
+ *
+ * @param page the current page
+ * @param menuName the name of the button of the add menu
+ * @param source the title of the form to copy from
+ */
+async function openImport(page: Page, menuName: string, source: string) {
+	await page.getByRole('button', { name: menuName }).click()
+	await page.getByRole('menuitem', { name: 'Import questions' }).click()
+	const dialog = page.getByRole('dialog', { name: 'Import questions' })
+	await dialog
+		.getByRole('combobox', { name: 'Copy from' })
+		.selectOption({ label: source })
+	return dialog
+}
+
+test('Importing questions copies them with a free technical name and reports removed jumps', async ({
+	page,
+}) => {
+	const source = await createForm(page, 'Team offsite', [
+		['multiple_unique', 'How will you travel?'],
+		['short', 'Your e-mail address', 'email'],
+		['long', 'Comments'],
+	])
+	const travel = source.questions[0]
+	const options = await api(
+		page.request,
+		'POST',
+		`/forms/${source.form.id}/questions/${travel.id}/options`,
+		{ optionTexts: ['Train', 'Plane'] },
+	)
+	await api(
+		page.request,
+		'PATCH',
+		`/forms/${source.form.id}/questions/${travel.id}`,
+		{
+			keyValuePairs: {
+				extraSettings: {
+					goTo: [
+						{ option: options[0].correlationId, target: 'submit' },
+						{
+							option: options[1].correlationId,
+							target: source.questions[2].correlationId,
+						},
+					],
+				},
+			},
+		},
+	)
+	const target = await createForm(page, 'Spring offsite', [
+		['short', 'E-mail', 'email'],
+	])
+	await page.goto(`apps/forms/${target.form.hash}/edit`)
+
+	const dialog = await openImport(page, 'Add a question', 'Team offsite')
+	const copy = dialog.getByRole('button', { name: 'Copy' })
+	await expect(copy).toBeDisabled()
+	await expect(
+		dialog.getByRole('combobox', {
+			name: 'Paste into',
+		}),
+	).toHaveCount(0)
+	await dialog.getByText('How will you travel?').click()
+	await dialog.getByText('Your e-mail address').click()
+	await copy.click()
+
+	await expect(
+		page.getByRole('status').filter({
+			hasText:
+				'Jumps to questions that are not in this form were removed. Please review the jumps.',
+		}),
+	).toBeVisible()
+	await expect(dialog).toHaveCount(0)
+	await expect(
+		page.getByRole('textbox', { name: 'Title of question number 2' }),
+	).toHaveValue('How will you travel?')
+	await expect(
+		page.getByRole('textbox', { name: 'Title of question number 3' }),
+	).toHaveValue('Your e-mail address')
+
+	const { questions } = await api(page.request, 'GET', `/forms/${target.form.id}`)
+	expect(questions.map(({ name }) => name)).toEqual(['email', '', 'email_2'])
+	expect(questions[1].correlationId).toBe(travel.correlationId)
+	expect(questions[1].extraSettings.goTo).toEqual([
+		{ option: options[0].correlationId, target: 'submit' },
+	])
+})
+
+test('Importing questions from the add menu of a section pastes them at the end of that section', async ({
+	page,
+}) => {
+	await createForm(page, 'Team offsite', [['short', 'Arrival date']])
+	const target = await createForm(page, 'Spring offsite', [
+		['section', 'About you'],
+		['short', 'Your name'],
+		['section', 'Schedule'],
+		['short', 'Preferred day'],
+	])
+	await page.goto(`apps/forms/${target.form.hash}/edit`)
+
+	const dialog = await openImport(
+		page,
+		'Insert question after question 1',
+		'Team offsite',
+	)
+	await expect(
+		dialog
+			.getByRole('combobox', { name: 'Paste into' })
+			.locator('option:checked'),
+	).toHaveText('About you')
+	await dialog.getByText('Arrival date').click()
+	await dialog.getByRole('button', { name: 'Copy' }).click()
+	await expect(dialog).toHaveCount(0)
+
+	const { questions } = await api(page.request, 'GET', `/forms/${target.form.id}`)
+	expect(questions.map(({ text }) => text)).toEqual([
+		'About you',
+		'Your name',
+		'Arrival date',
+		'Schedule',
+		'Preferred day',
+	])
+})
+
+test('Importing questions from the add menu between questions of a form without sections pastes them there', async ({
+	page,
+}) => {
+	await createForm(page, 'Team offsite', [['short', 'Arrival date']])
+	const target = await createForm(page, 'Spring offsite', [
+		['short', 'Your name'],
+		['short', 'Preferred day'],
+	])
+	await page.goto(`apps/forms/${target.form.hash}/edit`)
+
+	const dialog = await openImport(
+		page,
+		'Insert question after question 1',
+		'Team offsite',
+	)
+	await dialog.getByText('Arrival date').click()
+	await dialog.getByRole('button', { name: 'Copy' }).click()
+	await expect(dialog).toHaveCount(0)
+
+	await expect(
+		page.getByRole('textbox', { name: 'Title of question number 2' }),
+	).toHaveValue('Arrival date')
+	const { questions } = await api(page.request, 'GET', `/forms/${target.form.id}`)
+	expect(questions.map(({ text }) => text)).toEqual([
+		'Your name',
+		'Arrival date',
+		'Preferred day',
+	])
+})
+
+test('Importing a section into a form without sections adds the leading section first', async ({
+	page,
+}) => {
+	await createForm(page, 'Team offsite', [
+		['section', 'Travel'],
+		['short', 'How will you travel?'],
+	])
+	const target = await createForm(page, 'Spring offsite', [['short', 'Your name']])
+	await page.goto(`apps/forms/${target.form.hash}/edit`)
+
+	const dialog = await openImport(page, 'Add a question', 'Team offsite')
+	await dialog.getByText('Select all').click()
+	await dialog.getByRole('button', { name: 'Copy' }).click()
+	await expect(dialog).toHaveCount(0)
+
+	await expect(
+		page.getByRole('listitem', { name: 'Section number 2' }),
+	).toBeVisible()
+	await expect(
+		page.getByRole('textbox', { name: 'Title of question number 1' }),
+	).toHaveValue('Your name')
+	await expect(
+		page.getByRole('textbox', { name: 'Title of question number 2' }),
+	).toHaveValue('How will you travel?')
+	const { questions } = await api(page.request, 'GET', `/forms/${target.form.id}`)
+	expect(questions.map(({ type, text }) => `${type}:${text}`)).toEqual([
+		'section:',
+		'short:Your name',
+		'section:Travel',
+		'short:How will you travel?',
+	])
+})
+
+for (const [status, outcome, sections] of [
+	[400, 'removes the added section, closes and loads the form again', 0],
+	[504, 'keeps the added section, closes and loads the form again', 1],
+] as const) {
+	test(`Importing a section that fails with ${status} ${outcome}`, async ({
+		page,
+	}) => {
+		await createForm(page, 'Team offsite', [
+			['section', 'Travel'],
+			['short', 'How will you travel?'],
+		])
+		const target = await createForm(page, 'Spring offsite', [
+			['short', 'Your name'],
+		])
+		await page.route('**/questions/copy', (route) =>
+			route.fulfill({ status, body: '' }),
+		)
+		await page.goto(`apps/forms/${target.form.hash}/edit`)
+
+		const dialog = await openImport(page, 'Add a question', 'Team offsite')
+		await dialog.getByText('Select all').click()
+		await dialog.getByRole('button', { name: 'Copy' }).click()
+		await expect(
+			page.getByText('Could not copy the questions', { exact: true }),
+		).toBeVisible()
+		await expect(dialog).toHaveCount(0)
+
+		await expect
+			.poll(
+				async () =>
+					(await api(page.request, 'GET', `/forms/${target.form.id}`))
+						.questions.length,
+			)
+			.toBe(1 + sections)
+		await expect(
+			page.getByRole('listitem', { name: 'Section number 1' }),
+		).toHaveCount(sections)
+	})
+}
+
+test('Importing questions offers the forms shared with the user for editing', async ({
+	page,
+	browser,
+	baseURL,
+}) => {
+	const me = await (
+		await page.request.get('../ocs/v2.php/cloud/user?format=json', {
+			headers: { 'OCS-APIRequest': 'true' },
+		})
+	).json()
+	const owner = await createRandomUser()
+	const ownerPage = await browser.newPage({ baseURL, storageState: undefined })
+	await login(ownerPage.request, owner)
+	for (const [title, permissions] of [
+		['Shared for editing', ['submit', 'edit']],
+		['Shared for answering', ['submit']],
+	] as const) {
+		const { form } = await createForm(ownerPage, title, [
+			['short', `Question of ${title}`],
+		])
+		await api(ownerPage.request, 'POST', `/forms/${form.id}/shares`, {
+			shareType: 0,
+			shareWith: me.ocs.data.id,
+			permissions,
+		})
+	}
+	await ownerPage.close()
+	const target = await createForm(page, 'Spring offsite', [])
+	await page.goto(`apps/forms/${target.form.hash}/edit`)
+
+	await page.getByRole('button', { name: 'Add a question' }).click()
+	await page.getByRole('menuitem', { name: 'Import questions' }).click()
+	const source = page
+		.getByRole('dialog', { name: 'Import questions' })
+		.getByRole('combobox', { name: 'Copy from' })
+	await expect(source.getByRole('option')).toHaveText([
+		'Choose a form',
+		'Shared for editing',
+	])
+})
+
+test('Importing questions without another form says there is nothing to import from', async ({
+	page,
+}) => {
+	const form = await api(page.request, 'POST', '/forms')
+	await page.goto(`apps/forms/${form.hash}/edit`)
+
+	await page.getByRole('button', { name: 'Add a question' }).click()
+	await page.getByRole('menuitem', { name: 'Import questions' }).click()
+	await expect(
+		page
+			.getByRole('dialog', { name: 'Import questions' })
+			.getByText('No other forms to import from'),
+	).toBeVisible()
+})
