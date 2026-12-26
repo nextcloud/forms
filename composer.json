@@ -15,7 +15,6 @@
 		"post-install-cmd": [
 			"@composer bin all install --ansi",
 			"@php -d xdebug.mode=off vendor/bin/php-scoper scope --force",
-			"mv lib/Vendor/vendor/* lib/Vendor/",
 			"@php .lib-vendor-organizer.php lib/Vendor/ OCA\\\\Forms\\\\Vendor",
 			"cat .scoper-production-dependencies | uniq | xargs -I {} rm -Rf vendor/{}",
 			"cat .scoper-production-dependencies | cut -d / -f1 | uniq | xargs -I {} rmdir vendor/{} || true",
@@ -24,7 +23,6 @@
 		"post-update-cmd": [
 			"@composer bin php-scoper install --ansi",
 			"@php -d xdebug.mode=off vendor/bin/php-scoper scope --force",
-			"mv lib/Vendor/vendor/* lib/Vendor/",
 			"@php .lib-vendor-organizer.php lib/Vendor/ OCA\\\\Forms\\\\Vendor",
 			"cat .scoper-production-dependencies | uniq | xargs -I {} rm -Rf vendor/{}",
 			"cat .scoper-production-dependencies | cut -d / -f1 | uniq | xargs -I {} rmdir vendor/{} || true",

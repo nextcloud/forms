@@ -22,12 +22,18 @@ if (!file_exists($sourceDirectory) || !is_dir($sourceDirectory)) {
 	print("Directory not found");
 	exit(1);
 }
+
+$inputDirectory = $sourceDirectory;
+if (is_dir($sourceDirectory . 'vendor')) {
+	$inputDirectory = $sourceDirectory . 'vendor/';
+}
+
 $organizationList = [];
-foreach(scandir($sourceDirectory) as $file) {
-	if (!is_dir($sourceDirectory . $file) || $file === '.' || $file === '..') {
+foreach(scandir($inputDirectory) as $file) {
+	if (!is_dir($inputDirectory . $file) || $file === '.' || $file === '..') {
 		continue;
 	}
-	$organizationList[] = $sourceDirectory . $file . '/';
+	$organizationList[] = $inputDirectory . $file . '/';
 }
 
 $projectList = [];
@@ -73,6 +79,9 @@ foreach($organizationList as $organizationDir) {
 	if (is_dir($organizationDir)) {
 		rmdir_recursive($organizationDir);
 	}
+}
+if ($inputDirectory !== $sourceDirectory) {
+	rmdir_recursive($inputDirectory);
 }
 
 foreach(scandir($sourceDirectory . 'build/') as $file) {
