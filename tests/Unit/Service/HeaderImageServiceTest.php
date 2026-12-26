@@ -219,6 +219,7 @@ class HeaderImageServiceTest extends TestCase {
 
 	public static function dataUnknownImage(): array {
 		return [
+			'too long' => [str_repeat('a', 5000)],
 			'unknown name' => ['board.webp'],
 			'path' => ['../../appinfo/info.xml'],
 			'hidden file' => ['.htaccess'],

@@ -335,6 +335,7 @@ Update a single or multiple properties of a form-object. Concerns **only** the F
 - Restrictions:
     - Allowed keys are _title, description, access, opens, expires, isAnonymous, submitMultiple, allowEditSubmissions, showExpiration, submissionMessage, maxSubmissions, confirmationEmailEnabled, confirmationEmailSubject, confirmationEmailBody, confirmationEmailQuestionId, allowComments, shuffleQuestions, showProgressBar, headerImage, state, lockedUntil, ownerId, path, fileId, fileFormat, fileTechnicalKeys_; any other key is rejected with **Status-Code FORBIDDEN**.
     - `headerImage` is rejected with **Status-Code BAD_REQUEST** unless it is `null` or valid as described in [Header image](DataStructure.md#header-image).
+    - `maxSubmissions` must be `null` (no limit) or a positive integer, and `opens` and `expires` a timestamp in seconds; `maxSubmissions` and `expires` are at most `2147483647`.
     - To transfer the ownership of a form to another user, you must only send a single _keyValuePair_ containing the key `ownerId` and the user id of the new owner.
     - To link a file for submissions, the _keyValuePairs_ need to contain the keys `path` and `fileFormat`
     - To unlink a file for submissions, the _keyValuePairs_ need to contain the keys `fileId` and `fileFormat` need to contain the value `null`

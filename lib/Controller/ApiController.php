@@ -397,12 +397,34 @@ class ApiController extends OCSController {
 
 		$this->checkDatesUpdate($form, $keyValuePairs);
 
+		$maxSubmissions = $keyValuePairs['maxSubmissions'] ?? null;
+		if ((is_string($maxSubmissions) && ctype_digit($maxSubmissions)) || (is_float($maxSubmissions) && $maxSubmissions <= Constants::MAX_INTEGER && floor($maxSubmissions) === $maxSubmissions)) {
+			$maxSubmissions = $keyValuePairs['maxSubmissions'] = (int)$maxSubmissions;
+		}
+		if ($maxSubmissions !== null && $maxSubmissions !== $form->getMaxSubmissions() && (!is_int($maxSubmissions) || $maxSubmissions < 1 || $maxSubmissions > Constants::MAX_INTEGER)) {
+			throw new OCSBadRequestException('Invalid maxSubmissions, must be null or a positive integer');
+		}
+
 		if (is_array($keyValuePairs['headerImage'] ?? null)) {
 			unset($keyValuePairs['headerImage']['editable']);
 		}
 		if (array_key_exists('headerImage', $keyValuePairs)
 			&& !$this->mediaService->isHeaderImageValid($keyValuePairs['headerImage'], $form->getHeaderImage())) {
 			throw new OCSBadRequestException('Invalid headerImage, will not update.');
+		}
+
+		if (array_key_exists('confirmationEmailQuestionId', $keyValuePairs)) {
+			try {
+				$this->confirmationEmailService->validateRecipientQuestionId($form, $keyValuePairs['confirmationEmailQuestionId']);
+			} catch (\InvalidArgumentException) {
+				throw new OCSBadRequestException('Invalid confirmationEmailQuestionId, will not update.');
+			}
+		}
+
+		foreach (['title' => 'formTitle', 'description' => 'formDescription', 'submissionMessage' => 'submissionMessage', 'confirmationEmailSubject' => 'confirmationEmailSubject', 'confirmationEmailBody' => 'confirmationEmailBody'] as $field => $limit) {
+			if (($keyValuePairs[$field] ?? null) !== $form->{'get' . ucfirst($field)}()) {
+				self::checkStringLength($field, $limit, $keyValuePairs[$field] ?? null);
+			}
 		}
 
 		$previousAccess = $form->getAccess();
@@ -440,18 +462,6 @@ class ApiController extends OCSController {
 		unset($keyValuePairs['fileId']);
 		unset($keyValuePairs['fileFormat']);
 		unset($keyValuePairs['fileTechnicalKeys']);
-
-		if (array_key_exists('confirmationEmailQuestionId', $keyValuePairs)) {
-			try {
-				$this->confirmationEmailService->validateRecipientQuestionId($form, $keyValuePairs['confirmationEmailQuestionId']);
-			} catch (\InvalidArgumentException) {
-				throw new OCSBadRequestException('Invalid confirmationEmailQuestionId, will not update.');
-			}
-		}
-
-		foreach (['title' => 'formTitle', 'submissionMessage' => 'submissionMessage', 'confirmationEmailSubject' => 'confirmationEmailSubject', 'confirmationEmailBody' => 'confirmationEmailBody'] as $field => $limit) {
-			self::checkStringLength($field, $limit, $keyValuePairs[$field] ?? null);
-		}
 
 		// Create FormEntity with given Params & Id.
 		$titleChanged = array_key_exists('title', $keyValuePairs);
@@ -971,6 +981,9 @@ class ApiController extends OCSController {
 
 		self::checkStringLength('text', 'questionText', $keyValuePairs['text'] ?? null);
 		self::checkStringLength('name', 'questionName', $keyValuePairs['name'] ?? null);
+		if (($keyValuePairs['description'] ?? null) !== $question->getDescription()) {
+			self::checkStringLength('description', 'questionDescription', $keyValuePairs['description'] ?? null);
+		}
 		if (array_key_exists('name', $keyValuePairs)) {
 			$keyValuePairs['name'] = $this->checkQuestionName($keyValuePairs['name'], $question);
 		}
@@ -2683,7 +2696,7 @@ class ApiController extends OCSController {
 			if (is_string($value) && ctype_digit($value)) {
 				$value = (int)$value;
 			}
-			if (!is_int($value) || $value < 0) {
+			if (!is_int($value) || $value < 0 || ($key === 'expires' && $value > Constants::MAX_INTEGER)) {
 				$this->logger->info("Invalid {$name} date");
 				throw new OCSBadRequestException("Invalid {$name} date");
 			}

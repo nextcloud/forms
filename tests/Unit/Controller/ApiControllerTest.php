@@ -2127,6 +2127,10 @@ class ApiControllerTest extends TestCase {
 			'Title' => [['Title' => 'New title'], fn (Form $form) => $form->getTitle() === 'New title'],
 			'ACCESS' => [['ACCESS' => ['permitAllUsers' => true, 'showToAllUsers' => false]], fn (Form $form) => $form->getAccess() === ['permitAllUsers' => true, 'showToAllUsers' => false]],
 			'IsAnonymous' => [['IsAnonymous' => true], fn (Form $form) => $form->getIsAnonymous() === true],
+			'maxSubmissions' => [['maxSubmissions' => 2147483647], fn (Form $form) => $form->getMaxSubmissions() === 2147483647],
+			'maxSubmissions of a form encoded request' => [['maxSubmissions' => '5'], fn (Form $form) => $form->getMaxSubmissions() === 5],
+			'maxSubmissions as a whole float' => [['maxSubmissions' => 5.0], fn (Form $form) => $form->getMaxSubmissions() === 5],
+			'maxSubmissions removed' => [['maxSubmissions' => null], fn (Form $form) => $form->getMaxSubmissions() === null],
 			'title at its maximum length' => [['title' => str_repeat('a', 256)], fn (Form $form) => mb_strlen($form->getTitle()) === 256],
 		];
 	}
@@ -2162,6 +2166,7 @@ class ApiControllerTest extends TestCase {
 	public static function dataUpdateFormRejectsTooLongStrings(): array {
 		return [
 			'title' => ['title', 257, 'title exceeds maximum length of 256 characters.'],
+			'description' => ['description', 8193, 'description exceeds maximum length of 8192 characters.'],
 			'submissionMessage' => ['submissionMessage', 2049, 'submissionMessage exceeds maximum length of 2048 characters.'],
 			'confirmationEmailSubject' => ['confirmationEmailSubject', 256, 'confirmationEmailSubject exceeds maximum length of 255 characters.'],
 		];
@@ -2684,6 +2689,7 @@ class ApiControllerTest extends TestCase {
 	public static function dataUpdateQuestionRejectsTooLongStrings(): array {
 		return [
 			'text' => ['text', 2049, 'text exceeds maximum length of 2048 characters.'],
+			'description' => ['description', 4097, 'description exceeds maximum length of 4096 characters.'],
 			'name' => ['name', 201, 'name exceeds maximum length of 200 characters.'],
 		];
 	}
@@ -2710,6 +2716,25 @@ class ApiControllerTest extends TestCase {
 		$this->expectException(OCSBadRequestException::class);
 		$this->expectExceptionMessage($message);
 		$this->apiController->updateQuestion(1, 7, [$key => str_repeat('a', $length)]);
+	}
+
+	public function testUpdateQuestionKeepsAStoredDescriptionOverTheLimit(): void {
+		$form = new Form();
+		$form->setId(1);
+		$form->setOwnerId('currentUser');
+
+		$question = new Question();
+		$question->setId(7);
+		$question->setCorrelationId(self::q(7));
+		$question->setFormId(1);
+		$question->setType(Constants::ANSWER_TYPE_SHORT);
+		$question->setDescription(str_repeat('a', 4097));
+
+		$this->formsService->method('getFormIfAllowed')->with(1, Constants::PERMISSION_EDIT)->willReturn($form);
+		$this->questionMapper->method('findById')->with(7)->willReturn($question);
+		$this->questionMapper->expects($this->once())->method('update');
+
+		$this->apiController->updateQuestion(1, 7, ['text' => 'New', 'description' => str_repeat('a', 4097)]);
 	}
 
 	public function testNewOptionRejectsATooLongText(): void {
@@ -5052,6 +5077,7 @@ class ApiControllerTest extends TestCase {
 			'not a number' => [0, 0, ['opens' => 'tomorrow']],
 			'null' => [0, 0, ['opens' => null]],
 			'negative expiration' => [0, 0, ['expires' => -5]],
+			'expiration in milliseconds' => [0, 0, ['expires' => 1798761600000]],
 			'expiration not a number' => [0, 0, ['expires' => 'tomorrow']],
 			'after expiration' => [0, 1700000000, ['opens' => 1700003600]],
 			'equal to expiration' => [0, 0, ['opens' => 1700000000, 'expires' => 1700000000]],
@@ -5072,6 +5098,39 @@ class ApiControllerTest extends TestCase {
 
 		$this->expectException(OCSBadRequestException::class);
 		$this->apiController->updateForm(1, $keyValuePairs);
+	}
+
+	public static function dataUpdateFormRejectsInvalidMaxSubmissions(): array {
+		return ['zero' => [0], 'negative' => [-5], 'too large' => [2147483648], 'text' => ['many'], 'fraction' => [1.5]];
+	}
+
+	/**
+	 * @dataProvider dataUpdateFormRejectsInvalidMaxSubmissions
+	 */
+	public function testUpdateFormRejectsInvalidMaxSubmissions(mixed $maxSubmissions): void {
+		$this->createUpdatableForm();
+		$this->formMapper->expects($this->never())->method('update');
+
+		$this->expectException(OCSBadRequestException::class);
+		$this->apiController->updateForm(1, ['maxSubmissions' => $maxSubmissions]);
+	}
+
+	public function testUpdateFormKeepsStoredValuesOverTheLimits(): void {
+		$form = $this->createUpdatableForm();
+		$form->setMaxSubmissions(0);
+		$form->setDescription(str_repeat('a', 8193));
+		$this->formMapper->expects($this->once())->method('update');
+
+		$this->apiController->updateForm(1, ['title' => 'New', 'maxSubmissions' => 0, 'description' => str_repeat('a', 8193)]);
+	}
+
+	public function testUpdateFormChecksTheTextsBeforeWritingTheFile(): void {
+		$this->createUpdatableForm();
+		$this->formsService->method('getPermissions')->willReturn([Constants::PERMISSION_EDIT, Constants::PERMISSION_RESULTS]);
+		$this->submissionService->expects($this->never())->method('writeFileToCloud');
+
+		$this->expectException(OCSBadRequestException::class);
+		$this->apiController->updateForm(1, ['path' => '/', 'fileFormat' => 'csv', 'description' => str_repeat('a', 8193)]);
 	}
 
 	public static function dataUpdateFormAcceptsValidOpeningDate(): array {

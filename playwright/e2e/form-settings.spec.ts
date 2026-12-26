@@ -65,6 +65,38 @@ test.describe('Form settings', () => {
 		).toBeFocused()
 	})
 
+	test('The limit of responses only takes whole numbers', async ({ page }) => {
+		const enabled = waitForApiResponse(page, 'PATCH')
+		await page
+			.getByRole('switch', { name: 'Limit number of responses' })
+			.click({ force: true })
+		await enabled
+		const limit = page.getByRole('spinbutton', {
+			name: 'Maximum number of responses',
+		})
+		await expect(limit).toHaveValue('1')
+		await expect(limit).not.toHaveAttribute('aria-invalid')
+
+		for (const value of ['', '0', '-5', '2.5', '2147483648']) {
+			await limit.fill(value)
+			await expect(limit).toHaveAttribute('aria-invalid', 'true')
+			await expect(limit).toHaveAccessibleDescription(
+				/Enter a whole number from 1 to/,
+			)
+		}
+
+		await limit.fill('')
+		const saved = page.waitForResponse(
+			(response) =>
+				response.request().method() === 'PATCH'
+				&& (response.request().postData() ?? '').includes(':1000'),
+		)
+		await limit.pressSequentially('1e3')
+		await saved
+		await expect(limit).toHaveValue('1000')
+		await expect(limit).not.toHaveAttribute('aria-invalid')
+	})
+
 	test('Closing a form blocks submissions', async ({ page, topBar }) => {
 		const saved = waitForApiResponse(page, 'PATCH')
 		await page.getByRole('radio', { name: 'Closed' }).click({ force: true })

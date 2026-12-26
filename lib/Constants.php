@@ -101,6 +101,11 @@ class Constants {
 	];
 
 	/**
+	 * Largest number that fits an integer column of every supported database
+	 */
+	public const MAX_INTEGER = 2147483647;
+
+	/**
 	 * Most labels a user can create, and give to one form
 	 */
 	public const MAX_LABELS_PER_USER = 100;
