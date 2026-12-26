@@ -10,6 +10,7 @@ namespace OCA\Forms\Db;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\Entity;
 use OCP\AppFramework\Db\QBMapper;
+use OCP\AppFramework\Db\TTransactional;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IDBConnection;
 
@@ -17,11 +18,24 @@ use OCP\IDBConnection;
  * @extends QBMapper<Question>
  */
 class QuestionMapper extends QBMapper {
+	use TTransactional;
+
 	public function __construct(
 		IDBConnection $db,
 		private readonly OptionMapper $optionMapper,
 	) {
 		parent::__construct($db, 'forms_v2_questions', Question::class);
+	}
+
+	/**
+	 * Runs the callback in one database transaction, rolled back when it throws
+	 *
+	 * @template T
+	 * @param callable(): T $fn the callback
+	 * @return T the result of the callback
+	 */
+	public function inTransaction(callable $fn): mixed {
+		return $this->atomic($fn, $this->db);
 	}
 
 	/**
@@ -82,6 +96,28 @@ class QuestionMapper extends QBMapper {
 			);
 
 		$qb->executeStatement();
+	}
+
+	/**
+	 * The questions with the given ids that are not deleted, in no particular order
+	 *
+	 * @param list<int> $questionIds ids of the questions
+	 * @return list<Question>
+	 */
+	public function findByIds(array $questionIds): array {
+		$questions = [];
+		foreach (array_chunk(array_unique($questionIds), 1000) as $questionIdsChunk) {
+			$qb = $this->db->getQueryBuilder();
+
+			$qb->select('*')
+				->from($this->getTableName())
+				->where($qb->expr()->in('id', $qb->createNamedParameter($questionIdsChunk, IQueryBuilder::PARAM_INT_ARRAY)))
+				->andWhere($qb->expr()->neq('order', $qb->createNamedParameter(0, IQueryBuilder::PARAM_INT)));
+
+			$questions[] = $this->findEntities($qb);
+		}
+
+		return array_merge([], ...$questions);
 	}
 
 	/**

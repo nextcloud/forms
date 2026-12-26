@@ -375,4 +375,16 @@ class FormMapper extends QBMapper {
 			]);
 		}
 	}
+
+	/**
+	 * Write the lock of the form, also when it did not change, so that the form stays locked for other writers until the transaction ends
+	 */
+	public function writeLock(Form $form): void {
+		$qb = $this->db->getQueryBuilder();
+		$qb->update($this->getTableName())
+			->set('locked_by', $qb->createNamedParameter($form->getLockedBy()))
+			->set('locked_until', $qb->createNamedParameter($form->getLockedUntil(), IQueryBuilder::PARAM_INT))
+			->where($qb->expr()->eq('id', $qb->createNamedParameter($form->getId(), IQueryBuilder::PARAM_INT)))
+			->executeStatement();
+	}
 }
