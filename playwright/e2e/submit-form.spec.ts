@@ -186,7 +186,10 @@ async function createOfferedValuesForm(request: APIRequestContext) {
 	return { form, scale, ranking, options, grid, rows, columns }
 }
 
-test('Grid row labels wrap and stay visible on mobile', async ({ page }) => {
+test('Grid row labels wrap and stay visible on mobile', async ({
+	page,
+	submitView,
+}) => {
 	await page.setViewportSize({ width: 390, height: 844 })
 	const form = await api(page.request, 'POST', '/forms')
 	const grid = await api(page.request, 'POST', `/forms/${form.id}/questions`, {
@@ -241,7 +244,7 @@ test('Grid row labels wrap and stay visible on mobile', async ({ page }) => {
 		.poll(() => scroll.evaluate((element) => element.scrollLeft))
 		.toBeGreaterThan(0)
 	expect((await row.boundingBox())!.x).toBeCloseTo(leftBefore, 0)
-	await page.getByRole('checkbox', { name: `${label}, Five` }).check()
+	await submitView.checkGridCell('Skills', label, 'Five')
 })
 
 test('A restored draft leaves out values the questions no longer offer', async ({
