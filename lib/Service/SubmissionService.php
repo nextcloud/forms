@@ -638,7 +638,9 @@ class SubmissionService {
 						} else {
 							$carry[$questionId] = [
 								'label' => $answer->getText(),
-								'url' => $this->urlGenerator->linkToRouteAbsolute('files.View.showFile', ['fileid' => $answer->getFileId()])
+								'url' => $answer->getFileId() === null
+									? null
+									: $this->urlGenerator->linkToRouteAbsolute('files.View.showFile', ['fileid' => $answer->getFileId()]),
 							];
 						}
 					} elseif ($questionType === Constants::ANSWER_TYPE_GRID) {
@@ -832,10 +834,11 @@ class SubmissionService {
 				$value = $rowData[$dataIndex];
 
 				if (is_array($value) && isset($value['label'])) { // file question type
-					$activeWorksheet->getCell([$columnIndex, $row])
-						->setValueExplicit($fileFormat === 'csv' ? $this->escapeCSV($value['label']) : $value['label'], DataType::TYPE_STRING)
-						->getHyperlink()
-						->setUrl($value['url']);
+					$cell = $activeWorksheet->getCell([$columnIndex, $row])
+						->setValueExplicit($fileFormat === 'csv' ? $this->escapeCSV($value['label']) : $value['label'], DataType::TYPE_STRING);
+					if ($value['url'] !== null) {
+						$cell->getHyperlink()->setUrl($value['url']);
+					}
 					$activeWorksheet->getStyle([$columnIndex, $row])
 						->getAlignment()
 						->setWrapText(true);

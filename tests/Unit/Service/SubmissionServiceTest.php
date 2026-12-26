@@ -1197,6 +1197,26 @@ file2.txt"
 				"1","user1","User 1","1973-11-29T22:33:09+01:00","","","Ada"
 				'
 			],
+			'file-without-file-id' => [
+				[
+					['id' => 1, 'type' => 'file', 'text' => 'Your file'],
+				],
+				// Answer from an account import, which knows only the file name
+				[
+					[
+						'id' => 1,
+						'userId' => 'user1',
+						'timestamp' => 123456789,
+						'answers' => [['questionId' => 1, 'text' => 'report.pdf']],
+					],
+				],
+				// Expected CSV-Result
+				'
+				"Submission ID","User ID","User display name","Timestamp","Your file"
+				"submission_id","user_id","user_display_name","timestamp","question-id-1"
+				"1","user1","User 1","1973-11-29T22:33:09+01:00","report.pdf"
+				'
+			],
 			'ranking-unanswered' => [
 				// Questions
 				[
