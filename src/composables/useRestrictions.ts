@@ -338,10 +338,8 @@ function containsRestriction(
 		return null
 	}
 	const hint = contains
-		? t('forms', 'Include “{text}”', { text }, undefined, { escape: false })
-		: t('forms', 'Do not include “{text}”', { text }, undefined, {
-				escape: false,
-			})
+		? t('forms', 'Include “{text}”', { text }, { escape: false })
+		: t('forms', 'Do not include “{text}”', { text }, { escape: false })
 	return {
 		hint,
 		isValid: (answer) =>

@@ -47,7 +47,6 @@
 							'forms',
 							'Move section {title} up',
 							{ title: titleOf(section) },
-							undefined,
 							{ escape: false, sanitize: false },
 						)
 					"
@@ -65,7 +64,6 @@
 							'forms',
 							'Move section {title} down',
 							{ title: titleOf(section) },
-							undefined,
 							{ escape: false, sanitize: false },
 						)
 					"
@@ -171,7 +169,6 @@ export default defineComponent({
 					position: position + 1,
 					count: order.value.length,
 				},
-				undefined,
 				{ escape: false, sanitize: false },
 			)
 		}
