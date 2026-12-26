@@ -671,7 +671,8 @@ fieldset {
 	.first-column {
 		min-width: 200px;
 		max-width: 200px;
-		overflow-wrap: anywhere;
+		overflow-wrap: break-word;
+		hyphens: auto;
 		white-space: normal;
 		text-align: start;
 		position: sticky;
