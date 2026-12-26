@@ -1537,10 +1537,10 @@ class SubmissionService {
 	 */
 	private function validateLengthRestriction(array $question, string $answer): void {
 		$lengthMin = $question['extraSettings']['lengthMin'] ?? null;
-		$lengthMax = $question['extraSettings']['lengthMax'] ?? null;
+		$lengthMax = $question['extraSettings']['lengthMax'] ?? Constants::MAX_STRING_LENGTHS['answerText'];
 		$length = mb_strlen($answer);
-		if (($lengthMin !== null && $length < $lengthMin) || ($lengthMax !== null && $length > $lengthMax)) {
-			throw new \InvalidArgumentException(sprintf('The answer for question "%s" must be from %d to %d characters long.', $question['text'], $lengthMin ?? 1, $lengthMax ?? Constants::MAX_STRING_LENGTHS['answerText']));
+		if (($lengthMin !== null && $length < $lengthMin) || $length > $lengthMax) {
+			throw new \InvalidArgumentException(sprintf('The answer for question "%s" must be from %d to %d characters long.', $question['text'], $lengthMin ?? 1, $lengthMax));
 		}
 	}
 
@@ -1615,6 +1615,7 @@ class SubmissionService {
 					if ($value !== '' && (!is_numeric($value) || !is_finite((float)$value))) {
 						throw new \InvalidArgumentException(sprintf('Answer "%s" for question "%s" must be a number.', is_scalar($value) ? (string)$value : gettype($value), $question['text']));
 					}
+					$this->validateLengthRestriction($question, (string)$value);
 				}
 				continue;
 			} else {
