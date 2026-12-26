@@ -128,6 +128,15 @@ class MediaServiceTest extends TestCase {
 		$this->assertNull($this->mediaService->detectType('https://cloud.example.com/nextcloud/s/Ab12Cd34'));
 	}
 
+	public function testDetectTypeCountsAnAddressOnce(): void {
+		$this->shareManager->method('getShareByToken')->willThrowException(new ShareNotFound());
+		$this->throttler->expects($this->exactly(2))->method('registerAttempt');
+
+		foreach (['Ab12Cd34', 'Ab12Cd34', 'Ef56Gh78'] as $token) {
+			$this->assertNull($this->mediaService->detectType('https://cloud.example.com/nextcloud/s/' . $token));
+		}
+	}
+
 	public function testDetectTypeStopsAtTheMaximumDelay(): void {
 		$this->throttler->method('sleepDelayOrThrowOnMax')->willThrowException(new MaxDelayReached());
 		$this->shareManager->expects($this->never())->method('getShareByToken');

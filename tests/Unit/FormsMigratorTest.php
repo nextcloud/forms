@@ -8,6 +8,9 @@ declare(strict_types=1);
 
 namespace OCA\Forms\Tests\Unit;
 
+use OCA\Forms\AuditLog\AuditLogger;
+use OCA\Forms\AuditLog\Operation;
+use OCA\Forms\Db\Answer;
 use OCA\Forms\Db\AnswerMapper;
 use OCA\Forms\Db\Form;
 use OCA\Forms\Db\FormMapper;
@@ -37,6 +40,7 @@ use OCP\IURLGenerator;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\Security\Bruteforce\IThrottler;
+use OCP\Security\Bruteforce\MaxDelayReached;
 use OCP\Security\ITrustedDomainHelper;
 use OCP\Share\IManager as IShareManager;
 use OCP\UserMigration\IExportDestination;
@@ -44,6 +48,7 @@ use OCP\UserMigration\IImportSource;
 use OCP\UserMigration\UserMigrationException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use Symfony\Component\Console\Output\BufferedOutput;
 use Symfony\Component\Console\Output\OutputInterface;
 use Test\TestCase;
 
@@ -63,6 +68,8 @@ class FormsMigratorTest extends TestCase {
 	private IL10N|MockObject $l10n;
 	private IUserManager|MockObject $userManager;
 	private ConfigService|MockObject $configService;
+	private AuditLogger|MockObject $auditLogger;
+	private IDBConnection|MockObject $db;
 
 	public function setUp(): void {
 		parent::setUp();
@@ -90,6 +97,13 @@ class FormsMigratorTest extends TestCase {
 		$this->configService = $this->createMock(ConfigService::class);
 		$this->configService->method('canCreateForms')->willReturn(true);
 
+		$this->auditLogger = $this->createMock(AuditLogger::class);
+		$this->db = $this->createMock(IDBConnection::class);
+
+		$this->createMigrator();
+	}
+
+	private function createMigrator(): void {
 		$this->formsMigrator = new FormsMigrator(
 			$this->answerMapper,
 			$this->formMapper,
@@ -103,7 +117,181 @@ class FormsMigratorTest extends TestCase {
 			$this->l10n,
 			$this->userManager,
 			$this->configService,
+			$this->auditLogger,
+			$this->db,
 		);
+	}
+
+	/**
+	 * @param array<string, mixed> $form values to add to or replace in a form without questions and submissions
+	 */
+	private function importForm(array $form, ?OutputInterface $output = null): void {
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('someUser');
+		$importSource = $this->createMock(IImportSource::class);
+		$importSource->method('getMigratorVersion')->willReturn(1);
+		$importSource->method('getFileContents')->willReturn(json_encode([$form + [
+			'title' => 'Form', 'description' => '', 'access' => ['permitAllUsers' => false, 'showToAllUsers' => false], 'expires' => 0,
+			'isAnonymous' => false, 'submitMultiple' => false, 'allowEditSubmissions' => false, 'showExpiration' => false,
+			'questions' => [], 'submissions' => [],
+		]]));
+		$this->formsMigrator->import($user, $importSource, $output ?? $this->createMock(OutputInterface::class));
+	}
+
+	public static function dataImportState(): array {
+		return [
+			'closed' => [['state' => 1], 1],
+			'archived' => [['state' => 2], 2],
+			'unknown' => [['state' => 7], 0],
+			'no number' => [['state' => '1'], 0],
+			'missing' => [[], 0],
+		];
+	}
+
+	#[DataProvider('dataImportState')]
+	public function testImportKeepsTheState(array $form, int $expected): void {
+		$this->formMapper->expects($this->once())->method('insert')
+			->with($this->callback(static fn (Form $inserted): bool => $inserted->getState() === $expected));
+
+		$this->importForm($form);
+	}
+
+	public function testImportIsLoggedAndRunsInATransaction(): void {
+		$this->db->expects($this->once())->method('beginTransaction');
+		$this->db->expects($this->once())->method('commit');
+		$this->auditLogger->expects($this->once())->method('log')->with(Operation::FormCreated);
+
+		$this->importForm([]);
+	}
+
+	public function testImportRollsBackAFormThatFails(): void {
+		$this->db->expects($this->once())->method('rollBack');
+		$this->db->expects($this->never())->method('commit');
+		$this->auditLogger->expects($this->never())->method('log');
+		$this->expectException(UserMigrationException::class);
+
+		$this->submissionMapper->method('insert')->willThrowException(new \RuntimeException());
+
+		$this->importForm(['submissions' => [['userId' => 'a@b', 'timestamp' => 1, 'answers' => []]]]);
+	}
+
+	public static function dataImportReportsADamagedArchive(): array {
+		return ['cut off' => ['[{"title":'], 'no list' => ['null']];
+	}
+
+	#[DataProvider('dataImportReportsADamagedArchive')]
+	public function testImportReportsADamagedArchive(string $content): void {
+		$importSource = $this->createMock(IImportSource::class);
+		$importSource->method('getMigratorVersion')->willReturn(1);
+		$importSource->method('getFileContents')->willReturn($content);
+		$this->expectException(UserMigrationException::class);
+
+		$this->formsMigrator->import($this->createMock(IUser::class), $importSource, $this->createMock(OutputInterface::class));
+	}
+
+	public function testImportLeavesOutDeletedOptions(): void {
+		$this->optionMapper->method('insert')->willReturnCallback(static function (Option $option): Option {
+			$option->setId((int)$option->getText());
+			return $option;
+		});
+		$stored = [];
+		$this->answerMapper->method('insert')->willReturnCallback(function (Answer $answer) use (&$stored): Answer {
+			$stored[] = [$answer->getText(), $answer->getOptionId()];
+			return $answer;
+		});
+		$question = ['order' => 1, 'isRequired' => false, 'text' => 'Q', 'description' => '', 'extraSettings' => []];
+
+		$this->importForm([
+			'questions' => [
+				$question + ['id' => 1, 'type' => 'ranking', 'options' => [['id' => 36, 'text' => '35'], ['id' => 37, 'text' => '36']]],
+				$question + ['id' => 2, 'type' => 'multiple', 'name' => 'colour', 'options' => [['id' => 38, 'text' => '40', 'correlationId' => self::o(1)]]],
+			],
+			'submissions' => [['userId' => 'a@b', 'timestamp' => 1, 'answersByKey' => ['colour' => [['deleted' => 'Red'], ['other' => 'Blue']]], 'answers' => [
+				['questionId' => 1, 'text' => '[35,36,37]'],
+				['questionId' => 2, 'text' => 'Red'],
+				['questionId' => 2, 'text' => 'Blue'],
+				['questionId' => 2, 'text' => '40', 'optionCorrelationId' => self::o(1)],
+			]]],
+		]);
+
+		$this->assertSame([['[0,35,36]', null], ['Red', 0], ['Blue', null], ['40', 40]], $stored);
+	}
+
+	public function testImportKeepsTheAnswerToAnOptionWithTheTextOfADeletedOne(): void {
+		$this->optionMapper->method('insert')->willReturnCallback(static function (Option $option): Option {
+			$option->setId(40);
+			return $option;
+		});
+		$stored = [];
+		$this->answerMapper->method('insert')->willReturnCallback(function (Answer $answer) use (&$stored): Answer {
+			$stored[] = $answer->getOptionId();
+			return $answer;
+		});
+
+		$this->importForm([
+			'questions' => [['id' => 2, 'order' => 1, 'type' => 'multiple', 'isRequired' => false, 'text' => 'Q', 'name' => 'colour', 'description' => '', 'extraSettings' => [], 'options' => [['id' => 38, 'text' => 'Red', 'correlationId' => self::o(1)]]]],
+			'submissions' => [['userId' => 'a@b', 'timestamp' => 1, 'answersByKey' => ['colour' => [['deleted' => 'Red'], self::o(1), ['other' => 'Red']]], 'answers' => [
+				['questionId' => 2, 'text' => 'Red'],
+				['questionId' => 2, 'text' => 'Red', 'optionCorrelationId' => self::o(1)],
+				['questionId' => 2, 'text' => 'Red'],
+			]]],
+		]);
+
+		$this->assertSame([0, 40, null], $stored);
+	}
+
+	public function testImportLeavesOutTheOptionsOfAFormWithoutOptions(): void {
+		$this->answerMapper->expects($this->once())->method('insert')
+			->with($this->callback(static fn (Answer $answer): bool => $answer->getText() === '[0,0]'));
+
+		$this->importForm([
+			'questions' => [['id' => 1, 'order' => 1, 'type' => 'ranking', 'isRequired' => false, 'text' => 'Q', 'description' => '', 'extraSettings' => [], 'options' => []]],
+			'submissions' => [['userId' => 'a@b', 'timestamp' => 1, 'answers' => [['questionId' => 1, 'text' => '[35,36]']]]],
+		]);
+	}
+
+	public function testImportGoesOnAfterTooManyUnknownLinks(): void {
+		$mediaService = $this->createMock(MediaService::class);
+		$mediaService->method('withDetectedType')->willThrowException(new MaxDelayReached());
+		$mediaService->method('isHeaderImageValid')->willThrowException(new MaxDelayReached());
+		$this->mediaService = $mediaService;
+		$this->createMigrator();
+		$this->formMapper->expects($this->once())->method('insert')
+			->with($this->callback(static fn (Form $form): bool => $form->getHeaderImage() === null));
+		$this->questionMapper->expects($this->once())->method('insert')
+			->with($this->callback(static fn (Question $question): bool => $question->getExtraSettings() === []));
+		$output = new BufferedOutput();
+
+		$this->importForm(['headerImage' => ['url' => 'https://cloud.example.com/s/b'], 'questions' => [[
+			'id' => 1, 'order' => 1, 'type' => 'short', 'isRequired' => false, 'text' => 'Q', 'description' => '',
+			'extraSettings' => ['media' => ['url' => 'https://cloud.example.com/s/a', 'type' => 'image']], 'options' => [],
+		]]], $output);
+
+		$this->assertStringContainsString('Ignoring media of form "Form"', $output->fetch());
+	}
+
+	public function testExportUsesTheStoredIsRequired(): void {
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('someUser');
+		$this->formMapper->method('findAllByOwnerId')->willReturn([Form::fromParams(['id' => 1, 'title' => 'Form', 'access' => ['permitAllUsers' => false, 'showToAllUsers' => false]])]);
+		$this->formsService->method('getQuestions')->willReturn([
+			['id' => 1, 'formId' => 1, 'isRequired' => true, 'options' => []],
+			['id' => 2, 'formId' => 1, 'isRequired' => true, 'options' => []],
+		]);
+		$this->questionMapper->method('findByForm')->with(1)->willReturn([
+			Question::fromParams(['id' => 1, 'isRequired' => false]),
+			Question::fromParams(['id' => 2, 'isRequired' => true]),
+		]);
+		$this->submissionService->method('getSubmissions')->willReturn([]);
+		$files = [];
+		$exportDestination = $this->createMock(IExportDestination::class);
+		$exportDestination->method('addFileContents')->willReturnCallback(function (string $path, string $content) use (&$files): void {
+			$files[$path] = json_decode($content, true);
+		});
+
+		$this->formsMigrator->export($user, $exportDestination, $this->createMock(OutputInterface::class));
+
+		$this->assertSame([false, true], array_column($files['forms/forms.json'][0]['questions'], 'isRequired'));
 	}
 
 	public static function dataExport() {
@@ -813,6 +1001,8 @@ JSON
 			$this->l10n,
 			$this->userManager,
 			$this->configService,
+			$this->auditLogger,
+			$this->db,
 		);
 		$migrator->import($user, $importSource, $this->createMock(OutputInterface::class));
 	}
@@ -829,7 +1019,7 @@ JSON
 	 */
 	public function testImportKeepsOnlyAValidHeaderImage(bool $valid, ?array $expected): void {
 		$headerImage = ['url' => 'https://cloud.example.com/s/Ab12Cd34', 'alt' => 'Our team'];
-		$inputJson = '[{"title":"Link","description":"","created":1646251830,"access":{"permitAllUsers":false,"showToAllUsers":false},"expires":0,"state":0,"isAnonymous":false,"submitMultiple":false,"allowEditSubmissions":false,"showExpiration":false,"lastUpdated":123456789,'
+		$inputJson = '[{"title":"Li\u001bnk","description":"","created":1646251830,"access":{"permitAllUsers":false,"showToAllUsers":false},"expires":0,"state":0,"isAnonymous":false,"submitMultiple":false,"allowEditSubmissions":false,"showExpiration":false,"lastUpdated":123456789,'
 			. '"headerImage":' . json_encode($headerImage) . ',"questions":[],"submissions":[]}]';
 
 		$user = $this->createMock(IUser::class);
@@ -862,6 +1052,8 @@ JSON
 			$this->l10n,
 			$this->userManager,
 			$this->configService,
+			$this->auditLogger,
+			$this->db,
 		);
 		$migrator->import($user, $importSource, $output);
 
@@ -927,6 +1119,8 @@ JSON
 			$this->l10n,
 			$this->userManager,
 			$this->configService,
+			$this->auditLogger,
+			$this->db,
 		);
 		$migrator->import($user, $importSource, $this->createMock(OutputInterface::class));
 	}
@@ -1046,6 +1240,8 @@ JSON
 			$this->l10n,
 			$this->userManager,
 			$configService,
+			$this->auditLogger,
+			$this->db,
 		);
 		$migrator->import($user, $importSource, $this->createMock(OutputInterface::class));
 	}
