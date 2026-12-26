@@ -298,7 +298,8 @@
 													? index
 													: null)
 										"
-										@addQuestion="addQuestion" />
+										@addQuestion="addQuestion"
+										@copyQuestions="openCopyDialog" />
 								</div>
 							</template>
 						</component>
@@ -327,16 +328,8 @@
 						:answerTypesFilter="answerTypesFilter"
 						:hasSubtypes="hasSubtypes"
 						primary
-						@addQuestion="addQuestion" />
-					<NcButton
-						:disabled="isLoadingQuestions"
-						variant="secondary"
-						@click="showCopyDialog = true">
-						<template #icon>
-							<NcIconSvgWrapper :svg="IconLibraryAdd" />
-						</template>
-						{{ t('forms', 'Copy from another form') }}
-					</NcButton>
+						@addQuestion="addQuestion"
+						@copyQuestions="openCopyDialog" />
 				</div>
 				<p class="hidden-visually" aria-live="polite">
 					{{ shuffleAnnouncement }}
@@ -351,6 +344,8 @@
 					v-model:open="showCopyDialog"
 					:formId="form.id"
 					:targetQuestions="form.questions"
+					:initialSectionIndex="copySectionIndex"
+					:insertPosition="copyInsertPosition"
 					:runRequests="runCopyRequests"
 					@copied="onQuestionsCopied"
 					@reload="onCopyReload" />
@@ -406,7 +401,6 @@ import ReorderSectionsDialog from '../components/ReorderSectionsDialog.vue'
 import TopBar from '../components/TopBar.vue'
 import IconPlus from '../../img/symbols/add.svg?raw'
 import IconAddHeaderImage from '../../img/symbols/add_photo_alternate.svg?raw'
-import IconLibraryAdd from '../../img/symbols/library_add.svg?raw'
 import IconLock from '../../img/symbols/lock.svg?raw'
 import IconShuffle from '../../img/symbols/shuffle.svg?raw'
 import { FORM_JUMP_ISSUES_KEY, FORM_QUESTIONS_KEY } from '../composables/useJumps.ts'
@@ -1696,14 +1690,28 @@ export default defineComponent({
 			)
 		}
 
-		/**
-		 * Add a new question to the current form
-		 *
-		 * @param type the question type, see AnswerTypes
-		 * @param subtype the question subtype, see AnswerTypes.subtypes
-		 * @param position where the new question should be added
-		 */
 		const showCopyDialog = ref(false)
+		const copySectionIndex = ref<number | null>(null)
+		const copyInsertPosition = ref<number | null>(null)
+
+		/**
+		 * Open the dialog to copy questions, choosing the section of the add menu it was opened from, or its position in a form without sections
+		 *
+		 * @param position the index of the question the add menu belongs to, `null` for the menu at the end of the form
+		 */
+		const openCopyDialog = (position: number | null): void => {
+			copySectionIndex.value =
+				position === null
+					? null
+					: (props.form.questions
+							.map((question, index) =>
+								question.type === QUESTION_TYPE_SECTION ? index : -1,
+							)
+							.filter((index) => index >= 0 && index <= position)
+							.at(-1) ?? null)
+			copyInsertPosition.value = position === null ? null : position + 2
+			showCopyDialog.value = true
+		}
 
 		/**
 		 * Run the requests of a copy after the pending requests for the questions of the form, showing the questions as loading meanwhile
@@ -1770,6 +1778,13 @@ export default defineComponent({
 			emitEvent('forms:last-updated:set', formId)
 		}
 
+		/**
+		 * Add a new question to the current form
+		 *
+		 * @param type the question type, see AnswerTypes
+		 * @param subtype the question subtype, see AnswerTypes.subtypes
+		 * @param position where the new question should be added
+		 */
 		const addQuestion = async (
 			type: string,
 			subtype: string | null = null,
@@ -2067,6 +2082,9 @@ export default defineComponent({
 			() => props.hash,
 			() => {
 				headerImageRejected.value = false
+				showCopyDialog.value = false
+				copySectionIndex.value = null
+				copyInsertPosition.value = null
 				viewForm.fetchFullForm(props.form.id)
 			},
 		)
@@ -2159,10 +2177,12 @@ export default defineComponent({
 			sections,
 			onDelete,
 			showCopyDialog,
+			copySectionIndex,
+			copyInsertPosition,
+			openCopyDialog,
 			onQuestionsCopied,
 			onCopyReload,
 			runCopyRequests,
-			IconLibraryAdd,
 			insertQuestion,
 			cloneQuestion,
 			questionNumbers,
