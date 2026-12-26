@@ -41,6 +41,7 @@
 	"require": {
 		"bamarni/composer-bin-plugin": "^1.8",
 		"maennchen/zipstream-php": "^2.4",
+		"opis/json-schema": "^2.6",
 		"phpoffice/phpspreadsheet": "^5.0",
 		"symfony/uid": "^6.4.48"
 	},
