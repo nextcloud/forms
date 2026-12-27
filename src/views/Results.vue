@@ -54,12 +54,14 @@
 					v-if="canExportSubmissions"
 					:aria-label="t('forms', 'Options')"
 					forceName
-					:inline="isMobile ? 0 : 1"
+					:inline="isMobile || linkingUnavailable ? 0 : 1"
 					@blur="isDownloadActionOpened = false"
 					@close="isDownloadActionOpened = false">
 					<template v-if="!isDownloadActionOpened">
 						<NcActionButton
 							v-if="canEditForm && !form.fileId && !isFormLocked"
+							:disabled="Boolean(linkingUnavailable)"
+							:description="linkingUnavailable"
 							@click="onLinkFile">
 							<template #icon>
 								<NcIconSvgWrapper :svg="IconLink" />
@@ -466,7 +468,6 @@ export default defineComponent({
 		const exportTechnicalKeys = ref(false)
 		const loadingResults = ref(true)
 		const skipReloadOnOffsetChange = ref(false)
-		const picker = ref<PickerLike | null>(null)
 		const showConfirmDeleteDialog = ref(false)
 		const submissionSearch = ref('')
 		const limit = ref(20)
@@ -547,8 +548,26 @@ export default defineComponent({
 			}
 			return window.location.href
 		})
+		/** Why the current user cannot link a results file, undefined if they can */
+		const linkingUnavailable = computed<string | undefined>(() => {
+			if (
+				!props.form.teamId
+				|| props.form.teamFolderPath
+				|| props.form.fileId
+			) {
+				return undefined
+			}
+			if (props.form.hasTeamFolder === false) {
+				return t('forms', 'The team needs a team folder for this.')
+			}
+			return props.form.hasTeamFolder
+				? t('forms', 'You cannot access the team folder.')
+				: t('forms', 'The team folder is not available at the moment.')
+		})
 		const showLinkedFileNotAvailableDialog = computed<boolean>(() => {
-			if (props.form.partial) {
+			const isTeamFolderUnavailable =
+				Boolean(props.form.teamId) && !props.form.teamFolderPath
+			if (props.form.partial || isTeamFolderUnavailable) {
 				return false
 			}
 
@@ -740,7 +759,7 @@ export default defineComponent({
 		 */
 		async function onLinkFile(): Promise<void> {
 			try {
-				const path = await getPicker().pick()
+				const path = await getPicker(props.form.teamFolderPath).pick()
 				try {
 					await axios.patch(
 						generateOcsUrl('apps/forms/api/v3/forms/{id}', {
@@ -982,20 +1001,27 @@ export default defineComponent({
 
 		/**
 		 * Get a file picker
+		 *
+		 * @param root The only folder to choose from, all files if not given
 		 */
-		function getPicker(): PickerLike {
-			if (picker.value !== null) {
-				return picker.value
-			}
-
-			picker.value = getFilePickerBuilder(
+		function getPicker(root?: string | null): PickerLike {
+			const builder = getFilePickerBuilder(
 				t('forms', 'Choose spreadsheet location'),
 			)
+			if (root) {
+				builder
+					.startAt(root)
+					.setFilter(
+						({ path }: INode) =>
+							path === root || path.startsWith(`${root}/`),
+					)
+			}
+			return builder
 				.setMultiSelect(false)
 				.allowDirectories(true)
 				.setCanPick((node: INode) => {
 					if (node.type === FileType.Folder) {
-						return true
+						return !root || `${node.path}/`.startsWith(`${root}/`)
 					}
 
 					const extension = node.extension?.slice(1).toLowerCase()
@@ -1033,6 +1059,7 @@ export default defineComponent({
 						{
 							label: t('forms', 'Create XLSX'),
 							icon: IconFileExcelOutline,
+							disabled: !node,
 							callback() {
 								fileFormat = 'xlsx'
 							},
@@ -1041,6 +1068,7 @@ export default defineComponent({
 						{
 							label: t('forms', 'Create CSV'),
 							icon: IconFileDelimited,
+							disabled: !node,
 							callback() {
 								fileFormat = 'csv'
 							},
@@ -1049,6 +1077,7 @@ export default defineComponent({
 						{
 							label: t('forms', 'Create ODS'),
 							icon: IconTable,
+							disabled: !node,
 							callback() {
 								fileFormat = 'ods'
 							},
@@ -1057,8 +1086,6 @@ export default defineComponent({
 					]
 				})
 				.build() as PickerLike
-
-			return picker.value
 		}
 
 		watch(
@@ -1132,6 +1159,7 @@ export default defineComponent({
 			limit,
 			offset,
 			linkedFileNotAvailableButtons,
+			linkingUnavailable,
 			confirmDeleteButtons,
 			isSummaryView,
 			activeResponseView,

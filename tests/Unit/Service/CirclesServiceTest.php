@@ -328,6 +328,32 @@ class CirclesServiceTest extends TestCase {
 		$this->assertSame($expected, $service->getUserLevel('team', 'user'));
 	}
 
+	public function testGetTeamsForForms(): void {
+		$this->appManager->method('isEnabledForUser')->willReturn(true);
+		$teams = [];
+		foreach ([['b', 'sales', 0, Member::LEVEL_MEMBER], ['a', 'Marketing', 0, Member::LEVEL_ADMIN], ['c', 'Personal', Circle::CFG_PERSONAL, Member::LEVEL_OWNER], ['d', 'Invited', 0, Member::LEVEL_NONE]] as [$id, $name, $config, $level]) {
+			$teams[] = $this->createTeam($level, $config)->setSingleId($id)->setDisplayName($name);
+		}
+		$circlesManager = $this->createMock(CirclesManager::class);
+		$circlesManager->method('probeCircles')->willReturn($teams);
+		$circlesManager->expects($this->never())->method('getCircle');
+		$this->provideCircles($circlesManager);
+		$service = $this->getMockBuilder(CirclesService::class)
+			->setConstructorArgs([$this->appManager, $this->container, $this->logger])
+			->onlyMethods(['areTeamFormsAvailable'])
+			->getMock();
+		$isAvailable = true;
+		$service->method('areTeamFormsAvailable')->willReturnCallback(static function () use (&$isAvailable): bool {
+			return $isAvailable;
+		});
+
+		$this->assertSame([['id' => 'a', 'displayName' => 'Marketing'], ['id' => 'b', 'displayName' => 'sales']], $service->getTeamsForForms('user'));
+		$this->assertSame('sales', $service->getTeamName('b'));
+
+		$isAvailable = false;
+		$this->assertSame([], $service->getTeamsForForms('user'));
+	}
+
 	public function testGetHighestRankedUserId(): void {
 		$members = [];
 		foreach ([['group', Member::TYPE_GROUP, true, 9, 1], ['remote', Member::TYPE_USER, false, 8, 1], ['late', Member::TYPE_USER, true, 8, 5], ['early', Member::TYPE_USER, true, 8, 2], ['first', Member::TYPE_USER, true, 1, 1]] as [$id, $type, $local, $level, $joined]) {

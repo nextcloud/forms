@@ -8,6 +8,16 @@
 		:open="sidebarOpened"
 		:active="active"
 		:name="sidebarTitle"
+		:subname="
+			form.teamName
+				? t(
+						'forms',
+						'Owned by {team}',
+						{ team: form.teamName },
+						{ escape: false, sanitize: false },
+					)
+				: undefined
+		"
 		@update:active="onUpdateActive"
 		@update:open="$emit('update:sidebarOpened', $event)">
 		<NcAppSidebarTab
@@ -236,6 +246,9 @@ export default defineComponent({
 			localFormOverrides.value = {
 				...localFormOverrides.value,
 				[property]: newVal,
+				...(property === 'lockedUntil' && {
+					lockedBy: newVal === null ? null : getCurrentUser()?.uid,
+				}),
 			}
 
 			emit('update:form', {

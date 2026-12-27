@@ -32,6 +32,7 @@ use OCA\Forms\Helper\FilePathHelper;
 use OCA\Forms\Helper\JumpHelper;
 use OCA\Forms\Helper\TechnicalNameHelper;
 use OCA\Forms\ResponseDefinitions;
+use OCA\Forms\Service\CirclesService;
 use OCA\Forms\Service\ConfigService;
 use OCA\Forms\Service\ConfirmationEmailService;
 use OCA\Forms\Service\FormColorService;
@@ -91,6 +92,7 @@ use Psr\Log\LoggerInterface;
  * @psalm-import-type FormsSubmissions from ResponseDefinitions
  * @psalm-import-type FormsPublicSubmissions from ResponseDefinitions
  * @psalm-import-type FormsSummary from ResponseDefinitions
+ * @psalm-import-type FormsTeam from ResponseDefinitions
  * @psalm-import-type FormsTemplate from ResponseDefinitions
  * @psalm-import-type FormsUploadedFile from ResponseDefinitions
  */
@@ -130,6 +132,7 @@ class ApiController extends OCSController {
 		private readonly TemplateService $templateService,
 		private readonly TeamFormsService $teamFormsService,
 		private readonly UploadedFilesShareService $uploadedFilesShareService,
+		private readonly CirclesService $circlesService,
 	) {
 		parent::__construct($appName, $request);
 		$this->currentUser = $userSession->getUser();
@@ -179,6 +182,20 @@ class ApiController extends OCSController {
 		$result = $this->formsService->getPartialFormArrays($forms);
 
 		return new DataResponse($result, Http::STATUS_OK);
+	}
+
+	/**
+	 * Get the teams that can own forms of the user
+	 *
+	 * @return DataResponse<Http::STATUS_OK, list<FormsTeam>, array{}>
+	 *
+	 * 200: the regular teams the user is a member of, none if teams cannot own forms on this server
+	 */
+	#[CORS()]
+	#[NoAdminRequired()]
+	#[ApiRoute(verb: 'GET', url: '/api/v3/teams')]
+	public function getTeams(): DataResponse {
+		return new DataResponse($this->circlesService->getTeamsForForms($this->currentUser->getUID()));
 	}
 
 	/**
@@ -2953,7 +2970,7 @@ class ApiController extends OCSController {
 	private function checkQuestionTypeOfTeam(Form $form, string $type): void {
 		if ($type === Constants::ANSWER_TYPE_FILE && !$this->filePathHelper->hasStorage($form)) {
 			$this->logger->debug('The team of the form has no team folder to store files in');
-			throw new OCSForbiddenException('File questions need a team folder');
+			throw new OCSForbiddenException($this->l10n->t('File questions need a team folder'));
 		}
 	}
 
@@ -3149,7 +3166,7 @@ class ApiController extends OCSController {
 			&& $form->getLockedUntil() >= time()
 		) {
 			$this->logger->debug('Form is currently locked by another user.');
-			throw new OCSForbiddenException('Form is currently locked by another user.');
+			throw new OCSForbiddenException($this->l10n->t('Form is currently locked by another user.'));
 		}
 		if ($form->getLockedUntil() === 0) {
 			$this->logger->debug('Form is already locked completely.');
@@ -3167,7 +3184,7 @@ class ApiController extends OCSController {
 	private function handleFormUnlocking(Form $form, string $currentUserId): DataResponse {
 		if ($form->isMovingFiles()) {
 			$this->logger->debug('The files of the form are being moved');
-			throw new OCSForbiddenException('The files of the form are being moved');
+			throw new OCSForbiddenException($this->l10n->t('The files of the form are being moved'));
 		}
 		if (!$this->formsService->isFormOwner($form, $currentUserId) && ($currentUserId !== $form->getLockedBy() || $form->getLockedUntil() === 0)) {
 			$this->logger->debug('Only the form owner or the user who obtained the lock can unlock the form');

@@ -65,6 +65,7 @@ export interface AnswerTypeConfig {
 	subtypes?: Record<string, AnswerTypeSubtype>
 	/** Listed in the "Layout" group of the menu to add a question, apart from the questions. */
 	layout?: boolean
+	unavailable?: string
 	pickerType?: string
 	storageFormat?: string
 	momentFormat?: string

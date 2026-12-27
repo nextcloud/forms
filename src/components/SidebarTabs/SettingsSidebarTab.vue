@@ -10,14 +10,23 @@
 				type="info"
 				:heading="t('forms', 'Form is locked')"
 				:text="
-					t('forms', 'Lock by {lockedBy}, expires: {lockedUntil}', {
-						lockedBy: form.lockedBy ? form.lockedBy : form.ownerId,
-						lockedUntil:
-							lockedUntil === '' ? t('forms', 'never') : lockedUntil,
-					})
+					isMovingFiles(form)
+						? t(
+								'forms',
+								'The files of this form are being moved. This can take a few minutes.',
+							)
+						: t('forms', 'Lock by {lockedBy}, expires: {lockedUntil}', {
+								lockedBy: form.lockedBy
+									? form.lockedBy
+									: form.ownerId,
+								lockedUntil:
+									lockedUntil === ''
+										? t('forms', 'never')
+										: lockedUntil,
+							})
 				" />
 			<NcButton
-				v-if="isCurrentUserOwner"
+				v-if="isCurrentUserOwner && !isMovingFiles(form)"
 				wide
 				@click="onFormLockChange(false)">
 				<template #icon>
@@ -320,19 +329,47 @@
 				<NcButton
 					v-if="!locked"
 					:disabled="formArchived"
-					:title="t('forms', 'Only you can edit or unlock it.')"
+					:title="
+						form.teamId
+							? t(
+									'forms',
+									'Only you can edit it. The owner and admins of the team can unlock it.',
+								)
+							: t('forms', 'Only you can edit or unlock it.')
+					"
 					@click="onFormLockChange(true)">
 					<template #icon>
 						<NcIconSvgWrapper :svg="IconLock" />
 					</template>
 					{{ t('forms', 'Lock form permanently') }}
 				</NcButton>
+				<NcButton
+					v-if="form.teamId || teamForms"
+					:disabled="locked"
+					@click="showMoveDialog = true">
+					<template #icon>
+						<NcIconSvgWrapper :svg="IconTeam" />
+					</template>
+					{{
+						form.teamId
+							? t('forms', 'Move form')
+							: t('forms', 'Move to a team')
+					}}
+				</NcButton>
 				<TransferOwnership
+					v-if="!form.teamId"
 					:locked="locked"
 					:isOwner="isCurrentUserOwner"
 					:form="form" />
 			</div>
 		</NcFormGroup>
+
+		<TeamDialog
+			v-if="showMoveDialog"
+			mode="move"
+			:form="form"
+			@close="showMoveDialog = false"
+			@moved="onMoved" />
 	</div>
 </template>
 
@@ -340,7 +377,7 @@
 import type { PropType } from 'vue'
 import type { FormsForm, FormsQuestion } from '../../types/Entities.d.ts'
 
-import { getCurrentUser } from '@nextcloud/auth'
+import { emit as emitEvent } from '@nextcloud/event-bus'
 import { loadState } from '@nextcloud/initial-state'
 import { t } from '@nextcloud/l10n'
 import moment from '@nextcloud/moment'
@@ -359,17 +396,20 @@ import NcRichText from '@nextcloud/vue/components/NcRichText'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcTextArea from '@nextcloud/vue/components/NcTextArea'
 import PillMenu from '../PillMenu.vue'
+import TeamDialog from '../TeamDialog.vue'
 import TransferOwnership from './TransferOwnership.vue'
 import IconArchiveFill from '../../../img/symbols/archive-fill.svg?raw'
 import IconArchive from '../../../img/symbols/archive.svg?raw'
 import IconBlockFill from '../../../img/symbols/block-fill.svg?raw'
 import IconBlock from '../../../img/symbols/block.svg?raw'
+import IconTeam from '../../../img/symbols/group.svg?raw'
 import IconLock from '../../../img/symbols/lock.svg?raw'
 import IconLockOpenFill from '../../../img/symbols/lock_open-fill.svg?raw'
 import IconLockOpen from '../../../img/symbols/lock_open.svg?raw'
 import svgLockOpen from '../../../img/symbols/lock_open.svg?raw'
 import { useShareTypes } from '../../composables/useShareTypes.ts'
 import { FormState } from '../../models/Constants.ts'
+import { isMovingFiles } from '../../utils/isMovingFiles.ts'
 import { getPages } from '../../utils/Sections.ts'
 import { getShuffleJumpWarning, getShuffleParts } from '../../utils/Shuffle.ts'
 
@@ -401,6 +441,7 @@ export default defineComponent({
 		NcSelect,
 		NcTextArea,
 		PillMenu,
+		TeamDialog,
 		TransferOwnership,
 	},
 
@@ -442,9 +483,13 @@ export default defineComponent({
 		const submissionMessageInput = ref<HTMLTextAreaElement | null>(null)
 		const confirmationEmailSubject = ref('')
 		const confirmationEmailBody = ref('')
-		const isCurrentUserOwner = computed(
-			() => getCurrentUser()?.uid === props.form.ownerId,
-		)
+		const isCurrentUserOwner = computed(() => Boolean(props.form.isOwner))
+		/** Whether the user can put forms into a team */
+		const teamForms = loadState<boolean>('forms', 'teamForms', false)
+		const showMoveDialog = ref(false)
+		const onMoved = (id: number, target: string): void => {
+			emitEvent('forms:moved', { id, target })
+		}
 
 		/**
 		 * If the form has a custom submission message or the user wants to add one (settings switch)
@@ -971,6 +1016,7 @@ export default defineComponent({
 
 		return {
 			t,
+			isMovingFiles,
 			SHARE_TYPES,
 			appConfig,
 			maxStringLengths,
@@ -982,6 +1028,10 @@ export default defineComponent({
 			confirmationEmailSubject,
 			confirmationEmailBody,
 			isCurrentUserOwner,
+			teamForms,
+			showMoveDialog,
+			onMoved,
+			IconTeam,
 			hasCustomSubmissionMessage,
 			disableSubmitMultiple,
 			disableSubmitMultipleExplanation,

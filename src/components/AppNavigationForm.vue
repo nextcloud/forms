@@ -49,12 +49,18 @@
 			<span v-if="form.favorite" class="hidden-visually">
 				{{ t('forms', 'Favorite') }}
 			</span>
+			<span v-if="teamLabel" class="hidden-visually">
+				{{ teamLabel }}
+			</span>
 			<span v-if="sharedIndicator" class="hidden-visually">
 				{{ t('forms', 'Shared with you') }}
 			</span>
 		</template>
-		<template v-if="sharedIndicator" #indicator>
-			<NcIconSvgWrapper :svg="IconPersonAdd" :size="16" />
+		<template v-if="teamLabel || sharedIndicator" #indicator>
+			<span v-if="teamLabel" :title="teamLabel">
+				<NcIconSvgWrapper :svg="IconTeam" :size="16" />
+			</span>
+			<NcIconSvgWrapper v-else :svg="IconPersonAdd" :size="16" />
 		</template>
 		<template v-if="grid && showDetails" #subname>
 			<span v-if="responses" class="app-navigation-form__responses-line">
@@ -138,7 +144,7 @@
 				{{ t('forms', 'Edit form') }}
 			</NcActionRouter>
 			<NcActionButton
-				v-if="!isArchived && !readOnly"
+				v-if="!isArchived && form.canShare"
 				closeAfterClick
 				@click="onShareForm">
 				<template #icon>
@@ -189,9 +195,10 @@
 				</template>
 				{{ t('forms', 'Save as template') }}
 			</NcActionButton>
-			<NcActionSeparator v-if="canEdit && !readOnly" />
+			<NcActionSeparator
+				v-if="form.isOwner || (trashEnabled && form.canTrash)" />
 			<NcActionButton
-				v-if="canEdit && !readOnly"
+				v-if="form.isOwner"
 				closeAfterClick
 				:disabled="isFormLocked"
 				@click="onToggleArchive">
@@ -209,9 +216,9 @@
 				}}
 			</NcActionButton>
 			<NcActionButton
-				v-if="trashEnabled && canEdit && !readOnly"
+				v-if="trashEnabled && form.canTrash"
 				closeAfterClick
-				:disabled="isFormLocked"
+				:disabled="isFormLocked && !isMovingFiles(form)"
 				@click="onMoveToTrash">
 				<template #icon>
 					<NcIconSvgWrapper :svg="IconDelete" />
@@ -219,7 +226,7 @@
 				{{ t('forms', 'Move to trash') }}
 			</NcActionButton>
 			<NcActionButton
-				v-if="permanentDeleteEnabled && canEdit && !readOnly"
+				v-if="permanentDeleteEnabled && form.isOwner"
 				class="action--error"
 				closeAfterClick
 				:disabled="isFormLocked"
@@ -265,6 +272,7 @@ import IconDelete from '../../img/symbols/delete.svg?raw'
 import IconDeleteForever from '../../img/symbols/delete_forever.svg?raw'
 import IconDownload from '../../img/symbols/download.svg?raw'
 import IconPencil from '../../img/symbols/edit.svg?raw'
+import IconTeam from '../../img/symbols/group.svg?raw'
 import IconInsertChart from '../../img/symbols/insert_chart.svg?raw'
 import IconLabel from '../../img/symbols/label.svg?raw'
 import IconLibraryAdd from '../../img/symbols/library_add.svg?raw'
@@ -284,6 +292,7 @@ import { PERMISSION_TYPES } from '../models/Permissions.ts'
 import confirmDestructive from '../utils/ConfirmDestructive.ts'
 import { exportForm } from '../utils/FormFile.ts'
 import { saveAsTemplate } from '../utils/FormTemplates.ts'
+import { isMovingFiles } from '../utils/isMovingFiles.ts'
 import logger from '../utils/Logger.ts'
 import { relativeDate } from '../utils/RelativeDate.ts'
 
@@ -433,6 +442,22 @@ export default defineComponent({
 			}
 			return t('forms', 'New form')
 		})
+
+		/**
+		 * Name the team that owns the form
+		 *
+		 * @return the text, empty for a personal form
+		 */
+		const teamLabel = computed(() =>
+			props.form.teamId && (props.grid || !props.sharingColumn)
+				? t(
+						'forms',
+						'Owned by {team}',
+						{ team: props.form.teamName ?? t('forms', 'a team') },
+						{ escape: false, sanitize: false },
+					)
+				: '',
+		)
 
 		/**
 		 * Return expiration details for subtitle
@@ -740,6 +765,8 @@ export default defineComponent({
 			IconLibraryAdd,
 			IconInsertChart,
 			IconPersonAdd,
+			IconTeam,
+			teamLabel,
 			IconStar,
 			IconStarFilled,
 			loading,
@@ -749,6 +776,7 @@ export default defineComponent({
 			isArchived,
 			isExpired,
 			isFormLocked,
+			isMovingFiles,
 			formTitle,
 			formSubtitle,
 			hasSubtitle,

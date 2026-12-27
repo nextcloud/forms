@@ -225,6 +225,7 @@ import IconTableRow from '../../../img/symbols/view_stream.svg?raw'
 import { useMediaAddressInput } from '../../composables/useMediaAddressInput.ts'
 import { INPUT_DEBOUNCE_MS, OptionType } from '../../models/Constants.ts'
 import focusActionItem from '../../utils/FocusActionItem.ts'
+import { getRefusal } from '../../utils/getRefusal.ts'
 import logger from '../../utils/Logger.ts'
 import { toMediaSrc } from '../../utils/MediaSrc.ts'
 import OcsResponse2Data from '../../utils/OcsResponse2Data.ts'
@@ -778,7 +779,9 @@ export default defineComponent({
 				logger.error('Error while saving the image of the option', {
 					error,
 				})
-				showError(t('forms', 'Error while saving the image'))
+				showError(
+					getRefusal(error) ?? t('forms', 'Error while saving the image'),
+				)
 				mediaPending.value = false
 			}
 		}

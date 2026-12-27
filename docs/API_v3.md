@@ -78,7 +78,7 @@ When a key concerns more than 100 questions, which only a reorder or a copy of m
 - Condensed forms in `GET /api/v3/forms` carry `favorite`, and `POST` and `DELETE /api/v3/forms/{formId}/favorite` mark a form as favorite of the current user or remove it (see [Favorite a form](#favorite-a-form)).
 - Condensed forms in `GET /api/v3/forms` carry `labels`, the ids of the current user's labels on the form; `/api/v3/labels` lists, creates, renames, orders, collapses and deletes the user's labels and orders and collapses the built-in navigation sections, and `PUT /api/v3/forms/{formId}/labels` sets the labels of a form (see [Label Endpoints](#label-endpoints)).
 - Deleting a form moves it to the trash unless an admin turned the trash off: `DELETE /api/v3/forms/{formId}` takes `permanent` to delete the form permanently, `GET /api/v3/forms?type=trashed` lists the forms in the current user's trash, and `POST /api/v3/forms/{formId}/restore` takes a form out of it. A form in the trash is not found by any other endpoint, except `GET /api/v3/forms/{formId}` for its owner and users who may edit it, and carries `deletedAt` (see [Delete a form](#delete-a-form) and [Trash](DataStructure.md#trash)). The capability `forms.trash` tells clients whether deleting moves forms to the trash (`enabled`), for how many days (`retentionDays`) and whether a form not in the trash may be deleted permanently right away (`permanentDelete`); a server without it deletes permanently.
-- Forms and condensed forms carry `teamId`, and shares a read-only `createdBy`, both `null` on personal forms, and `canEdit`. The owner and admins of the team also get `createdByFormerMember` and `creatorDisplayName` with the shares in `GET /api/v3/forms/{formId}` (see [Share](DataStructure.md#share)). `POST /api/v3/forms` creates a form in a team with `teamId`, and `PATCH /api/v3/forms/{formId}` moves a form into or out of a team with it. What members of the team may do depends on their role (see [Team forms](DataStructure.md#team-forms)). The capability `forms.teamForms` tells clients whether teams can own forms on this server; it needs Nextcloud 36 with the Teams app.
+- Forms and condensed forms carry `teamId`, and shares a read-only `createdBy`, both `null` on personal forms, and `canEdit`. The owner and admins of the team also get `createdByFormerMember` and `creatorDisplayName` with the shares in `GET /api/v3/forms/{formId}` (see [Share](DataStructure.md#share)). `POST /api/v3/forms` creates a form in a team with `teamId`, and `PATCH /api/v3/forms/{formId}` moves a form into or out of a team with it. `GET /api/v3/teams` lists the teams a form can be moved into. What members of the team may do depends on their role (see [Team forms](DataStructure.md#team-forms)). The capability `forms.teamForms` tells clients whether teams can own forms on this server; it needs Nextcloud 36 with the Teams app.
 - Forms carry a read-only `color`, set by the server from the header image or the title (see [Data Structure](DataStructure.md)). Condensed forms in `GET /api/v3/forms` also carry `lastUpdated`, `headerImage` and `color`.
 - `headerImage` of a form may name an image of the header image library with `library` instead of a share link with `url`, `GET /api/v3/header-images` lists the library, and admins add, replace, describe and delete images with `POST`, `PATCH` and `DELETE` (see [List the header image library](#list-the-header-image-library) and [Header image](DataStructure.md#header-image)).
 - Questions and options carry a read-only `correlationId`, a UUID that form copies keep (see [Data Structure](DataStructure.md)). Sending `correlationId` in an update of a question or an option is rejected with **Status-Code Forbidden**.
@@ -128,6 +128,10 @@ Returns condensed objects of all Forms owned by the authenticated user, or by a 
       "showToAllUsers": false
     },
     "teamId": null,
+    "teamName": null,
+    "isOwner": true,
+    "canShare": true,
+    "canTrash": true,
     "expires": 0,
     "opens": 0,
     "permissions": [
@@ -157,6 +161,10 @@ Returns condensed objects of all Forms owned by the authenticated user, or by a 
       "showToAllUsers": false
     },
     "teamId": null,
+    "teamName": null,
+    "isOwner": true,
+    "canShare": true,
+    "canTrash": true,
     "expires": 0,
     "opens": 0,
     "permissions": [
@@ -195,6 +203,24 @@ Returns condensed objects of the forms in the trash that the authenticated user 
 - Method: `GET`
 - Parameters: None
 - Response: Array of condensed Form Objects, most recently trashed first, similar to [List owned Forms](#list-owned-forms). Forms whose retention has run out are left out, even before the purge job deleted them.
+
+### List Teams
+
+Returns the teams that can own forms of the authenticated user, sorted by name: the regular teams the user is a member of. The list is empty where teams cannot own forms (see [Team forms](DataStructure.md#team-forms)).
+
+- Endpoint: `/api/v3/teams`
+- Method: `GET`
+- Parameters: None
+- Response: Array of teams
+
+```
+"data": [
+  {
+    "id": "dYcTWjrSsxjMFFQzFAywzq5J",
+    "displayName": "Marketing"
+  }
+]
+```
 
 ### Create a new Form
 

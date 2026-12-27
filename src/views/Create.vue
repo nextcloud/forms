@@ -39,19 +39,24 @@
 			class="emtpycontent"
 			:name="t('forms', 'Form is locked')"
 			:description="
-				t(
-					'forms',
-					'Form \'{title}\' is locked by {lockedBy} and cannot be modified. The lock expires: {lockedUntil}',
-					{
-						title: form.title,
-						lockedBy: form.lockedBy ?? '',
-						lockedUntil:
-							form.lockedUntil === 0
-								? t('forms', 'never')
-								: lockedUntilFormatted,
-					},
-					{ escape: false, sanitize: false },
-				)
+				isMovingFiles(form)
+					? t(
+							'forms',
+							'The files of this form are being moved. This can take a few minutes.',
+						)
+					: t(
+							'forms',
+							'Form \'{title}\' is locked by {lockedBy} and cannot be modified. The lock expires: {lockedUntil}',
+							{
+								title: form.title,
+								lockedBy: form.lockedBy ?? '',
+								lockedUntil:
+									form.lockedUntil === 0
+										? t('forms', 'never')
+										: lockedUntilFormatted,
+							},
+							{ escape: false, sanitize: false },
+						)
 			">
 			<template #icon>
 				<NcIconSvgWrapper :svg="IconLock" :size="64" />
@@ -147,6 +152,14 @@
 							'This form already has %n response. Changing the options, rows or columns of a question, or the range of a linear scale, does not change it: answers that are no longer offered stay in the results.',
 							'This form already has %n responses. Changing the options, rows or columns of a question, or the range of a linear scale, does not change them: answers that are no longer offered stay in the results.',
 							form.submissionCount,
+						)
+					}}
+				</NcNoteCard>
+				<NcNoteCard v-if="isMissingTeamFolder" type="warning">
+					{{
+						t(
+							'forms',
+							'This form takes no responses, as it has a file question and the team has no team folder to store the files. Remove the question or ask an administrator for a team folder.',
 						)
 					}}
 				</NcNoteCard>
@@ -331,6 +344,7 @@
 					:targetQuestions="form.questions"
 					:initialSectionIndex="copySectionIndex"
 					:insertPosition="copyInsertPosition"
+					:teamFolderProblem
 					:runRequests="runCopyRequests"
 					@copied="onQuestionsCopied"
 					@reload="onCopyReload" />
@@ -339,6 +353,12 @@
 					:open="copyToFormQuestionId !== null"
 					:formId="form.id"
 					:questionId="copyToFormQuestionId"
+					:isFileQuestion="
+						form.questions.some(
+							({ id, type }) =>
+								id === copyToFormQuestionId && type === 'file',
+						)
+					"
 					:runRequests="runCopyToFormRequest"
 					@update:open="copyToFormQuestionId = null" />
 			</section>
@@ -411,6 +431,8 @@ import { useViewForm } from '../composables/useViewForm.ts'
 import answerTypes from '../models/AnswerTypes.ts'
 import { FormState, INPUT_DEBOUNCE_MS } from '../models/Constants.ts'
 import confirmDestructive from '../utils/ConfirmDestructive.ts'
+import { getRefusal } from '../utils/getRefusal.ts'
+import { isMovingFiles } from '../utils/isMovingFiles.ts'
 import {
 	formatList,
 	getJumpIssues,
@@ -912,7 +934,9 @@ export default defineComponent({
 				})
 				.catch((error) => {
 					logger.error('Error while saving form', { error })
-					showError(t('forms', 'Error while saving form'))
+					showError(
+						getRefusal(error) ?? t('forms', 'Error while saving form'),
+					)
 				})
 			return headerImageSaving
 		}
@@ -1009,13 +1033,38 @@ export default defineComponent({
 			)
 		})
 
+		/** Whether the form asks for files its team cannot store */
+		const isMissingTeamFolder = computed(
+			() =>
+				props.form.hasTeamFolder === false
+				&& props.form.questions.some(({ type }) => type === 'file'),
+		)
+
+		/** Why the team of the form cannot store files, undefined if it can or the form has no team */
+		const teamFolderProblem = computed<string | undefined>(() => {
+			if (!props.form.teamId || props.form.hasTeamFolder) {
+				return undefined
+			}
+			return props.form.hasTeamFolder === false
+				? t('forms', 'The team needs a team folder for this.')
+				: t('forms', 'The team folder is not available at the moment.')
+		})
+
 		// Remove properties from answerTypes for create button
 		const answerTypesFilter = computed<Omit<typeof answerTypes, 'datetime'>>(
 			() => {
 				// Remove 'datetime' from answerTypes for create button
 				// eslint-disable-next-line @typescript-eslint/no-unused-vars
 				const { datetime, ...filteredAnswerTypes } = answerTypes
-				return filteredAnswerTypes
+				return teamFolderProblem.value
+					? {
+							...filteredAnswerTypes,
+							file: {
+								...filteredAnswerTypes.file,
+								unavailable: teamFolderProblem.value,
+							},
+						}
+					: filteredAnswerTypes
 			},
 		)
 
@@ -2070,7 +2119,13 @@ export default defineComponent({
 				logger.error(`Error while duplicating question ${question.id}`, {
 					error,
 				})
-				showError('There was an error while duplicating the question')
+				showError(
+					getRefusal(error)
+						?? t(
+							'forms',
+							'There was an error while duplicating the question',
+						),
+				)
 			} finally {
 				isLoadingQuestions.value = false
 				endChangingQuestions(formId)
@@ -2114,9 +2169,9 @@ export default defineComponent({
 			},
 		)
 
-		// resize description if form is loaded
+		// resize title and description once the form is loaded and not locked
 		watch(
-			() => viewForm.isLoadingForm.value,
+			() => viewForm.isLoadingForm.value || viewForm.isFormLocked.value,
 			(value: boolean) => {
 				if (!value) {
 					resizeTitle()
@@ -2144,6 +2199,7 @@ export default defineComponent({
 
 		return {
 			...viewForm,
+			isMovingFiles,
 			answerTypes,
 			title,
 			description,
@@ -2166,6 +2222,8 @@ export default defineComponent({
 			infoMessage,
 			expirationMessage,
 			answerTypesFilter,
+			isMissingTeamFolder,
+			teamFolderProblem,
 			hasSubtypes,
 			lockedUntilFormatted,
 			onDragStart,

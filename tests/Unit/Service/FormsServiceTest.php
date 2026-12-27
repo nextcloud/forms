@@ -252,6 +252,11 @@ class FormsServiceTest extends TestCase {
 				'description' => 'Description Text',
 				'ownerId' => 'currentUser',
 				'teamId' => null,
+				'teamName' => null,
+				'isOwner' => true,
+				'canShare' => true,
+				'canTrash' => true,
+				'teamFolderPath' => null,
 				'created' => 123456789,
 				'access' => [
 					'permitAllUsers' => false,
@@ -464,6 +469,10 @@ class FormsServiceTest extends TestCase {
 				'shareTypes' => [],
 				'access' => ['permitAllUsers' => false, 'showToAllUsers' => false],
 				'teamId' => null,
+				'teamName' => null,
+				'isOwner' => true,
+				'canShare' => true,
+				'canTrash' => true,
 				'expires' => 0,
 				'opens' => 0,
 				'lastUpdated' => 123456789,
@@ -515,6 +524,10 @@ class FormsServiceTest extends TestCase {
 				'ownerDisplayName' => 'otherUser',
 				'shareTypes' => [],
 				'teamId' => null,
+				'teamName' => null,
+				'isOwner' => false,
+				'canShare' => false,
+				'canTrash' => false,
 				'expires' => 0,
 				'opens' => 0,
 				'lastUpdated' => 123456789,
@@ -583,6 +596,10 @@ class FormsServiceTest extends TestCase {
 			'ownerDisplayName' => 'otherUser',
 			'shareTypes' => [],
 			'teamId' => null,
+			'teamName' => null,
+			'isOwner' => false,
+			'canShare' => false,
+			'canTrash' => false,
 			'expires' => 0,
 			'opens' => 0,
 			'lastUpdated' => 123456789,
@@ -710,6 +727,10 @@ class FormsServiceTest extends TestCase {
 				'shareTypes' => [IShare::TYPE_GROUP, IShare::TYPE_LINK],
 				'access' => ['permitAllUsers' => false, 'showToAllUsers' => false],
 				'teamId' => null,
+				'teamName' => null,
+				'isOwner' => true,
+				'canShare' => true,
+				'canTrash' => true,
 				'expires' => 0,
 				'opens' => 0,
 				'lastUpdated' => 123456789,
@@ -733,6 +754,10 @@ class FormsServiceTest extends TestCase {
 				'ownerDisplayName' => 'Other User',
 				'shareTypes' => [],
 				'teamId' => null,
+				'teamName' => null,
+				'isOwner' => false,
+				'canShare' => false,
+				'canTrash' => false,
 				'expires' => 0,
 				'opens' => 0,
 				'lastUpdated' => 123456789,
@@ -928,6 +953,47 @@ class FormsServiceTest extends TestCase {
 		$this->assertTrue($this->formsService->canTrashForm($form));
 	}
 
+	#[TestWith([[Constants::PERMISSION_SUBMIT], null])]
+	#[TestWith([[Constants::PERMISSION_RESULTS], false])]
+	#[TestWith([[Constants::PERMISSION_EDIT], false])]
+	#[TestWith([[Constants::PERMISSION_EDIT], null, false])]
+	public function testTheTeamFolderIsOnlyLookedUpForThoseWhoUseIt(array $permissions, ?bool $expected, bool $isWithoutTeamFolder = true): void {
+		$form = Form::fromParams(['id' => 42, 'ownerId' => 'someUser', 'teamId' => 'team1', 'accessEnum' => 0]);
+		$this->circlesService->method('isWithoutTeamFolder')->willReturn($isWithoutTeamFolder);
+		$this->circlesService->expects($permissions === [Constants::PERMISSION_SUBMIT] ? $this->never() : $this->once())->method('getTeamFolder');
+
+		$info = (new \ReflectionMethod(FormsService::class, 'getTeamFolderInfo'))->invoke($this->formsService, $form, $permissions);
+
+		$this->assertSame(['hasTeamFolder' => $expected, 'teamFolderPath' => null], $info);
+	}
+
+	#[TestWith([true, '/Shared/Marketing'])]
+	#[TestWith([false, null])]
+	public function testTheTeamFolderIsGivenAsTheCurrentUserHasIt(bool $hasAccess, ?string $expected): void {
+		$storageFolder = $this->createMock(Folder::class);
+		$storageFolder->method('getId')->willReturn(70);
+		$storageFolder->method('getPath')->willReturn('/teamOwner/files/Marketing');
+		$filePathHelper = $this->createMock(FilePathHelper::class);
+		$filePathHelper->method('getStorageFolder')->willReturn($storageFolder);
+		$teamFolder = $this->createMock(Folder::class);
+		$teamFolder->method('getPath')->willReturn('/currentUser/files/Shared/Marketing');
+		$userFolder = $this->createUserFolderMock();
+		$userFolder->method('getFirstNodeById')->with(70)->willReturn($hasAccess ? $teamFolder : null);
+		$userFolder->method('getRelativePath')->with('/currentUser/files/Shared/Marketing')->willReturn('/Shared/Marketing');
+		$this->rootFolder->method('getUserFolder')->with('currentUser')->willReturn($userFolder);
+		$currentUser = $this->createMock(IUser::class);
+		$currentUser->method('getUID')->willReturn('currentUser');
+		$service = (new \ReflectionClass(FormsService::class))->newInstanceWithoutConstructor();
+		foreach (['filePathHelper' => $filePathHelper, 'rootFolder' => $this->rootFolder, 'currentUser' => $currentUser] as $name => $value) {
+			(new \ReflectionProperty(FormsService::class, $name))->setValue($service, $value);
+		}
+		$form = Form::fromParams(['id' => 42, 'ownerId' => 'teamOwner', 'teamId' => 'team1', 'accessEnum' => 0]);
+
+		$info = (new \ReflectionMethod(FormsService::class, 'getTeamFolderInfo'))->invoke($service, $form, [Constants::PERMISSION_EDIT]);
+
+		$this->assertSame(['hasTeamFolder' => true, 'teamFolderPath' => $expected], $info);
+	}
+
 	public function testGetPublicFormLeavesTheTeamOut(): void {
 		$form = new Form();
 		$form->setId(42);
@@ -936,7 +1002,10 @@ class FormsServiceTest extends TestCase {
 		$form->setAccess(['permitAllUsers' => false, 'showToAllUsers' => false]);
 
 		$this->assertSame('team1', $this->formsService->getForm($form)['teamId']);
-		$this->assertArrayNotHasKey('teamId', $this->formsService->getPublicForm($form));
+		$publicForm = $this->formsService->getPublicForm($form);
+		foreach (['teamId', 'teamName', 'isOwner', 'canShare', 'canTrash', 'hasTeamFolder', 'teamFolderPath'] as $key) {
+			$this->assertArrayNotHasKey($key, $publicForm);
+		}
 	}
 
 	public function testGetPublicFormDoesNotLookUpTheLinkedFile(): void {

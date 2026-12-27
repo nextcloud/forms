@@ -10,11 +10,18 @@
 			type="info"
 			:heading="t('forms', 'Form is locked')"
 			:text="
-				t('forms', 'Lock by {lockedBy}, expires: {lockedUntil}', {
-					lockedBy: form.lockedBy ? form.lockedBy : form.ownerId,
-					lockedUntil:
-						lockedUntil === '' ? t('forms', 'never') : lockedUntil,
-				})
+				isMovingFiles(form)
+					? t(
+							'forms',
+							'The files of this form are being moved. This can take a few minutes. Until then, you can only remove access.',
+						)
+					: t('forms', 'Lock by {lockedBy}, expires: {lockedUntil}', {
+							lockedBy: form.lockedBy ? form.lockedBy : form.ownerId,
+							lockedUntil:
+								lockedUntil === ''
+									? t('forms', 'never')
+									: lockedUntil,
+						})
 			" />
 
 		<NcFormGroup
@@ -25,7 +32,7 @@
 				:currentShares="form.shares"
 				:showLoading="isLoading"
 				:locked="locked"
-				:isCurrentUserOwner="isCurrentUserOwner"
+				:canShare="Boolean(form.canShare)"
 				@addShare="addShare" />
 
 			<!-- Single shares -->
@@ -35,7 +42,13 @@
 					:key="'share-' + share.id"
 					:share="share"
 					:locked="locked"
-					:isCurrentUserOwner="isCurrentUserOwner"
+					:canRemoveAccess="canRemoveAccess"
+					:grantable="form.permissions"
+					:isOwningTeam="
+						Boolean(form.teamId)
+						&& share.shareType === SHARE_TYPES.SHARE_TYPE_CIRCLE
+						&& share.shareWith === form.teamId
+					"
 					@removeShare="removeShare"
 					@update:share="updateShare" />
 			</TransitionGroup>
@@ -81,7 +94,7 @@
 					<NcCheckboxRadioSwitch
 						id="share-switch__permit-all"
 						:modelValue="form.access.permitAllUsers"
-						:disabled="locked || !isCurrentUserOwner"
+						:disabled="locked || !form.isOwner"
 						type="switch"
 						@update:modelValue="onPermitAllUsersChange" />
 				</div>
@@ -97,7 +110,7 @@
 					<NcCheckboxRadioSwitch
 						id="share-switch__show-to-all"
 						:modelValue="form.access.showToAllUsers"
-						:disabled="locked || !isCurrentUserOwner"
+						:disabled="locked || !form.isOwner"
 						type="switch"
 						@update:modelValue="onShowToAllUsersChange" />
 				</div>
@@ -105,7 +118,7 @@
 		</NcFormGroup>
 
 		<NcFormGroup
-			v-if="hasPublicLink || (appConfig.allowPublicLink && isCurrentUserOwner)"
+			v-if="hasPublicLink || (appConfig.allowPublicLink && form.canShare)"
 			class="sharing-section"
 			:label="t('forms', 'Public links')"
 			noGap>
@@ -123,19 +136,28 @@
 					</div>
 					<div class="share-div__desc">
 						<span>{{ getLinkName(share) }}</span>
+						<span
+							v-if="share.createdByFormerMember"
+							class="share-div__creator">
+							{{ getFormerCreatorText(share) }}
+						</span>
 						<SharingAccessMenu
 							:label="getLinkAccessLabel(share)"
 							:shareName="getLinkName(share)"
-							:readonly="locked || !isCurrentUserOwner">
+							:readonly="!canRemoveAccess || !share.canEdit">
 							<NcActionCheckbox
 								:modelValue="isSummaryShown(share)"
+								:disabled="locked && !isSummaryShown(share)"
 								@update:modelValue="setSummaryShown(share, $event)">
 								<!-- TRANSLATORS: Anyone with this public link can see the summary of all responses -->
 								{{ t('forms', 'Show summary') }}
 							</NcActionCheckbox>
 							<NcActionCheckbox
 								:modelValue="areResponsesShown(share)"
-								:disabled="!isSummaryShown(share)"
+								:disabled="
+									!isSummaryShown(share)
+									|| (locked && !areResponsesShown(share))
+								"
 								@update:modelValue="
 									setResponsesShown(share, $event)
 								">
@@ -197,7 +219,7 @@
 						</NcActionButton>
 						<NcActionButton
 							v-else
-							:disabled="locked || !isCurrentUserOwner"
+							:disabled="locked || !share.canEdit"
 							@click="makeEmbeddable(share)">
 							<template #icon>
 								<NcIconSvgWrapper :svg="IconLinkBoxVariantOutline" />
@@ -215,7 +237,7 @@
 						</NcActionButton>
 						<NcActionButton
 							class="action--error"
-							:disabled="locked || !isCurrentUserOwner"
+							:disabled="!canRemoveAccess || !share.canEdit"
 							@click="removeShare(share)">
 							<template #icon>
 								<NcIconSvgWrapper :svg="IconDelete" />
@@ -227,7 +249,7 @@
 						v-if="appConfig.allowCustomPublicShareTokens"
 						class="share-div__token"
 						:modelValue="getShareTokenInput(share)"
-						:disabled="locked || !isCurrentUserOwner"
+						:disabled="locked || !share.canEdit"
 						autocomplete="off"
 						:label="getTokenLabel(share)"
 						:helperText="
@@ -260,9 +282,7 @@
 						'Sharing by link is disabled by the administrator. The links of this form do not open until it is enabled again.',
 					)
 				" />
-			<div
-				v-if="appConfig.allowPublicLink && isCurrentUserOwner"
-				class="share-div">
+			<div v-if="appConfig.allowPublicLink && form.canShare" class="share-div">
 				<div class="share-div__avatar">
 					<NcIconSvgWrapper :svg="IconLink" />
 				</div>
@@ -300,7 +320,6 @@
 import type { PropType } from 'vue'
 import type { FormsForm, FormsQuestion, FormsShare } from '../../types/Entities.d.ts'
 
-import { getCurrentUser } from '@nextcloud/auth'
 import axios from '@nextcloud/axios'
 import { showError } from '@nextcloud/dialogs'
 import { emit as emitEvent } from '@nextcloud/event-bus'
@@ -344,6 +363,8 @@ import { useShareLink } from '../../composables/useShareLink.ts'
 import { useShareTypes } from '../../composables/useShareTypes.ts'
 import { INPUT_DEBOUNCE_MS } from '../../models/Constants.ts'
 import { PERMISSION_TYPES } from '../../models/Permissions.ts'
+import { getFormerCreatorText } from '../../utils/getFormerCreatorText.ts'
+import { isMovingFiles } from '../../utils/isMovingFiles.ts'
 import logger from '../../utils/Logger.ts'
 import OcsResponse2Data from '../../utils/OcsResponse2Data.ts'
 
@@ -355,6 +376,9 @@ interface ShareLike {
 	shareWith: string
 	displayName: string
 	permissions: string[]
+	canEdit?: boolean
+	createdByFormerMember?: boolean
+	creatorDisplayName?: string | null
 	readOnlyAnswers?: FormsShare['readOnlyAnswers']
 	invalidReadOnlyAnswers?: number[]
 }
@@ -453,9 +477,10 @@ export default defineComponent({
 			return 0
 		}
 
-		const isCurrentUserOwner = computed(
-			() => getCurrentUser()?.uid === props.form.ownerId,
+		const canRemoveAccess = computed(
+			() => !props.locked || isMovingFiles(props.form),
 		)
+
 		const sortedShares = computed<ShareLike[]>(() =>
 			(props.form.shares as ShareLike[])
 				.filter((share) => share.shareType !== SHARE_TYPES.SHARE_TYPE_LINK)
@@ -678,7 +703,7 @@ export default defineComponent({
 				(question) => question.text || t('forms', 'Untitled question'),
 			)
 			if (questions.length > 0) {
-				return isCurrentUserOwner.value
+				return share.canEdit
 					? t(
 							'forms',
 							'Link closed. Update read-only answers: {questions}',
@@ -687,7 +712,7 @@ export default defineComponent({
 						)
 					: t(
 							'forms',
-							'Link closed. The owner has to update read-only answers: {questions}',
+							'Link closed. Someone who can edit the link has to update read-only answers: {questions}',
 							{ questions: questions.join(', ') },
 							{ escape: false, sanitize: false },
 						)
@@ -956,12 +981,14 @@ export default defineComponent({
 
 		return {
 			appConfig,
+			canRemoveAccess,
+			getFormerCreatorText,
+			isMovingFiles,
 			copyEmbeddingCode,
 			copyLink,
 			getInternalShareLink,
 			getPublicShareLink,
 			isCreatingLink,
-			isCurrentUserOwner,
 			isLoading,
 			loadingShareTokenId,
 			publicLinkShares,
@@ -1099,6 +1126,10 @@ export default defineComponent({
 		&--twoline > :last-child {
 			color: var(--color-text-maxcontrast);
 		}
+	}
+
+	&__creator {
+		color: var(--color-text-maxcontrast);
 	}
 
 	&__token {

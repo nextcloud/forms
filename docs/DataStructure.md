@@ -22,7 +22,12 @@ This document describes the Object-Structure, that is used within the Forms App 
 | ownerId                     | String                               |                                         | The nextcloud userId of the form owner                                                                                           |
 | ownerDisplayName            | String                               | condensed forms only                    | The display name of the form owner                                                                                               |
 | teamId                      | String / null                        | changed as the only key                 | The single ID of the team that owns the form, `null` for a personal form                                                         |
-| hasTeamFolder | Boolean or null | read-only | If files can be stored in the folder of the team, `null` on personal forms. Not part of partial forms and public forms |
+| teamName | String or null | read-only | The name of the team that owns the form, `null` on personal forms. Not part of public forms |
+| isOwner | Boolean | read-only | If the current user has the rights of the owner of the form, on a team form also as owner or admin of the team. Not part of public forms |
+| canShare | Boolean | read-only | If the current user may create shares of the form. Not part of public forms |
+| canTrash | Boolean | read-only | If the current user may move the form to the trash and restore it. Not part of public forms |
+| teamFolderPath | String or null | read-only | Where the current user finds the folder of the team in their files. Not part of partial forms and public forms |
+| hasTeamFolder | Boolean or null | read-only | If files can be stored in the folder of the team, `null` on personal forms, while the folder is not available, and for users who can neither edit the form nor see its results. Not part of partial forms and public forms |
 | submissionMessage           | String                               | max. 2048 ch.                           | Optional custom message, with Markdown support, to be shown to users when the form is submitted (default is used if set to null) |
 | confirmationEmailEnabled    | Boolean                              |                                         | If enabled, send a confirmation email to the respondent after submission                                                         |
 | confirmationEmailSubject    | String                               | max. 255 ch.                            | Optional confirmation email subject template (supports placeholders)                                                             |

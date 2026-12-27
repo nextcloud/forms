@@ -10,6 +10,7 @@ namespace OCA\Forms\Controller;
 use OCA\Forms\Constants;
 use OCA\Forms\Db\Form;
 use OCA\Forms\Db\FormMapper;
+use OCA\Forms\Service\CirclesService;
 use OCA\Forms\Service\ConfigService;
 use OCA\Forms\Service\FormsService;
 use OCA\Forms\Service\HeaderImageService;
@@ -59,6 +60,7 @@ class PageController extends Controller {
 		private readonly IUserSession $userSession,
 		private readonly IUserConfig $userConfig,
 		private readonly SubmissionService $submissionService,
+		private readonly CirclesService $circlesService,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -85,6 +87,7 @@ class PageController extends Controller {
 		$this->initialState->provideInitialState('appConfig', $this->configService->getAppConfig());
 		$this->initialState->provideInitialState('headerImageVersions', $this->headerImageService->getVersions(true));
 		$userId = $this->userSession->getUser()?->getUID() ?? '';
+		$this->initialState->provideInitialState('teamForms', $this->circlesService->getTeamsForForms($userId) !== []);
 		$this->initialState->provideInitialState('gridView', $this->userConfig->getValueString(
 			$userId, $this->appName, Constants::USER_CONFIG_GRID_VIEW, '0') === '1');
 		$this->initialState->provideInitialState('hideTemplates', $this->userConfig->getValueString(

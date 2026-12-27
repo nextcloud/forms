@@ -37,7 +37,8 @@
 				v-for="[type, answer] in directAnswerTypes"
 				:key="answer.label"
 				:closeAfterClick="!hasSubtypes(answer)"
-				:disabled="isLoadingQuestions"
+				:description="answer.unavailable"
+				:disabled="isLoadingQuestions || Boolean(answer.unavailable)"
 				:isMenu="hasSubtypes(answer)"
 				class="question-menu__question"
 				@click="onPrimaryClick(answer, type, position)">

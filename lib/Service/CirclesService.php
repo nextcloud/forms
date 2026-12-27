@@ -29,13 +29,16 @@ use Throwable;
 class CirclesService {
 	private readonly bool $circlesEnabled;
 
-	/** @var array<string, list<string>> the ids of the teams of each user looked up in this request */
-	private array $userTeamIds = [];
+	/** @var array<string, array> the teams of each user looked up in this request */
+	private array $userTeams = [];
 
 	/** @var array<string, array<string, int>> */
 	private array $userLevels = [];
 
 	private array $owningTeams = [];
+
+	/** @var array<string, string> the names of the teams of a user looked up in this request */
+	private array $teamNames = [];
 
 	/** @var array<string, ?TeamFolder> the folder of each team looked up in this request */
 	private array $teamFolders = [];
@@ -104,9 +107,10 @@ class CirclesService {
 	 */
 	public function canOwnForms(string $teamId): bool {
 		$team = $this->getOwningTeam($teamId);
-		if (!$team instanceof Circle) {
-			return false;
-		}
+		return $team instanceof Circle && self::isRegularTeam($team);
+	}
+
+	private static function isRegularTeam(Circle $team): bool {
 		foreach ([Circle::CFG_SINGLE, Circle::CFG_PERSONAL, Circle::CFG_HIDDEN, Circle::CFG_SYSTEM, Circle::CFG_BACKEND, Circle::CFG_NO_OWNER] as $config) {
 			if ($team->isConfig($config)) {
 				return false;
@@ -188,6 +192,9 @@ class CirclesService {
 	 * @return ?string null if the team does not exist or could not be determined
 	 */
 	public function getTeamName(string $teamId): ?string {
+		if (isset($this->teamNames[$teamId])) {
+			return $this->teamNames[$teamId];
+		}
 		$team = $this->getOwningTeam($teamId);
 		return $team instanceof Circle ? $team->getDisplayName() : null;
 	}
@@ -241,7 +248,8 @@ class CirclesService {
 	 * Forget everything looked up before, for a background job that runs in the same process as earlier ones
 	 */
 	public function clearCache(): void {
-		$this->userTeamIds = [];
+		$this->teamNames = [];
+		$this->userTeams = [];
 		$this->userLevels = [];
 		$this->owningTeams = [];
 		$this->teamFolders = [];
@@ -369,12 +377,38 @@ class CirclesService {
 	 * @return list<string>
 	 */
 	public function getUserTeamIds(string $userId): array {
+		return array_values(array_map(static fn ($team): string => $team->getSingleId(), $this->getUserTeams($userId)));
+	}
+
+	/**
+	 * Get the teams a user can put forms into, sorted by name
+	 *
+	 * @return list<array{id: string, displayName: string}>
+	 */
+	public function getTeamsForForms(string $userId): array {
+		if (!$this->areTeamFormsAvailable()) {
+			return [];
+		}
+		$teams = [];
+		foreach ($this->getUserTeams($userId) as $team) {
+			if (self::isRegularTeam($team) && $this->getUserLevel($team->getSingleId(), $userId) >= Member::LEVEL_MEMBER) {
+				$teams[] = ['id' => $team->getSingleId(), 'displayName' => $team->getDisplayName()];
+			}
+		}
+		usort($teams, static fn (array $a, array $b): int => strnatcasecmp($a['displayName'], $b['displayName']));
+		return $teams;
+	}
+
+	/**
+	 * Get the teams a user is a member of and remember their names and the level of the user
+	 */
+	private function getUserTeams(string $userId): array {
 		if (!$this->circlesEnabled) {
 			$this->logger->debug('Teams app is disabled');
 			return [];
 		}
-		if (isset($this->userTeamIds[$userId])) {
-			return $this->userTeamIds[$userId];
+		if (isset($this->userTeams[$userId])) {
+			return $this->userTeams[$userId];
 		}
 
 		try {
@@ -386,13 +420,12 @@ class CirclesService {
 			$this->logger->debug('Could not fetch users of team', ['error' => $error]);
 			return [];
 		}
-		$teamIds = [];
 		foreach ($teams as $team) {
-			$teamIds[] = $team->getSingleId();
+			$this->teamNames[$team->getSingleId()] = $team->getDisplayName();
 			if ($team->hasInitiator()) {
 				$this->userLevels[$team->getSingleId()][$userId] ??= $team->getInitiator()->getLevel();
 			}
 		}
-		return $this->userTeamIds[$userId] = $teamIds;
+		return $this->userTeams[$userId] = $teams;
 	}
 }

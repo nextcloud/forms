@@ -281,8 +281,25 @@
                         "type": "string",
                         "nullable": true
                     },
+                    "teamName": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "isOwner": {
+                        "type": "boolean"
+                    },
+                    "canShare": {
+                        "type": "boolean"
+                    },
+                    "canTrash": {
+                        "type": "boolean"
+                    },
                     "hasTeamFolder": {
                         "type": "boolean",
+                        "nullable": true
+                    },
+                    "teamFolderPath": {
+                        "type": "string",
                         "nullable": true
                     },
                     "created": {
@@ -684,6 +701,10 @@
                     "ownerDisplayName",
                     "shareTypes",
                     "teamId",
+                    "teamName",
+                    "isOwner",
+                    "canShare",
+                    "canTrash",
                     "expires",
                     "opens",
                     "permissions",
@@ -729,6 +750,19 @@
                     "teamId": {
                         "type": "string",
                         "nullable": true
+                    },
+                    "teamName": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "isOwner": {
+                        "type": "boolean"
+                    },
+                    "canShare": {
+                        "type": "boolean"
+                    },
+                    "canTrash": {
+                        "type": "boolean"
                     },
                     "expires": {
                         "type": "integer",
@@ -1525,6 +1559,21 @@
                     }
                 }
             },
+            "Team": {
+                "type": "object",
+                "required": [
+                    "id",
+                    "displayName"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "displayName": {
+                        "type": "string"
+                    }
+                }
+            },
             "Template": {
                 "type": "object",
                 "required": [
@@ -1849,6 +1898,96 @@
                                                     "$ref": "#/components/schemas/OCSMeta"
                                                 },
                                                 "data": {}
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Current user is not logged in",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {}
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/ocs/v2.php/apps/forms/api/v3/teams": {
+            "get": {
+                "operationId": "api-get-teams",
+                "summary": "Get the teams that can own forms of the user",
+                "description": "This endpoint allows CORS requests",
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "basic_auth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "OCS-APIRequest",
+                        "in": "header",
+                        "description": "Required to be true for the API request to pass",
+                        "required": true,
+                        "schema": {
+                            "type": "boolean",
+                            "default": true
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "the regular teams the user is a member of, none if teams cannot own forms on this server",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/Team"
+                                                    }
+                                                }
                                             }
                                         }
                                     }

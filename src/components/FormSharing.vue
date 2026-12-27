@@ -11,7 +11,7 @@
 				{{ t('forms', 'Shared') }}
 			</span>
 			<span class="form-sharing__icon" aria-hidden="true">
-				<NcIconSvgWrapper v-if="isOwn" :svg="ownSharing?.icon" :size="20" />
+				<NcIconSvgWrapper v-if="icon" :svg="icon" :size="20" />
 				<NcAvatar
 					v-else
 					:user="form.ownerId"
@@ -29,7 +29,6 @@
 import type { PropType } from 'vue'
 import type { FormsForm } from '../types/Entities.d.ts'
 
-import { getCurrentUser } from '@nextcloud/auth'
 import { loadState } from '@nextcloud/initial-state'
 import { t } from '@nextcloud/l10n'
 import { computed, defineComponent } from 'vue'
@@ -46,7 +45,7 @@ const appConfig = loadState<{
 }>('forms', 'appConfig', {})
 
 /**
- * Whether and how a form is shared: the owner of a form of someone else, the kind of share of an own
+ * Whether and how a form is shared: the team of a team form, the owner of a form of someone else, the kind of share of an own
  * form, nothing for an own form that is not shared or only in ways the administrator does not allow
  */
 export default defineComponent({
@@ -65,7 +64,6 @@ export default defineComponent({
 	},
 
 	setup(props) {
-		const isOwn = computed(() => props.form.ownerId === getCurrentUser()?.uid)
 		const shareTypes = computed(
 			() =>
 				new Set(
@@ -119,8 +117,24 @@ export default defineComponent({
 					}
 		})
 
+		/** The icon of the kind of sharing, undefined to show the owner of the form */
+		const icon = computed(() => {
+			if (props.form.teamId) {
+				return IconGroup
+			}
+			return props.form.isOwner ? ownSharing.value?.icon : undefined
+		})
+
 		const description = computed(() => {
-			if (!isOwn.value) {
+			if (props.form.teamId) {
+				return t(
+					'forms',
+					'Owned by {team}',
+					{ team: props.form.teamName ?? t('forms', 'a team') },
+					{ escape: false, sanitize: false },
+				)
+			}
+			if (!props.form.isOwner) {
 				return props.form.ownerDisplayName
 					? t(
 							'forms',
@@ -135,8 +149,7 @@ export default defineComponent({
 
 		return {
 			description,
-			isOwn,
-			ownSharing,
+			icon,
 			t,
 		}
 	},

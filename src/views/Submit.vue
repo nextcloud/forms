@@ -1874,7 +1874,7 @@ export default defineComponent({
 			) {
 				return t(
 					'forms',
-					'This read-only answer is not valid anymore. Only the owner of the form can change it, and not while the form is locked or archived.',
+					'This read-only answer is not valid anymore. Only someone who can edit the link can change it, and not while the form is locked or archived.',
 				)
 			}
 			return answersToChooseAgain.value.has(question.id)

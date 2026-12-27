@@ -83,6 +83,7 @@
 						{{ t('forms', 'Restore') }}
 					</NcActionButton>
 					<NcActionButton
+						v-if="form.isOwner"
 						class="action--error"
 						closeAfterClick
 						@click="onDeletePermanently(form)">

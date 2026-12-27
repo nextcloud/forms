@@ -128,6 +128,11 @@ class RespectAdminSettingsTest extends IntegrationBase {
 				'shares' => [],
 				'ownerId' => 'test',
 				'teamId' => null,
+				'teamName' => null,
+				'isOwner' => true,
+				'canShare' => true,
+				'canTrash' => true,
+				'teamFolderPath' => null,
 				'fileId' => null,
 				'fileFormat' => null,
 				'access' => [

@@ -22,6 +22,7 @@ import { generateOcsUrl } from '@nextcloud/router'
 import debounce from 'debounce'
 import { computed, inject, nextTick, onDeactivated, ref, watch } from 'vue'
 import { INPUT_DEBOUNCE_MS } from '../models/Constants.ts'
+import { getRefusal } from '../utils/getRefusal.ts'
 import logger from '../utils/Logger.ts'
 import OcsResponse2Data from '../utils/OcsResponse2Data.ts'
 import { getIdPrefix } from '../utils/Sections.ts'
@@ -489,7 +490,7 @@ export function useQuestion(props: QuestionPropsLike, options: UseQuestionOption
 			}
 		} catch (error) {
 			logger.error('Error while saving question', { error })
-			showError(t('forms', 'Error while saving question'))
+			showError(getRefusal(error) ?? t('forms', 'Error while saving question'))
 		}
 	}
 

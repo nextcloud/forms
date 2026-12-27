@@ -7,7 +7,6 @@ import type { Ref } from 'vue'
 import type { FormsForm, FormsQuestion, FormsShare } from '../types/Entities.d.ts'
 import type { AnswersMap } from '../utils/Answers.ts'
 
-import { getCurrentUser } from '@nextcloud/auth'
 import axios, { isAxiosError } from '@nextcloud/axios'
 import { showError, showWarning } from '@nextcloud/dialogs'
 import { emit as emitEvent } from '@nextcloud/event-bus'
@@ -79,11 +78,11 @@ export function usePrefilledLink(options: PrefilledLinkOptions) {
 	)
 
 	/**
-	 * Whether the user can change the read-only answers of the links: the owner of the form, unless it is locked or archived
+	 * Whether the user can change the read-only answers of the link that is being built: everyone who may edit the link, unless the form is locked or archived
 	 */
 	const canChangeReadOnly = computed<boolean>(
 		() =>
-			getCurrentUser()?.uid === options.getForm().ownerId
+			Boolean(prefillShare.value?.canEdit)
 			&& !options.isFormLocked.value
 			&& options.getForm().state !== FormState.FormArchived,
 	)
@@ -277,7 +276,7 @@ export function usePrefilledLink(options: PrefilledLinkOptions) {
 						)
 					: t(
 							'forms',
-							'The read-only answer to "{question}" is not valid anymore. Only the owner of the form can change it, and not while the form is locked or archived.',
+							'The read-only answer to "{question}" is not valid anymore. Only someone who can edit the link can change it, and not while the form is locked or archived.',
 							{ question },
 							{ escape: false, sanitize: false },
 						),
