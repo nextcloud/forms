@@ -32,9 +32,11 @@
 		<UndefinedClass>
 			<errorLevel type="suppress">
 				<referencedClass name="OCA\Circles\CirclesManager" />
+				<referencedClass name="OCA\Circles\Db\CircleRequest" />
 				<referencedClass name="OCA\Circles\Exceptions\CircleNotFoundException" />
 				<referencedClass name="OCA\Circles\Model\Circle" />
 				<referencedClass name="OCA\Circles\Model\Member" />
+				<referencedClass name="OCA\Circles\Service\FederatedUserService" />
 				<referencedClass name="OCA\Analytics\Datasource\IDatasource" />
 				<referencedClass name="OCA\Analytics\Datasource\DatasourceEvent" />
 			</errorLevel>
@@ -44,5 +46,6 @@
 		<file name="tests/stubs/oc_hooks_emitter.php" />
 		<file name="tests/stubs/oca-analytics-idatasource.php" />
 		<file name="tests/stubs/ocp-share-sharereview.php" />
+		<file name="tests/stubs/ocp-teams.php" />
 	</stubs>
 </psalm>

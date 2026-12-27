@@ -10,10 +10,14 @@ declare(strict_types=1);
 namespace OCA\Forms\Service;
 
 use OCA\Circles\CirclesManager;
+use OCA\Circles\Db\CircleRequest;
 use OCA\Circles\Exceptions\CircleNotFoundException;
 use OCA\Circles\Model\Circle;
 use OCA\Circles\Model\Member;
+use OCA\Circles\Service\FederatedUserService;
 use OCP\App\IAppManager;
+use OCP\Teams\ITeamManager;
+use OCP\Teams\TeamFolder;
 use Psr\Container\ContainerInterface;
 use Psr\Log\LoggerInterface;
 use Throwable;
@@ -25,10 +29,13 @@ use Throwable;
 class CirclesService {
 	private readonly bool $circlesEnabled;
 
-	private $userCircleCache = [];
+	/** @var array<string, array<string, int>> */
+	private array $userLevels = [];
+
+	private array $owningTeams = [];
 
 	public function __construct(
-		IAppManager $appManager,
+		private readonly IAppManager $appManager,
 		private readonly ContainerInterface $container,
 		private readonly LoggerInterface $logger,
 	) {
@@ -39,23 +46,180 @@ class CirclesService {
 		return $this->circlesEnabled;
 	}
 
-	public function getCircle(string $circleId): ?Circle {
+	/**
+	 * Whether teams can own forms on this server
+	 */
+	public function areTeamFormsAvailable(): bool {
+		return false;
+	}
+
+	/**
+	 * Get the level of a user in a team, as one of the `LEVEL_` constants of the Member class of the Teams app.
+	 * Members of a group or team that is a member itself have the level of that group or team.
+	 *
+	 * @return ?int 0 if the user is no member or the team does not exist, null if the level could not be determined
+	 */
+	public function getUserLevel(string $teamId, string $userId): ?int {
 		if (!$this->circlesEnabled) {
 			return null;
 		}
+		if (isset($this->userLevels[$teamId][$userId])) {
+			return $this->userLevels[$teamId][$userId];
+		}
 
 		try {
-			$circlesManager = $this->container->get(CirclesManager::class);
-			// Enforce current user condition since we always want the full list of members
-			$circlesManager->startSuperSession();
-			try {
-				return $circlesManager->getCircle($circleId);
-			} finally {
-				$circlesManager->stopSession();
-			}
-		} catch (Throwable) {
+			$circle = $this->inSession(static function ($circlesManager) use ($teamId, $userId) {
+				$circlesManager->startSession($circlesManager->getFederatedUser($userId, Member::TYPE_USER));
+				return $circlesManager->getCircle($teamId);
+			});
+			$level = $circle->hasInitiator() ? $circle->getInitiator()->getLevel() : 0;
+		} catch (CircleNotFoundException) {
+			$level = 0;
+		} catch (Throwable $e) {
+			$this->logger->warning('Could not determine the level of a user in team {teamId}', ['teamId' => $teamId, 'exception' => $e]);
+			return null;
 		}
-		return null;
+
+		return $this->userLevels[$teamId][$userId] = $level;
+	}
+
+	/**
+	 * Whether a team exists
+	 *
+	 * @return ?bool null if that could not be determined
+	 */
+	public function teamExists(string $teamId): ?bool {
+		$team = $this->getOwningTeam($teamId);
+		return $team === null ? null : $team !== false;
+	}
+
+	/**
+	 * Whether a team may own forms: personal, hidden, system and backend teams may not
+	 */
+	public function canOwnForms(string $teamId): bool {
+		$team = $this->getOwningTeam($teamId);
+		if (!$team instanceof Circle) {
+			return false;
+		}
+		foreach ([Circle::CFG_SINGLE, Circle::CFG_PERSONAL, Circle::CFG_HIDDEN, Circle::CFG_SYSTEM, Circle::CFG_BACKEND, Circle::CFG_NO_OWNER] as $config) {
+			if ($team->isConfig($config)) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * Get the ID of the user who owns a team
+	 *
+	 * @return ?string null if the owner is no user of this server or could not be determined
+	 */
+	public function getTeamOwnerId(string $teamId): ?string {
+		$team = $this->getOwningTeam($teamId);
+		if (!$team instanceof Circle || !$team->hasOwner()) {
+			return null;
+		}
+		$owner = $team->getOwner();
+		return $owner->getUserType() === Member::TYPE_USER && $owner->isLocal() ? $owner->getUserId() : null;
+	}
+
+	/**
+	 * Get the display name of a team
+	 *
+	 * @return ?string null if the team does not exist or could not be determined
+	 */
+	public function getTeamName(string $teamId): ?string {
+		$team = $this->getOwningTeam($teamId);
+		return $team instanceof Circle ? $team->getDisplayName() : null;
+	}
+
+	/**
+	 * Get the folder that belongs to a team alone
+	 *
+	 * @return ?TeamFolder null if the team has none or it could not be determined
+	 */
+	public function getTeamFolder(string $teamId): ?TeamFolder {
+		try {
+			return $this->container->get(ITeamManager::class)->getTeamFolderProvider()?->getTeamFolder($teamId);
+		} catch (Throwable $e) {
+			$this->logger->warning('Could not get the folder of team {teamId}', ['teamId' => $teamId, 'exception' => $e]);
+			return null;
+		}
+	}
+
+	/**
+	 * Whether a team is known to have no folder, other than one that is not available at the moment, like while the Team folders app is disabled
+	 */
+	public function isWithoutTeamFolder(string $teamId): bool {
+		try {
+			$provider = $this->container->get(ITeamManager::class)->getTeamFolderProvider();
+			return $provider === null
+				? !isset($this->appManager->getAppInstalledVersions()['groupfolders'])
+				: $provider->getTeamFolder($teamId) === null;
+		} catch (Throwable) {
+			return false;
+		}
+	}
+
+	/**
+	 * Forget everything looked up before, for a background job that runs in the same process as earlier ones
+	 */
+	public function clearCache(): void {
+		$this->userLevels = [];
+		$this->owningTeams = [];
+	}
+
+	/**
+	 * Get a team independent of the current user and app in the session of the Teams app
+	 *
+	 * @return Circle|false|null false if the team does not exist, null if that could not be determined
+	 */
+	private function getOwningTeam(string $teamId): Circle|false|null {
+		if (!$this->circlesEnabled) {
+			return null;
+		}
+		if (isset($this->owningTeams[$teamId])) {
+			return $this->owningTeams[$teamId];
+		}
+
+		try {
+			$team = $this->container->get(CircleRequest::class)->getCircle($teamId);
+		} catch (CircleNotFoundException) {
+			$team = false;
+		} catch (Throwable $e) {
+			$this->logger->warning('Could not get team {teamId}', ['teamId' => $teamId, 'exception' => $e]);
+			return null;
+		}
+
+		return $this->owningTeams[$teamId] = $team;
+	}
+
+	/**
+	 * Run a lookup in a session of its own, and continue the session that the Teams app is working with, if any
+	 *
+	 * @param \Closure $lookup gets the CirclesManager, starts the session it needs and returns the result
+	 */
+	private function inSession(\Closure $lookup): mixed {
+		$circlesManager = $this->container->get(CirclesManager::class);
+		$federatedUserService = $this->container->get(FederatedUserService::class);
+		$user = $federatedUserService->getCurrentUser();
+		$isSuperSession = $federatedUserService->canBypassCurrentUserCondition();
+		try {
+			return $lookup($circlesManager);
+		} finally {
+			$circlesManager->stopSession();
+			if ($user !== null) {
+				$federatedUserService->setCurrentUser($user);
+			}
+			$federatedUserService->bypassCurrentUserCondition($isSuperSession);
+		}
+	}
+
+	/**
+	 * Get a team with all its members, independent of the current user
+	 */
+	public function getCircle(string $circleId): ?Circle {
+		return $this->getOwningTeam($circleId) ?: null;
 	}
 
 	/**
@@ -88,35 +252,8 @@ class CirclesService {
 	 * @return ?bool null if the Teams app is disabled or the membership could not be determined
 	 */
 	public function checkUserInCircle(string $circleId, string $userId): ?bool {
-		if (!$this->circlesEnabled) {
-			return null;
-		}
-
-		if (isset($this->userCircleCache[$circleId][$userId])) {
-			return $this->userCircleCache[$circleId][$userId];
-		}
-
-		try {
-			$circlesManager = $this->container->get(CirclesManager::class);
-			$federatedUser = $circlesManager->getFederatedUser($userId, Member::TYPE_USER);
-			$circlesManager->startSession($federatedUser);
-			try {
-				$circle = $circlesManager->getCircle($circleId);
-			} finally {
-				$circlesManager->stopSession();
-			}
-			$member = $circle->getInitiator();
-			$isUserInCircle = $member !== null && $member->getLevel() >= Member::LEVEL_MEMBER;
-		} catch (CircleNotFoundException) {
-			$isUserInCircle = false;
-		} catch (Throwable) {
-			return null;
-		}
-
-		$this->userCircleCache[$circleId] ??= [];
-		$this->userCircleCache[$circleId][$userId] = $isUserInCircle;
-
-		return $isUserInCircle;
+		$level = $this->getUserLevel($circleId, $userId);
+		return $level === null ? null : $level >= Member::LEVEL_MEMBER;
 	}
 
 	/**
@@ -154,16 +291,11 @@ class CirclesService {
 			return [];
 		}
 
-		$teamsManager = $this->container->get(CirclesManager::class);
-
 		try {
-			$user = $teamsManager->getLocalFederatedUser($userId);
-			$teamsManager->startSession($user);
-			try {
-				$teams = $teamsManager->probeCircles();
-			} finally {
-				$teamsManager->stopSession();
-			}
+			$teams = $this->inSession(static function ($circlesManager) use ($userId) {
+				$circlesManager->startSession($circlesManager->getLocalFederatedUser($userId));
+				return $circlesManager->probeCircles();
+			});
 		} catch (Throwable $error) {
 			$this->logger->debug('Could not fetch users of team', ['error' => $error]);
 			return [];
