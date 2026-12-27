@@ -29,6 +29,8 @@ namespace OCP\Teams {
 
 	interface ITeamFolderProvider extends ITeamResourceProvider {
 		public function getTeamFolder(string $teamId): ?TeamFolder;
+
+		public function unlinkTeamFolder(string $teamId): ?TeamFolder;
 	}
 
 	interface ITeamManager {

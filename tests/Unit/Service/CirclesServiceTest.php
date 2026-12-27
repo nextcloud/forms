@@ -328,6 +328,66 @@ class CirclesServiceTest extends TestCase {
 		$this->assertSame($expected, $service->getUserLevel('team', 'user'));
 	}
 
+	public function testGetHighestRankedUserId(): void {
+		$members = [];
+		foreach ([['group', Member::TYPE_GROUP, true, 9, 1], ['remote', Member::TYPE_USER, false, 8, 1], ['late', Member::TYPE_USER, true, 8, 5], ['early', Member::TYPE_USER, true, 8, 2], ['first', Member::TYPE_USER, true, 1, 1]] as [$id, $type, $local, $level, $joined]) {
+			$member = $this->createMock(Member::class);
+			$member->method('getUserId')->willReturn($id);
+			$member->method('getUserType')->willReturn($type);
+			$member->method('isLocal')->willReturn($local);
+			$member->method('getCircleId')->willReturn('team');
+			$member->method('getLevel')->willReturn($level);
+			$member->method('getJoined')->willReturn($joined);
+			$members[] = $member;
+		}
+		$team = $this->createMock(Circle::class);
+		$team->method('getInheritedMembers')->willReturn($members);
+
+		$service = $this->createServiceWithTeam($team);
+		$this->assertSame('early', $service->getHighestRankedUserId('team'));
+		$this->assertSame('early', $service->getFormOwnerId('team'));
+	}
+
+	public function testNobodyOwnsTheFormsOfATeamThatCannotBeLookedUp(): void {
+		$this->assertNull($this->createServiceWithTeam(new \RuntimeException())->getFormOwnerId('team'));
+	}
+
+	public function testTheHighestRankHasTheLevelOfTheGroupInTheTeam(): void {
+		$create = function (string $userId, string $circleId, int $level, int $type = Member::TYPE_USER): Member {
+			$member = $this->createMock(Member::class);
+			$member->method('getUserId')->willReturn($userId);
+			$member->method('getSingleId')->willReturn($userId);
+			$member->method('getUserType')->willReturn($type);
+			$member->method('isLocal')->willReturn(true);
+			$member->method('getCircleId')->willReturn($circleId);
+			$member->method('getLevel')->willReturn($level);
+			return $member;
+		};
+		$team = $this->createMock(Circle::class);
+		$team->method('getMembers')->willReturn([$create('moderators', 'team', 4, Member::TYPE_CIRCLE), $create('guests', 'team', 1, Member::TYPE_CIRCLE)]);
+		$team->method('getInheritedMembers')->willReturn([$create('ownerOfGuests', 'guests', 9), $create('ownerOfNested', 'nested', 9), $create('moderator', 'moderators', 1)]);
+
+		$this->assertSame('moderator', $this->createServiceWithTeam($team)->getHighestRankedUserId('team'));
+	}
+
+	#[TestWith([true])]
+	#[TestWith([false])]
+	public function testKeepTeamFolder(bool $hasFolder): void {
+		if (!class_exists(TeamFolder::class)) {
+			$this->markTestSkipped('Team folders are available since Nextcloud 35');
+		}
+		$this->appManager->method('isEnabledForUser')->willReturn(true);
+		$provider = $this->createMock(ITeamFolderProvider::class);
+		$provider->expects($this->once())->method('unlinkTeamFolder')->with('team')->willReturn($hasFolder ? new TeamFolder(5, 'Marketing', null) : null);
+		$teamManager = $this->createMock(ITeamManager::class);
+		$teamManager->method('getTeamFolderProvider')->willReturn($provider);
+		$this->container->method('get')->with(ITeamManager::class)->willReturn($teamManager);
+		$this->logger->expects($hasFolder ? $this->once() : $this->never())->method('error')
+			->with($this->anything(), ['teamId' => 'team', 'folderId' => 5, 'mountPoint' => 'Marketing']);
+
+		(new CirclesService($this->appManager, $this->container, $this->logger))->keepTeamFolder('team');
+	}
+
 	public function testGetUserTeamIdsRemembersTheLevels(): void {
 		$this->appManager->method('isEnabledForUser')->willReturn(true);
 		$circlesManager = $this->createMock(CirclesManager::class);

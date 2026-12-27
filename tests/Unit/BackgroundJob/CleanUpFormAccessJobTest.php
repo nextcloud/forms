@@ -13,6 +13,7 @@ use OCA\Forms\BackgroundJob\CleanUpFormAccessJob;
 use OCA\Forms\Db\Form;
 use OCA\Forms\Db\FormMapper;
 use OCA\Forms\Db\Share;
+use OCA\Forms\Service\CirclesService;
 use OCA\Forms\Service\FormsService;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Utility\ITimeFactory;
@@ -23,13 +24,16 @@ use Test\TestCase;
 class CleanUpFormAccessJobTest extends TestCase {
 	private FormMapper&MockObject $formMapper;
 	private FormsService&MockObject $formsService;
+	private CirclesService&MockObject $circlesService;
 	private CleanUpFormAccessJob $job;
 
 	protected function setUp(): void {
 		parent::setUp();
 		$this->formMapper = $this->createMock(FormMapper::class);
 		$this->formsService = $this->createMock(FormsService::class);
-		$this->job = new CleanUpFormAccessJob($this->createMock(ITimeFactory::class), $this->formMapper, $this->formsService);
+		$this->circlesService = $this->createMock(CirclesService::class);
+		$this->circlesService->expects($this->once())->method('clearCache');
+		$this->job = new CleanUpFormAccessJob($this->createMock(ITimeFactory::class), $this->formMapper, $this->formsService, $this->circlesService);
 	}
 
 	public function testRunChecksEveryUserOfTheRemovedShare(): void {

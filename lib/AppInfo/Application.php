@@ -10,11 +10,16 @@ declare(strict_types=1);
 namespace OCA\Forms\AppInfo;
 
 use OCA\Analytics\Datasource\DatasourceEvent;
+use OCA\Circles\Events\ChangingCircleOwnerEvent;
+use OCA\Circles\Events\DestroyingCircleEvent;
+use OCA\Circles\Events\MembershipsRemovedEvent;
 use OCA\Forms\Capabilities;
 use OCA\Forms\FormsMigrator;
 use OCA\Forms\Listener\AnalyticsDatasourceListener;
+use OCA\Forms\Listener\BeforeUserDeletedListener;
 use OCA\Forms\Listener\CommentsEntityListener;
 use OCA\Forms\Listener\GroupDeletedListener;
+use OCA\Forms\Listener\TeamLifecycleListener;
 use OCA\Forms\Listener\UserDeletedListener;
 use OCA\Forms\Listener\UserPreferenceListener;
 use OCA\Forms\Listener\UserRemovedFromGroupListener;
@@ -31,10 +36,14 @@ use OCP\Config\BeforePreferenceSetEvent;
 use OCP\Group\Events\GroupDeletedEvent;
 use OCP\Group\Events\UserRemovedEvent;
 use OCP\Share\ShareReview\RegisterShareReviewSourceEvent;
+use OCP\User\Events\BeforeUserDeletedEvent;
 use OCP\User\Events\UserDeletedEvent;
 
 class Application extends App implements IBootstrap {
 	public const APP_ID = 'forms';
+
+	/** Priority of a listener that needs the team folder, which a listener of the Teams app deletes */
+	private const BEFORE_TEAM_FOLDER_DELETION = 10;
 
 	/**
 	 * Application constructor.
@@ -55,9 +64,13 @@ class Application extends App implements IBootstrap {
 
 		$context->registerCapability(Capabilities::class);
 		$context->registerSetupCheck(FormFilesMoved::class);
+		$context->registerEventListener(BeforeUserDeletedEvent::class, BeforeUserDeletedListener::class);
 		$context->registerEventListener(UserDeletedEvent::class, UserDeletedListener::class);
 		$context->registerEventListener(GroupDeletedEvent::class, GroupDeletedListener::class);
 		$context->registerEventListener(UserRemovedEvent::class, UserRemovedFromGroupListener::class);
+		$context->registerEventListener(ChangingCircleOwnerEvent::class, TeamLifecycleListener::class);
+		$context->registerEventListener(DestroyingCircleEvent::class, TeamLifecycleListener::class, self::BEFORE_TEAM_FOLDER_DELETION);
+		$context->registerEventListener(MembershipsRemovedEvent::class, TeamLifecycleListener::class);
 		$context->registerEventListener(DatasourceEvent::class, AnalyticsDatasourceListener::class);
 		$context->registerEventListener(CommentsEntityEvent::class, CommentsEntityListener::class);
 		$context->registerEventListener(RegisterShareReviewSourceEvent::class, ShareReviewListener::class);

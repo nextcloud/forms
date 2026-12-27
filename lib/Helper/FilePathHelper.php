@@ -54,7 +54,8 @@ class FilePathHelper {
 	}
 
 	/**
-	 * Get the folder that all files of a form are stored in: the home of its owner, or the folder of the team that owns it
+	 * Get the folder that all files of a form are stored in: the home of its owner, or the folder of the team that owns it,
+	 * also if the owner of the team has changed since the form was loaded
 	 *
 	 * @throws TeamFolderNotAvailableException if the folder of the team cannot be reached at the moment
 	 * @throws NotFoundException if the owner does not exist or the team has no folder
@@ -75,7 +76,12 @@ class FilePathHelper {
 				? new NotFoundException('The team has no team folder')
 				: new TeamFolderNotAvailableException('The team folder is not available');
 		}
-		return $this->getTeamFolderOfUser($teamFolder, $form->getOwnerId())
+		$storageFolder = $this->getTeamFolderOfUser($teamFolder, $form->getOwnerId());
+		if ($storageFolder === null) {
+			$ownerId = $this->circlesService->getFormOwnerId($teamId);
+			$storageFolder = $ownerId === null || $ownerId === $form->getOwnerId() ? null : $this->getTeamFolderOfUser($teamFolder, $ownerId);
+		}
+		return $storageFolder
 			?? throw new TeamFolderNotAvailableException('The team folder is not available to the owner of the form');
 	}
 
@@ -106,6 +112,20 @@ class FilePathHelper {
 		try {
 			$this->getStorageFolder($form);
 			return true;
+		} catch (NotFoundException|NotPermittedException) {
+			return false;
+		}
+	}
+
+	/**
+	 * Whether a team form has no folder with its current title for uploaded files yet, although files can be stored for it
+	 */
+	public function lacksTeamUploadFolder(Form $form): bool {
+		if ($form->getTeamId() === null) {
+			return false;
+		}
+		try {
+			return !$this->getStorageFolder($form)->nodeExists($this->getFormUploadedFilesFolderPath($form));
 		} catch (NotFoundException|NotPermittedException) {
 			return false;
 		}
@@ -170,7 +190,7 @@ class FilePathHelper {
 	/**
 	 * @return list<Form> the form as it was before each move whose files have not been moved yet
 	 */
-	private function getSourcesOfPendingMoves(Form $form): array {
+	public function getSourcesOfPendingMoves(Form $form): array {
 		$sources = [];
 		if ($form->isMovingFiles()) {
 			foreach ($this->jobList->getJobsIterator(MoveFormFilesJob::class, null, 0) as $job) {

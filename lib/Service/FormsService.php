@@ -282,17 +282,41 @@ class FormsService {
 	}
 
 	/**
-	 * Load the shares of a form with whether the current user may change them
+	 * Load the shares of a form with whether the current user may change them, and for the owner and admins of the team
+	 * that owns the form whether the user who created them is no member of the team any more
 	 *
 	 * @param list<Share> $shareEntities all shares of the form and of no other form
 	 * @return list<FormsShare>
 	 */
 	private function getSharesWithEditState(Form $form, array $shareEntities): array {
 		return array_map(
-			fn (array $share, Share $shareEntity): array => [...$share, 'canEdit' => $this->canEditShare($form, $shareEntity)],
+			fn (array $share, Share $shareEntity): array => [
+				...$share,
+				'canEdit' => $this->canEditShare($form, $shareEntity),
+				...$this->getFormerCreator($form, $shareEntity),
+			],
 			$this->getShares($form->getId(), $shareEntities),
 			$shareEntities,
 		);
+	}
+
+	/**
+	 * Get whether a share of a team form was created by someone who is no member of the team any more, and their name.
+	 * Nobody counts as former member while the membership cannot be determined.
+	 *
+	 * @return array{createdByFormerMember?: bool, creatorDisplayName?: ?string} empty for users who are not owner or admin of the team, without a name if the account was deleted
+	 */
+	private function getFormerCreator(Form $form, Share $share): array {
+		if ($form->getTeamId() === null || !$this->isFormOwner($form)) {
+			return [];
+		}
+		$creator = $share->getCreatedBy();
+		$isFormerMember = !$this->isOwningTeam($form, (int)$share->getShareType(), (string)$share->getShareWith())
+			&& ($creator === null || $this->getTeamLevel($form, $creator) === 0);
+		return [
+			'createdByFormerMember' => $isFormerMember,
+			'creatorDisplayName' => $isFormerMember && $creator !== null ? $this->userManager->getDisplayName($creator) ?? $creator : null,
+		];
 	}
 
 	/**
@@ -675,6 +699,18 @@ class FormsService {
 	}
 
 	/**
+	 * Locks the given form for a change that only takes access away. It is also possible while the files of the form are
+	 * being moved, the form keeps the lock of the move then.
+	 *
+	 * @throws OCSForbiddenException if the form is locked by another user
+	 */
+	public function obtainFormLockToRemoveAccess(Form $form): void {
+		if (!$form->isMovingFiles()) {
+			$this->obtainFormLock($form);
+		}
+	}
+
+	/**
 	 * Get the level of a user in the team that owns a form
 	 *
 	 * @return ?int 0 if the form is no team form or the user is no member of its team, null if the level could not be determined
@@ -993,7 +1029,7 @@ class FormsService {
 	/**
 	 * Delete a form permanently with its questions, shares, submissions and uploaded files
 	 *
-	 * @param string $cause who deleted it: `user` (also an admin on the command line), `owner_deleted` (deleted with its owner) or `retention` (the trash purge job)
+	 * @param string $cause who deleted it: `user` (also an admin on the command line), `owner_deleted` (deleted with its owner), `team_deleted` (deleted with its team) or `retention` (the trash purge job)
 	 */
 	public function deleteForm(Form $form, string $cause = Constants::FORM_DELETE_CAUSE_USER): void {
 		$shares = $this->shareMapper->findByForm($form->getId());
@@ -1007,6 +1043,7 @@ class FormsService {
 				'ownerId' => $form->getOwnerId(),
 				'days' => $this->configService->getTrashRetentionDays(),
 				'cause' => $cause,
+				'teamId' => $form->getTeamId(),
 			]);
 			return;
 		}
@@ -1014,15 +1051,16 @@ class FormsService {
 			'formId' => $form->getId(),
 			'ownerId' => $form->getOwnerId(),
 			'cause' => $cause,
+			'teamId' => $form->getTeamId(),
 		]);
 	}
 
 	/**
-	 * Delete the shares of all forms with a deleted user or group
+	 * Delete the shares of all forms with a deleted user, group or team
 	 *
-	 * @param int $shareType IShare::TYPE_USER or IShare::TYPE_GROUP
-	 * @param string $shareWith id of the user or group
-	 * @return list<int> ids of the forms that were shared with the user or group
+	 * @param int $shareType IShare::TYPE_USER, IShare::TYPE_GROUP or IShare::TYPE_CIRCLE
+	 * @param string $shareWith id of the user, group or team
+	 * @return list<int> ids of the forms that were shared with the user, group or team
 	 */
 	public function deleteSharesWith(int $shareType, string $shareWith): array {
 		$shares = $this->shareMapper->findByShareWith($shareType, $shareWith);
@@ -1033,9 +1071,11 @@ class FormsService {
 
 		$formIds = array_values(array_unique(array_map(static fn (Share $share): int => $share->getFormId(), $shares)));
 		$teamIds = $this->formMapper->findTeamIds($formIds);
-		$message = $shareType === IShare::TYPE_GROUP
-			? 'Share %s of form %s was deleted with the group it was for'
-			: 'Share %s of form %s was deleted with the user it was for';
+		$message = match ($shareType) {
+			IShare::TYPE_GROUP => 'Share %s of form %s was deleted with the group it was for',
+			IShare::TYPE_CIRCLE => 'Share %s of form %s was deleted with the team it was for',
+			default => 'Share %s of form %s was deleted with the user it was for',
+		};
 		foreach ($shares as $share) {
 			$this->auditLogger->logShare(Operation::ShareDeleted, $message, $share, ['teamId' => $teamIds[$share->getFormId()] ?? null]);
 		}
@@ -1043,12 +1083,32 @@ class FormsService {
 	}
 
 	/**
-	 * Move a form to the trash, from which it is deleted permanently after the configured retention
+	 * Forget that a deleted user created forms of teams and shares of them, which only the owner and admins of the team manage then
+	 */
+	public function clearCreator(string $userId): void {
+		$this->formMapper->clearCreator($userId);
+		$shares = $this->shareMapper->findByCreator($userId);
+		$teamIds = $this->formMapper->findTeamIds(array_map(static fn (Share $share): int => $share->getFormId(), $shares));
+		foreach ($shares as $share) {
+			$share->setCreatedBy(null);
+			$this->shareMapper->update($share);
+			$this->auditLogger->logShare(Operation::ShareUpdated, 'The creator of share %s of form %s was removed with their account', $share, [
+				'previousCreatedBy' => $userId,
+				'teamId' => $teamIds[$share->getFormId()] ?? null,
+			]);
+		}
+	}
+
+	/**
+	 * Move a form to the trash, from which it is deleted permanently after the configured retention. It is also possible
+	 * while the files of the form are being moved.
 	 *
 	 * @throws OCSForbiddenException if the form is locked by another user
 	 */
 	public function moveFormToTrash(Form $form): void {
-		$this->checkFormLock($form);
+		if (!$form->isMovingFiles()) {
+			$this->checkFormLock($form);
+		}
 		$form->setDeletedAt(time());
 		$this->formMapper->update($form);
 		$this->uploadedFilesShareService->removeAllForForm($form);
@@ -1060,13 +1120,16 @@ class FormsService {
 	}
 
 	/**
-	 * Take a form out of the trash and share its uploaded files again with everyone who may see its results
+	 * Take a form out of the trash and share its uploaded files again with everyone who may see its results, which happens
+	 * after the move if they are being moved
 	 *
 	 * @throws OCSForbiddenException if the form is locked by another user
 	 * @throws OCSNotFoundException if the form is not in the trash any more, or due for permanent deletion
 	 */
 	public function restoreForm(Form $form): void {
-		$this->checkFormLock($form);
+		if (!$form->isMovingFiles()) {
+			$this->checkFormLock($form);
+		}
 		$deletedAt = $form->getDeletedAt();
 		$notBefore = time() - $this->configService->getTrashRetentionDays() * 86400;
 		if ($deletedAt === null || !$this->formMapper->restoreFromTrash($form->getId(), $deletedAt, $notBefore)) {
@@ -1074,10 +1137,8 @@ class FormsService {
 		}
 		$form->setDeletedAt(null);
 		$form->setLastUpdated(time());
-		foreach ($this->shareMapper->findByForm($form->getId()) as $share) {
-			if (in_array(Constants::PERMISSION_RESULTS, $share->getPermissions(), true)) {
-				$this->uploadedFilesShareService->addForCollaborator($form, $share);
-			}
+		if (!$form->isMovingFiles()) {
+			$this->uploadedFilesShareService->addAllForForm($form);
 		}
 		$this->auditLogger->log(Operation::FormRestored, 'Form %s of "%s" was restored from the trash', [
 			'formId' => $form->getId(),
@@ -1102,6 +1163,7 @@ class FormsService {
 	 * @param ?string $userId the only user whose access changed, null to check every user
 	 */
 	public function removeFavoritesAndLabelsWithoutAccess(array $formIds, ?string $userId = null): void {
+		$formIds = array_unique([...$this->favoriteMapper->filterFormIds($formIds), ...$this->formLabelMapper->filterFormIds($formIds)]);
 		foreach ($formIds as $formId) {
 			try {
 				$form = $this->formMapper->findById($formId, true);
@@ -2110,14 +2172,14 @@ class FormsService {
 	/**
 	 * Unlink the form's results file if it is stored by a user other than the form owner
 	 * who is covered by the given share and holds the results permission through no share of the form.
-	 * The file of a team form is always in the folder of its team and stays linked.
+	 * The file of a team form is always in the folder of its team and stays linked, as does a file that is being moved.
 	 *
 	 * @param Form $form the form, modified in place; the caller persists it
 	 * @param Share $share the share that was removed or whose permissions were reduced
 	 */
 	public function unlinkFileOfRevokedShare(Form $form, Share $share): void {
 		$fileId = $form->getFileId();
-		if ($fileId === null || $form->getTeamId() !== null) {
+		if ($fileId === null || $form->getTeamId() !== null || $form->isMovingFiles()) {
 			return;
 		}
 

@@ -91,6 +91,15 @@ class ShareMapperTest extends IntegrationBase {
 		);
 	}
 
+	public function testFindByCreator(): void {
+		$share = $this->shareMapper->findByForm($this->testForms[0]['id'])[0];
+		$share->setCreatedBy('user2');
+		$this->shareMapper->update($share);
+
+		$this->assertSame([$share->getId()], array_map(static fn (Share $found): int => $found->getId(), $this->shareMapper->findByCreator('user2')));
+		$this->assertSame([], $this->shareMapper->findByCreator('user1'));
+	}
+
 	public function testFindTeamIds(): void {
 		$formMapper = \OCP\Server::get(FormMapper::class);
 		$form = $formMapper->findById($this->testForms[1]['id']);

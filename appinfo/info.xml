@@ -69,6 +69,7 @@
 	<background-jobs>
 		<job>OCA\Forms\BackgroundJob\CleanupUploadedFilesJob</job>
 		<job>OCA\Forms\BackgroundJob\PurgeTrashJob</job>
+		<job>OCA\Forms\BackgroundJob\ReconcileTeamFormsJob</job>
 	</background-jobs>
 
 	<commands>

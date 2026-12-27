@@ -116,6 +116,26 @@ class CirclesService {
 	}
 
 	/**
+	 * Get the user behind a member of a team
+	 *
+	 * @param string $memberId the single ID of the member
+	 * @return ?string null if the member is no user of this server or could not be determined
+	 */
+	public function getUserIdOfMember(string $memberId): ?string {
+		if (!$this->circlesEnabled) {
+			return null;
+		}
+
+		try {
+			$member = $this->container->get(CirclesManager::class)->getFederatedUser($memberId);
+			return $member->getUserType() === Member::TYPE_USER && $member->isLocal() ? $member->getUserId() : null;
+		} catch (Throwable $e) {
+			$this->logger->warning('Could not find the user of a former member of a team', ['exception' => $e]);
+			return null;
+		}
+	}
+
+	/**
 	 * Get the ID of the user who owns a team
 	 *
 	 * @return ?string null if the owner is no user of this server or could not be determined
@@ -127,6 +147,39 @@ class CirclesService {
 		}
 		$owner = $team->getOwner();
 		return $owner->getUserType() === Member::TYPE_USER && $owner->isLocal() ? $owner->getUserId() : null;
+	}
+
+	/**
+	 * Get the ID of the user of this server with the highest level in a team, of several the one who joined first.
+	 * Members of a group or team that is a member itself have the level of that group or team.
+	 *
+	 * @return ?string null if the team has no such user or it could not be determined
+	 */
+	public function getHighestRankedUserId(string $teamId): ?string {
+		$team = $this->getOwningTeam($teamId);
+		if (!$team instanceof Circle) {
+			return null;
+		}
+		$members = array_filter(
+			$team->getInheritedMembers(),
+			static fn (Member $member): bool => $member->getUserType() === Member::TYPE_USER && $member->isLocal(),
+		);
+		$levels = [];
+		foreach ($team->getMembers() as $member) {
+			$levels[$member->getSingleId()] = $member->getLevel();
+		}
+		$getLevel = static fn (Member $member): int => $member->getCircleId() === $teamId
+			? $member->getLevel()
+			: $levels[$member->getCircleId()] ?? Member::LEVEL_MEMBER;
+		usort($members, static fn (Member $a, Member $b): int => [$getLevel($b), $a->getJoined()] <=> [$getLevel($a), $b->getJoined()]);
+		return ($members[0] ?? null)?->getUserId();
+	}
+
+	/**
+	 * Get the ID of the user of this server who is stored as owner of the forms of a team: its owner, or else the user with the highest level
+	 */
+	public function getFormOwnerId(string $teamId): ?string {
+		return $this->getTeamOwnerId($teamId) ?? $this->getHighestRankedUserId($teamId);
 	}
 
 	/**
@@ -153,6 +206,20 @@ class CirclesService {
 		} catch (Throwable $e) {
 			$this->logger->warning('Could not get the folder of team {teamId}', ['teamId' => $teamId, 'exception' => $e]);
 			return null;
+		}
+	}
+
+	/**
+	 * Keep the folder of a team that is deleted, with its contents, for the administrators of the server
+	 */
+	public function keepTeamFolder(string $teamId): void {
+		$folder = $this->container->get(ITeamManager::class)->getTeamFolderProvider()?->unlinkTeamFolder($teamId);
+		if ($folder !== null) {
+			$this->logger->error('Files of forms could not be moved out of the folder of the deleted team {teamId}. The team folder {folderId} ({mountPoint}) is kept with its contents.', [
+				'teamId' => $teamId,
+				'folderId' => $folder->getId(),
+				'mountPoint' => $folder->getMountPoint(),
+			]);
 		}
 	}
 

@@ -81,6 +81,7 @@ use OCP\Search\ISearchQuery;
 use OCP\Security\ISecureRandom;
 use OCP\Share\IShare;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 use Test\TestCase;
@@ -815,6 +816,32 @@ class FormsServiceTest extends TestCase {
 		$this->assertSame($isOwner, $this->formsService->canEditShare($form, $orphan));
 		$teamShare = Share::fromParams(['formId' => 42, 'shareType' => IShare::TYPE_CIRCLE, 'shareWith' => 'team1', 'createdBy' => 'currentUser']);
 		$this->assertFalse($this->formsService->canEditShare($form, $teamShare));
+	}
+
+	public static function dataFormerCreators(): array {
+		$of = static fn (bool $isFormer, ?string $name = null): array => ['createdByFormerMember' => $isFormer, 'creatorDisplayName' => $name];
+		return [
+			'member' => [8, 'team1', 'user', 'member', $of(false)],
+			'left the team' => [8, 'team1', 'user', 'left', $of(true, 'Name of left')],
+			'unknown membership' => [8, 'team1', 'user', 'unknown', $of(false)],
+			'deleted account' => [8, 'team1', 'user', null, $of(true)],
+			'share with the team itself' => [8, 'team1', 'team1', null, $of(false)],
+			'current user is no admin' => [4, 'team1', 'user', 'left', []],
+			'personal form' => [8, null, 'user', null, []],
+		];
+	}
+
+	#[DataProvider('dataFormerCreators')]
+	public function testOwnerAndAdminsSeeSharesOfFormerMembers(int $level, ?string $teamId, string $shareWith, ?string $creator, array $expected): void {
+		$levels = ['currentUser' => $level, 'member' => 1, 'left' => 0, 'unknown' => null];
+		$this->circlesService->method('getUserLevel')->willReturnCallback(static fn (string $teamId, string $userId): ?int => $levels[$userId]);
+		$this->userManager->method('getDisplayName')->willReturnCallback(static fn (string $userId): string => 'Name of ' . $userId);
+		$form = Form::fromParams(['id' => 42, 'ownerId' => 'currentUser', 'teamId' => $teamId]);
+		$share = Share::fromParams(['id' => 1, 'formId' => 42, 'shareType' => $shareWith === 'team1' ? IShare::TYPE_CIRCLE : IShare::TYPE_USER, 'shareWith' => $shareWith, 'createdBy' => $creator]);
+
+		$shares = self::invokePrivate($this->formsService, 'getSharesWithEditState', [$form, [$share]]);
+
+		$this->assertSame($expected, array_intersect_key($shares[0], ['createdByFormerMember' => 1, 'creatorDisplayName' => 1]));
 	}
 
 	public function testAShareWithAnotherTeamOfATeamFormCanBeChanged(): void {
@@ -1998,6 +2025,8 @@ class FormsServiceTest extends TestCase {
 	}
 
 	public function testRemoveFavoritesAndLabelsWithoutAccess(): void {
+		$this->favoriteMapper->method('filterFormIds')->with([40, 41, 42])->willReturn([42]);
+		$this->formLabelMapper->method('filterFormIds')->with([40, 41, 42])->willReturn([41, 42]);
 		$this->formMapper->method('findById')
 			->willReturnCallback(fn (int $id, bool $includeTrashed) => match ([$id, $includeTrashed]) {
 				[41, true] => throw new DoesNotExistException('deleted meanwhile'),
@@ -2009,10 +2038,11 @@ class FormsServiceTest extends TestCase {
 			->method('add')
 			->with(CleanUpFormAccessJob::class, ['formId' => 42, 'shareType' => null, 'shareWith' => null, 'userId' => 'former']);
 
-		$this->formsService->removeFavoritesAndLabelsWithoutAccess([41, 42], 'former');
+		$this->formsService->removeFavoritesAndLabelsWithoutAccess([40, 41, 42], 'former');
 	}
 
 	public function testRemoveFavoritesAndLabelsWithoutAccess_EveryUser(): void {
+		$this->favoriteMapper->method('filterFormIds')->willReturn([42]);
 		$this->formMapper->method('findById')->willReturn(self::formOf(42, 'owner'));
 		$this->favoriteMapper->method('findUserIdsByForm')->willReturn(['member']);
 		$this->formLabelMapper->method('findUserIdsByForm')->willReturn([]);
@@ -4310,7 +4340,7 @@ class FormsServiceTest extends TestCase {
 		$this->auditLogger->expects($this->once())->method('log')->with(
 			Operation::FormDeleted,
 			'Form %s of "%s" was deleted',
-			['formId' => 7, 'ownerId' => 'owner', 'cause' => 'user'],
+			['formId' => 7, 'ownerId' => 'owner', 'cause' => 'user', 'teamId' => null],
 		);
 
 		$this->formsService->deleteForm($form);
@@ -4367,7 +4397,7 @@ class FormsServiceTest extends TestCase {
 		$this->auditLogger->expects($this->once())->method('log')->with(
 			Operation::FormDeleted,
 			'Form %s of "%s" was deleted permanently after %s days in the trash',
-			['formId' => 7, 'ownerId' => 'owner', 'days' => 14, 'cause' => 'retention'],
+			['formId' => 7, 'ownerId' => 'owner', 'days' => 14, 'cause' => 'retention', 'teamId' => null],
 		);
 
 		$this->formsService->deleteForm($form, Constants::FORM_DELETE_CAUSE_RETENTION);
@@ -4396,6 +4426,35 @@ class FormsServiceTest extends TestCase {
 		$this->expectException(OCSForbiddenException::class);
 		$this->expectExceptionMessage('The files of the form are being moved');
 		$this->formsService->checkFormLock($form);
+	}
+
+	#[TestWith([null, null, 'currentUser', null])]
+	#[TestWith([null, 0, null, null])]
+	#[TestWith(['otherUser', 0, null, OCSForbiddenException::class])]
+	public function testObtainFormLockToRemoveAccess(?string $lockedBy, ?int $lockedUntil, ?string $newLockedBy, ?string $exception): void {
+		$form = Form::fromParams(['id' => 7, 'ownerId' => 'currentUser', 'lockedBy' => $lockedBy, 'lockedUntil' => $lockedUntil]);
+		if ($exception !== null) {
+			$this->expectException($exception);
+		}
+
+		$this->formsService->obtainFormLockToRemoveAccess($form);
+
+		$this->assertSame($newLockedBy, $form->getLockedBy());
+	}
+
+	public function testAFormWhoseFilesAreMovedIsTrashedAndRestoredWithItsLock(): void {
+		$form = Form::fromParams(['id' => 7, 'ownerId' => 'currentUser']);
+		$form->lockForMovingFiles();
+		$this->formMapper->method('restoreFromTrash')->willReturn(true);
+		$this->uploadedFilesShareService->expects($this->once())->method('removeAllForForm')->with($form);
+		$this->uploadedFilesShareService->expects($this->never())->method('addAllForForm');
+
+		$this->formsService->moveFormToTrash($form);
+		$this->assertNotNull($form->getDeletedAt());
+		$this->formsService->restoreForm($form);
+
+		$this->assertNull($form->getDeletedAt());
+		$this->assertTrue($form->isMovingFiles());
 	}
 
 	public function testTransferOwnershipIsRefusedWhileFilesAreMoved(): void {
@@ -4449,17 +4508,27 @@ class FormsServiceTest extends TestCase {
 		$this->assertNotNull($form->getDeletedAt());
 	}
 
+	public function testClearCreator(): void {
+		$share = Share::fromParams(['id' => 1, 'formId' => 7, 'shareType' => IShare::TYPE_USER, 'shareWith' => 'alice', 'createdBy' => 'gone']);
+		$this->formMapper->expects($this->once())->method('clearCreator')->with('gone');
+		$this->formMapper->method('findTeamIds')->with([7])->willReturn([7 => 'team1']);
+		$this->shareMapper->method('findByCreator')->with('gone')->willReturn([$share]);
+		$this->shareMapper->expects($this->once())->method('update')->with($share);
+		$this->auditLogger->expects($this->once())->method('logShare')
+			->with(Operation::ShareUpdated, $this->anything(), $share, ['previousCreatedBy' => 'gone', 'teamId' => 'team1']);
+
+		$this->formsService->clearCreator('gone');
+
+		$this->assertNull($share->getCreatedBy());
+	}
+
 	public function testRestoreForm(): void {
 		$form = Form::fromParams(['id' => 7, 'ownerId' => 'currentUser', 'deletedAt' => 1000, 'state' => Constants::FORM_STATE_ARCHIVED]);
-		$resultsShare = Share::fromParams(['id' => 1, 'formId' => 7, 'shareType' => IShare::TYPE_USER, 'shareWith' => 'alice', 'permissionsJson' => json_encode([Constants::PERMISSION_SUBMIT, Constants::PERMISSION_RESULTS])]);
-		$submitShare = Share::fromParams(['id' => 2, 'formId' => 7, 'shareType' => IShare::TYPE_USER, 'shareWith' => 'bob', 'permissionsJson' => json_encode([Constants::PERMISSION_SUBMIT])]);
-		$this->shareMapper->method('findByForm')->with(7)->willReturn([$resultsShare, $submitShare]);
-
 		$this->configService->method('getTrashRetentionDays')->willReturn(30);
 		$this->formMapper->expects($this->once())->method('restoreFromTrash')
 			->with(7, 1000, $this->callback(fn (int $notBefore): bool => abs(time() - 30 * 86400 - $notBefore) <= 5))
 			->willReturn(true);
-		$this->uploadedFilesShareService->expects($this->once())->method('addForCollaborator')->with($form, $resultsShare);
+		$this->uploadedFilesShareService->expects($this->once())->method('addAllForForm')->with($form);
 		$this->auditLogger->expects($this->once())->method('log')->with(
 			Operation::FormRestored,
 			'Form %s of "%s" was restored from the trash',
@@ -4485,7 +4554,7 @@ class FormsServiceTest extends TestCase {
 		$form = Form::fromParams(['id' => 7, 'ownerId' => 'currentUser', 'deletedAt' => 1000]);
 
 		$this->formMapper->expects($this->once())->method('restoreFromTrash')->willReturn(false);
-		$this->uploadedFilesShareService->expects($this->never())->method('addForCollaborator');
+		$this->uploadedFilesShareService->expects($this->never())->method('addAllForForm');
 		$this->auditLogger->expects($this->never())->method('log');
 
 		$this->expectException(OCSNotFoundException::class);

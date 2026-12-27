@@ -371,6 +371,60 @@ class FormMapper extends QBMapper {
 	}
 
 	/**
+	 * @return list<string> the teams that own forms, also forms in the trash
+	 */
+	public function findOwningTeamIds(): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->selectDistinct('team_id')
+			->from($this->getTableName())
+			->where($qb->expr()->isNotNull('team_id'));
+		$result = $qb->executeQuery();
+		$teamIds = array_map(strval(...), $result->fetchFirstColumn());
+		$result->closeCursor();
+		return $teamIds;
+	}
+
+	/**
+	 * Get the forms of a team, also those in the trash
+	 *
+	 * @param ?string $exceptOwnerId leave out the forms with this owner
+	 * @return list<Form>
+	 */
+	public function findByTeam(string $teamId, ?string $exceptOwnerId = null): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')
+			->from($this->getTableName())
+			->where($qb->expr()->eq('team_id', $qb->createNamedParameter($teamId)));
+		if ($exceptOwnerId !== null) {
+			$qb->andWhere($qb->expr()->neq('owner_id', $qb->createNamedParameter($exceptOwnerId)));
+		}
+		return $this->findEntities($qb);
+	}
+
+	/**
+	 * Store who owns the forms of a team, without a change of their last update
+	 */
+	public function updateOwnerOfTeam(string $teamId, string $ownerId): void {
+		$qb = $this->db->getQueryBuilder();
+		$qb->update($this->getTableName())
+			->set('owner_id', $qb->createNamedParameter($ownerId))
+			->where($qb->expr()->eq('team_id', $qb->createNamedParameter($teamId)))
+			->andWhere($qb->expr()->neq('owner_id', $qb->createNamedParameter($ownerId)))
+			->executeStatement();
+	}
+
+	/**
+	 * Forget that a user created the forms of a team
+	 */
+	public function clearCreator(string $userId): void {
+		$qb = $this->db->getQueryBuilder();
+		$qb->update($this->getTableName())
+			->set('created_by', $qb->createNamedParameter(null, IQueryBuilder::PARAM_NULL))
+			->where($qb->expr()->eq('created_by', $qb->createNamedParameter($userId)))
+			->executeStatement();
+	}
+
+	/**
 	 * Delete a Form including connected Questions, Submissions and shares.
 	 * @param Form $form The form instance to delete
 	 */

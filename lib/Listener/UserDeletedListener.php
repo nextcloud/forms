@@ -41,6 +41,7 @@ class UserDeletedListener implements IEventListener {
 
 		$userId = $event->getUser()->getUID();
 		$this->formsService->deleteSharesWith(IShare::TYPE_USER, $userId);
+		$this->formsService->clearCreator($userId);
 		$this->submissionMapper->anonymizeByUser($userId);
 
 		// Set a Cron-Job to delete the Users Forms.

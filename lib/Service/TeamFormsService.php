@@ -11,6 +11,7 @@ namespace OCA\Forms\Service;
 use OCA\Forms\AuditLog\AuditLogger;
 use OCA\Forms\AuditLog\Operation;
 use OCA\Forms\BackgroundJob\MoveFormFilesJob;
+use OCA\Forms\BackgroundJob\ReshareTeamFilesJob;
 use OCA\Forms\Constants;
 use OCA\Forms\Db\Form;
 use OCA\Forms\Db\FormMapper;
@@ -164,15 +165,143 @@ class TeamFormsService {
 	}
 
 	/**
+	 * Store the new owner of a team as owner of its forms. A job shares the files uploaded to them by the new owner then.
+	 *
+	 * @param ?string $ownerId the new owner, or null if that is no user of this server: the user with the highest role in the team is stored then
+	 */
+	public function updateTeamOwner(string $teamId, ?string $ownerId): void {
+		$ownerId ??= $this->circlesService->getHighestRankedUserId($teamId);
+		if ($ownerId === null) {
+			$this->logger->warning('Team {teamId} has no user of this server who could own its forms', ['teamId' => $teamId]);
+			return;
+		}
+		$forms = $this->formMapper->findByTeam($teamId, $ownerId);
+		if ($forms === []) {
+			return;
+		}
+		$this->atomic(function () use ($forms, $teamId, $ownerId): void {
+			$this->jobList->add(ReshareTeamFilesJob::class, [
+				'teamId' => $teamId,
+				'previousOwnerIds' => array_values(array_unique(array_map(static fn (Form $form): string => $form->getOwnerId(), $forms))),
+				'attempt' => 1,
+			]);
+			$this->formMapper->updateOwnerOfTeam($teamId, $ownerId);
+		}, $this->db);
+		foreach ($forms as $form) {
+			$this->auditLogger->log(Operation::FormOwnerTransferred, 'The owner of form %s was changed from "%s" to "%s" with the owner of its team', [
+				'formId' => $form->getId(),
+				'oldOwnerId' => $form->getOwnerId(),
+				'newOwnerId' => $ownerId,
+				'teamId' => $teamId,
+			]);
+		}
+	}
+
+	/**
+	 * Move all files now that still wait in the home of a user or the folder of a team, before it is deleted
+	 *
+	 * @param ?string $teamId the team, or null for the home of the user and the folders of the teams they own
+	 * @return bool whether no files are left there
+	 */
+	public function finishMoves(?string $teamId, ?string $userId = null): bool {
+		$jobIds = $this->findMoveJobIds($teamId, $userId);
+		if ($jobIds === []) {
+			return true;
+		}
+		$this->circlesService->clearCache();
+		$isReachable = $teamId === null || $this->circlesService->teamExists($teamId) !== false;
+		foreach ($jobIds as $jobId) {
+			$this->jobList->getById($jobId)?->start($this->jobList);
+		}
+		return $isReachable && $this->findMoveJobIds($teamId, $userId) === [];
+	}
+
+	/**
+	 * Find the jobs that move files out of the home of a user or the folder of a team
+	 *
+	 * @param ?string $teamId the team, or null for the home of the user and the folders of the teams they own
+	 * @return list<string>
+	 */
+	private function findMoveJobIds(?string $teamId, ?string $userId): array {
+		$jobIds = [];
+		foreach ($this->jobList->getJobsIterator(MoveFormFilesJob::class, null, 0) as $job) {
+			$argument = $job->getArgument();
+			$sourceTeamId = $argument['sourceTeamId'];
+			if ($teamId !== null
+				? $sourceTeamId === $teamId
+				: $userId === ($sourceTeamId === null ? $argument['sourceOwnerId'] : $this->circlesService->getTeamOwnerId($sourceTeamId))) {
+				$jobIds[] = $job->getId();
+			}
+		}
+		return $jobIds;
+	}
+
+	/**
+	 * Queue the moves of files again whose jobs are gone, like after a cron run while Forms was disabled
+	 */
+	public function queueLostMoves(): void {
+		$queued = [];
+		foreach ($this->jobList->getJobsIterator(MoveFormFilesJob::class, null, 0) as $job) {
+			$queued[$job->getArgument()['formId']] = true;
+		}
+		foreach ($this->appConfig->getAllAppValues(self::CONFIG_PREFIX_MOVE) as $argument) {
+			if (is_array($argument) && !isset($queued[$argument['formId']])) {
+				$this->logger->warning('The move of the files of form {formId} got lost and is queued again', ['formId' => $argument['formId']]);
+				$this->jobList->add(MoveFormFilesJob::class, $argument);
+			}
+		}
+	}
+
+	/**
+	 * Delete all forms of a deleted team permanently, also those in the trash. A form that fails is logged and skipped,
+	 * a form that is moved out of the team meanwhile is kept.
+	 */
+	public function deleteFormsOfTeam(string $teamId): void {
+		foreach ($this->formMapper->findByTeam($teamId) as $form) {
+			try {
+				if (($this->formMapper->findTeamIds([$form->getId()])[$form->getId()] ?? null) !== $teamId) {
+					continue;
+				}
+				$this->formsService->deleteForm($form, Constants::FORM_DELETE_CAUSE_TEAM_DELETED);
+			} catch (\Throwable $e) {
+				$this->logger->error('Could not delete form {formId} of a deleted team', ['formId' => $form->getId(), 'exception' => $e]);
+			}
+		}
+	}
+
+	/**
+	 * Bring the forms of a team in line with the team: they are deleted if it does not exist any more, and otherwise
+	 * have its owner. Nothing changes while the Teams app is disabled or does not answer.
+	 */
+	public function reconcileTeam(string $teamId): void {
+		$this->circlesService->clearCache();
+		$exists = $this->circlesService->teamExists($teamId);
+		if ($exists === false) {
+			$this->deleteFormsOfTeam($teamId);
+		} elseif ($exists === true) {
+			$this->updateTeamOwner($teamId, $this->circlesService->getTeamOwnerId($teamId));
+		}
+	}
+
+	/**
 	 * Move the files of a form to where it stores them now: the uploaded files, the files of unfinished submissions and
 	 * the linked results file. Files that were moved already are skipped, so it can be repeated after a failure.
-	 * If the form has no files but only folders for them, those are deleted when it has no storage now.
+	 * The files of a team that was deleted meanwhile are gone. If the form has no files but only
+	 * folders for them, those are deleted when it has no storage now.
 	 *
 	 * @param Form $source the form as it was before the move
 	 * @throws \Exception if not all files could be moved
 	 */
 	public function moveFiles(Form $form, Form $source): void {
 		$this->circlesService->clearCache();
+		if ($source->getTeamId() !== null) {
+			if ($this->circlesService->teamExists($source->getTeamId()) === false) {
+				$this->unlinkMissingFile($form);
+				$this->shareFiles($form);
+				return;
+			}
+			$source->setOwnerId($this->circlesService->getFormOwnerId($source->getTeamId()) ?? $source->getOwnerId());
+		}
 		$sourceStorage = $this->filePathHelper->getStorageFolder($source);
 		try {
 			$targetStorage = $this->filePathHelper->getStorageFolder($form);
@@ -206,13 +335,15 @@ class TeamFormsService {
 		}
 		$this->moveLinkedFile($form, $source, $sourceStorage);
 
-		if ($form->getDeletedAt() !== null) {
-			return;
-		}
-		foreach ($this->shareMapper->findByForm($form->getId()) as $share) {
-			if (in_array(Constants::PERMISSION_RESULTS, $share->getPermissions(), true)) {
-				$this->uploadedFilesShareService->addForCollaborator($form, $share);
-			}
+		$this->shareFiles($form);
+	}
+
+	/**
+	 * Share the uploaded files of a form with everyone who sees its results, unless it has been moved to the trash
+	 */
+	public function shareFiles(Form $form): void {
+		if ($this->formMapper->findById($form->getId(), true)->getDeletedAt() === null) {
+			$this->uploadedFilesShareService->addAllForForm($form);
 		}
 	}
 
@@ -398,6 +529,8 @@ class TeamFormsService {
 		}, $this->db);
 		if ($teamShare !== null) {
 			$this->formsService->notifyNewShares($form, $teamShare);
+		} elseif (!$hasFiles) {
+			$this->uploadedFilesShareService->addAllForForm($form);
 		}
 		$this->formsService->removeFormFavoritesAndLabelsWithoutAccess($form);
 	}

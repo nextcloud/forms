@@ -9,6 +9,7 @@ namespace OCA\Forms\BackgroundJob;
 
 use OCA\Forms\Db\FormMapper;
 use OCA\Forms\Db\Share;
+use OCA\Forms\Service\CirclesService;
 use OCA\Forms\Service\FormsService;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Utility\ITimeFactory;
@@ -22,6 +23,7 @@ class CleanUpFormAccessJob extends QueuedJob {
 		ITimeFactory $time,
 		private readonly FormMapper $formMapper,
 		private readonly FormsService $formsService,
+		private readonly CirclesService $circlesService,
 	) {
 		parent::__construct($time);
 	}
@@ -31,6 +33,7 @@ class CleanUpFormAccessJob extends QueuedJob {
 	 */
 	#[\Override]
 	public function run($argument): void {
+		$this->circlesService->clearCache();
 		try {
 			$form = $this->formMapper->findById($argument['formId'], true);
 		} catch (DoesNotExistException) {
