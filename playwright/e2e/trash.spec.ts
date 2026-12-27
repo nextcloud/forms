@@ -70,10 +70,11 @@ test('Deleting a form permanently asks for confirmation', async ({ page }) => {
 		.filter({ hasText: 'Old survey' })
 	await item.getByRole('button', { name: 'Form actions' }).click()
 	await page.getByRole('menuitem', { name: 'Delete form' }).click()
-	await page
+	const confirm = page
 		.getByRole('dialog', { name: 'Delete permanently' })
 		.getByRole('button', { name: 'Delete permanently' })
-		.click()
+	await expect(confirm).toHaveClass(/button-vue--error/)
+	await confirm.click()
 
 	await expect(item).toHaveCount(0)
 	await expect
@@ -93,4 +94,22 @@ test('A form in the trash shows a notice instead of the form', async ({ page }) 
 	await expect(page.getByRole('note', { name: 'Form in the trash' })).toBeVisible()
 	await page.getByRole('button', { name: 'Restore' }).click()
 	await expect(page.getByRole('note', { name: 'Form in the trash' })).toBeHidden()
+})
+
+test('Deleting a form permanently from the navigation asks for confirmation', async ({
+	page,
+	appNavigation,
+}) => {
+	await createForm(page.request, 'Draft survey')
+	await page.goto('apps/forms', { waitUntil: 'networkidle' })
+
+	await appNavigation.clickFormAction('Draft survey', 'Delete form')
+	const confirm = page
+		.getByRole('dialog', { name: 'Delete permanently' })
+		.getByRole('button', { name: 'Delete permanently' })
+	await expect(confirm).toHaveClass(/button-vue--error/)
+	await confirm.click()
+
+	await expect(appNavigation.getOwnForm('Draft survey')).toBeHidden()
+	expect(await api(page.request, 'GET', '/forms?type=trashed')).toHaveLength(0)
 })
