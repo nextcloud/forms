@@ -361,7 +361,9 @@ test.describe('Jumps', () => {
 				.getByRole('button', { name: 'Move question down' })
 				.focus()
 			await page.keyboard.press('Enter')
-			await dialog.getByRole('button', { name: 'Remove jumps' }).click()
+			const remove = dialog.getByRole('button', { name: 'Remove jumps' })
+			await expect(remove).toHaveClass(/button-vue--error/)
+			await remove.click()
 			await expect(dialog).toBeHidden()
 		}
 		releaseTitle()
@@ -588,6 +590,9 @@ test.describe('Jumps', () => {
 		await page.goto(`apps/forms/${form.hash}/submit/${submissionId}`)
 
 		const dialog = page.getByRole('dialog', { name: 'Clear form' })
+		await expect(dialog.getByRole('button', { name: 'Clear' })).toHaveClass(
+			/button-vue--error/,
+		)
 		await dialog.getByRole('button', { name: 'Abort' }).click()
 		await expect(dialog).toBeHidden()
 		const pet = submitView.getQuestion('Do you have a pet?')

@@ -657,7 +657,11 @@ test.describe('Sections', () => {
 		await expect(dialog).toContainText(
 			'Delete only the section, so its 3 questions stay in a form without sections',
 		)
-		await dialog.getByRole('button', { name: 'Delete questions' }).click()
+		const deleteQuestions = dialog.getByRole('button', {
+			name: 'Delete questions',
+		})
+		await expect(deleteQuestions).toHaveClass(/button-vue--error/)
+		await deleteQuestions.click()
 		await expect(
 			page.getByRole('listitem', { name: /^(Question|Section) number/ }),
 		).toHaveCount(0)

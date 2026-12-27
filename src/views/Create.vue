@@ -352,7 +352,7 @@ import type {
 } from '../types/Entities.d.ts'
 
 import axios, { isAxiosError } from '@nextcloud/axios'
-import { showConfirmation, showError, showWarning } from '@nextcloud/dialogs'
+import { showError, showWarning } from '@nextcloud/dialogs'
 import { emit as emitEvent } from '@nextcloud/event-bus'
 import { loadState } from '@nextcloud/initial-state'
 import { getLanguage, n, t } from '@nextcloud/l10n'
@@ -396,6 +396,7 @@ import { queueQuestionRequest } from '../composables/useQuestion.ts'
 import { useViewForm } from '../composables/useViewForm.ts'
 import answerTypes from '../models/AnswerTypes.ts'
 import { FormState, INPUT_DEBOUNCE_MS } from '../models/Constants.ts'
+import confirmDestructive from '../utils/ConfirmDestructive.ts'
 import {
 	formatList,
 	getJumpIssues,
@@ -1275,22 +1276,29 @@ export default defineComponent({
 		): Promise<boolean> => {
 			try {
 				if (ids.length === 0) {
-					return await showConfirmation({
-						name: t('forms', 'Jumps go to the start of a section'),
-						text: [
-							n(
-								'forms',
-								'After this move, question {questions} would jump into the middle of another section.',
-								'After this move, questions {questions} would jump into the middle of other sections.',
-								intoSectionIds.length,
-								{ questions: numbersOf(questions, intoSectionIds) },
-							),
-							moveBackText(moved),
-						].join(' '),
-						labelConfirm: t('forms', 'Remove jumps'),
-						labelReject: t('forms', 'Move back'),
-						severity: 'warning',
-					})
+					return (
+						(await confirmDestructive({
+							name: t('forms', 'Jumps go to the start of a section'),
+							text: [
+								n(
+									'forms',
+									'After this move, question {questions} would jump into the middle of another section.',
+									'After this move, questions {questions} would jump into the middle of other sections.',
+									intoSectionIds.length,
+									{
+										questions: numbersOf(
+											questions,
+											intoSectionIds,
+										),
+									},
+								),
+								moveBackText(moved),
+							].join(' '),
+							labelConfirm: t('forms', 'Remove jumps'),
+							labelReject: t('forms', 'Move back'),
+							severity: 'warning',
+						})) === true
+					)
 				}
 				const sectionIds = sectionIdsOf(questions, ids)
 				const questionIds = ids.filter((id) => !sectionIds.includes(id))
@@ -1322,15 +1330,17 @@ export default defineComponent({
 								questionIds.length,
 								{ questions: numbersOf(questions, questionIds) },
 							)
-				return await showConfirmation({
-					name: t('forms', 'Jumps cannot go back'),
-					text: [questionsText, sectionsText, moveBackText(moved)]
-						.filter(Boolean)
-						.join(' '),
-					labelConfirm: t('forms', 'Remove jumps'),
-					labelReject: t('forms', 'Move back'),
-					severity: 'warning',
-				})
+				return (
+					(await confirmDestructive({
+						name: t('forms', 'Jumps cannot go back'),
+						text: [questionsText, sectionsText, moveBackText(moved)]
+							.filter(Boolean)
+							.join(' '),
+						labelConfirm: t('forms', 'Remove jumps'),
+						labelReject: t('forms', 'Move back'),
+						severity: 'warning',
+					})) === true
+				)
 			} catch {
 				return false
 			}
@@ -1879,16 +1889,14 @@ export default defineComponent({
 					sectionQuestions.length,
 				)
 			}
-			let withQuestions: boolean
-			try {
-				withQuestions = !(await showConfirmation({
-					name: t('forms', 'Delete section'),
-					text,
-					labelConfirm: t('forms', 'Keep questions'),
-					labelReject: t('forms', 'Delete questions'),
-					severity: 'warning',
-				}))
-			} catch {
+			const withQuestions = await confirmDestructive({
+				name: t('forms', 'Delete section'),
+				text,
+				labelConfirm: t('forms', 'Delete questions'),
+				labelReject: t('forms', 'Keep questions'),
+				severity: 'warning',
+			})
+			if (withQuestions === null) {
 				questionRefsMap.value[questionId]?.focus?.()
 				return
 			}

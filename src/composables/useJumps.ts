@@ -11,9 +11,9 @@ import type {
 } from '../types/Entities.d.ts'
 import type { JumpAnswer, JumpIssues } from '../utils/Jumps.ts'
 
-import { showConfirmation } from '@nextcloud/dialogs'
 import { t } from '@nextcloud/l10n'
 import { computed, inject, reactive, ref, watch } from 'vue'
+import confirmDestructive from '../utils/ConfirmDestructive.ts'
 import {
 	canDecideByAnswer,
 	getJumps,
@@ -267,7 +267,7 @@ export function useJumps(
 	 */
 	async function setEnabled(on: boolean): Promise<void> {
 		if (!on && (goTo.value.length > 0 || next.value !== null)) {
-			const remove = await showConfirmation({
+			const remove = await confirmDestructive({
 				name: t('forms', 'Remove jumps'),
 				text: t(
 					'forms',
@@ -277,7 +277,7 @@ export function useJumps(
 				labelConfirm: t('forms', 'Remove jumps'),
 				labelReject: t('forms', 'Keep jumps'),
 				severity: 'warning',
-			}).catch(() => false)
+			})
 			if (!remove) {
 				return
 			}

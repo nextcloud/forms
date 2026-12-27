@@ -937,7 +937,7 @@ export default defineComponent({
 				{
 					label: t('forms', 'Leave'),
 					icon: IconCheck,
-					variant: 'primary',
+					variant: 'error',
 					callback: () => confirmButtonCallback.value(true),
 				},
 			]
@@ -956,7 +956,7 @@ export default defineComponent({
 				{
 					label: t('forms', 'Clear'),
 					icon: IconCheck,
-					variant: 'primary',
+					variant: 'error',
 					callback: () => onResetSubmission(),
 				},
 			]

@@ -113,10 +113,11 @@ test.describe('Edit submission', () => {
 			await submitView.getGridCellInput('Skills matrix', 'Beginner', 'Python'),
 		).toBeChecked()
 		await appNavigation.getOwnForm('Draft form').click()
-		await page
+		const leave = page
 			.getByRole('dialog', { name: 'Leave form' })
 			.getByRole('button', { name: 'Leave' })
-			.click()
+		await expect(leave).toHaveClass(/button-vue--error/)
+		await leave.click()
 
 		await expect(
 			submitView.getQuestion('Pet name').getByRole('textbox'),
