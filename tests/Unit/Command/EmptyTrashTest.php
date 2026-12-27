@@ -41,7 +41,7 @@ class EmptyTrashTest extends TestCase {
 		$this->formMapper->method('findById')->willReturnCallback(fn (int $id) => $this->trashed($id));
 		$deleted = [];
 		$this->formsService->expects($this->exactly(2))->method('deleteForm')
-			->willReturnCallback(function (Form $form) use (&$deleted) {
+			->willReturnCallback(function (Form $form) use (&$deleted): void {
 				$deleted[] = $form->getId();
 			});
 
@@ -81,7 +81,7 @@ class EmptyTrashTest extends TestCase {
 		$this->formMapper->method('findTrashedByOwnerId')->willReturn([$this->trashed(1), $this->trashed(2)]);
 		$this->formMapper->method('findById')->willReturnCallback(fn (int $id) => $this->trashed($id));
 		$this->formsService->expects($this->exactly(2))->method('deleteForm')
-			->willReturnCallback(function (Form $form) {
+			->willReturnCallback(function (Form $form): void {
 				if ($form->getId() === 1) {
 					throw new RuntimeException('storage unavailable');
 				}

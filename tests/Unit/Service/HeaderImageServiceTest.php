@@ -125,7 +125,7 @@ class HeaderImageServiceTest extends TestCase {
 	public function testEveryShippedFileIsListedOnce(): void {
 		$this->appData->method('getFolder')->willThrowException(new NotFoundException());
 		$names = array_column($this->headerImageService->getImages(), 'name');
-		$files = array_map('basename', glob(__DIR__ . '/../../../img/headers/*.webp'));
+		$files = array_map(basename(...), glob(__DIR__ . '/../../../img/headers/*.webp'));
 
 		sort($names);
 		$this->assertSame($files, $names);
@@ -150,7 +150,7 @@ class HeaderImageServiceTest extends TestCase {
 	}
 
 	public function testShippedImagesStayWithinTheirSizeBudget(): void {
-		$size = array_sum(array_map('filesize', glob(__DIR__ . '/../../../img/headers/{,preview/}*.webp', GLOB_BRACE)));
+		$size = array_sum(array_map(filesize(...), glob(__DIR__ . '/../../../img/headers/{,preview/}*.webp', GLOB_BRACE)));
 
 		$this->assertLessThanOrEqual(8 * 1024 * 1024, $size);
 	}

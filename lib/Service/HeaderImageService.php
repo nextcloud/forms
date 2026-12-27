@@ -319,7 +319,7 @@ class HeaderImageService {
 	 * @return list<string> the file names of the images an admin hid from the picker
 	 */
 	private function getHiddenNames(): array {
-		return array_values(array_filter($this->appConfig->getAppValueArray(Constants::CONFIG_KEY_HIDDENHEADERIMAGES, []), 'is_string'));
+		return array_values(array_filter($this->appConfig->getAppValueArray(Constants::CONFIG_KEY_HIDDENHEADERIMAGES, []), is_string(...)));
 	}
 
 	/**
