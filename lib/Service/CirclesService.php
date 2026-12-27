@@ -29,6 +29,9 @@ use Throwable;
 class CirclesService {
 	private readonly bool $circlesEnabled;
 
+	/** @var array<string, list<string>> the ids of the teams of each user looked up in this request */
+	private array $userTeamIds = [];
+
 	/** @var array<string, array<string, int>> */
 	private array $userLevels = [];
 
@@ -171,6 +174,7 @@ class CirclesService {
 	 * Forget everything looked up before, for a background job that runs in the same process as earlier ones
 	 */
 	public function clearCache(): void {
+		$this->userTeamIds = [];
 		$this->userLevels = [];
 		$this->owningTeams = [];
 		$this->teamFolders = [];
@@ -292,10 +296,18 @@ class CirclesService {
 		return $users;
 	}
 
+	/**
+	 * Get the ids of the teams a user is a member of, also through a group or another team
+	 *
+	 * @return list<string>
+	 */
 	public function getUserTeamIds(string $userId): array {
 		if (!$this->circlesEnabled) {
 			$this->logger->debug('Teams app is disabled');
 			return [];
+		}
+		if (isset($this->userTeamIds[$userId])) {
+			return $this->userTeamIds[$userId];
 		}
 
 		try {
@@ -307,6 +319,13 @@ class CirclesService {
 			$this->logger->debug('Could not fetch users of team', ['error' => $error]);
 			return [];
 		}
-		return array_map(fn (Circle $team) => $team->getSingleId(), $teams);
+		$teamIds = [];
+		foreach ($teams as $team) {
+			$teamIds[] = $team->getSingleId();
+			if ($team->hasInitiator()) {
+				$this->userLevels[$team->getSingleId()][$userId] ??= $team->getInitiator()->getLevel();
+			}
+		}
+		return $this->userTeamIds[$userId] = $teamIds;
 	}
 }

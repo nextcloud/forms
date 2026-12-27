@@ -1604,7 +1604,7 @@
                     {
                         "name": "type",
                         "in": "query",
-                        "description": "The type of forms to retrieve. Defaults to `owned`. Possible values: - `owned`: Forms owned by the user. - `shared`: Forms shared with the user. - `trashed`: Forms of the user in the trash, most recently trashed first.",
+                        "description": "The type of forms to retrieve. Defaults to `owned`. Possible values: - `owned`: Forms owned by the user, or by a team the user owns or administrates. - `shared`: Forms shared with the user, also those of the other teams the user is a member of. - `trashed`: Forms in the trash that the user can restore, most recently trashed first.",
                         "schema": {
                             "type": "string",
                             "default": "owned"

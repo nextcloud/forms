@@ -328,6 +328,19 @@ class CirclesServiceTest extends TestCase {
 		$this->assertSame($expected, $service->getUserLevel('team', 'user'));
 	}
 
+	public function testGetUserTeamIdsRemembersTheLevels(): void {
+		$this->appManager->method('isEnabledForUser')->willReturn(true);
+		$circlesManager = $this->createMock(CirclesManager::class);
+		$this->provideCircles($circlesManager);
+		$circlesManager->expects($this->once())->method('probeCircles')->willReturn([$this->createTeam(Member::LEVEL_ADMIN)]);
+		$circlesManager->expects($this->never())->method('getCircle');
+		$service = new CirclesService($this->appManager, $this->container, $this->logger);
+
+		$this->assertSame(['team'], $service->getUserTeamIds('user'));
+		$this->assertSame(['team'], $service->getUserTeamIds('user'));
+		$this->assertSame(Member::LEVEL_ADMIN, $service->getUserLevel('team', 'user'));
+	}
+
 	public static function dataTeamExists(): array {
 		return [
 			'exists' => [null, true, true],

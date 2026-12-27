@@ -107,7 +107,7 @@ When a key concerns more than 100 questions, which only a reorder or a copy of m
 
 ### List owned Forms
 
-Returns condensed objects of all Forms beeing owned by the authenticated user.
+Returns condensed objects of all Forms owned by the authenticated user, or by a team the user owns or administrates.
 
 - Endpoint: `/api/v3/forms[?type=owned]`
 - Method: `GET`
@@ -176,7 +176,7 @@ Returns condensed objects of all Forms beeing owned by the authenticated user.
 
 ### List shared Forms
 
-Returns condensed objects of all Forms, that are shared & shown to the authenticated user and that have not expired yet.
+Returns condensed objects of all Forms, that are shared & shown to the authenticated user and that have not expired yet. Forms of a team are listed here for its moderators and members, also those that are closed, archived or expired.
 
 - Endpoint: `/api/v3/forms?type=shared`
 - Method: `GET`
@@ -189,7 +189,7 @@ See above, 'List owned forms'
 
 ### List Forms in the trash
 
-Returns condensed objects of the authenticated user's forms in the trash, with `deletedAt` set (see [Trash](DataStructure.md#trash)).
+Returns condensed objects of the forms in the trash that the authenticated user can restore, with `deletedAt` set (see [Trash](DataStructure.md#trash)).
 
 - Endpoint: `/api/v3/forms?type=trashed`
 - Method: `GET`

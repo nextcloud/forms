@@ -158,6 +158,30 @@ class FormMapperTrashTest extends IntegrationBase {
 		);
 	}
 
+	public function testFindsFormsOfTeams(): void {
+		foreach ([0, 1] as $index) {
+			$form = $this->formMapper->findById($this->testForms[$index]['id'], true);
+			$form->setTeamId('trash_team');
+			$this->formMapper->update($form);
+		}
+
+		$this->assertSame([$this->testForms[0]['id']], $this->ids($this->formMapper->findAllByOwnerId('trash_bob', null, false, ['trash_team', 'other'])));
+		$this->assertSame([], $this->formMapper->findAllByOwnerId('trash_bob', null, false, ['other']));
+		$this->assertSame([$this->testForms[1]['id']], $this->ids($this->formMapper->findTrashedByOwnerId('trash_bob', 0, ['trash_team'])));
+		$this->assertSame([], $this->formMapper->findTrashedByOwnerId('trash_bob', 1001, ['trash_team']));
+	}
+
+	public function testFindSharedFormsHasTheTeamFormsOfTheTeamOwner(): void {
+		$form = $this->formMapper->findById($this->testForms[0]['id']);
+		$form->setOwnerId('trash_bob');
+		$this->formMapper->update($form);
+		$this->assertNotContains($form->getId(), $this->ids($this->formMapper->findSharedForms('trash_bob')));
+
+		$form->setTeamId('trash_team');
+		$this->formMapper->update($form);
+		$this->assertContains($form->getId(), $this->ids($this->formMapper->findSharedForms('trash_bob')));
+	}
+
 	public function testFindTrashedBefore(): void {
 		$this->assertSame([$this->testForms[1]['id']], $this->ids($this->formMapper->findTrashedBefore(5000, 10)));
 		$this->assertSame(

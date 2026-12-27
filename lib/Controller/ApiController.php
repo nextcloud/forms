@@ -152,9 +152,9 @@ class ApiController extends OCSController {
 	 *
 	 * @param string $type The type of forms to retrieve. Defaults to `owned`.
 	 *                     Possible values:
-	 *                     - `owned`: Forms owned by the user.
-	 *                     - `shared`: Forms shared with the user.
-	 *                     - `trashed`: Forms of the user in the trash, most recently trashed first.
+	 *                     - `owned`: Forms owned by the user, or by a team the user owns or administrates.
+	 *                     - `shared`: Forms shared with the user, also those of the other teams the user is a member of.
+	 *                     - `trashed`: Forms in the trash that the user can restore, most recently trashed first.
 	 * @return DataResponse<Http::STATUS_OK, list<FormsPartialForm>, array{}>
 	 * @throws OCSBadRequestException wrong form type supplied
 	 *
@@ -165,14 +165,11 @@ class ApiController extends OCSController {
 	#[ApiRoute(verb: 'GET', url: '/api/v3/forms')]
 	public function getForms(string $type = 'owned'): DataResponse {
 		if ($type === 'owned') {
-			$forms = $this->formMapper->findAllByOwnerId($this->currentUser->getUID());
+			$forms = $this->formsService->getOwnedForms($this->currentUser);
 		} elseif ($type === 'shared') {
 			$forms = $this->formsService->getSharedForms($this->currentUser);
 		} elseif ($type === 'trashed') {
-			$forms = $this->formMapper->findTrashedByOwnerId(
-				$this->currentUser->getUID(),
-				time() - $this->configService->getTrashRetentionDays() * 86400,
-			);
+			$forms = $this->formsService->getTrashedForms();
 		} else {
 			throw new OCSBadRequestException('wrong form type supplied');
 		}

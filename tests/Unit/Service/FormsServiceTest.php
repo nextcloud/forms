@@ -77,6 +77,7 @@ use OCP\IL10N;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\IUserSession;
+use OCP\Search\ISearchQuery;
 use OCP\Security\ISecureRandom;
 use OCP\Share\IShare;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -1829,6 +1830,57 @@ class FormsServiceTest extends TestCase {
 		$this->submissionMapper->expects($this->never())->method('countSubmissionsByForms');
 
 		$this->assertSame([$form], $this->formsService->getSharedForms($user));
+	}
+
+	/**
+	 * Team "admins" gives the current user level 8, team "members" level 1; form 3 was created by the current user
+	 *
+	 * @return list<Form>
+	 */
+	private function formsOfTeams(): array {
+		$this->circlesService->method('getUserTeamIds')->with('currentUser')->willReturn(['admins', 'members']);
+		$this->circlesService->method('getUserLevel')->willReturnCallback(static fn (string $teamId): int => $teamId === 'admins' ? 8 : 1);
+		$forms = [self::formOf(1, 'otherUser'), self::formOf(2, 'otherUser'), self::formOf(3, 'otherUser')];
+		$forms[0]->setTeamId('admins');
+		$forms[1]->setTeamId('members');
+		$forms[2]->setTeamId('members');
+		$forms[2]->setCreatedBy('currentUser');
+		return $forms;
+	}
+
+	private static function idsOf(array $forms): array {
+		return array_values(array_map(static fn (Form $form): int => $form->getId(), $forms));
+	}
+
+	public function testListsTeamFormsByTheRoleInTheTeam(): void {
+		$forms = $this->formsOfTeams();
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('currentUser');
+		$this->formMapper->expects($this->once())->method('findAllByOwnerId')
+			->with('currentUser', null, false, ['admins'])->willReturn([...$forms, self::formOf(4, 'currentUser')]);
+		$this->formMapper->method('findSharedForms')->willReturn($forms);
+
+		$this->assertSame([1, 4], self::idsOf($this->formsService->getOwnedForms($user)));
+		$this->assertSame([2, 3], self::idsOf($this->formsService->getSharedForms($user)));
+	}
+
+	public function testTrashHasTheTeamFormsTheUserMayRestore(): void {
+		$this->configService->method('getTrashRetentionDays')->willReturn(30);
+		$this->formMapper->expects($this->once())->method('findTrashedByOwnerId')
+			->with('currentUser', $this->callback(static fn (int $notBefore): bool => abs(time() - 30 * 86400 - $notBefore) <= 5), ['admins', 'members'])
+			->willReturn([...$this->formsOfTeams(), self::formOf(4, 'currentUser')]);
+
+		$this->assertSame([1, 3, 4], self::idsOf($this->formsService->getTrashedForms()));
+	}
+
+	public function testSearchFindsATeamFormOnce(): void {
+		$forms = $this->formsOfTeams();
+		$query = $this->createMock(ISearchQuery::class);
+		$query->method('getTerm')->willReturn('Survey');
+		$this->formMapper->method('findAllByOwnerId')->with('currentUser', 'Survey')->willReturn($forms);
+		$this->formMapper->method('findSharedForms')->willReturn($forms);
+
+		$this->assertSame([1, 2, 3], self::idsOf($this->formsService->search($query)));
 	}
 
 	public function testIsFormListed_Owned(): void {

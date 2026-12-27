@@ -5765,11 +5765,7 @@ class ApiControllerTest extends TestCase {
 		$form = new Form();
 		$form->setId(1);
 		$form->setDeletedAt(1000);
-		$this->configService->method('getTrashRetentionDays')->willReturn(30);
-		$this->formMapper->expects($this->once())
-			->method('findTrashedByOwnerId')
-			->with('currentUser', $this->callback(fn (int $notBefore): bool => abs(time() - 30 * 86400 - $notBefore) <= 5))
-			->willReturn([$form]);
+		$this->formsService->expects($this->once())->method('getTrashedForms')->willReturn([$form]);
 		$this->formsService->method('getPartialFormArrays')->with([$form])->willReturn([['id' => 1, 'deletedAt' => 1000]]);
 
 		$this->assertEquals(new DataResponse([['id' => 1, 'deletedAt' => 1000]]), $this->apiController->getForms('trashed'));
