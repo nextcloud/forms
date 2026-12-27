@@ -232,6 +232,15 @@
 							{{ t('forms', 'Copy question') }}
 						</NcActionButton>
 						<NcActionButton
+							v-if="!isSection && type !== 'datetime'"
+							closeAfterClick
+							@click="$emit('copyTo')">
+							<template #icon>
+								<NcIconSvgWrapper :svg="IconCopyAll" />
+							</template>
+							{{ t('forms', 'Copy to another form') }}
+						</NcActionButton>
+						<NcActionButton
 							class="action--error"
 							closeAfterClick
 							@click="onDelete">
@@ -381,6 +390,7 @@ import IconAddMedia from '../../../img/symbols/add_photo_alternate.svg?raw'
 import IconAsterisk from '../../../img/symbols/asterisk.svg?raw'
 import IconIdentifier from '../../../img/symbols/badge.svg?raw'
 import IconContentCopy from '../../../img/symbols/content_copy.svg?raw'
+import IconCopyAll from '../../../img/symbols/copy_all.svg?raw'
 import IconDelete from '../../../img/symbols/delete.svg?raw'
 import IconDragIndicator from '../../../img/symbols/drag_indicator.svg?raw'
 import IconAlertCircleOutline from '../../../img/symbols/error.svg?raw'
@@ -559,6 +569,7 @@ export default defineComponent({
 		'moveSection',
 		'delete',
 		'clone',
+		'copyTo',
 	],
 
 	setup(props, { emit }) {
@@ -804,6 +815,7 @@ export default defineComponent({
 			IconArrowDown,
 			IconArrowUp,
 			IconContentCopy,
+			IconCopyAll,
 			IconShuffle,
 			IconSwapVert,
 			IconDelete,

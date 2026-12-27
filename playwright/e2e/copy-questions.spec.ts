@@ -365,3 +365,124 @@ test('An open copy dialog closes when the editor shows another form', async ({
 		page.getByRole('dialog', { name: 'Copy from another form' }),
 	).toHaveCount(0)
 })
+
+test('Copying a question to another form pastes it at the end of the chosen section and keeps the original', async ({
+	page,
+}) => {
+	const source = await createForm(page, 'Team offsite', [
+		['short', 'Your e-mail address', 'email'],
+	])
+	const target = await createForm(page, 'Spring offsite', [
+		['section', 'About you'],
+		['short', 'E-mail', 'email'],
+		['section', 'Schedule'],
+		['date', 'Arrival date'],
+	])
+	const archived = await createForm(page, 'Old survey', [])
+	await api(page.request, 'PATCH', `/forms/${archived.form.id}`, {
+		keyValuePairs: { state: 2 },
+	})
+	await page.goto(`apps/forms/${source.form.hash}/edit`)
+
+	await page
+		.getByRole('listitem', { name: 'Question number 1' })
+		.getByRole('button', { name: 'Actions', exact: true })
+		.click()
+	await page.getByRole('button', { name: 'Copy to another form' }).click()
+	const dialog = page.getByRole('dialog', { name: 'Copy to another form' })
+	const form = dialog.getByRole('combobox', { name: 'Copy to' })
+	await expect(form.locator('option')).toHaveText([
+		'Choose a form',
+		'Spring offsite',
+	])
+	const copy = dialog.getByRole('button', { name: 'Copy' })
+	await expect(copy).toBeDisabled()
+	await form.selectOption({ label: 'Spring offsite' })
+	const section = dialog.getByRole('combobox', { name: 'Paste into' })
+	await expect(section.locator('option:checked')).toHaveText('Schedule')
+	await section.selectOption({ label: 'About you' })
+	await copy.click()
+
+	await expect(
+		page.getByRole('status').filter({ hasText: 'Copied to "Spring offsite".' }),
+	).toBeVisible()
+	await expect(dialog).toHaveCount(0)
+	const { questions } = await api(page.request, 'GET', `/forms/${target.form.id}`)
+	expect(questions.map(({ text, name }) => [text, name])).toEqual([
+		['About you', ''],
+		['E-mail', 'email'],
+		['Your e-mail address', 'email_2'],
+		['Schedule', ''],
+		['Arrival date', ''],
+	])
+	const original = await api(page.request, 'GET', `/forms/${source.form.id}`)
+	expect(original.questions.map(({ text }) => text)).toEqual([
+		'Your e-mail address',
+	])
+})
+
+test('Copying a question to a form that refuses it says why and keeps the dialog open', async ({
+	page,
+}) => {
+	const source = await createForm(page, 'Team offsite', [
+		['short', 'Your e-mail address'],
+	])
+	await createForm(page, 'Spring offsite', [])
+	await page.route('**/questions/copy', (route) =>
+		route.fulfill({
+			status: 403,
+			contentType: 'application/json',
+			body: JSON.stringify({
+				ocs: {
+					meta: {
+						status: 'failure',
+						statuscode: 403,
+						message: 'Form is currently locked by another user.',
+					},
+					data: [],
+				},
+			}),
+		}),
+	)
+	await page.goto(`apps/forms/${source.form.hash}/edit`)
+
+	await page
+		.getByRole('listitem', { name: 'Question number 1' })
+		.getByRole('button', { name: 'Actions', exact: true })
+		.click()
+	await page.getByRole('button', { name: 'Copy to another form' }).click()
+	const dialog = page.getByRole('dialog', { name: 'Copy to another form' })
+	await dialog
+		.getByRole('combobox', { name: 'Copy to' })
+		.selectOption({ label: 'Spring offsite' })
+	await dialog.getByRole('button', { name: 'Copy' }).click()
+
+	await expect(
+		page.getByText(
+			'Could not copy the question, because that form is locked or archived.',
+		),
+	).toBeVisible()
+	await expect(dialog).toHaveCount(1)
+	await expect(dialog.getByRole('button', { name: 'Copy' })).toBeEnabled()
+})
+
+test('Copying a question to another form without another form says there is nothing to copy to', async ({
+	page,
+}) => {
+	const source = await createForm(page, 'Team offsite', [
+		['short', 'Your e-mail address'],
+	])
+	await page.goto(`apps/forms/${source.form.hash}/edit`)
+
+	await page
+		.getByRole('listitem', { name: 'Question number 1' })
+		.getByRole('button', { name: 'Actions', exact: true })
+		.click()
+	await page.getByRole('button', { name: 'Copy to another form' }).click()
+
+	await expect(
+		page
+			.getByRole('dialog', { name: 'Copy to another form' })
+			.getByText('No other forms to copy to'),
+	).toBeVisible()
+})

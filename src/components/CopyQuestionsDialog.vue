@@ -131,15 +131,16 @@ import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import answerTypes from '../models/AnswerTypes.ts'
-import { PERMISSION_TYPES } from '../models/Permissions.ts'
+import {
+	getAdjustments,
+	getEndOfSection,
+	getSectionChoices,
+	loadEditableForms,
+	MAX_COPIED_QUESTIONS,
+} from '../utils/CopyQuestions.ts'
 import logger from '../utils/Logger.ts'
 import OcsResponse2Data from '../utils/OcsResponse2Data.ts'
 import { QUESTION_TYPE_SECTION } from '../utils/Sections.ts'
-
-/**
- * Most questions one request can copy, as `Constants::MAX_COPIED_QUESTIONS` on the server
- */
-const MAX_COPIED_QUESTIONS = 1000
 
 export default defineComponent({
 	name: 'CopyQuestionsDialog',
@@ -230,13 +231,7 @@ export default defineComponent({
 		})
 
 		const targetSections = computed(() =>
-			props.targetQuestions
-				.map((question, index) => ({
-					index,
-					type: question.type,
-					label: question.text || t('forms', 'Untitled section'),
-				}))
-				.filter(({ type }) => type === QUESTION_TYPE_SECTION),
+			getSectionChoices(props.targetQuestions),
 		)
 		const targetSectionIndex = ref<number | null>(
 			targetSections.value.find(
@@ -258,10 +253,7 @@ export default defineComponent({
 					? null
 					: props.insertPosition
 			}
-			const next = targetSections.value.find(
-				({ index }) => index > targetSectionIndex.value!,
-			)
-			return next ? next.index + 1 : null
+			return getEndOfSection(targetSections.value, targetSectionIndex.value)
 		})
 
 		const otherForms = computed(() =>
@@ -287,21 +279,7 @@ export default defineComponent({
 		async function loadForms(): Promise<void> {
 			loadingForms.value = true
 			try {
-				const [owned, shared] = await Promise.all(
-					['owned', 'shared'].map((type) =>
-						axios.get(
-							generateOcsUrl('apps/forms/api/v3/forms?type={type}', {
-								type,
-							}),
-						),
-					),
-				)
-				forms.value = [
-					...(OcsResponse2Data<FormsForm[]>(owned) ?? []),
-					...(OcsResponse2Data<FormsForm[]>(shared) ?? []).filter((form) =>
-						form.permissions?.includes(PERMISSION_TYPES.PERMISSION_EDIT),
-					),
-				]
+				forms.value = await loadEditableForms()
 			} catch (error) {
 				logger.error('Could not load forms to copy from', { error })
 				showError(t('forms', 'Could not load your forms'))
@@ -448,11 +426,7 @@ export default defineComponent({
 				addedSection,
 			)
 			emit('update:open', false)
-			const adjusted = new Set(
-				String(response.headers['x-forms-adjusted'] ?? '')
-					.split(',')
-					.map((member) => member.split('=')[0].trim()),
-			)
+			const adjusted = getAdjustments(response)
 			const warnings = [
 				adjusted.has('removed-jumps')
 					&& t(

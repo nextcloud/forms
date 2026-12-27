@@ -241,6 +241,7 @@
 							"
 							@update:options="updateQuestionOptions(index, $event)"
 							@clone="cloneQuestion(question, index)"
+							@copyTo="copyToFormQuestionId = question.id"
 							@delete="onDelete(question.id)"
 							@moveDown="onMoveDown(index)"
 							@moveUp="onMoveUp(index)"
@@ -349,6 +350,13 @@
 					:runRequests="runCopyRequests"
 					@copied="onQuestionsCopied"
 					@reload="onCopyReload" />
+				<CopyToFormDialog
+					v-if="copyToFormQuestionId !== null"
+					:open="copyToFormQuestionId !== null"
+					:formId="form.id"
+					:questionId="copyToFormQuestionId"
+					:runRequests="runCopyToFormRequest"
+					@update:open="copyToFormQuestionId = null" />
 			</section>
 		</template>
 	</NcAppContent>
@@ -392,6 +400,7 @@ import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcRichText from '@nextcloud/vue/components/NcRichText'
 import AddQuestionMenu from '../components/AddQuestionMenu.vue'
 import CopyQuestionsDialog from '../components/CopyQuestionsDialog.vue'
+import CopyToFormDialog from '../components/CopyToFormDialog.vue'
 import FormHeaderImage from '../components/FormHeaderImage.vue'
 import Question from '../components/Questions/Question.vue'
 import QuestionLong from '../components/Questions/QuestionLong.vue'
@@ -450,6 +459,7 @@ export default defineComponent({
 	components: {
 		Draggable,
 		CopyQuestionsDialog,
+		CopyToFormDialog,
 		NcIconSvgWrapper,
 		AddQuestionMenu,
 		FormHeaderImage,
@@ -1691,6 +1701,7 @@ export default defineComponent({
 		}
 
 		const showCopyDialog = ref(false)
+		const copyToFormQuestionId = ref<number | null>(null)
 		const copySectionIndex = ref<number | null>(null)
 		const copyInsertPosition = ref<number | null>(null)
 
@@ -1734,6 +1745,14 @@ export default defineComponent({
 				endChangingQuestions(formId)
 			}
 		}
+
+		/**
+		 * Run the request that copies a question to another form after the pending requests for that question
+		 *
+		 * @param request the request of the copy
+		 */
+		const runCopyToFormRequest = <T,>(request: () => Promise<T>): Promise<T> =>
+			queueQuestionRequest([copyToFormQuestionId.value!], request)
 
 		/**
 		 * Load the form again after copying failed, unless another form is shown by now
@@ -2083,6 +2102,7 @@ export default defineComponent({
 			() => {
 				headerImageRejected.value = false
 				showCopyDialog.value = false
+				copyToFormQuestionId.value = null
 				copySectionIndex.value = null
 				copyInsertPosition.value = null
 				viewForm.fetchFullForm(props.form.id)
@@ -2177,6 +2197,8 @@ export default defineComponent({
 			sections,
 			onDelete,
 			showCopyDialog,
+			copyToFormQuestionId,
+			runCopyToFormRequest,
 			copySectionIndex,
 			copyInsertPosition,
 			openCopyDialog,
