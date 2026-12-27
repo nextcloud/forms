@@ -23,8 +23,9 @@ OC.L10N.register(
     "Modified" : "Cheñchet",
     "Change" : "Cheñch",
     "Save" : "Save",
-    "Summary" : "Diverrañ",
     "Delete" : "Dilemel",
+    "Title" : "Titl",
+    "Summary" : "Diverrañ",
     "Checkbox" : "Log-askañ",
     "Text" : "Testenn",
     "Icon" : "Skeudennig",
@@ -50,7 +51,6 @@ OC.L10N.register(
     "Next" : "War-lerc'h",
     "File" : "Restr",
     "Date" : "Deiz",
-    "Title" : "Titl",
     "Color" : "Liv",
     "Phone number" : "Niverenn bellgomz",
     "URL" : "URL"
