@@ -330,6 +330,7 @@ class Constants {
 		'state',
 		'lockedUntil',
 		'ownerId',
+		'teamId',
 		'path',
 		'fileId',
 		'fileFormat',

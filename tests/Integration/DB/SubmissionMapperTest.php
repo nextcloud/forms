@@ -14,6 +14,8 @@ use OCA\Forms\Db\AnswerMapper;
 use OCA\Forms\Db\Form;
 use OCA\Forms\Db\Submission;
 use OCA\Forms\Db\SubmissionMapper;
+use OCA\Forms\Exception\TeamFolderNotAvailableException;
+use OCA\Forms\Helper\FilePathHelper;
 use OCA\Forms\Tests\Integration\IntegrationBase;
 use OCP\Files\IRootFolder;
 use OCP\IDBConnection;
@@ -332,6 +334,19 @@ class SubmissionMapperTest extends IntegrationBase {
 		$this->assertFalse($this->submissionMapper->hasMultipleFormSubmissionsByUser($form, 'user2'));
 	}
 
+	public function testHasAnswersWithFiles(): void {
+		$formId = $this->testForms[0]['id'];
+		$this->assertFalse($this->submissionMapper->hasAnswersWithFiles($formId));
+
+		$answerMapper = \OCP\Server::get(\OCA\Forms\Db\AnswerMapper::class);
+		$answer = $answerMapper->findBySubmission($this->testForms[0]['submissions'][0]['id'])[0];
+		$answer->setFileId(5);
+		$answerMapper->update($answer);
+
+		$this->assertTrue($this->submissionMapper->hasAnswersWithFiles($formId));
+		$this->assertFalse($this->submissionMapper->hasAnswersWithFiles($this->testForms[1]['id']));
+	}
+
 	public function testCountSubmissionsByFormsEmptyList(): void {
 		$this->assertEquals([], $this->submissionMapper->countSubmissionsByForms([]));
 	}
@@ -400,6 +415,37 @@ class SubmissionMapperTest extends IntegrationBase {
 			$movedFolder->delete();
 			self::logout();
 		}
+	}
+
+	/** @return array<string, array{string, int}> the method of the helper that fails, the number of submissions left */
+	public static function dataUnavailableFiles(): array {
+		return [
+			'one submission' => ['getSubmissionFolder', 2],
+			'all submissions' => ['getAllFormFolders', 0],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('dataUnavailableFiles')]
+	public function testDeletesFilesLaterThatAreNotAvailable(string $method, int $left): void {
+		$form = Form::fromParams(['id' => $this->testForms[0]['id'], 'ownerId' => 'test']);
+		$filePathHelper = $this->createMock(FilePathHelper::class);
+		$filePathHelper->method($method)->willThrowException(new TeamFolderNotAvailableException());
+		$filePathHelper->expects($this->once())->method('deleteFilesLater')->with($form);
+		$mapper = new SubmissionMapper(
+			\OCP\Server::get(IDBConnection::class),
+			\OCP\Server::get(AnswerMapper::class),
+			\OCP\Server::get(\OCA\Forms\Db\QuestionMapper::class),
+			$filePathHelper,
+			$this->createMock(\Psr\Log\LoggerInterface::class),
+		);
+
+		if ($left === 0) {
+			$mapper->deleteByForm($form);
+		} else {
+			$mapper->deleteById($form, $mapper->findByForm($form->getId())[0]->getId());
+		}
+
+		$this->assertCount($left, $mapper->findByForm($form->getId()));
 	}
 
 	public function testDeleteByFormWithoutSubmissionsKeepsOtherForms(): void {

@@ -45,7 +45,7 @@ class UploadedFilesShareService {
 
 	/**
 	 * create the linked files share (oc_share) of the form's upload folder for one collaborator (either user, group, or team) on the given form.
-	 * Nothing is shared for a form of a team that has no team folder. A share the Files sharing refuses is logged and skipped, the form share stays.
+	 * Nothing is shared with the team that owns the form, which has the files in its team folder, or while that team has no team folder. A share the Files sharing refuses is logged and skipped, the form share stays.
 	 * On a team form, and without a current user, the share is created as the creator of the form share or else as the owner of the form.
 	 */
 	public function addForCollaborator(Form $form, Share $formShare): void {

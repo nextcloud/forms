@@ -415,6 +415,21 @@ final class ShareReviewSourceTest extends TestCase {
 		$this->assertTrue($this->source->deleteShare('7'));
 	}
 
+	public function testDeleteShareKeepsTheShareOfTheOwningTeam(): void {
+		$form = $this->makeForm();
+		$this->eventDispatcher->method('dispatchTyped')
+			->willReturnCallback(function (ShareReviewAccessCheckEvent $event): void {
+				$event->grantAccess();
+			});
+		$this->shareMapper->method('findById')->willReturn($this->makeShare(shareType: IShare::TYPE_CIRCLE));
+		$this->formMapper->method('findById')->willReturn($form);
+		$this->formsService->expects($this->once())->method('isOwningTeam')->with($form, IShare::TYPE_CIRCLE, 'bob')->willReturn(true);
+		$this->shareMapper->expects($this->never())->method('delete');
+		$this->auditEventDispatcher->expects($this->never())->method('dispatchTyped');
+
+		$this->assertFalse($this->source->deleteShare('7'));
+	}
+
 	public function testDeleteShareWithResultsPermissionRevokesUploadedFilesShare(): void {
 		$share = $this->makeShare(7, ['results']);
 		$form = $this->makeForm();

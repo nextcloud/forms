@@ -19,6 +19,7 @@ use OCA\Forms\Db\Question;
 use OCA\Forms\Db\QuestionMapper;
 use OCA\Forms\Db\Submission;
 use OCA\Forms\Db\SubmissionMapper;
+use OCA\Forms\Db\UploadedFile;
 use OCA\Forms\Db\UploadedFileMapper;
 use OCA\Forms\Helper\FilePathHelper;
 use OCA\Forms\Service\FormsService;
@@ -122,7 +123,7 @@ class SubmissionServiceTest extends TestCase {
 			$this->optionMapper,
 			$this->emailValidator,
 			$this->userConfig,
-			new FilePathHelper($this->storage, $this->createMock(\OCP\Files\IFilenameValidator::class), $this->createMock(\OCA\Forms\Service\CirclesService::class)),
+			new FilePathHelper($this->storage, $this->createMock(\OCP\Files\IFilenameValidator::class), $this->createMock(\OCA\Forms\Service\CirclesService::class), $this->createMock(\OCP\BackgroundJob\IJobList::class)),
 		);
 	}
 
@@ -3306,6 +3307,36 @@ file2.txt"
 		$this->expectExceptionMessage('File "victim.rtf" for question "File question" not exists anymore. Please delete and re-upload the file.');
 
 		$this->submissionService->validateSubmission($questions, $answers, Form::fromParams(['id' => 7, 'ownerId' => 'alice']));
+	}
+
+	/** @return array<string, array{?string, bool, ?string}> the team of the form, whether the file exists, the error */
+	public static function dataUploadedFiles(): array {
+		return [
+			'found' => [null, true, null],
+			'missing' => [null, false, 'File "a.txt" for question "File question" not exists anymore. Please delete and re-upload the file.'],
+			'team folder not available' => ['team1', true, 'The files of this form are not available at the moment. Please try again later.'],
+		];
+	}
+
+	#[DataProvider('dataUploadedFiles')]
+	public function testValidateSubmissionChecksUploadedFiles(?string $teamId, bool $exists, ?string $error): void {
+		$answers = [8 => [['uploadedFileId' => 10, 'fileName' => 'a.txt', 'uploadToken' => 'token']]];
+		$this->uploadedFileMapper->method('getForSubmission')->with(10, 7, 8, 'token')->willReturn(UploadedFile::fromParams(['fileId' => 100]));
+		$userFolder = $this->createUserFolderMock();
+		$userFolder->method('getFirstNodeById')->with(100)->willReturn($exists ? $this->createMock(File::class) : null);
+		$this->storage->method('getUserFolder')->with('alice')->willReturn($userFolder);
+		if ($error !== null) {
+			$this->expectException(\InvalidArgumentException::class);
+			$this->expectExceptionMessage($error);
+		}
+
+		$valid = $this->submissionService->validateSubmission(
+			[['id' => 8, 'type' => Constants::ANSWER_TYPE_FILE, 'text' => 'File question', 'isRequired' => false, 'extraSettings' => []]],
+			$answers,
+			Form::fromParams(['id' => 7, 'ownerId' => 'alice', 'teamId' => $teamId]),
+		);
+
+		$this->assertSame($answers, $valid);
 	}
 
 	public static function dataJumpPaths(): array {

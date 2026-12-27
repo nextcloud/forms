@@ -384,6 +384,7 @@ class FormMapper extends QBMapper {
 				$formFolder->delete();
 			}
 		} catch (\Throwable $e) {
+			$this->filePathHelper->deleteFilesLater($form);
 			$this->logger->warning('Failed to delete form folder: {error}', [
 				'error' => $e->getMessage(),
 				'formId' => $form->getId(),
@@ -396,17 +397,15 @@ class FormMapper extends QBMapper {
 	 * @param Form $form The form instance
 	 */
 	private function deleteUploadedFiles(Form $form): void {
+		$fileIds = [];
 		try {
-			$uploadedFiles = $this->uploadedFileMapper->findByFormId($form->getId());
-			if ($uploadedFiles !== [] && $this->filePathHelper->hasStorage($form)) {
-				$storageFolder = $this->filePathHelper->getStorageFolder($form);
-				foreach ($uploadedFiles as $uploadedFile) {
-					$storageFolder->getFirstNodeById($uploadedFile->getFileId())?->delete();
-				}
-			}
-
+			$fileIds = array_map(static fn (UploadedFile $uploadedFile): int => $uploadedFile->getFileId(), $this->uploadedFileMapper->findByFormId($form->getId()));
 			$this->uploadedFileMapper->deleteByFormId($form->getId());
+			foreach ($fileIds as $fileId) {
+				$this->filePathHelper->findUploadedFile($form, $fileId)?->delete();
+			}
 		} catch (\Throwable $e) {
+			$this->filePathHelper->deleteFilesLater($form, $fileIds);
 			$this->logger->warning('Failed to delete uploaded files for form: {error}', [
 				'error' => $e->getMessage(),
 				'formId' => $form->getId(),
@@ -424,5 +423,25 @@ class FormMapper extends QBMapper {
 			->set('locked_until', $qb->createNamedParameter($form->getLockedUntil(), IQueryBuilder::PARAM_INT))
 			->where($qb->expr()->eq('id', $qb->createNamedParameter($form->getId(), IQueryBuilder::PARAM_INT)))
 			->executeStatement();
+	}
+
+	/**
+	 * Lock the form for other writers until the transaction ends, if its owner, team and lock are still the stored ones
+	 *
+	 * @return bool whether they are
+	 */
+	public function writeLockUnchanged(Form $form): bool {
+		$qb = $this->db->getQueryBuilder();
+		$qb->update($this->getTableName())
+			->set('owner_id', $qb->createNamedParameter($form->getOwnerId()))
+			->where($qb->expr()->eq('id', $qb->createNamedParameter($form->getId(), IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->eq('owner_id', $qb->createNamedParameter($form->getOwnerId())))
+			->andWhere($form->getTeamId() === null
+				? $qb->expr()->isNull('team_id')
+				: $qb->expr()->eq('team_id', $qb->createNamedParameter($form->getTeamId())))
+			->andWhere($form->getLockedUntil() === null
+				? $qb->expr()->isNull('locked_until')
+				: $qb->expr()->eq('locked_until', $qb->createNamedParameter($form->getLockedUntil(), IQueryBuilder::PARAM_INT)));
+		return $qb->executeStatement() > 0;
 	}
 }

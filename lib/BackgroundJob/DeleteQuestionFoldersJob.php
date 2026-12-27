@@ -8,6 +8,7 @@
 namespace OCA\Forms\BackgroundJob;
 
 use OCA\Forms\Db\FormMapper;
+use OCA\Forms\Exception\TeamFolderNotAvailableException;
 use OCA\Forms\Helper\FilePathHelper;
 use OCA\Forms\Service\CirclesService;
 use OCP\AppFramework\Db\DoesNotExistException;
@@ -43,7 +44,13 @@ class DeleteQuestionFoldersJob extends QueuedJob {
 				'formId' => $formId,
 			]);
 
-			$formFolders = $this->filePathHelper->getAllFormFolders($this->formMapper->findById($formId, true));
+			$form = $this->formMapper->findById($formId, true);
+			try {
+				$formFolders = $this->filePathHelper->getAllFormFolders($form);
+			} catch (TeamFolderNotAvailableException) {
+				$this->filePathHelper->deleteFilesLater($form);
+				return;
+			}
 			if (empty($formFolders)) {
 				$this->logger->notice('Form folder not found, nothing to delete', [
 					'formId' => $formId,

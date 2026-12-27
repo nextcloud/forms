@@ -28,6 +28,7 @@ use OCA\Forms\Service\FormsService;
 use OCA\Forms\Service\LabelService;
 use OCA\Forms\Tests\Unit\CorrelationIdsTrait;
 use OCP\App\IAppManager;
+use OCP\BackgroundJob\IJobList;
 use OCP\DB\Exception;
 use OCP\Files\IFilenameValidator;
 use OCP\Files\IRootFolder;
@@ -69,7 +70,7 @@ class FormFileServiceTest extends TestCase {
 		$formsService = $this->getMockBuilder(FormsService::class)->disableOriginalConstructor()->onlyMethods([])->getMock();
 		$fileNameValidator = $this->createMock(IFilenameValidator::class);
 		$fileNameValidator->method('sanitizeFilename')->willReturnArgument(0);
-		$filePathHelper = new FilePathHelper($this->createMock(IRootFolder::class), $fileNameValidator, $this->createMock(CirclesService::class));
+		$filePathHelper = new FilePathHelper($this->createMock(IRootFolder::class), $fileNameValidator, $this->createMock(CirclesService::class), $this->createMock(IJobList::class));
 		$appManager = $this->createMock(IAppManager::class);
 		$appManager->method('getAppVersion')->with('forms')->willReturn('6.0.0');
 		$l10n = $this->createMock(IL10N::class);

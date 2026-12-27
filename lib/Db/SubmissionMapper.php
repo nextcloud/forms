@@ -169,6 +169,24 @@ class SubmissionMapper extends QBMapper {
 	}
 
 	/**
+	 * Whether files were uploaded with the submissions of a form
+	 */
+	public function hasAnswersWithFiles(int $formId): bool {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('answers.id')
+			->from($this->getTableName(), 'submissions')
+			->join('submissions', $this->answerMapper->getTableName(), 'answers', $qb->expr()->eq('submissions.id', 'answers.submission_id'))
+			->where($qb->expr()->eq('submissions.form_id', $qb->createNamedParameter($formId, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->isNotNull('answers.file_id'))
+			->setMaxResults(1);
+
+		$result = $qb->executeQuery();
+		$hasFiles = $result->fetchOne() !== false;
+		$result->closeCursor();
+		return $hasFiles;
+	}
+
+	/**
 	 * Counts the submissions of a form whose id is at most the given submission id.
 	 *
 	 * @param int $formId The ID of the form whose submissions are counted.
@@ -371,7 +389,7 @@ class SubmissionMapper extends QBMapper {
 	 * @param int|null $before Only the submissions with a timestamp before this Unix timestamp
 	 * @return list<int> The ids of the submissions of the form
 	 */
-	private function findIdsByForm(int $formId, ?int $before = null): array {
+	public function findIdsByForm(int $formId, ?int $before = null): array {
 		$qb = $this->db->getQueryBuilder();
 		$qb->select('submissions.id')
 			->from($this->getTableName(), 'submissions')
@@ -405,6 +423,7 @@ class SubmissionMapper extends QBMapper {
 				}
 			}
 		} catch (\Throwable $e) {
+			$this->filePathHelper->deleteFilesLater($form);
 			$this->logger->warning('Failed to delete submission folders: {error}', [
 				'error' => $e->getMessage(),
 				'formId' => $form->getId(),
@@ -425,6 +444,7 @@ class SubmissionMapper extends QBMapper {
 				$submissionFolder->delete();
 			}
 		} catch (\Throwable $e) {
+			$this->filePathHelper->deleteFilesLater($form);
 			$this->logger->warning('Failed to delete submission folder: {error}', [
 				'error' => $e->getMessage(),
 				'submissionId' => $submissionId,

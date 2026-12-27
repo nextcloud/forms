@@ -78,7 +78,7 @@ When a key concerns more than 100 questions, which only a reorder or a copy of m
 - Condensed forms in `GET /api/v3/forms` carry `favorite`, and `POST` and `DELETE /api/v3/forms/{formId}/favorite` mark a form as favorite of the current user or remove it (see [Favorite a form](#favorite-a-form)).
 - Condensed forms in `GET /api/v3/forms` carry `labels`, the ids of the current user's labels on the form; `/api/v3/labels` lists, creates, renames, orders, collapses and deletes the user's labels and orders and collapses the built-in navigation sections, and `PUT /api/v3/forms/{formId}/labels` sets the labels of a form (see [Label Endpoints](#label-endpoints)).
 - Deleting a form moves it to the trash unless an admin turned the trash off: `DELETE /api/v3/forms/{formId}` takes `permanent` to delete the form permanently, `GET /api/v3/forms?type=trashed` lists the forms in the current user's trash, and `POST /api/v3/forms/{formId}/restore` takes a form out of it. A form in the trash is not found by any other endpoint, except `GET /api/v3/forms/{formId}` for its owner and users who may edit it, and carries `deletedAt` (see [Delete a form](#delete-a-form) and [Trash](DataStructure.md#trash)). The capability `forms.trash` tells clients whether deleting moves forms to the trash (`enabled`), for how many days (`retentionDays`) and whether a form not in the trash may be deleted permanently right away (`permanentDelete`); a server without it deletes permanently.
-- Forms and condensed forms carry a read-only `teamId`, and shares a read-only `createdBy`, both `null` on personal forms, and `canEdit`. What members of the team may do depends on their role (see [Team forms](DataStructure.md#team-forms)). The capability `forms.teamForms` tells clients whether teams can own forms on this server; it needs Nextcloud 36 with the Teams app.
+- Forms and condensed forms carry `teamId`, and shares a read-only `createdBy`, both `null` on personal forms, and `canEdit`. `POST /api/v3/forms` creates a form in a team with `teamId`, and `PATCH /api/v3/forms/{formId}` moves a form into or out of a team with it. What members of the team may do depends on their role (see [Team forms](DataStructure.md#team-forms)). The capability `forms.teamForms` tells clients whether teams can own forms on this server; it needs Nextcloud 36 with the Teams app.
 - Forms carry a read-only `color`, set by the server from the header image or the title (see [Data Structure](DataStructure.md)). Condensed forms in `GET /api/v3/forms` also carry `lastUpdated`, `headerImage` and `color`.
 - `headerImage` of a form may name an image of the header image library with `library` instead of a share link with `url`, `GET /api/v3/header-images` lists the library, and admins add, replace, describe and delete images with `POST`, `PATCH` and `DELETE` (see [List the header image library](#list-the-header-image-library) and [Header image](DataStructure.md#header-image)).
 - Questions and options carry a read-only `correlationId`, a UUID that form copies keep (see [Data Structure](DataStructure.md)). Sending `correlationId` in an update of a question or an option is rejected with **Status-Code Forbidden**.
@@ -200,7 +200,10 @@ Returns condensed objects of the authenticated user's forms in the trash, with `
 
 - Endpoint: `/api/v3/forms`
 - Method: `POST`
-- Parameters: None
+- Parameters:
+  | Parameter | Type | Optional | Description |
+  |-----------|---------|----------|-------------|
+  | _teamId_ | String | yes | ID of the team that shall own the form, see [Team forms](DataStructure.md#team-forms). The current user has to be a member of it |
 - Response: The new form object, similar to requesting an existing form.
 
 ```
@@ -335,6 +338,7 @@ Creates a clone of a form (without submissions).
   | Parameter | Type | Description |
   |-----------|---------|-------------|
   | _formId_ | Integer | ID of the form to clone |
+  | _teamId_ | String | Optional ID of the team that shall own the copy, with the same conditions as for moving a form into a team (see [Update form properties](#update-form-properties)). Without it, the copy belongs to the current user, also if the form belongs to a team |
 - Response: Returns the full object of the new form. See [Request full data of a Form](#request-full-data-of-a-form). The copy keeps the correlation IDs of its questions and options, so its jumps stay as they are, except jumps to questions that are not copied, such as deleted ones, which are dropped without the header `X-Forms-Adjusted` (see [Jumps](DataStructure.md#jumps)).
 
 ```
@@ -467,18 +471,25 @@ Update a single or multiple properties of a form-object. Concerns **only** the F
   | Parameter | Type | Description |
   |-----------|---------|-------------|
   | _keyValuePairs_ | Array | Array of key-value pairs to update |
+  | _acceptFileLoss_ | Boolean | Optional, default `false`. With `true`, `teamId` also moves a form out of a team if the form loses its files |
 - Restrictions:
-    - Allowed keys are _title, description, access, opens, expires, isAnonymous, submitMultiple, allowEditSubmissions, showExpiration, submissionMessage, maxSubmissions, confirmationEmailEnabled, confirmationEmailSubject, confirmationEmailBody, confirmationEmailQuestionId, allowComments, shuffleQuestions, showProgressBar, headerImage, state, lockedUntil, ownerId, path, fileId, fileFormat, fileTechnicalKeys_; any other key is rejected with **Status-Code FORBIDDEN**.
+    - Allowed keys are _title, description, access, opens, expires, isAnonymous, submitMultiple, allowEditSubmissions, showExpiration, submissionMessage, maxSubmissions, confirmationEmailEnabled, confirmationEmailSubject, confirmationEmailBody, confirmationEmailQuestionId, allowComments, shuffleQuestions, showProgressBar, headerImage, state, lockedUntil, ownerId, teamId, path, fileId, fileFormat, fileTechnicalKeys_; any other key is rejected with **Status-Code FORBIDDEN**.
     - `headerImage` is rejected with **Status-Code BAD_REQUEST** unless it is `null` or valid as described in [Header image](DataStructure.md#header-image).
     - `maxSubmissions` must be `null` (no limit) or a positive integer, and `opens` and `expires` a timestamp in seconds; `maxSubmissions` and `expires` are at most `2147483647`.
-    - To transfer the ownership of a form to another user, you must only send a single _keyValuePair_ containing the key `ownerId` and the user id of the new owner.
+    - To transfer the ownership of a form to another user, you must only send a single _keyValuePair_ containing the key `ownerId` and the user id of the new owner. The owner of a team form cannot be changed.
+    - `teamId` as the only key moves the form into the team with this id, out of the possession of its owner or of another team, or with `null` out of its team to the current user. Only the owner of a personal form, or the owner and admins of its team, can do this.
+        - The current user has to be a member of the new team, and the form must not be locked by someone else or permanently.
+        - A form with a file question or a linked file can only be moved into a team that has a team folder, and its images and media must not be shared from outside that folder. The error message names those that are.
+        - The files of the form are moved in the background. Until this is done, the form is locked for everybody (`lockedUntil` is `0` and `lockedBy` is `null`), and nobody can remove the lock.
+        - If the form has files but its previous team has no team folder any more, the files cannot be moved. The request is rejected with **Status-Code CONFLICT** then, unless _acceptFileLoss_ is `true`: the form is moved without its uploaded files, and its file for submissions is unlinked. Nothing in the former team folder is changed.
+        - The form is shared with its new team, and the share with its previous team is deleted. Other shares stay.
     - To link a file for submissions, the _keyValuePairs_ need to contain the keys `path` and `fileFormat`
     - To unlink a file for submissions, the _keyValuePairs_ need to contain the keys `fileId` and `fileFormat` need to contain the value `null`
     - `fileTechnicalKeys` must be a boolean. With `true`, the linked file uses technical keys as described in [Get Submissions as csv](#get-submissions-as-csv-download). Changing it rewrites a linked file in the background; unlinking resets it to `false`.
     - `state` must be `0` (active), `1` (closed) or `2` (archived) and the only key. Only the owner can archive a form or change the state of an archived form.
-    - An archived form only accepts a new `state` from its owner, `ownerId`, `lockedUntil`, and linking or unlinking its file for submissions, and `fileTechnicalKeys`.
+    - An archived form only accepts a new `state` from its owner, `ownerId`, `teamId`, `lockedUntil`, and linking or unlinking its file for submissions, and `fileTechnicalKeys`.
     - `allowComments` can only be set to `true` while the administrator allows comments on forms.
-    - `lockedUntil` as the only key locks the form permanently with `0` (owner only) or removes the lock with `null`. Only the owner can remove a permanent lock; a temporary lock can be removed by the owner or the user who holds it.
+    - `lockedUntil` as the only key locks the form permanently with `0` (owner only) or removes the lock with `null`. Only the owner can remove a permanent lock, except the one of a form whose files are being moved; a temporary lock can be removed by the owner or the user who holds it.
     - Only the owner can change `access`; other users may only send it unchanged.
     - `opens` and `expires` must be non-negative unix timestamps, `0` means not set
     - If both `opens` and `expires` are set (not `0`), `opens` must be before `expires`

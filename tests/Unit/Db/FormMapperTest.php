@@ -18,6 +18,7 @@ use OCA\Forms\Db\ShareMapper;
 use OCA\Forms\Db\SubmissionMapper;
 use OCA\Forms\Db\UploadedFile;
 use OCA\Forms\Db\UploadedFileMapper;
+use OCA\Forms\Exception\TeamFolderNotAvailableException;
 use OCA\Forms\Helper\FilePathHelper;
 use OCA\Forms\Service\ConfigService;
 use OCA\Forms\Service\UploadedFilesShareService;
@@ -112,10 +113,7 @@ class FormMapperTest extends TestCase {
 	public function testDeleteFormRemovesItsFiles(bool $hasStorage): void {
 		$form = Form::fromParams(['id' => 2, 'ownerId' => 'alice', 'teamId' => 'team1']);
 		$file = $this->createMock(File::class);
-		$storage = $this->createMock(Folder::class);
-		$storage->method('getFirstNodeById')->with(100)->willReturn($file);
-		$this->filePathHelper->method('hasStorage')->willReturn($hasStorage);
-		$this->filePathHelper->method('getStorageFolder')->willReturn($storage);
+		$this->filePathHelper->method('findUploadedFile')->with($form, 100)->willReturn($hasStorage ? $file : null);
 		$this->uploadedFileMapper->method('findByFormId')->with(2)->willReturn([UploadedFile::fromParams(['formId' => 2, 'fileId' => 100])]);
 
 		$folder = $this->createMock(Folder::class);
@@ -126,6 +124,21 @@ class FormMapperTest extends TestCase {
 		$this->uploadedFileMapper->expects($this->once())->method('deleteByFormId')->with(2);
 
 		$this->formMapper->deleteForm($form);
+	}
+
+	public function testDeleteFormDeletesFilesThatAreNotAvailableLater(): void {
+		$form = Form::fromParams(['id' => 2, 'ownerId' => 'alice', 'teamId' => 'team1']);
+		$this->uploadedFileMapper->method('findByFormId')->willReturn([UploadedFile::fromParams(['formId' => 2, 'fileId' => 100])]);
+		$this->filePathHelper->method('findUploadedFile')->willThrowException(new TeamFolderNotAvailableException());
+		$this->filePathHelper->method('getAllFormFolders')->willThrowException(new TeamFolderNotAvailableException());
+		$fileIds = [];
+		$this->filePathHelper->method('deleteFilesLater')->willReturnCallback(static function (Form $of, array $ids = []) use (&$fileIds): void {
+			$fileIds[] = $ids;
+		});
+
+		$this->formMapper->deleteForm($form);
+
+		$this->assertSame([[100], []], $fileIds);
 	}
 
 	public static function dataDeleteFormRemovesItsFiles(): array {

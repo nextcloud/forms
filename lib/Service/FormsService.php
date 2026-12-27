@@ -650,6 +650,9 @@ class FormsService {
 	 * @throws OCSForbiddenException if the form is locked by another user
 	 */
 	public function checkFormLock(Form $form): void {
+		if ($form->isMovingFiles()) {
+			throw new OCSForbiddenException('The files of the form are being moved');
+		}
 		if (
 			$form->getLockedBy() !== null
 			&& $form->getLockedBy() !== $this->currentUser->getUID()
@@ -971,6 +974,9 @@ class FormsService {
 	 * Make another user the owner of a form and remove its lock
 	 */
 	public function transferOwnership(Form $form, IUser $newOwner): void {
+		if ($form->isMovingFiles()) {
+			throw new OCSForbiddenException('The files of the form are being moved');
+		}
 		$previousOwnerId = $form->getOwnerId();
 		$form->setOwnerId($newOwner->getUID());
 		$form->setLockedBy(null);

@@ -60,4 +60,21 @@ class FormMapperLockTest extends IntegrationBase {
 		$this->assertSame('lock_alice', $stored->getLockedBy());
 		$this->assertSame(2000000000, $stored->getLockedUntil());
 	}
+
+	public function testWriteLockUnchangedRefusesAFormThatWasChanged(): void {
+		$form = $this->formMapper->findById($this->testForms[0]['id']);
+		$this->assertTrue($this->formMapper->writeLockUnchanged($form));
+		$this->assertTrue($this->formMapper->writeLockUnchanged($form));
+
+		$changes = [['setLockedUntil', 0], ['setTeamId', 'team1'], ['setOwnerId', 'someone']];
+		foreach ($changes as [$setter, $value]) {
+			$stored = $this->formMapper->findById($form->getId());
+			$before = clone $stored;
+			$stored->$setter($value);
+			$this->formMapper->update($stored);
+
+			$this->assertFalse($this->formMapper->writeLockUnchanged($before));
+			$this->assertTrue($this->formMapper->writeLockUnchanged($stored));
+		}
+	}
 }

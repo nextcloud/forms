@@ -7,24 +7,30 @@
 
 namespace OCA\Forms\Helper;
 
+use OCA\Forms\BackgroundJob\DeleteFormFilesJob;
+use OCA\Forms\BackgroundJob\MoveFormFilesJob;
 use OCA\Forms\Constants;
 use OCA\Forms\Db\Form;
 use OCA\Forms\Exception\TeamFolderNotAvailableException;
 use OCA\Forms\Service\CirclesService;
+use OCP\BackgroundJob\IJobList;
 use OCP\Files\Folder;
 use OCP\Files\IFilenameValidator;
 use OCP\Files\IRootFolder;
+use OCP\Files\Node;
 use OCP\Files\NotFoundException;
 use OCP\Files\NotPermittedException;
 use OCP\Teams\TeamFolder;
 
 class FilePathHelper {
 	private const TEAM_FOLDER_MOUNT_TYPE = 'group';
+	private const MAX_FILE_IDS_IN_JOB = 200;
 
 	public function __construct(
 		private readonly IRootFolder $rootFolder,
 		private readonly IFilenameValidator $fileNameValidator,
 		private readonly CirclesService $circlesService,
+		private readonly IJobList $jobList,
 	) {
 	}
 
@@ -117,6 +123,67 @@ class FilePathHelper {
 	}
 
 	/**
+	 * Find a file uploaded to a form, also if it has not been moved yet to where the form stores its files now
+	 *
+	 * @throws TeamFolderNotAvailableException if the file could be in a folder that cannot be reached at the moment
+	 */
+	public function findUploadedFile(Form $form, int $fileId): ?Node {
+		$notAvailable = null;
+		foreach ([$form, ...$this->getSourcesOfPendingMoves($form)] as $source) {
+			try {
+				$file = $this->getStorageFolder($source)->getFirstNodeById($fileId);
+			} catch (TeamFolderNotAvailableException $e) {
+				$notAvailable = $e;
+				continue;
+			} catch (NotFoundException|NotPermittedException) {
+				continue;
+			}
+			if ($file !== null) {
+				return $file;
+			}
+		}
+		if ($notAvailable !== null) {
+			throw $notAvailable;
+		}
+		return null;
+	}
+
+	/**
+	 * Delete the files of a form that could not be deleted with it, its answers or its questions in the background, also those that have not been moved yet
+	 *
+	 * @param list<int> $fileIds ids of files of unfinished submissions, of a form that is deleted
+	 */
+	public function deleteFilesLater(Form $form, array $fileIds = []): void {
+		foreach ([$form, ...$this->getSourcesOfPendingMoves($form)] as $storedAs) {
+			foreach ($fileIds === [] ? [[]] : array_chunk($fileIds, self::MAX_FILE_IDS_IN_JOB) as $fileIdsOfJob) {
+				$this->jobList->add(DeleteFormFilesJob::class, [
+					'formId' => $form->getId(),
+					'ownerId' => $storedAs->getOwnerId(),
+					'teamId' => $storedAs->getTeamId(),
+					'fileIds' => $fileIdsOfJob,
+					'attempt' => 1,
+				]);
+			}
+		}
+	}
+
+	/**
+	 * @return list<Form> the form as it was before each move whose files have not been moved yet
+	 */
+	private function getSourcesOfPendingMoves(Form $form): array {
+		$sources = [];
+		if ($form->isMovingFiles()) {
+			foreach ($this->jobList->getJobsIterator(MoveFormFilesJob::class, null, 0) as $job) {
+				$argument = $job->getArgument();
+				if ($argument['formId'] === $form->getId()) {
+					$sources[] = MoveFormFilesJob::getSource($argument);
+				}
+			}
+		}
+		return $sources;
+	}
+
+	/**
 	 * Get the folder path for uploaded files of a form
 	 */
 	public function getFormUploadedFilesFolderPath(Form $form): string {
@@ -197,10 +264,7 @@ class FilePathHelper {
 					if ($existing->getDirectoryListing() === []) {
 						$existing->delete();
 					} else {
-						foreach ($source->getDirectoryListing() as $node) {
-							$node->move($existing->getPath() . '/' . $node->getName());
-						}
-						$source->delete();
+						self::mergeInto($source, $existing);
 					}
 				}
 			}
@@ -214,6 +278,21 @@ class FilePathHelper {
 				$leftover->delete();
 			}
 		}
+	}
+
+	/**
+	 * Move the contents of a folder into another one, merging folders that exist in both, and delete it
+	 */
+	public static function mergeInto(Folder $folder, Folder $target): void {
+		foreach ($folder->getDirectoryListing() as $node) {
+			$existing = $target->nodeExists($node->getName()) ? $target->get($node->getName()) : null;
+			if ($node instanceof Folder && $existing instanceof Folder) {
+				self::mergeInto($node, $existing);
+			} else {
+				$node->move($target->getPath() . '/' . ($existing instanceof Node ? $target->getNonExistingName($node->getName()) : $node->getName()));
+			}
+		}
+		$folder->delete();
 	}
 
 	/**

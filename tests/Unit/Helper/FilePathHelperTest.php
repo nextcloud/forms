@@ -13,6 +13,8 @@ use OCA\Forms\Exception\TeamFolderNotAvailableException;
 use OCA\Forms\Helper\FilePathHelper;
 use OCA\Forms\Service\CirclesService;
 use OCA\Forms\Tests\Unit\UserFolderMockTrait;
+use OCP\BackgroundJob\IJob;
+use OCP\BackgroundJob\IJobList;
 use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\Files\IFilenameValidator;
@@ -22,6 +24,7 @@ use OCP\Files\NotFoundException;
 use OCP\Files\NotPermittedException;
 use OCP\Teams\TeamFolder;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\MockObject\MockObject;
 use Test\TestCase;
 
@@ -32,17 +35,19 @@ class FilePathHelperTest extends TestCase {
 	private IFilenameValidator|MockObject $filenameValidator;
 	private IRootFolder|MockObject $rootFolder;
 	private CirclesService|MockObject $circlesService;
+	private IJobList|MockObject $jobList;
 	private Form $form;
 
 	public function setUp(): void {
 		parent::setUp();
 		$this->rootFolder = $this->createMock(IRootFolder::class);
 		$this->circlesService = $this->createMock(CirclesService::class);
+		$this->jobList = $this->createMock(IJobList::class);
 		$this->form = Form::fromParams(['id' => 42, 'ownerId' => 'user1', 'title' => 'Form']);
 		$this->filenameValidator = $this->createMock(IFilenameValidator::class);
 		$this->filenameValidator->method('sanitizeFilename')
 			->willReturnCallback(static fn (string $fileName, string $replacement): string => str_replace(['/', '\\'], $replacement, trim($fileName)));
-		$this->filePathHelper = new FilePathHelper($this->rootFolder, $this->filenameValidator, $this->circlesService);
+		$this->filePathHelper = new FilePathHelper($this->rootFolder, $this->filenameValidator, $this->circlesService, $this->jobList);
 	}
 
 	private function createTeamForm(?string $mountPoint = 'Marketing'): Form {
@@ -91,6 +96,71 @@ class FilePathHelperTest extends TestCase {
 		$this->assertSame([], $this->filePathHelper->getAllFormFolders($form));
 		$this->expectException(NotFoundException::class);
 		$this->filePathHelper->getUploadFolder($form, 'Forms/42 - Form');
+	}
+
+	#[TestWith([0, [0]])]
+	#[TestWith([201, [200, 1]])]
+	public function testDeleteFilesLaterQueuesAllFiles(int $count, array $expected): void {
+		$counts = [];
+		$this->jobList->method('add')->willReturnCallback(static function (string $job, array $argument) use (&$counts): void {
+			$counts[] = count($argument['fileIds']);
+		});
+
+		$this->filePathHelper->deleteFilesLater($this->form, $count === 0 ? [] : range(1, $count));
+
+		$this->assertSame($expected, $counts);
+	}
+
+	public function testDeleteFilesLaterAlsoDeletesFilesThatAreNotMovedYet(): void {
+		$job = $this->createMock(IJob::class);
+		$job->method('getArgument')->willReturn(['formId' => 42, 'sourceOwnerId' => 'old', 'sourceTeamId' => 'team1', 'attempt' => 1]);
+		$this->jobList->method('getJobsIterator')->willReturn([$job]);
+		$storages = [];
+		$this->jobList->method('add')->willReturnCallback(static function (string $job, array $argument) use (&$storages): void {
+			$storages[] = [$argument['ownerId'], $argument['teamId'], $argument['fileIds']];
+		});
+		$this->form->lockForMovingFiles();
+
+		$this->filePathHelper->deleteFilesLater($this->form, [7]);
+
+		$this->assertSame([['user1', null, [7]], ['old', 'team1', [7]]], $storages);
+	}
+
+	public static function dataUploadedFile(): array {
+		return ['moving' => [null, 0, 7, true], 'moving, unknown file' => [null, 0, 8, false], 'not moving' => [null, null, 7, false], 'locked by a user' => ['user1', 0, 7, false]];
+	}
+
+	#[DataProvider('dataUploadedFile')]
+	public function testFindsAFileThatIsNotMovedYet(?string $lockedBy, ?int $lockedUntil, int $fileId, bool $isFound): void {
+		$file = $this->createMock(File::class);
+		$oldFolder = $this->createUserFolderMock();
+		$oldFolder->method('getFirstNodeById')->willReturnMap([[7, $file], [8, null]]);
+		$newFolder = $this->createUserFolderMock();
+		$this->rootFolder->method('getUserFolder')->willReturnMap([['old', $oldFolder], ['user1', $newFolder]]);
+		$jobs = [];
+		foreach ([41 => 'user1', 42 => 'old'] as $formId => $ownerId) {
+			$job = $this->createMock(IJob::class);
+			$job->method('getArgument')->willReturn(['formId' => $formId, 'sourceOwnerId' => $ownerId, 'sourceTeamId' => null, 'attempt' => 1]);
+			$jobs[] = $job;
+		}
+		$this->jobList->method('getJobsIterator')->willReturn($jobs);
+		$this->form->setLockedBy($lockedBy);
+		$this->form->setLockedUntil($lockedUntil);
+
+		$this->assertSame($isFound ? $file : null, $this->filePathHelper->findUploadedFile($this->form, $fileId));
+	}
+
+	public function testFindsAFileThatIsNotMovedYetWhileItsTargetIsMissing(): void {
+		$file = $this->createMock(File::class);
+		$oldFolder = $this->createUserFolderMock();
+		$oldFolder->method('getFirstNodeById')->with(7)->willReturn($file);
+		$this->rootFolder->method('getUserFolder')->willReturnCallback(static fn (string $userId): Folder => $userId === 'old' ? $oldFolder : throw new \Exception('no user'));
+		$job = $this->createMock(IJob::class);
+		$job->method('getArgument')->willReturn(['formId' => 42, 'sourceOwnerId' => 'old', 'sourceTeamId' => null, 'attempt' => 1]);
+		$this->jobList->method('getJobsIterator')->willReturn([$job]);
+		$this->form->lockForMovingFiles();
+
+		$this->assertSame($file, $this->filePathHelper->findUploadedFile($this->form, 7));
 	}
 
 	public function testATeamFormOfAMissingOwnerHasNoStorage(): void {
@@ -157,6 +227,85 @@ class FilePathHelperTest extends TestCase {
 		$this->rootFolder->method('getUserFolder')->willReturn($userFolder);
 
 		$this->assertFalse($this->filePathHelper->hasStorage($form));
+	}
+
+	public function testMergeIntoKeepsFilesOfTheSameName(): void {
+		$file = $this->createMock(File::class);
+		$file->method('getName')->willReturn('a.pdf');
+		$file->expects($this->once())->method('move')->with('/new/10/a (2).pdf');
+		$existing = $this->createMock(Folder::class);
+		$existing->method('getPath')->willReturn('/new/10');
+		$existing->method('nodeExists')->willReturn(true);
+		$existing->method('get')->willReturn($this->createMock(File::class));
+		$existing->method('getNonExistingName')->with('a.pdf')->willReturn('a (2).pdf');
+		$target = $this->createMock(Folder::class);
+		$target->method('nodeExists')->willReturnCallback(static fn (string $name): bool => $name === '10');
+		$target->method('getPath')->willReturn('/new');
+		$target->method('get')->with('10')->willReturn($existing);
+		$submission = $this->createMock(Folder::class);
+		$submission->method('getName')->willReturn('10');
+		$submission->method('getDirectoryListing')->willReturn([$file]);
+		$submission->expects($this->never())->method('move');
+		$submission->expects($this->once())->method('delete');
+		$other = $this->createMock(Folder::class);
+		$other->method('getName')->willReturn('11');
+		$other->expects($this->once())->method('move')->with('/new/11');
+		$folder = $this->createMock(Folder::class);
+		$folder->method('getDirectoryListing')->willReturn([$submission, $other]);
+		$folder->expects($this->once())->method('delete');
+
+		FilePathHelper::mergeInto($folder, $target);
+	}
+
+	/** @return array<string, array{?bool, ?string}> whether the folder with the new name has files, null if there is none; where the files of the old folder go */
+	public static function dataRenamedForm(): array {
+		return [
+			'no folder with the new name' => [null, null],
+			'empty folder with the new name' => [false, null],
+			'files in both folders' => [true, '/user1/files/Forms/42 - Form/7'],
+		];
+	}
+
+	#[DataProvider('dataRenamedForm')]
+	public function testSyncFormUploadFolderNameKeepsAllFiles(?bool $hasFiles, ?string $movedTo): void {
+		$path = '/user1/files/Forms';
+		$names = [];
+		$createFolder = function (int $id, string $name, array $nodes) use ($path, &$names): Folder&MockObject {
+			$names[$name] = true;
+			$folder = $this->createMock(Folder::class);
+			$folder->method('getId')->willReturn($id);
+			$folder->method('getName')->willReturn($name);
+			$folder->method('getPath')->willReturn($path . '/' . $name);
+			$folder->method('getDirectoryListing')->willReturn($nodes);
+			$folder->method('delete')->willReturnCallback(static function () use ($name, &$names): void {
+				unset($names[$name]);
+			});
+			return $folder;
+		};
+		$submission = $this->createMock(Folder::class);
+		$submission->method('getName')->willReturn('7');
+		$submission->expects($movedTo === null ? $this->never() : $this->once())->method('move')->with($movedTo);
+		$old = $createFolder(1, '42 - Old title', [$submission]);
+		$old->expects($movedTo === null ? $this->once() : $this->never())->method('move')->with($path . '/42 - Form');
+		$folders = ['42 - Old title' => $old];
+		if ($hasFiles !== null) {
+			$folders['42 - Form'] = $createFolder(2, '42 - Form', $hasFiles ? [$this->createMock(Folder::class)] : []);
+			$folders['42 - Form']->expects($hasFiles ? $this->never() : $this->once())->method('delete');
+		}
+		$formsFolder = $this->createMock(Folder::class);
+		$formsFolder->method('getPath')->willReturn($path);
+		$formsFolder->method('getDirectoryListing')->willReturnCallback(static function () use ($folders, &$names): array {
+			return array_values(array_intersect_key($folders, $names));
+		});
+		$formsFolder->method('nodeExists')->willReturnCallback(static function (string $name) use (&$names): bool {
+			return isset($names[$name]);
+		});
+		$formsFolder->method('get')->willReturnCallback(static fn (string $name): Folder => $folders[$name]);
+		$userFolder = $this->createUserFolderMock();
+		$userFolder->method('get')->with(Constants::FILES_FOLDER)->willReturn($formsFolder);
+		$this->rootFolder->method('getUserFolder')->willReturn($userFolder);
+
+		$this->filePathHelper->syncFormUploadFolderName($this->form);
 	}
 
 	public function testNormalizeFileName() {

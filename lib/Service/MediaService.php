@@ -11,6 +11,8 @@ namespace OCA\Forms\Service;
 
 use OCA\Forms\Constants;
 use OCA\Forms\Db\Form;
+use OCA\Forms\Db\Option;
+use OCA\Forms\Db\Question;
 use OCA\Forms\Helper\FilePathHelper;
 use OCA\Forms\ResponseDefinitions;
 use OCP\Constants as OCPConstants;
@@ -131,6 +133,30 @@ class MediaService {
 		}
 		$share = $this->getStoredShare($url);
 		return $share === null || $this->filePathHelper->isInStorage($form, $share->getNodeId());
+	}
+
+	/**
+	 * Get the names of the questions and options with media that a form may not show, see {@see isAllowedOnForm()}
+	 *
+	 * @param list<Question> $questions
+	 * @param list<Option> $options the options of the questions
+	 * @return list<string>
+	 */
+	public function findNamesWithForeignMedia(Form $form, array $questions, array $options): array {
+		$names = [];
+		$questionTexts = [];
+		foreach ($questions as $question) {
+			$questionTexts[$question->getId()] = $question->getText();
+			if (!$this->isAllowedOnForm($form, $question->getExtraSettings()['media']['url'] ?? null)) {
+				$names[] = $question->getText();
+			}
+		}
+		foreach ($options as $option) {
+			if (!$this->isAllowedOnForm($form, $option->getMedia()['url'] ?? null)) {
+				$names[] = $questionTexts[$option->getQuestionId()] . ': ' . $option->getText();
+			}
+		}
+		return $names;
 	}
 
 	/**

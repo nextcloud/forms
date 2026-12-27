@@ -98,6 +98,10 @@ class ShareReviewSource implements IShareReviewSource {
 			return false;
 		}
 
+		if ($this->formsService->isOwningTeam($form, (int)$share->getShareType(), (string)$share->getShareWith())) {
+			return false;
+		}
+
 		try {
 			// Revoke any linked Files share before deleting the Forms share
 			if (in_array(Constants::PERMISSION_RESULTS, $share->getPermissions(), true)) {

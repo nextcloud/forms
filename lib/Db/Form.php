@@ -159,6 +159,21 @@ class Form extends Entity {
 	}
 
 	/**
+	 * Lock the form until its files have been moved to where it stores them now. Nobody holds this lock, so no user can lift it.
+	 */
+	public function lockForMovingFiles(): void {
+		$this->setLockedBy(null);
+		$this->setLockedUntil(0);
+	}
+
+	/**
+	 * Whether the files of the form still have to be moved to where it stores them now
+	 */
+	public function isMovingFiles(): bool {
+		return $this->getLockedUntil() === 0 && $this->getLockedBy() === null;
+	}
+
+	/**
 	 * @return ?FormsHeaderImage the header image, or null for none
 	 */
 	public function getHeaderImage(): ?array {
