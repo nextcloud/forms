@@ -12,9 +12,9 @@ use OCA\Forms\BackgroundJob\UserDeletedJob;
 use OCA\Forms\Db\FavoriteMapper;
 use OCA\Forms\Db\FormLabelMapper;
 use OCA\Forms\Db\LabelMapper;
-use OCA\Forms\Db\ShareMapper;
 use OCA\Forms\Db\SubmissionMapper;
 use OCA\Forms\Listener\UserDeletedListener;
+use OCA\Forms\Service\FormsService;
 use OCP\BackgroundJob\IJobList;
 use OCP\IUser;
 use OCP\Share\IShare;
@@ -26,7 +26,7 @@ use Test\TestCase;
 class UserDeletedListenerTest extends TestCase {
 	private UserDeletedListener $userDeletedListener;
 	private IJobList|MockObject $jobList;
-	private ShareMapper|MockObject $shareMapper;
+	private FormsService|MockObject $formsService;
 	private SubmissionMapper|MockObject $submissionMapper;
 	private FavoriteMapper|MockObject $favoriteMapper;
 	private FormLabelMapper|MockObject $formLabelMapper;
@@ -35,12 +35,12 @@ class UserDeletedListenerTest extends TestCase {
 	public function setUp(): void {
 		parent::setUp();
 		$this->jobList = $this->createMock(IJobList::class);
-		$this->shareMapper = $this->createMock(ShareMapper::class);
+		$this->formsService = $this->createMock(FormsService::class);
 		$this->submissionMapper = $this->createMock(SubmissionMapper::class);
 		$this->favoriteMapper = $this->createMock(FavoriteMapper::class);
 		$this->formLabelMapper = $this->createMock(FormLabelMapper::class);
 		$this->labelMapper = $this->createMock(LabelMapper::class);
-		$this->userDeletedListener = new UserDeletedListener($this->jobList, $this->shareMapper, $this->submissionMapper, $this->favoriteMapper, $this->formLabelMapper, $this->labelMapper);
+		$this->userDeletedListener = new UserDeletedListener($this->jobList, $this->formsService, $this->submissionMapper, $this->favoriteMapper, $this->formLabelMapper, $this->labelMapper);
 	}
 
 	public function testHandle() {
@@ -53,8 +53,8 @@ class UserDeletedListenerTest extends TestCase {
 			->method('getUser')
 			->willReturn($user);
 
-		$this->shareMapper->expects($this->once())
-			->method('deleteByShareWith')
+		$this->formsService->expects($this->once())
+			->method('deleteSharesWith')
 			->with(IShare::TYPE_USER, 'someUser');
 		$this->submissionMapper->expects($this->once())
 			->method('anonymizeByUser')
@@ -83,8 +83,8 @@ class UserDeletedListenerTest extends TestCase {
 			->method('deleteByUser');
 		$this->jobList->expects($this->never())
 			->method('add');
-		$this->shareMapper->expects($this->never())
-			->method('deleteByShareWith');
+		$this->formsService->expects($this->never())
+			->method('deleteSharesWith');
 		$this->submissionMapper->expects($this->never())
 			->method('anonymizeByUser');
 

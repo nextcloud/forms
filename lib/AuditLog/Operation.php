@@ -27,6 +27,7 @@ enum Operation: string {
 	case ShareCreated = 'forms.share.created';
 	case ShareUpdated = 'forms.share.updated';
 	case ShareDeleted = 'forms.share.deleted';
+	case ShareRefused = 'forms.share.refused';
 	case ResultsDownloaded = 'forms.results.downloaded';
 	case ResultsExported = 'forms.results.exported';
 	case SubmissionUpdated = 'forms.submission.updated';
@@ -53,8 +54,9 @@ enum Operation: string {
 			self::FormSettingsUpdated => 'The response settings of a form (anonymity, multiple or editable submissions, expiration, submission limit) were changed',
 			self::ResultsFileLinked => 'The results of a form were linked to a spreadsheet file, which is then kept in sync with the submissions',
 			self::ShareCreated => 'A form was shared with a user, group or team or by public link, with its permissions',
-			self::ShareUpdated => 'The permissions or the custom public link token of a form share were changed',
-			self::ShareDeleted => 'A form share was deleted, by someone managing the form or through the share review',
+			self::ShareUpdated => 'The permissions, the custom public link token or the read-only answers of a form share were changed',
+			self::ShareDeleted => 'A form share was deleted, by someone managing the form, through the share review, or together with its form or the user or group it was for',
+			self::ShareRefused => 'A user who may share a form tried to change a share they may not change, or to grant a permission they do not have',
 			self::ResultsDownloaded => 'All submissions of a form were downloaded as a CSV, ODS or XLSX file',
 			self::ResultsExported => 'All submissions of a form were exported to a file in the cloud',
 			self::SubmissionUpdated => 'The answers of a submission were replaced',

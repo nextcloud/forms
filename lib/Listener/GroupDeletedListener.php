@@ -9,7 +9,6 @@ declare(strict_types=1);
 
 namespace OCA\Forms\Listener;
 
-use OCA\Forms\Db\ShareMapper;
 use OCA\Forms\Service\FormsService;
 use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventListener;
@@ -23,7 +22,6 @@ use OCP\Share\IShare;
  */
 class GroupDeletedListener implements IEventListener {
 	public function __construct(
-		private readonly ShareMapper $shareMapper,
 		private readonly FormsService $formsService,
 	) {
 	}
@@ -34,9 +32,7 @@ class GroupDeletedListener implements IEventListener {
 			return;
 		}
 
-		$groupId = $event->getGroup()->getGID();
-		$formIds = $this->shareMapper->findFormIdsByShareWith(IShare::TYPE_GROUP, $groupId);
-		$this->shareMapper->deleteByShareWith(IShare::TYPE_GROUP, $groupId);
+		$formIds = $this->formsService->deleteSharesWith(IShare::TYPE_GROUP, $event->getGroup()->getGID());
 		$this->formsService->removeFavoritesAndLabelsWithoutAccess($formIds);
 	}
 }
