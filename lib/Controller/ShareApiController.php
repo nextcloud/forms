@@ -63,6 +63,7 @@ class ShareApiController extends OCSController {
 		private readonly UploadedFilesShareService $uploadedFilesShareService,
 		private readonly AuditLogger $auditLogger,
 		private readonly SubmissionService $submissionService,
+		private readonly ?string $userId,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -89,8 +90,10 @@ class ShareApiController extends OCSController {
 	 * @throws OCSBadRequestException Invalid read-only answers
 	 * @throws OCSBadRequestException Share hash exists, please try again
 	 * @throws OCSBadRequestException Teams app is disabled
+	 * @throws OCSBadRequestException The team owns the form
 	 * @throws OCSForbiddenException Link share not allowed
 	 * @throws OCSForbiddenException This form is not owned by the current user
+	 * @throws OCSForbiddenException Not allowed to grant this permission, or to change this share
 	 * @throws OCSNotFoundException Could not find form
 	 *
 	 * 201: the created share
@@ -106,7 +109,7 @@ class ShareApiController extends OCSController {
 			'permissions' => $permissions,
 		]);
 
-		$form = $this->formsService->getFormIfAllowed($formId);
+		$form = $this->formsService->getFormIfAllowed($formId, Constants::FORM_ACTION_SHARE);
 		if ($this->formsService->isFormArchived($form)) {
 			$this->logger->debug('This form is archived and can not be modified');
 			throw new OCSForbiddenException('This form is archived and can not be modified');
@@ -126,6 +129,16 @@ class ShareApiController extends OCSController {
 
 		if (!$this->validatePermissions($permissions, $shareType)) {
 			throw new OCSBadRequestException('Invalid permission given');
+		}
+
+		$this->checkGrantablePermissions($form, $permissions);
+		if ($this->formsService->isOwningTeam($form, $shareType, $shareWith)) {
+			$this->logger->debug('The team that owns the form has access to it already');
+			throw new OCSBadRequestException('The team that owns the form has access to it already');
+		}
+		if ($form->getTeamId() !== null && $shareType === IShare::TYPE_USER && $shareWith === $this->userId) {
+			$this->logger->debug('Forms of a team cannot be shared with oneself');
+			throw new OCSBadRequestException('Forms of a team cannot be shared with oneself');
 		}
 
 		$this->validateReadOnlyAnswers($readOnlyAnswers, $formId, $shareType);
@@ -194,6 +207,7 @@ class ShareApiController extends OCSController {
 		$share->setShareWith($shareWith);
 		$share->setPermissions($permissions);
 		$share->setReadOnlyAnswers($readOnlyAnswers ?? []);
+		$share->setCreatedBy($form->getTeamId() === null ? null : $this->userId);
 
 		/** @var Share */
 		$share = $this->shareMapper->insert($share);
@@ -209,6 +223,7 @@ class ShareApiController extends OCSController {
 		// Append displayName for Frontend
 		$shareData = $share->read();
 		$shareData['displayName'] = $this->formsService->getShareDisplayName($shareData);
+		$shareData['canEdit'] = $this->formsService->canEditShare($form, $share);
 
 		return new DataResponse($shareData, Http::STATUS_CREATED);
 	}
@@ -225,6 +240,7 @@ class ShareApiController extends OCSController {
 	 * @throws OCSBadRequestException Invalid share token or read-only answers
 	 * @throws OCSForbiddenException Custom public share tokens are not allowed
 	 * @throws OCSForbiddenException This form is not owned by the current user
+	 * @throws OCSForbiddenException Not allowed to grant this permission, or to change this share
 	 * @throws OCSForbiddenException Empty keyValuePairs, will not update
 	 * @throws OCSForbiddenException Not allowed to update token on non-link share
 	 * @throws OCSForbiddenException Not allowed to update unknown properties
@@ -243,7 +259,7 @@ class ShareApiController extends OCSController {
 			'keyValuePairs' => $keyValuePairs
 		]);
 
-		$form = $this->formsService->getFormIfAllowed($formId);
+		$form = $this->formsService->getFormIfAllowed($formId, Constants::FORM_ACTION_SHARE);
 		if ($this->formsService->isFormArchived($form)) {
 			$this->logger->debug('This form is archived and can not be modified');
 			throw new OCSForbiddenException('This form is archived and can not be modified');
@@ -260,6 +276,7 @@ class ShareApiController extends OCSController {
 			$this->logger->debug('This share doesn\'t belong to the given Form');
 			throw new OCSBadRequestException('Share doesn\'t belong to given Form');
 		}
+		$this->checkShareIsEditable($form, $formShare);
 
 		// Don't allow empty array
 		if (count($keyValuePairs) === 0) {
@@ -277,6 +294,9 @@ class ShareApiController extends OCSController {
 
 		if (array_key_exists('permissions', $keyValuePairs) && !$this->validatePermissions($keyValuePairs['permissions'], $formShare->getShareType())) {
 			throw new OCSBadRequestException('Invalid permission given');
+		}
+		if (array_key_exists('permissions', $keyValuePairs)) {
+			$this->checkGrantablePermissions($form, $keyValuePairs['permissions'], $formShare->getPermissions());
 		}
 
 		if (array_key_exists('readOnlyAnswers', $keyValuePairs)) {
@@ -362,6 +382,7 @@ class ShareApiController extends OCSController {
 	 * @return DataResponse<Http::STATUS_OK, int, array{}>
 	 * @throws OCSBadRequestException Share doesn't belong to given Form
 	 * @throws OCSForbiddenException This form is not owned by the current user
+	 * @throws OCSForbiddenException Not allowed to grant this permission, or to change this share
 	 * @throws OCSNotFoundException Could not find share
 	 *
 	 * 200: the id of the deleted share
@@ -375,7 +396,7 @@ class ShareApiController extends OCSController {
 			'shareId' => $shareId,
 		]);
 
-		$form = $this->formsService->getFormIfAllowed($formId);
+		$form = $this->formsService->getFormIfAllowed($formId, Constants::FORM_ACTION_SHARE);
 		if ($this->formsService->isFormArchived($form)) {
 			$this->logger->debug('This form is archived and can not be modified');
 			throw new OCSForbiddenException('This form is archived and can not be modified');
@@ -392,6 +413,7 @@ class ShareApiController extends OCSController {
 			$this->logger->debug('This share doesn\'t belong to the given Form');
 			throw new OCSBadRequestException('Share doesn\'t belong to given Form');
 		}
+		$this->checkShareIsEditable($form, $share);
 
 		$this->formsService->obtainFormLock($form);
 
@@ -433,6 +455,28 @@ class ShareApiController extends OCSController {
 		return new DataResponse([
 			'token' => $token,
 		]);
+	}
+
+	/**
+	 * @throws OCSForbiddenException if the current user may not change or delete the share
+	 */
+	private function checkShareIsEditable(Form $form, Share $share): void {
+		if (!$this->formsService->canEditShare($form, $share)) {
+			$this->logger->debug('The current user is not allowed to change this share');
+			throw new OCSForbiddenException('Not allowed to change this share');
+		}
+	}
+
+	/**
+	 * @param list<string> $permissions
+	 * @param list<string> $grantedPermissions permissions the share has already, which can be kept
+	 * @throws OCSForbiddenException if a permission is given that the current user does not have
+	 */
+	private function checkGrantablePermissions(Form $form, array $permissions, array $grantedPermissions = []): void {
+		if (array_diff($permissions, $grantedPermissions, $this->formsService->getPermissions($form)) !== []) {
+			$this->logger->debug('Not allowed to grant a permission the current user does not have');
+			throw new OCSForbiddenException('Not allowed to grant a permission you do not have');
+		}
 	}
 
 	/**

@@ -23,6 +23,7 @@ export interface FormsShare {
 	shareWith?: string
 	displayName?: string
 	createdBy?: string | null
+	canEdit?: boolean
 	readOnlyAnswers?: Record<number, string[] | GridQuestionValues> | null
 	invalidReadOnlyAnswers?: number[]
 }

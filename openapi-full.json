@@ -1393,6 +1393,9 @@
                         "type": "string",
                         "nullable": true
                     },
+                    "canEdit": {
+                        "type": "boolean"
+                    },
                     "readOnlyAnswers": {
                         "type": "object",
                         "nullable": true,
@@ -9375,7 +9378,7 @@
                         }
                     },
                     "400": {
-                        "description": "Teams app is disabled",
+                        "description": "The team owns the form",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -9403,7 +9406,7 @@
                         }
                     },
                     "403": {
-                        "description": "This form is not owned by the current user",
+                        "description": "Not allowed to grant this permission, or to change this share",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -9807,7 +9810,7 @@
                         }
                     },
                     "403": {
-                        "description": "This form is not owned by the current user",
+                        "description": "Not allowed to grant this permission, or to change this share",
                         "content": {
                             "application/json": {
                                 "schema": {

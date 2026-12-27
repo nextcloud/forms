@@ -48,6 +48,8 @@ use OCP\Log\Audit\CriticalActionPerformedEvent;
 use OCP\Security\ISecureRandom;
 use OCP\Share\IManager;
 use OCP\Share\IShare;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 use Test\TestCase;
@@ -80,6 +82,10 @@ class ShareApiControllerTest extends TestCase {
 	/** @var list<object> */
 	private array $dispatchedEvents = [];
 
+	private bool $canEditShare = true;
+	/** @var list<string> permissions of the current user on every form */
+	private array $permissions = Constants::PERMISSION_ALL;
+
 	public function setUp(): void {
 		parent::setUp();
 
@@ -87,6 +93,10 @@ class ShareApiControllerTest extends TestCase {
 		$this->shareMapper = $this->createMock(ShareMapper::class);
 		$this->configService = $this->createMock(ConfigService::class);
 		$this->formsService = $this->createMock(FormsService::class);
+		$this->formsService->method('canEditShare')->willReturnCallback(fn (): bool => $this->canEditShare);
+		$this->formsService->method('getPermissions')->willReturnCallback(fn (): array => $this->permissions);
+		$this->formsService->method('isOwningTeam')
+			->willReturnCallback(fn (Form $form, int $type, string $with): bool => $form->getTeamId() !== null && $type === IShare::TYPE_CIRCLE && $with === $form->getTeamId());
 		$this->groupManager = $this->createMock(IGroupManager::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->request = $this->createMock(IRequest::class);
@@ -131,7 +141,104 @@ class ShareApiControllerTest extends TestCase {
 			$this->uploadedFilesShareService,
 			new AuditLogger($this->eventDispatcher),
 			$this->submissionService,
+			'currentUser',
 		);
+	}
+
+	public static function dataShareCreator(): array {
+		return [
+			'personal form' => [null, null],
+			'team form' => ['team1', 'currentUser'],
+		];
+	}
+
+	#[DataProvider('dataShareCreator')]
+	public function testNewShareStoresItsCreatorOnTeamForms(?string $teamId, ?string $expected): void {
+		$this->formsService->method('getFormIfAllowed')->with(5, Constants::FORM_ACTION_SHARE)
+			->willReturn(Form::fromParams(['id' => 5, 'ownerId' => 'owner', 'teamId' => $teamId]));
+		$this->userManager->method('get')->willReturn($this->createMock(IUser::class));
+		$this->shareMapper->expects($this->once())->method('insert')->willReturnCallback(function (Share $share): Share {
+			$share->setId(13);
+			return $share;
+		});
+
+		$data = $this->shareApiController->newShare(5, IShare::TYPE_USER, 'user1')->getData();
+
+		$this->assertSame($expected, $data['createdBy']);
+		$this->assertTrue($data['canEdit']);
+	}
+
+	public function testNewShareRefusesAPermissionTheUserDoesNotHave(): void {
+		$this->permissions = Constants::PERMISSIONS_TEAM_MEMBER;
+		$this->formsService->method('getFormIfAllowed')->willReturn(Form::fromParams(['id' => 5, 'teamId' => 'team1']));
+		$this->shareMapper->expects($this->never())->method('insert');
+
+		$this->expectException(OCSForbiddenException::class);
+		$this->shareApiController->newShare(5, IShare::TYPE_USER, 'user1', [Constants::PERMISSION_SUBMIT, Constants::PERMISSION_RESULTS, Constants::PERMISSION_RESULTS_DELETE]);
+	}
+
+	public static function dataKeptPermissions(): array {
+		return ['kept' => [[Constants::PERMISSION_SUBMIT, Constants::PERMISSION_RESULTS, Constants::PERMISSION_RESULTS_DELETE], true], 'granted' => [[Constants::PERMISSION_SUBMIT, Constants::PERMISSION_RESULTS], false]];
+	}
+
+	#[DataProvider('dataKeptPermissions')]
+	public function testUpdateShareKeepsAPermissionTheUserDoesNotHave(array $previous, bool $allowed): void {
+		$this->permissions = Constants::PERMISSIONS_TEAM_MEMBER;
+		$this->formsService->method('getFormIfAllowed')->willReturn(Form::fromParams(['id' => 5, 'teamId' => 'team1']));
+		$share = Share::fromParams(['id' => 8, 'formId' => 5, 'shareType' => IShare::TYPE_USER, 'shareWith' => 'user1', 'createdBy' => 'currentUser']);
+		$share->setPermissions($previous);
+		$this->shareMapper->method('findById')->willReturn($share);
+		$this->shareMapper->expects($allowed ? $this->once() : $this->never())->method('update')->willReturnArgument(0);
+
+		if (!$allowed) {
+			$this->expectException(OCSForbiddenException::class);
+		}
+		$this->shareApiController->updateShare(5, 8, ['permissions' => [Constants::PERMISSION_SUBMIT, Constants::PERMISSION_RESULTS, Constants::PERMISSION_RESULTS_DELETE]]);
+	}
+
+	#[TestWith([IShare::TYPE_CIRCLE, 'team1'])]
+	#[TestWith([IShare::TYPE_USER, 'currentUser'])]
+	public function testNewShareRefusesTheTeamThatOwnsTheFormAndOneself(int $shareType, string $shareWith): void {
+		$this->formsService->method('getFormIfAllowed')->willReturn(Form::fromParams(['id' => 5, 'teamId' => 'team1']));
+		$this->userManager->method('get')->willReturn($this->createMock(IUser::class));
+		$this->shareMapper->expects($this->never())->method('insert');
+
+		$this->expectException(OCSBadRequestException::class);
+		$this->shareApiController->newShare(5, $shareType, $shareWith);
+	}
+
+	public static function dataChangesOfAShare(): array {
+		return [
+			'permissions' => [['permissions' => [Constants::PERMISSION_SUBMIT]]],
+			'token' => [['token' => 'abcdefgh12345678']],
+			'read-only answers' => [['readOnlyAnswers' => null]],
+			'deletion' => [null],
+		];
+	}
+
+	#[DataProvider('dataChangesOfAShare')]
+	public function testRefusesToChangeAShareOfSomeoneElse(?array $keyValuePairs): void {
+		$this->canEditShare = false;
+		$this->configService->method('getAllowCustomPublicToken')->willReturn(true);
+		$this->formsService->method('getFormIfAllowed')->willReturn(Form::fromParams(['id' => 5, 'teamId' => 'team1']));
+		$this->shareMapper->method('findById')->willReturn(Share::fromParams(['id' => 8, 'formId' => 5, 'shareType' => IShare::TYPE_LINK, 'shareWith' => 'hash', 'createdBy' => 'other']));
+		$this->shareMapper->expects($this->never())->method('update');
+		$this->shareMapper->expects($this->never())->method('delete');
+
+		$this->expectException(OCSForbiddenException::class);
+		$keyValuePairs === null
+			? $this->shareApiController->deleteShare(5, 8)
+			: $this->shareApiController->updateShare(5, 8, $keyValuePairs);
+	}
+
+	public function testUpdateShareRefusesAPermissionTheUserDoesNotHave(): void {
+		$this->permissions = Constants::PERMISSIONS_TEAM_MEMBER;
+		$this->formsService->method('getFormIfAllowed')->willReturn(Form::fromParams(['id' => 5, 'teamId' => 'team1']));
+		$this->shareMapper->method('findById')->willReturn(Share::fromParams(['id' => 8, 'formId' => 5, 'shareType' => IShare::TYPE_USER, 'shareWith' => 'user1', 'createdBy' => 'currentUser']));
+		$this->shareMapper->expects($this->never())->method('update');
+
+		$this->expectException(OCSForbiddenException::class);
+		$this->shareApiController->updateShare(5, 8, ['permissions' => [Constants::PERMISSION_SUBMIT, Constants::PERMISSION_RESULTS, Constants::PERMISSION_RESULTS_DELETE]]);
 	}
 
 	private function expectNoAuditLog(): void {
@@ -166,7 +273,8 @@ class ShareApiControllerTest extends TestCase {
 					'permissions' => [Constants::PERMISSION_SUBMIT],
 					'createdBy' => null,
 					'readOnlyAnswers' => null,
-					'displayName' => 'user1 DisplayName'
+					'displayName' => 'user1 DisplayName',
+					'canEdit' => true,
 				]
 			],
 			'newGroupShare' => [
@@ -181,7 +289,8 @@ class ShareApiControllerTest extends TestCase {
 					'permissions' => [Constants::PERMISSION_RESULTS, Constants::PERMISSION_SUBMIT],
 					'createdBy' => null,
 					'readOnlyAnswers' => null,
-					'displayName' => 'group1 DisplayName'
+					'displayName' => 'group1 DisplayName',
+					'canEdit' => true,
 				]
 			],
 			'newCircleShare' => [
@@ -196,7 +305,8 @@ class ShareApiControllerTest extends TestCase {
 					'permissions' => [Constants::PERMISSION_RESULTS, Constants::PERMISSION_SUBMIT],
 					'createdBy' => null,
 					'readOnlyAnswers' => null,
-					'displayName' => 'circle1 DisplayName'
+					'displayName' => 'circle1 DisplayName',
+					'canEdit' => true,
 				]
 			],
 		];
@@ -300,7 +410,8 @@ class ShareApiControllerTest extends TestCase {
 					'permissions' => [Constants::PERMISSION_SUBMIT],
 					'createdBy' => null,
 					'readOnlyAnswers' => null,
-					'displayName' => ''
+					'displayName' => '',
+					'canEdit' => true,
 				]
 			],
 			'invalid-permissions' => [

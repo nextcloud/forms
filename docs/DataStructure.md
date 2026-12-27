@@ -182,8 +182,25 @@ A share-object describes a single share of the form.
 | shareWith | String | | User/Group/Hash - depending on the shareType |
 | displayName | String | | Display name of share-target. |
 | createdBy | String or null | read-only | The userId of the user who created the share on a form owned by a team, `null` for the owner of the form |
+| canEdit | Boolean | read-only | If the current user may change or delete the share |
 | readOnlyAnswers | Object or null | only for `shareType: IShare::TYPE_LINK = 3` (link shares) | The answers respondents who use the link cannot change, by question id and in the format of a submission, see [Read-only answers](Prefilled_links.md#read-only-answers) |
 | invalidReadOnlyAnswers | Array of Integers | only with `readOnlyAnswers` in `GET /api/v3/forms/{formId}` | The ids of the questions whose read-only answer is not valid anymore. The link takes no submissions while there are any. |
+
+### Team forms
+
+A form with a `teamId` belongs to a team. What its members may do depends on their role in the team; members of a group or team that is a member itself have the role of that group or team.
+
+| Role | Rights |
+|------|--------|
+| Owner, admin | Everything the owner of a personal form may do, except changing `ownerId` |
+| Moderator | The rights of a member, and deleting responses |
+| Member | Edit the form, see and export its results, see all shares, create shares, and change or delete the shares they created |
+
+- Members can only grant permissions they have themselves.
+- The share with the team that owns the form cannot be changed or deleted.
+- The member who brought the form into the team may move it to the trash and restore it. Only the owner and admins may delete it permanently.
+- Users outside the team have the permissions of their shares. They cannot share the form, not even with the `edit` permission.
+- While the Teams app is disabled or does not answer, only the user in `ownerId` has the rights of the owner, and members have none beyond their other shares.
 
 ### Label
 

@@ -605,7 +605,8 @@ class ApiV3Test extends IntegrationBase {
 							'permissions' => ['submit', 'results'],
 							'createdBy' => null,
 							'readOnlyAnswers' => null,
-							'displayName' => 'User No. 1'
+							'displayName' => 'User No. 1',
+							'canEdit' => true,
 						],
 						[
 							'shareType' => 3,
@@ -613,7 +614,8 @@ class ApiV3Test extends IntegrationBase {
 							'permissions' => ['submit'],
 							'createdBy' => null,
 							'readOnlyAnswers' => null,
-							'displayName' => ''
+							'displayName' => '',
+							'canEdit' => true,
 						],
 					],
 					'submissionCount' => 3,
@@ -1683,7 +1685,8 @@ class ApiV3Test extends IntegrationBase {
 					'permissions' => ['submit'],
 					'createdBy' => null,
 					'readOnlyAnswers' => null,
-					'displayName' => 'Test Displayname'
+					'displayName' => 'Test Displayname',
+					'canEdit' => true,
 				]
 			]
 		];

@@ -606,6 +606,25 @@ class Constants {
 		self::PERMISSION_SUBMIT,
 	];
 
+	/** What members of a team may do with a form of the team, moderators may also delete results and admins do everything the owner may do */
+	public const PERMISSIONS_TEAM_MEMBER = [
+		self::PERMISSION_EDIT,
+		self::PERMISSION_EMBED,
+		self::PERMISSION_RESULTS,
+		self::PERMISSION_RESULTS_RESPONSES,
+		self::PERMISSION_RESULTS_SUMMARY,
+		self::PERMISSION_SUBMIT,
+	];
+
+	/** Lowest level of each role in a team, see OCA\Circles\Model\Member */
+	public const TEAM_LEVEL_MEMBER = 1;
+	public const TEAM_LEVEL_MODERATOR = 4;
+	public const TEAM_LEVEL_ADMIN = 8;
+
+	/** Actions on a form that FormsService::getFormIfAllowed() checks besides the permissions */
+	public const FORM_ACTION_SHARE = 'share';
+	public const FORM_ACTION_TRASH = 'trash';
+
 	/**
 	 * !! Keep in sync with src/FormsEmptyContent.vue !!
 	 * InitialStates for emptyContent to render as...
