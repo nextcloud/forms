@@ -2415,6 +2415,7 @@ class FormsServiceTest extends TestCase {
 			'negative' => ['-1', false],
 			'words' => ['Monday 10:00', false],
 			'past year 9999' => ['253402300800', false],
+			'line break' => ["1794906000\n", false],
 			'empty' => ['', false],
 		];
 	}
@@ -2434,6 +2435,7 @@ class FormsServiceTest extends TestCase {
 			'timestamp' => ['1794906000', false],
 			'date and time' => ['2027-03-25T10:00', false],
 			'short year' => ['27-03-25', false],
+			'line break' => ["2027-03-25\n", false],
 			'empty' => ['', false],
 		];
 	}
@@ -2498,6 +2500,21 @@ class FormsServiceTest extends TestCase {
 
 	public static function dataAreExtraSettingsValid() {
 		return [
+			'file: lists of types and extensions' => [
+				'extraSettings' => ['allowedFileTypes' => ['image'], 'allowedFileExtensions' => ['pdf', 'odt']],
+				'questionType' => Constants::ANSWER_TYPE_FILE,
+				'expected' => true,
+			],
+			'file: extension that is no string' => [
+				'extraSettings' => ['allowedFileExtensions' => ['pdf', ['odt']]],
+				'questionType' => Constants::ANSWER_TYPE_FILE,
+				'expected' => false,
+			],
+			'file: types as an object' => [
+				'extraSettings' => ['allowedFileTypes' => ['a' => 'image']],
+				'questionType' => Constants::ANSWER_TYPE_FILE,
+				'expected' => false,
+			],
 			'jump: next to a question on a text question' => [
 				'extraSettings' => ['next' => self::q(5)],
 				'questionType' => Constants::ANSWER_TYPE_SHORT,

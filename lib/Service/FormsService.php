@@ -1303,14 +1303,14 @@ class FormsService {
 	 */
 	public function isDatePollSlot(string $text, bool $allDay = false): bool {
 		if ($allDay) {
-			if (preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $text, $matches) !== 1) {
+			if (preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $text, $matches) !== 1) {
 				return false;
 			}
 			$year = (int)$matches[1];
 			return $year >= 1970 && checkdate((int)$matches[2], (int)$matches[3], $year);
 		}
 
-		if (preg_match('/^(?:0|[1-9]\d{0,11})$/', $text) !== 1) {
+		if (preg_match('/^(?:0|[1-9]\d{0,11})$/D', $text) !== 1) {
 			return false;
 		}
 
@@ -1541,6 +1541,13 @@ class FormsService {
 			if (isset($extraSettings['questionType'])
 				&& !in_array($extraSettings['questionType'], Constants::EXTRA_SETTINGS_GRID_QUESTION_TYPE, true)) {
 				return false;
+			}
+		} elseif ($questionType === Constants::ANSWER_TYPE_FILE) {
+			foreach (['allowedFileTypes', 'allowedFileExtensions'] as $listKey) {
+				$list = $extraSettings[$listKey] ?? [];
+				if (!array_is_list($list) || array_filter($list, is_string(...)) !== $list) {
+					return false;
+				}
 			}
 		} elseif ($questionType === Constants::ANSWER_TYPE_DATEPOLL) {
 			// Empty means unlimited. a set limit is at least one yes vote.

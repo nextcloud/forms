@@ -93,6 +93,7 @@
 					:ariaLabelMenu="t('forms', 'Choose expiration date')"
 					:clearable="false"
 					:format="stringifyDate"
+					:max="expirationDateMax"
 					:min="expirationDateMin"
 					:minuteStep="5"
 					:modelValue="expirationDate"
@@ -120,10 +121,14 @@
 				v-show="hasMaxSubmissions && !formArchived"
 				class="settings-div--indent">
 				<NcInputField
-					:modelValue="maxSubmissionsValue"
+					v-model="maxSubmissionsInput"
 					type="number"
 					:min="1"
+					:max="maxInteger"
 					:disabled="locked"
+					:aria-invalid="maxSubmissionsValid ? undefined : 'true'"
+					:error="!maxSubmissionsValid"
+					:helperText="maxSubmissionsHelp"
 					:label="t('forms', 'Maximum number of responses')"
 					@update:modelValue="onMaxSubmissionsValueChange" />
 				<p class="settings-hint">
@@ -423,6 +428,9 @@ export default defineComponent({
 	emits: ['update:formProp'],
 
 	setup(props, { emit }) {
+		/** Largest expiration timestamp and number of responses the server accepts */
+		const maxInteger = 2147483647
+		const expirationDateMax = new Date(maxInteger * 1000)
 		const { SHARE_TYPES } = useShareTypes()
 		const appConfig = ref<SettingsAppConfig>(
 			loadState(formsAppName, 'appConfig') as SettingsAppConfig,
@@ -516,7 +524,28 @@ export default defineComponent({
 				props.form.maxSubmissions !== null
 				&& props.form.maxSubmissions !== undefined,
 		)
-		const maxSubmissionsValue = computed(() => props.form.maxSubmissions ?? 1)
+		const maxSubmissionsInput = ref(String(props.form.maxSubmissions ?? 1))
+		watch(
+			() => [props.form.id, props.form.maxSubmissions],
+			() => {
+				maxSubmissionsInput.value = String(props.form.maxSubmissions ?? 1)
+			},
+		)
+		const maxSubmissionsValid = computed(() => {
+			const maxSubmissions = Number(maxSubmissionsInput.value)
+			return (
+				Number.isInteger(maxSubmissions)
+				&& maxSubmissions >= 1
+				&& maxSubmissions <= maxInteger
+			)
+		})
+		const maxSubmissionsHelp = computed(() =>
+			maxSubmissionsValid.value
+				? undefined
+				: t('forms', 'Enter a whole number from 1 to {max}', {
+						max: maxInteger,
+					}),
+		)
 		const isExpired = computed(
 			() => props.form.expires && moment().unix() > props.form.expires,
 		)
@@ -875,9 +904,8 @@ export default defineComponent({
 			emit('update:formProp', 'maxSubmissions', checked ? 1 : null)
 		}
 		const onMaxSubmissionsValueChange = (value: string | number): void => {
-			const parsedValue = Number(value)
-			if (parsedValue > 0) {
-				emit('update:formProp', 'maxSubmissions', parsedValue)
+			if (maxSubmissionsValid.value) {
+				emit('update:formProp', 'maxSubmissions', Number(value))
 			}
 		}
 		const onFormStateChange = (option: { id: string | number }): void => {
@@ -966,13 +994,17 @@ export default defineComponent({
 			stateOptions,
 			activeStateOption,
 			hasMaxSubmissions,
-			maxSubmissionsValue,
+			maxSubmissionsHelp,
+			maxSubmissionsInput,
+			maxSubmissionsValid,
 			isExpired,
 			expirationDate,
 			openingDate,
 			openingDateMin,
 			openingDateMax,
+			expirationDateMax,
 			expirationDateMin,
+			maxInteger,
 			emailBodyPlaceholder,
 			emailQuestionCount,
 			confirmationEmailQuestions,
@@ -1029,6 +1061,14 @@ export default defineComponent({
 	padding-inline: calc(
 		var(--border-radius-element) + var(--default-grid-baseline)
 	);
+}
+
+.settings-div--indent :deep(input[aria-invalid='true']) {
+	appearance: textfield;
+
+	&::-webkit-inner-spin-button {
+		appearance: none;
+	}
 }
 
 .settings-div--indent .settings-hint {

@@ -422,7 +422,7 @@ class HeaderImageService {
 	}
 
 	private function getUploadedFile(string $name, string $folder = self::FOLDER): ?ISimpleFile {
-		if ($name === '' || str_contains($name, '/') || str_contains($name, '\\') || str_starts_with($name, '.')) {
+		if ($name === '' || mb_strlen($name) > Constants::HEADER_IMAGE_NAME_MAX_LENGTH || str_contains($name, '/') || str_contains($name, '\\') || str_starts_with($name, '.')) {
 			return null;
 		}
 		try {
