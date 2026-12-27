@@ -19,6 +19,7 @@ use OCA\Forms\Db\Option;
 use OCA\Forms\Db\OptionMapper;
 use OCA\Forms\Db\Question;
 use OCA\Forms\Db\QuestionMapper;
+use OCA\Forms\Db\Submission;
 use OCA\Forms\Db\SubmissionMapper;
 use OCA\Forms\FormsMigrator;
 use OCA\Forms\Service\ConfigService;
@@ -779,6 +780,49 @@ JSON
 		$this->formsMigrator->import($user, $importSource, $this->createMock(OutputInterface::class));
 
 		$this->assertSame([['Red', 200], ['Blue', null], ['Gone', null]], $stored);
+	}
+
+	public static function dataImportLinksSubmissionsToLocalUsers(): array {
+		return [
+			'same cloud id' => ['bob@cloud.example', 'bob'],
+			'email address as user id' => ['carol@example.com@cloud.example', 'carol@example.com'],
+			'same user id on another server' => ['bob@old.example', 'bob@old.example'],
+			'no local user' => ['dave@cloud.example', 'dave@cloud.example'],
+			'deleted user' => ['unknown~bob', 'unknown~bob'],
+			'anonymous' => ['anon-user-abc', 'anon-user-abc'],
+		];
+	}
+
+	#[DataProvider('dataImportLinksSubmissionsToLocalUsers')]
+	public function testImportLinksSubmissionsToLocalUsers(string $exportedId, string $expectedId): void {
+		$inputJson = json_encode([[
+			'title' => 'Survey', 'description' => '', 'access' => ['permitAllUsers' => false, 'showToAllUsers' => false], 'expires' => 0, 'isAnonymous' => false,
+			'submitMultiple' => false, 'allowEditSubmissions' => false, 'showExpiration' => false, 'questions' => [],
+			'submissions' => [['userId' => $exportedId, 'timestamp' => 1, 'answers' => []]],
+		]]);
+
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('someUser');
+		$importSource = $this->createMock(IImportSource::class);
+		$importSource->method('getMigratorVersion')->willReturn(1);
+		$importSource->method('getFileContents')->willReturn($inputJson);
+		$this->userManager->method('get')->willReturnCallback(function (string $userId): ?IUser {
+			if (!in_array($userId, ['bob', 'carol@example.com'], true)) {
+				return null;
+			}
+			$localUser = $this->createMock(IUser::class);
+			$localUser->method('getUID')->willReturn($userId);
+			$localUser->method('getCloudId')->willReturn($userId . '@cloud.example');
+			return $localUser;
+		});
+		$this->submissionMapper->expects($this->once())
+			->method('insert')
+			->willReturnCallback(function (Submission $submission) use ($expectedId): Submission {
+				$this->assertSame($expectedId, $submission->getUserId());
+				return $submission;
+			});
+
+		$this->formsMigrator->import($user, $importSource, $this->createMock(OutputInterface::class));
 	}
 
 	public function testImportSkipsAnswersOfQuestionsNotExported(): void {

@@ -215,7 +215,7 @@ class FormsMigrator implements IMigrator {
 		foreach ($formData['submissions'] as $submissionData) {
 			$submission = new Submission();
 			$submission->setFormId($imported->form->getId());
-			$submission->setUserId($submissionData['userId']);
+			$submission->setUserId($this->importedUserId($submissionData['userId']));
 			$submission->setTimestamp($submissionData['timestamp']);
 
 			$this->submissionMapper->insert($submission);
@@ -245,6 +245,15 @@ class FormsMigrator implements IMigrator {
 				$this->answerMapper->insert($answer);
 			}
 		}
+	}
+
+	/**
+	 * @param string $userId the exported id of a respondent, for users the federated cloud id
+	 * @return string the id of the local user with this cloud id, or the exported id if there is none
+	 */
+	private function importedUserId(string $userId): string {
+		$user = $this->userManager->get(substr($userId, 0, (int)strrpos($userId, '@')));
+		return $user?->getCloudId() === $userId ? $user->getUID() : $userId;
 	}
 
 	/**
