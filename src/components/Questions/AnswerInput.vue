@@ -1071,26 +1071,6 @@ export default defineComponent({
 	) !important;
 }
 
-/*
- * Keep long option text from running underneath the move/delete actions.
- *
- * The actions span 12px to 104px from the inline end of the row
- * (12px to 152px with the media button): delete at 12px, move offset by
- * one clickable area plus the grid baseline. The shifted field's
- * inline-end edge already sits 66px from the row end (44px narrower than
- * the row, shifted over the 20px pseudo icon and its 2px margin), so
- * only the 38px overlap plus one grid baseline of clearance needs
- * reserving. Dropdown rows are not shifted; their field edge sits 56px
- * from the row end, so the overlap is 48px. The media button widens the
- * actions' span by one clickable area plus the grid baseline; the totals
- * below replace the existing media reserve above.
- *
- * Scoped to rows that actually have move/delete actions: the local
- * add-option row only has the plus button, which the shifted field
- * already clears. Grid rows (--with-target) are excluded: they reserve
- * the delete button via the row's own padding and place the move action
- * inside the field, so their geometry differs.
- */
 .question__item--with-actions:not(.question__item--with-target)
 	.question__input {
 	padding-inline-end: calc(var(--default-clickable-area) + 8px) !important;
