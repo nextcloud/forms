@@ -64,18 +64,29 @@
 							{{ t('forms', 'Select all') }}
 						</NcCheckboxRadioSwitch>
 						<ul class="copy__list">
-							<li v-for="question in questions" :key="question.id">
+							<li
+								v-for="question in questions"
+								:key="question.id"
+								:class="{
+									'copy__item--nested': nestedIds.has(question.id),
+								}">
 								<NcCheckboxRadioSwitch
 									:modelValue="chosen.includes(question.id)"
 									@update:modelValue="
 										onToggle(question.id, $event)
 									">
-									{{
-										question.text
-										|| t('forms', 'Untitled question')
-									}}
-									<span class="copy__type">
-										{{ typeLabel(question.type) }}
+									<span class="copy__label">
+										<span
+											class="copy__text"
+											:title="question.text || undefined">
+											{{
+												question.text
+												|| t('forms', 'Untitled question')
+											}}
+										</span>
+										<span class="copy__type">
+											{{ typeLabel(question.type) }}
+										</span>
 									</span>
 								</NcCheckboxRadioSwitch>
 							</li>
@@ -259,6 +270,23 @@ export default defineComponent({
 		const otherForms = computed(() =>
 			forms.value.filter((form) => form.id !== props.formId),
 		)
+
+		/**
+		 * IDs of the questions that follow a section of the chosen form
+		 */
+		const nestedIds = computed(() => {
+			const firstSection = questions.value.findIndex(
+				({ type }) => type === 'section',
+			)
+			return new Set(
+				firstSection === -1
+					? []
+					: questions.value
+							.slice(firstSection)
+							.filter(({ type }) => type !== 'section')
+							.map(({ id }) => id),
+			)
+		})
 
 		const allChosen = computed(
 			() =>
@@ -456,6 +484,7 @@ export default defineComponent({
 
 		return {
 			allChosen,
+			nestedIds,
 			chosen,
 			copying,
 			limitId,
@@ -503,9 +532,31 @@ export default defineComponent({
 		overflow-y: auto;
 	}
 
+	&__item--nested {
+		margin-inline-start: calc(20px + var(--default-grid-baseline));
+	}
+
+	&__list :deep(.checkbox-content__wrapper) {
+		min-width: 0;
+	}
+
+	&__label {
+		display: flex;
+		min-width: 0;
+	}
+
+	&__label &__text {
+		flex-shrink: 1;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
 	&__type {
 		color: var(--color-text-maxcontrast);
 		margin-inline-start: 8px;
+		white-space: nowrap;
 	}
 
 	&__empty {
