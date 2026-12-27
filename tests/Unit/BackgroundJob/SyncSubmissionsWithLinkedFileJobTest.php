@@ -122,10 +122,21 @@ class SyncSubmissionsWithLinkedFileJobTest extends TestCase {
 		(new \ReflectionProperty(SyncSubmissionsWithLinkedFileJob::class, 'runningFormId'))->setValue(null, $formId);
 	}
 
-	public function testRunSuccessfulSync(): void {
+	public static function dataRunSuccessfulSync(): array {
+		return [
+			'texts' => [false],
+			'technical keys' => [true],
+		];
+	}
+
+	/**
+	 * @dataProvider dataRunSuccessfulSync
+	 */
+	public function testRunSuccessfulSync(bool $technicalKeys): void {
 		$formId = 1;
 		$argument = ['form_id' => $formId, 'attempt' => 1];
 		$form = $this->getForm($formId);
+		$form->setFileTechnicalKeys($technicalKeys);
 
 		$this->formMapper->expects($this->once())
 			->method('findById')
@@ -148,7 +159,7 @@ class SyncSubmissionsWithLinkedFileJobTest extends TestCase {
 
 		$this->submissionService->expects($this->once())
 			->method('getSubmissionsData')
-			->with($form, 'csv', $file)
+			->with($form, 'csv', $file, $technicalKeys)
 			->willReturn('submissions');
 		$file->expects($this->once())
 			->method('putContent')

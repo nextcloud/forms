@@ -226,6 +226,7 @@ class ApiController extends OCSController {
 			unset($formData['state']);
 			unset($formData['fileId']);
 			unset($formData['fileFormat']);
+			unset($formData['fileTechnicalKeys']);
 			unset($formData['lockedBy']);
 			unset($formData['lockedUntil']);
 			unset($formData['confirmationEmailQuestionId']);
@@ -408,10 +409,21 @@ class ApiController extends OCSController {
 		$previousState = $form->getState();
 		$previousSettings = $this->getResponseSettings($form);
 
+		if (array_key_exists('fileTechnicalKeys', $keyValuePairs)) {
+			if (!is_bool($keyValuePairs['fileTechnicalKeys'])) {
+				throw new OCSBadRequestException('fileTechnicalKeys must be a boolean');
+			}
+			$technicalKeysChanged = $keyValuePairs['fileTechnicalKeys'] !== (bool)$form->getFileTechnicalKeys();
+			$form->setFileTechnicalKeys($keyValuePairs['fileTechnicalKeys']);
+			if ($technicalKeysChanged && !isset($keyValuePairs['path'])) {
+				$this->queueLinkedFileSync($form);
+			}
+		}
+
 		// Process file linking
 		$fileLinked = false;
 		if (isset($keyValuePairs['path']) && isset($keyValuePairs['fileFormat'])) {
-			$file = $this->submissionService->writeFileToCloud($form, $keyValuePairs['path'], $keyValuePairs['fileFormat']);
+			$file = $this->submissionService->writeFileToCloud($form, $keyValuePairs['path'], $keyValuePairs['fileFormat'], null, (bool)$form->getFileTechnicalKeys());
 			$form->setFileId($file->getId());
 			$form->setFileFormat($keyValuePairs['fileFormat']);
 			$fileLinked = true;
@@ -421,11 +433,13 @@ class ApiController extends OCSController {
 		if (array_key_exists('fileId', $keyValuePairs) && array_key_exists('fileFormat', $keyValuePairs) && !isset($keyValuePairs['fileFormat'])) {
 			$form->setFileId(null);
 			$form->setFileFormat(null);
+			$form->setFileTechnicalKeys(false);
 		}
 
 		unset($keyValuePairs['path']);
 		unset($keyValuePairs['fileId']);
 		unset($keyValuePairs['fileFormat']);
+		unset($keyValuePairs['fileTechnicalKeys']);
 
 		if (array_key_exists('confirmationEmailQuestionId', $keyValuePairs)) {
 			try {
@@ -1659,6 +1673,7 @@ class ApiController extends OCSController {
 	 *                            - `xlsx`: Excel Open XML Spreadsheet
 	 * @param ?int $before (optional) Only submissions with a timestamp before this Unix timestamp, not with `fileFormat`. Defaults to `null`
 	 * @param ?int $after (optional) Only submissions with a timestamp at or after this Unix timestamp, not with `fileFormat`. Defaults to `null`
+	 * @param bool $technicalKeys (optional) With `fileFormat`, use the keys of questions and options (technical name or correlation ID) as column headers and choice values. Defaults to `false`
 	 * @return DataResponse<Http::STATUS_OK, FormsSubmissions, array{}>|DataDownloadResponse<Http::STATUS_OK, 'text/csv'|'application/vnd.oasis.opendocument.spreadsheet'|'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', array{}>
 	 * @throws OCSBadRequestException `fileFormat` combined with `before` or `after`, or `before` or `after` is negative or beyond 2147483647
 	 * @throws OCSNotFoundException Could not find form
@@ -1670,7 +1685,7 @@ class ApiController extends OCSController {
 	#[NoAdminRequired()]
 	#[BruteForceProtection(action: 'form')]
 	#[ApiRoute(verb: 'GET', url: '/api/v3/forms/{formId}/submissions')]
-	public function getSubmissions(int $formId, ?string $query = null, ?int $limit = null, int $offset = 0, ?string $fileFormat = null, ?int $before = null, ?int $after = null): DataResponse|DataDownloadResponse {
+	public function getSubmissions(int $formId, ?string $query = null, ?int $limit = null, int $offset = 0, ?string $fileFormat = null, ?int $before = null, ?int $after = null, bool $technicalKeys = false): DataResponse|DataDownloadResponse {
 		$form = $this->formsService->getFormIfAllowed($formId, Constants::PERMISSION_RESULTS);
 		$permissions = $this->formsService->getPermissions($form);
 		$canSeeAllSubmissions = in_array(Constants::PERMISSION_RESULTS, $permissions, true);
@@ -1683,7 +1698,7 @@ class ApiController extends OCSController {
 				throw new OCSBadRequestException('The file download contains all submissions and cannot be filtered by date');
 			}
 
-			$submissionsData = $this->submissionService->getSubmissionsData($form, $fileFormat);
+			$submissionsData = $this->submissionService->getSubmissionsData($form, $fileFormat, null, $technicalKeys);
 			$fileName = $this->formsService->getFileName($form, $fileFormat);
 			$this->auditLogger->log(Operation::ResultsDownloaded, 'Results of form %s were downloaded as %s', [
 				'formId' => $form->getId(),
@@ -2271,6 +2286,7 @@ class ApiController extends OCSController {
 	 * @param int $formId of the form
 	 * @param string $path The Cloud-Path to export to
 	 * @param string $fileFormat File format used for export
+	 * @param bool $technicalKeys Use the keys of questions and options (technical name or correlation ID) as column headers and choice values
 	 * @return DataResponse<Http::STATUS_OK, string, array{}>
 	 * @throws OCSForbiddenException The current user has no permission to get the results for this form
 	 * @throws OCSNotFoundException Could not find form
@@ -2281,7 +2297,7 @@ class ApiController extends OCSController {
 	#[NoAdminRequired()]
 	#[BruteForceProtection(action: 'form')]
 	#[ApiRoute(verb: 'POST', url: '/api/v3/forms/{formId}/submissions/export')]
-	public function exportSubmissionsToCloud(int $formId, string $path, string $fileFormat = Constants::DEFAULT_FILE_FORMAT) {
+	public function exportSubmissionsToCloud(int $formId, string $path, string $fileFormat = Constants::DEFAULT_FILE_FORMAT, bool $technicalKeys = false) {
 		$form = $this->formsService->getFormIfAllowed($formId, Constants::PERMISSION_RESULTS);
 
 		// canSeeResults() (used by getFormIfAllowed) also accepts submitters;
@@ -2291,7 +2307,7 @@ class ApiController extends OCSController {
 			throw new OCSForbiddenException('The current user has no permission to get the results for this form');
 		}
 
-		$file = $this->submissionService->writeFileToCloud($form, $path, $fileFormat);
+		$file = $this->submissionService->writeFileToCloud($form, $path, $fileFormat, null, $technicalKeys);
 		$this->auditLogger->log(Operation::ResultsExported, 'Results of form %s were exported to file %s', [
 			'formId' => $form->getId(),
 			'fileId' => $file->getId(),
@@ -2748,7 +2764,7 @@ class ApiController extends OCSController {
 		$isArchived = $this->formsService->isFormArchived($form);
 
 		if (!array_key_exists('state', $keyValuePairs)) {
-			if ($isArchived && array_diff(array_keys($keyValuePairs), ['ownerId', 'lockedUntil', 'path', 'fileId', 'fileFormat']) !== []) {
+			if ($isArchived && array_diff(array_keys($keyValuePairs), ['ownerId', 'lockedUntil', 'path', 'fileId', 'fileFormat', 'fileTechnicalKeys']) !== []) {
 				$this->logger->debug('This form is archived and can not be modified');
 				throw new OCSForbiddenException('This form is archived and can not be modified');
 			}

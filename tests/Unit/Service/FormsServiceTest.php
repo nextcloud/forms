@@ -323,6 +323,7 @@ class FormsServiceTest extends TestCase {
 				'submissionMessage' => null,
 				'fileId' => null,
 				'fileFormat' => null,
+				'fileTechnicalKeys' => false,
 				'permissions' => Constants::PERMISSION_ALL,
 				'allowEditSubmissions' => false,
 				'lockedBy' => null,

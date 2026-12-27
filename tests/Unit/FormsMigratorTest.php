@@ -116,6 +116,7 @@ class FormsMigratorTest extends TestCase {
     "description": "",
     "fileId": null,
     "fileFormat": null,
+    "fileTechnicalKeys": false,
     "created": 1646251830,
     "access": {
       "permitAllUsers": false,
