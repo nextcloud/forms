@@ -127,6 +127,7 @@ class RespectAdminSettingsTest extends IntegrationBase {
 				'questions' => [],
 				'shares' => [],
 				'ownerId' => 'test',
+				'teamId' => null,
 				'fileId' => null,
 				'fileFormat' => null,
 				'access' => [

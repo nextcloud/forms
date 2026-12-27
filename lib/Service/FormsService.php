@@ -377,6 +377,7 @@ class FormsService {
 				'ownerId' => $ownerId,
 				'ownerDisplayName' => $this->userManager->getDisplayName($ownerId) ?? $ownerId,
 				'shareTypes' => $shareTypes[$form->getId()] ?? [],
+				'teamId' => $form->getTeamId(),
 				'expires' => $form->getExpires(),
 				'opens' => $form->getOpens(),
 				'lastUpdated' => $form->getLastUpdated(),
@@ -436,6 +437,7 @@ class FormsService {
 		// Remove sensitive data
 		unset($formData['access']);
 		unset($formData['ownerId']);
+		unset($formData['teamId']);
 		unset($formData['shares']);
 		unset($formData['fileId']);
 		unset($formData['filePath']);

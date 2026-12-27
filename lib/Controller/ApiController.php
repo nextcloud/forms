@@ -233,6 +233,7 @@ class ApiController extends OCSController {
 			unset($formData['id']);
 			unset($formData['created']);
 			unset($formData['lastUpdated']);
+			unset($formData['teamId']);
 			unset($formData['state']);
 			unset($formData['fileId']);
 			unset($formData['fileFormat']);

@@ -41,7 +41,7 @@ class FormSerializer {
 	}
 
 	/**
-	 * The form with its questions and options, without its id, hash and owner. Questions and options keep their ids,
+	 * The form with its questions and options, without its id, hash, owner and team. Questions and options keep their ids,
 	 * as answers and `confirmationEmailQuestionId` refer to them. `isRequired` is the stored value, without the effect of a
 	 * minimum number of options.
 	 *
@@ -51,7 +51,7 @@ class FormSerializer {
 		$formData = $form->read();
 		$formData['questions'] = $this->formsService->getQuestions($form->getId());
 
-		unset($formData['id'], $formData['hash'], $formData['ownerId']);
+		unset($formData['id'], $formData['hash'], $formData['ownerId'], $formData['teamId']);
 		$isRequired = [];
 		foreach ($this->questionMapper->findByForm($form->getId()) as $question) {
 			$isRequired[$question->getId()] = (bool)$question->getIsRequired();

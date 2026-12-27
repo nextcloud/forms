@@ -24,6 +24,10 @@ use OCP\AppFramework\Db\Entity;
  * @method void setDescription(string $value)
  * @method string getOwnerId()
  * @method void setOwnerId(string $value)
+ * @method string|null getTeamId()
+ * @method void setTeamId(string|null $value)
+ * @method string|null getCreatedBy()
+ * @method void setCreatedBy(string|null $value)
  * @method int|null getFileId()
  * @method void setFileId(int|null $value)
  * @method string|null getFileFormat()
@@ -86,6 +90,8 @@ class Form extends Entity {
 	protected ?string $title = null;
 	protected ?string $description = null;
 	protected string $ownerId = '';
+	protected ?string $teamId = null;
+	protected ?string $createdBy = null;
 	protected ?int $fileId = null;
 	protected ?string $fileFormat = null;
 	protected ?bool $fileTechnicalKeys = false;
@@ -122,6 +128,8 @@ class Form extends Entity {
 		$this->addType('title', 'string');
 		$this->addType('description', 'string');
 		$this->addType('ownerId', 'string');
+		$this->addType('teamId', 'string');
+		$this->addType('createdBy', 'string');
 		$this->addType('fileId', 'integer');
 		$this->addType('fileFormat', 'string');
 		$this->addType('fileTechnicalKeys', 'boolean');
@@ -222,6 +230,7 @@ class Form extends Entity {
 	 *   title: string,
 	 *   description: string,
 	 *   ownerId: string,
+	 *   teamId: ?string,
 	 *   fileId: ?int,
 	 *   fileFormat: ?string,
 	 *   fileTechnicalKeys: bool,
@@ -258,6 +267,7 @@ class Form extends Entity {
 			'title' => (string)$this->getTitle(),
 			'description' => (string)$this->getDescription(),
 			'ownerId' => $this->getOwnerId(),
+			'teamId' => $this->getTeamId(),
 			'fileId' => $this->getFileId(),
 			'fileFormat' => $this->getFileFormat(),
 			'fileTechnicalKeys' => (bool)$this->getFileTechnicalKeys(),

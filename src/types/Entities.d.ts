@@ -22,6 +22,7 @@ export interface FormsShare {
 	permissions?: string[]
 	shareWith?: string
 	displayName?: string
+	createdBy?: string | null
 	readOnlyAnswers?: Record<number, string[] | GridQuestionValues> | null
 	invalidReadOnlyAnswers?: number[]
 }
@@ -168,6 +169,7 @@ export interface FormsForm {
 	ownerId: string
 	ownerDisplayName?: string
 	shareTypes?: number[]
+	teamId?: string | null
 	created: number
 	access: FormsAccess | Record<string, unknown>
 	expires: number

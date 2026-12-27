@@ -181,6 +181,7 @@ namespace OCA\Forms;
  *   shareType: int,
  *   shareWith: string,
  *   permissions: list<FormsPermission>,
+ *   createdBy: ?string,
  *   readOnlyAnswers: array<string, mixed>|null,
  *   invalidReadOnlyAnswers?: list<int>,
  *   displayName: string
@@ -194,6 +195,7 @@ namespace OCA\Forms;
  *   ownerDisplayName: string,
  *   shareTypes: list<int>,
  *   access?: FormsAccess,
+ *   teamId: ?string,
  *   expires: int,
  *   opens: int,
  *   permissions: list<FormsPermission>,
@@ -223,6 +225,7 @@ namespace OCA\Forms;
  *   title: string,
  *   description: string,
  *   ownerId: string,
+ *   teamId: ?string,
  *   created: int,
  *   access: FormsAccess,
  *   expires: int,

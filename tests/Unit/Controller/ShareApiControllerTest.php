@@ -164,6 +164,7 @@ class ShareApiControllerTest extends TestCase {
 					'shareType' => 0,
 					'shareWith' => 'user1',
 					'permissions' => [Constants::PERMISSION_SUBMIT],
+					'createdBy' => null,
 					'readOnlyAnswers' => null,
 					'displayName' => 'user1 DisplayName'
 				]
@@ -178,6 +179,7 @@ class ShareApiControllerTest extends TestCase {
 					'shareType' => 1,
 					'shareWith' => 'group1',
 					'permissions' => [Constants::PERMISSION_RESULTS, Constants::PERMISSION_SUBMIT],
+					'createdBy' => null,
 					'readOnlyAnswers' => null,
 					'displayName' => 'group1 DisplayName'
 				]
@@ -192,6 +194,7 @@ class ShareApiControllerTest extends TestCase {
 					'shareType' => 7,
 					'shareWith' => 'circle1',
 					'permissions' => [Constants::PERMISSION_RESULTS, Constants::PERMISSION_SUBMIT],
+					'createdBy' => null,
 					'readOnlyAnswers' => null,
 					'displayName' => 'circle1 DisplayName'
 				]
@@ -295,6 +298,7 @@ class ShareApiControllerTest extends TestCase {
 					'shareType' => 3,
 					'shareWith' => 'abcdefgh',
 					'permissions' => [Constants::PERMISSION_SUBMIT],
+					'createdBy' => null,
 					'readOnlyAnswers' => null,
 					'displayName' => ''
 				]

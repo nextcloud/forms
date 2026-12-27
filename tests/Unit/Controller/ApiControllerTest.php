@@ -972,6 +972,7 @@ class ApiControllerTest extends TestCase {
 				'title' => '',
 				'description' => '',
 				'ownerId' => 'currentUser',
+				'teamId' => null,
 				'access' => [
 					'permitAllUsers' => false,
 					'showToAllUsers' => false,
@@ -4391,6 +4392,21 @@ class ApiControllerTest extends TestCase {
 		$this->assertSame($header, $response->getHeaders()['X-Forms-Adjusted'] ?? null);
 		$this->assertSame($header === null ? ['next' => self::q(4)] : [], $questions[1]->getExtraSettings());
 		$this->assertSame(array_unique($stored), $stored);
+	}
+
+	public function testCloneFormIsAPersonalForm(): void {
+		$this->configService->method('canCreateForms')->willReturn(true);
+		$this->formsService->method('getFormIfAllowed')->with(7)->willReturn(
+			Form::fromParams(['id' => 7, 'title' => 'Team form', 'ownerId' => 'teamOwner', 'teamId' => 'team1', 'createdBy' => 'someone', 'accessEnum' => 0]),
+		);
+		$this->formsService->method('generateFormHash')->willReturn('new hash');
+		$this->formMapper->expects($this->once())->method('insert')
+			->with($this->callback(function (Form $form): bool {
+				$form->setId(14);
+				return $form->getOwnerId() === 'currentUser' && $form->getTeamId() === null && $form->getCreatedBy() === null;
+			}));
+
+		$this->apiController->newForm(7);
 	}
 
 	public function testCloneFormWithConfirmationEmailQuestionId(): void {
