@@ -208,6 +208,7 @@ A form with a `teamId` belongs to a team. What its members may do depends on the
 - The share with the team that owns the form is created with the form and cannot be changed or deleted.
 - A form can be moved from its owner to a team, between teams and out of a team with `teamId` (see [Update form properties](API_v3.md#update-form-properties)). Whoever creates, moves or copies a form into a team stays its creator while the form is in that team.
 - The member who brought the form into the team may move it to the trash and restore it. Only the owner and admins may delete it permanently.
+- The owner and admins can also create, rename and delete forms of the team on the page of the team. Deleting there moves a form to the trash unless an admin turned the trash off.
 - Shares stay when the member who created them leaves the team or gets another role. The owner and admins see which shares were created by former members.
 - While the files of a form are being moved, the form is locked. Shares can still be deleted, permissions of shares removed, and the form moved to the trash and restored.
 - Users outside the team have the permissions of their shares. They cannot share the form, not even with the `edit` permission.

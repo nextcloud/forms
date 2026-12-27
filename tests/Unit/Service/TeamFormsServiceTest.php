@@ -27,6 +27,7 @@ use OCA\Forms\Db\UploadedFileMapper;
 use OCA\Forms\Exception\TeamFolderNotAvailableException;
 use OCA\Forms\Helper\FilePathHelper;
 use OCA\Forms\Service\CirclesService;
+use OCA\Forms\Service\FormColorService;
 use OCA\Forms\Service\FormsService;
 use OCA\Forms\Service\MediaService;
 use OCA\Forms\Service\TeamFormsService;
@@ -59,6 +60,7 @@ class TeamFormsServiceTest extends TestCase {
 	private CirclesService|MockObject $circlesService;
 	private FormsService|MockObject $formsService;
 	private MediaService|MockObject $mediaService;
+	private FormColorService|MockObject $formColorService;
 	private UploadedFilesShareService|MockObject $uploadedFilesShareService;
 	private FilePathHelper|MockObject $filePathHelper;
 	private AuditLogger|MockObject $auditLogger;
@@ -102,6 +104,7 @@ class TeamFormsServiceTest extends TestCase {
 		$this->mediaService = $this->createMock(MediaService::class);
 		$this->mediaService->method('isAllowedOnForm')
 			->willReturnCallback(fn (Form $form, ?string $url): bool => !in_array($url, $this->foreignUrls, true));
+		$this->formColorService = $this->createMock(FormColorService::class);
 		$this->uploadedFilesShareService = $this->createMock(UploadedFilesShareService::class);
 		$this->filePathHelper = $this->createMock(FilePathHelper::class);
 		$this->filePathHelper->method('hasStorage')->willReturnCallback(fn (Form $form): bool => !in_array($form->getTeamId(), $this->withoutStorage, true));
@@ -122,6 +125,7 @@ class TeamFormsServiceTest extends TestCase {
 			$this->circlesService,
 			$this->formsService,
 			$this->mediaService,
+			$this->formColorService,
 			$this->uploadedFilesShareService,
 			$this->filePathHelper,
 			$this->auditLogger,
@@ -161,6 +165,55 @@ class TeamFormsServiceTest extends TestCase {
 
 		$this->expectException(\RuntimeException::class);
 		$this->service->insertForm(self::createForm(['teamId' => 'team1']));
+	}
+
+	public function testCreateForm(): void {
+		$form = Form::fromParams(['ownerId' => 'member', 'title' => '']);
+		$this->formsService->expects($this->once())->method('createEmptyForm')->with('member')->willReturn($form);
+		$this->formColorService->expects($this->once())->method('updateColor')->with($form);
+		$this->formMapper->expects($this->once())->method('insert')->with($form)->willReturnCallback(static function (Form $form): Form {
+			$form->setId(7);
+			return $form;
+		});
+		$this->shareMapper->expects($this->once())->method('insert')->with($this->callback(static fn (Share $share): bool => $share->getFormId() === 7 && $share->getShareWith() === 'team1'));
+		$this->formsService->expects($this->once())->method('notifyNewShares')->with($form, $this->callback(static fn (Share $share): bool => $share->getShareWith() === 'team1'));
+		$this->auditLogger->expects($this->once())->method('log')
+			->with(Operation::FormCreated, 'Form %s was created by "%s"', ['formId' => 7, 'createdBy' => 'member', 'sourceFormId' => null, 'teamId' => 'team1']);
+
+		$this->assertSame($form, $this->service->createForm('team1', 'member'));
+		$this->assertSame(['team1', 'team1Owner', 'member'], [$form->getTeamId(), $form->getOwnerId(), $form->getCreatedBy()]);
+	}
+
+	public function testCreateFormNeedsAMember(): void {
+		$this->formsService->method('createEmptyForm')->willReturn(new Form());
+		$this->formMapper->expects($this->never())->method('insert');
+
+		$this->expectException(OCSForbiddenException::class);
+		$this->service->createForm('team1', 'outsider');
+	}
+
+	#[DataProvider('dataRenameForm')]
+	public function testRenameForm(?array $headerImage, int $colorUpdates): void {
+		$form = self::createForm(['headerImage' => $headerImage]);
+		$this->formsService->expects($this->once())->method('checkFormLock')->with($form);
+		$this->formsService->expects($this->once())->method('syncFormUploadFolderName')->with($form);
+		$this->formColorService->expects($this->exactly($colorUpdates))->method('updateColor');
+		$this->formMapper->expects($this->once())->method('update')->with($form);
+
+		$this->service->renameForm($form, 'Summer party');
+		$this->assertSame('Summer party', $form->getTitle());
+	}
+
+	public function testAnArchivedFormCannotBeRenamed(): void {
+		$this->formsService->method('isFormArchived')->willReturn(true);
+		$this->formMapper->expects($this->never())->method('update');
+
+		$this->expectException(OCSForbiddenException::class);
+		$this->service->renameForm(self::createForm(), 'Summer party');
+	}
+
+	public static function dataRenameForm(): array {
+		return ['colour of the title' => [null, 1], 'colour of the image' => [['library' => 'sea'], 0]];
 	}
 
 	public function testAssignToTeam(): void {

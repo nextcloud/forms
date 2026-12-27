@@ -12,8 +12,11 @@ namespace OCA\Forms\Tests\Integration\DB;
 use OCA\Forms\Constants;
 use OCA\Forms\Db\Form;
 use OCA\Forms\Db\FormMapper;
+use OCA\Forms\Db\Share;
+use OCA\Forms\Db\ShareMapper;
 use OCA\Forms\Tests\Integration\IntegrationBase;
 use OCP\AppFramework\Db\DoesNotExistException;
+use OCP\Server;
 use OCP\Share\IShare;
 
 /**
@@ -35,7 +38,7 @@ class FormMapperTrashTest extends IntegrationBase {
 		];
 		parent::setUp();
 
-		$this->formMapper = \OCP\Server::get(FormMapper::class);
+		$this->formMapper = Server::get(FormMapper::class);
 		$this->trash($this->testForms[1]['id'], 1000);
 		$this->trash($this->testForms[2]['id'], 5000);
 	}
@@ -189,6 +192,26 @@ class FormMapperTrashTest extends IntegrationBase {
 		$this->assertSame([], $this->formMapper->findByTeam('trash_team', 'trash_bob'));
 		$form = $this->formMapper->findById($ids[0]);
 		$this->assertSame(['trash_bob', null], [$form->getOwnerId(), $form->getCreatedBy()]);
+	}
+
+	public function testFindSharedWithTeam(): void {
+		$shareMapper = Server::get(ShareMapper::class);
+		foreach ($this->testForms as $testForm) {
+			$share = new Share();
+			$share->setFormId($testForm['id']);
+			$share->setShareType(IShare::TYPE_CIRCLE);
+			$share->setShareWith('trash_team');
+			$share->setPermissions([Constants::PERMISSION_SUBMIT]);
+			$shareMapper->insert($share);
+		}
+
+		$this->assertSame([$this->testForms[0]['id']], $this->ids($this->formMapper->findSharedWithTeam('trash_team')));
+		$this->assertSame([], $this->formMapper->findSharedWithTeam('other'));
+
+		$form = $this->formMapper->findById($this->testForms[0]['id']);
+		$form->setState(Constants::FORM_STATE_ARCHIVED);
+		$this->formMapper->update($form);
+		$this->assertSame([], $this->formMapper->findSharedWithTeam('trash_team'));
 	}
 
 	public function testFindSharedFormsHasTheTeamFormsOfTheTeamOwner(): void {

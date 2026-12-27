@@ -61,6 +61,7 @@ class TeamFormsService {
 		private readonly CirclesService $circlesService,
 		private readonly FormsService $formsService,
 		private readonly MediaService $mediaService,
+		private readonly FormColorService $formColorService,
 		private readonly UploadedFilesShareService $uploadedFilesShareService,
 		private readonly FilePathHelper $filePathHelper,
 		private readonly AuditLogger $auditLogger,
@@ -69,6 +70,44 @@ class TeamFormsService {
 		private readonly IL10N $l10n,
 		private readonly LoggerInterface $logger,
 	) {
+	}
+
+	/**
+	 * Create an empty form of a team, which is shared with its members
+	 *
+	 * @throws OCSForbiddenException if the user is no member of the team
+	 * @throws OCSBadRequestException if the team cannot own forms
+	 */
+	public function createForm(string $teamId, string $userId): Form {
+		$form = $this->formsService->createEmptyForm($userId);
+		$this->formColorService->updateColor($form);
+		$this->assignToTeam($form, $teamId, $userId);
+		$this->insertForm($form);
+		$this->auditLogger->log(Operation::FormCreated, 'Form %s was created by "%s"', [
+			'formId' => $form->getId(),
+			'createdBy' => $userId,
+			'sourceFormId' => null,
+			'teamId' => $teamId,
+		]);
+		return $form;
+	}
+
+	/**
+	 * Change the title of a form, and with it the name of the folder of its uploaded files
+	 *
+	 * @throws OCSForbiddenException if the form is archived or locked by another user
+	 */
+	public function renameForm(Form $form, string $title): void {
+		if ($this->formsService->isFormArchived($form)) {
+			throw new OCSForbiddenException($this->l10n->t('This form is archived and can not be modified'));
+		}
+		$this->formsService->checkFormLock($form);
+		$form->setTitle($title);
+		$this->formsService->syncFormUploadFolderName($form);
+		if ($form->getHeaderImage() === null) {
+			$this->formColorService->updateColor($form);
+		}
+		$this->formMapper->update($form);
 	}
 
 	/**

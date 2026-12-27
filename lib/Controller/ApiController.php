@@ -222,29 +222,16 @@ class ApiController extends OCSController {
 			throw new OCSForbiddenException($this->l10n->t('This user is not allowed to create Forms.'));
 		}
 
+		if ($fromId === null && $teamId !== null) {
+			$form = $this->teamFormsService->createForm($teamId, $this->currentUser->getUID());
+			return new DataResponse($this->formsService->getForm($form), Http::STATUS_CREATED);
+		}
+
 		if ($fromId === null) {
 			// Create Form
-			$form = new Form();
-			$form->setOwnerId($this->currentUser->getUID());
-			$form->setHash($this->formsService->generateFormHash());
-			$form->setTitle('');
-			$form->setDescription('');
-			$form->setAccess([
-				'permitAllUsers' => false,
-				'showToAllUsers' => false,
-			]);
-			$form->setSubmitMultiple(false);
-			$form->setAllowEditSubmissions(false);
-			$form->setShowExpiration(false);
-			$form->setExpires(0);
-			$form->setOpens(0);
-			$form->setIsAnonymous(false);
+			$form = $this->formsService->createEmptyForm($this->currentUser->getUID());
 			$this->formColorService->updateColor($form);
-			if ($teamId !== null) {
-				$this->teamFormsService->assignToTeam($form, $teamId, $this->currentUser->getUID());
-			}
-
-			$teamId === null ? $this->formMapper->insert($form) : $this->teamFormsService->insertForm($form);
+			$this->formMapper->insert($form);
 			$this->logFormCreated($form, 'Form %s was created by "%s"');
 		} else {
 			$oldForm = $this->formsService->getFormIfAllowed($fromId, Constants::PERMISSION_EDIT);
