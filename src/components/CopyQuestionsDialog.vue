@@ -617,6 +617,11 @@ export default defineComponent({
 		white-space: nowrap;
 	}
 
+	&__list li:hover &__type,
+	&__list li:focus-within &__type {
+		color: var(--color-main-text);
+	}
+
 	&__empty {
 		color: var(--color-text-maxcontrast);
 	}
