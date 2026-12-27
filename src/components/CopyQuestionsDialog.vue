@@ -33,7 +33,16 @@
 			</NcEmptyContent>
 
 			<template v-else>
-				<label class="copy__row">
+				<div
+					v-if="otherForms.length === 1"
+					:id="formLineId"
+					class="copy__row">
+					<span>{{ t('forms', 'Copy from') }}</span>
+					<span class="copy__value">
+						{{ otherForms[0].title || t('forms', 'Untitled form') }}
+					</span>
+				</div>
+				<label v-else class="copy__row">
 					<span>{{ t('forms', 'Copy from') }}</span>
 					<select :value="selectedFormId ?? ''" @change="onSelectForm">
 						<option disabled value="">
@@ -94,7 +103,18 @@
 						<p v-if="tooMany" :id="limitId" class="copy__empty">
 							{{ limitMessage }}
 						</p>
-						<label v-if="targetSections.length > 0" class="copy__row">
+						<div
+							v-if="targetSections.length === 1"
+							:id="sectionLineId"
+							class="copy__row">
+							<span>{{ t('forms', 'Paste into') }}</span>
+							<span class="copy__value">
+								{{ targetSections[0].label }}
+							</span>
+						</div>
+						<label
+							v-else-if="targetSections.length > 1"
+							class="copy__row">
 							<span>{{ t('forms', 'Paste into') }}</span>
 							<select v-model="targetSectionIndex">
 								<option
@@ -113,7 +133,7 @@
 		<template #actions>
 			<NcButton
 				:disabled="chosen.length === 0 || tooMany || copying"
-				:aria-describedby="tooMany ? limitId : undefined"
+				:aria-describedby="copyDescription"
 				variant="primary"
 				@click="onCopy">
 				<template v-if="copying" #icon>
@@ -219,6 +239,8 @@ export default defineComponent({
 		const loadingQuestions = ref(false)
 		const copying = ref(false)
 		const limitId = useId()
+		const formLineId = useId()
+		const sectionLineId = useId()
 		const tooMany = computed(() => chosen.value.length > MAX_COPIED_QUESTIONS)
 		const limitMessage = computed(() =>
 			t('forms', 'You can copy at most {max} questions at once.', {
@@ -244,6 +266,27 @@ export default defineComponent({
 		const targetSections = computed(() =>
 			getSectionChoices(props.targetQuestions),
 		)
+
+		const otherForms = computed(() =>
+			forms.value.filter((form) => form.id !== props.formId),
+		)
+
+		/**
+		 * IDs of the shown lines that name the only form or section and of the limit message
+		 */
+		const copyDescription = computed(
+			() =>
+				[
+					otherForms.value.length === 1 && formLineId,
+					!loadingQuestions.value
+						&& questions.value.length > 0
+						&& targetSections.value.length === 1
+						&& sectionLineId,
+					tooMany.value && limitId,
+				]
+					.filter(Boolean)
+					.join(' ') || undefined,
+		)
 		const targetSectionIndex = ref<number | null>(
 			targetSections.value.find(
 				({ index }) => index === props.initialSectionIndex,
@@ -266,10 +309,6 @@ export default defineComponent({
 			}
 			return getEndOfSection(targetSections.value, targetSectionIndex.value)
 		})
-
-		const otherForms = computed(() =>
-			forms.value.filter((form) => form.id !== props.formId),
-		)
 
 		/**
 		 * IDs of the questions that follow a section of the chosen form
@@ -314,13 +353,24 @@ export default defineComponent({
 			} finally {
 				loadingForms.value = false
 			}
+			if (otherForms.value.length === 1) {
+				await selectForm(otherForms.value[0].id)
+			}
 		}
 
 		/**
 		 * @param event the select change
 		 */
-		async function onSelectForm(event: Event): Promise<void> {
-			const formId = Number((event.target as HTMLSelectElement).value)
+		function onSelectForm(event: Event): Promise<void> {
+			return selectForm(Number((event.target as HTMLSelectElement).value))
+		}
+
+		/**
+		 * Choose the form to copy from and load its questions
+		 *
+		 * @param formId the ID of the form
+		 */
+		async function selectForm(formId: number): Promise<void> {
 			selectedFormId.value = formId
 			chosen.value = []
 			loadingQuestions.value = true
@@ -488,6 +538,9 @@ export default defineComponent({
 			chosen,
 			copying,
 			limitId,
+			formLineId,
+			sectionLineId,
+			copyDescription,
 			limitMessage,
 			loadingForms,
 			loadingQuestions,
@@ -525,6 +578,11 @@ export default defineComponent({
 			min-height: var(--default-clickable-area);
 			min-width: 0;
 		}
+	}
+
+	&__value {
+		font-weight: bold;
+		overflow-wrap: anywhere;
 	}
 
 	&__list {

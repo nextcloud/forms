@@ -33,7 +33,16 @@
 			</NcEmptyContent>
 
 			<template v-else>
-				<label class="copy__row">
+				<div
+					v-if="targetForms.length === 1"
+					:id="formLineId"
+					class="copy__row">
+					<span>{{ t('forms', 'Copy to') }}</span>
+					<span class="copy__value">
+						{{ targetForms[0].title || t('forms', 'Untitled form') }}
+					</span>
+				</div>
+				<label v-else class="copy__row">
 					<span>{{ t('forms', 'Copy to') }}</span>
 					<select :value="targetFormId ?? ''" @change="onSelectForm">
 						<option disabled value="">
@@ -53,7 +62,14 @@
 					:name="t('forms', 'Loading sections …')"
 					:size="32" />
 
-				<label v-else-if="sections.length > 0" class="copy__row">
+				<div
+					v-else-if="sections.length === 1"
+					:id="sectionLineId"
+					class="copy__row">
+					<span>{{ t('forms', 'Paste into') }}</span>
+					<span class="copy__value">{{ sections[0].label }}</span>
+				</div>
+				<label v-else-if="sections.length > 1" class="copy__row">
 					<span>{{ t('forms', 'Paste into') }}</span>
 					<select v-model="sectionIndex">
 						<option
@@ -70,6 +86,7 @@
 		<template #actions>
 			<NcButton
 				:disabled="!targetFormId || loadingSections || copying"
+				:aria-describedby="copyDescription"
 				variant="primary"
 				@click="onCopy">
 				<template v-if="copying" #icon>
@@ -92,7 +109,7 @@ import { showError, showSuccess, showWarning } from '@nextcloud/dialogs'
 import { emit as emitEvent } from '@nextcloud/event-bus'
 import { t } from '@nextcloud/l10n'
 import { generateOcsUrl } from '@nextcloud/router'
-import { computed, defineComponent, ref, watch } from 'vue'
+import { computed, defineComponent, ref, useId, watch } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
@@ -155,6 +172,8 @@ export default defineComponent({
 		const sections = ref<{ index: number; label: string }[]>([])
 		const targetFormId = ref<number | null>(null)
 		const sectionIndex = ref<number | null>(null)
+		const formLineId = useId()
+		const sectionLineId = useId()
 		const loadingForms = ref(false)
 		const loadingSections = ref(false)
 		const copying = ref(false)
@@ -165,6 +184,21 @@ export default defineComponent({
 					form.id !== props.formId
 					&& form.state !== FormState.FormArchived,
 			),
+		)
+
+		/**
+		 * IDs of the shown lines that name the only form or section to copy to
+		 */
+		const copyDescription = computed(
+			() =>
+				[
+					targetForms.value.length === 1 && formLineId,
+					!loadingSections.value
+						&& sections.value.length === 1
+						&& sectionLineId,
+				]
+					.filter(Boolean)
+					.join(' ') || undefined,
 		)
 
 		const status = computed(() => {
@@ -190,15 +224,24 @@ export default defineComponent({
 			} finally {
 				loadingForms.value = false
 			}
+			if (targetForms.value.length === 1) {
+				await selectForm(targetForms.value[0].id)
+			}
+		}
+
+		/**
+		 * @param event the select change
+		 */
+		function onSelectForm(event: Event): Promise<void> {
+			return selectForm(Number((event.target as HTMLSelectElement).value))
 		}
 
 		/**
 		 * Choose the form to copy to and load its sections, choosing the last one
 		 *
-		 * @param event the select change
+		 * @param formId the ID of the form
 		 */
-		async function onSelectForm(event: Event): Promise<void> {
-			const formId = Number((event.target as HTMLSelectElement).value)
+		async function selectForm(formId: number): Promise<void> {
 			targetFormId.value = formId
 			sections.value = []
 			sectionIndex.value = null
@@ -316,6 +359,9 @@ export default defineComponent({
 			onSelectForm,
 			sectionIndex,
 			sections,
+			formLineId,
+			sectionLineId,
+			copyDescription,
 			status,
 			t,
 			targetFormId,
@@ -341,6 +387,11 @@ export default defineComponent({
 			min-height: var(--default-clickable-area);
 			min-width: 0;
 		}
+	}
+
+	&__value {
+		font-weight: bold;
+		overflow-wrap: anywhere;
 	}
 }
 </style>

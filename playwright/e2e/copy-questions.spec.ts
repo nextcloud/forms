@@ -48,7 +48,7 @@ async function createForm(
 }
 
 /**
- * Open the copy dialog from an add menu and choose the form to copy from
+ * Open the copy dialog from an add menu when the only other form is the one to copy from
  *
  * @param page the current page
  * @param menuName the name of the button of the add menu
@@ -58,9 +58,8 @@ async function openCopyDialog(page: Page, menuName: string, source: string) {
 	await page.getByRole('button', { name: menuName }).click()
 	await page.getByRole('menuitem', { name: 'Copy from another form' }).click()
 	const dialog = page.getByRole('dialog', { name: 'Copy from another form' })
-	await dialog
-		.getByRole('combobox', { name: 'Copy from' })
-		.selectOption({ label: source })
+	await expect(dialog.getByText(source, { exact: true })).toBeVisible()
+	await expect(dialog.getByRole('combobox', { name: 'Copy from' })).toHaveCount(0)
 	return dialog
 }
 
@@ -169,6 +168,38 @@ test('Copying questions from the add menu of a section pastes them at the end of
 		'Arrival date',
 		'Schedule',
 		'Preferred day',
+	])
+})
+
+test('Copying questions into a form with one section names it and pastes them at its end', async ({
+	page,
+}) => {
+	await createForm(page, 'Team offsite', [['short', 'Arrival date']])
+	const target = await createForm(page, 'Spring offsite', [
+		['section', 'About you'],
+		['short', 'Your name'],
+	])
+	await page.goto(`apps/forms/${target.form.hash}/edit`)
+
+	const dialog = await openCopyDialog(
+		page,
+		'Insert question after question 1',
+		'Team offsite',
+	)
+	await dialog.getByText('Arrival date').click()
+	await expect(dialog.getByRole('combobox', { name: 'Paste into' })).toHaveCount(0)
+	await expect(dialog.getByText('About you', { exact: true })).toBeVisible()
+	await expect(
+		dialog.getByRole('button', { name: 'Copy' }),
+	).toHaveAccessibleDescription('Copy from Team offsite Paste into About you')
+	await dialog.getByRole('button', { name: 'Copy' }).click()
+	await expect(dialog).toHaveCount(0)
+
+	const { questions } = await api(page.request, 'GET', `/forms/${target.form.id}`)
+	expect(questions.map(({ text }) => text)).toEqual([
+		'About you',
+		'Your name',
+		'Arrival date',
 	])
 })
 
@@ -307,13 +338,12 @@ test('Copying questions offers the forms shared with the user for editing', asyn
 
 	await page.getByRole('button', { name: 'Add a question' }).click()
 	await page.getByRole('menuitem', { name: 'Copy from another form' }).click()
-	const source = page
-		.getByRole('dialog', { name: 'Copy from another form' })
-		.getByRole('combobox', { name: 'Copy from' })
-	await expect(source.getByRole('option')).toHaveText([
-		'Choose a form',
-		'Shared for editing',
-	])
+	const dialog = page.getByRole('dialog', { name: 'Copy from another form' })
+	await expect(
+		dialog.getByText('Shared for editing', { exact: true }),
+	).toBeVisible()
+	await expect(dialog.getByText('Question of Shared for editing')).toBeVisible()
+	await expect(dialog.getByText('Shared for answering')).toHaveCount(0)
 })
 
 test('Copying questions without another form says there is nothing to copy from', async ({
@@ -356,7 +386,13 @@ test('An open copy dialog closes when the editor shows another form', async ({
 		.getByRole('button', { name: 'New form' })
 		.click()
 	await page.waitForURL((url) => !url.href.includes(first.form.hash))
-	await openCopyDialog(page, 'Add a question', 'Team offsite')
+	await page.getByRole('button', { name: 'Add a question' }).click()
+	await page.getByRole('menuitem', { name: 'Copy from another form' }).click()
+	await expect(
+		page
+			.getByRole('dialog', { name: 'Copy from another form' })
+			.getByRole('combobox', { name: 'Copy from' }),
+	).toBeVisible()
 
 	await page.goBack()
 
@@ -378,6 +414,7 @@ test('Copying a question to another form pastes it at the end of the chosen sect
 		['section', 'Schedule'],
 		['date', 'Arrival date'],
 	])
+	await createForm(page, 'Autumn offsite', [])
 	const archived = await createForm(page, 'Old survey', [])
 	await api(page.request, 'PATCH', `/forms/${archived.form.id}`, {
 		keyValuePairs: { state: 2 },
@@ -391,10 +428,8 @@ test('Copying a question to another form pastes it at the end of the chosen sect
 	await page.getByRole('button', { name: 'Copy to another form' }).click()
 	const dialog = page.getByRole('dialog', { name: 'Copy to another form' })
 	const form = dialog.getByRole('combobox', { name: 'Copy to' })
-	await expect(form.locator('option')).toHaveText([
-		'Choose a form',
-		'Spring offsite',
-	])
+	await expect(form.locator('option')).toHaveCount(3)
+	await expect(form.locator('option', { hasText: 'Old survey' })).toHaveCount(0)
 	const copy = dialog.getByRole('button', { name: 'Copy' })
 	await expect(copy).toBeDisabled()
 	await form.selectOption({ label: 'Spring offsite' })
@@ -417,6 +452,43 @@ test('Copying a question to another form pastes it at the end of the chosen sect
 	])
 	const original = await api(page.request, 'GET', `/forms/${source.form.id}`)
 	expect(original.questions.map(({ text }) => text)).toEqual([
+		'Your e-mail address',
+	])
+})
+
+test('Copying a question to the only other form names it and its one section', async ({
+	page,
+}) => {
+	const source = await createForm(page, 'Team offsite', [
+		['short', 'Your e-mail address'],
+	])
+	const target = await createForm(page, 'Spring offsite', [
+		['section', 'About you'],
+		['short', 'Your name'],
+	])
+	await page.goto(`apps/forms/${source.form.hash}/edit`)
+
+	await page
+		.getByRole('listitem', { name: 'Question number 1' })
+		.getByRole('button', { name: 'Actions', exact: true })
+		.click()
+	await page.getByRole('button', { name: 'Copy to another form' }).click()
+	const dialog = page.getByRole('dialog', { name: 'Copy to another form' })
+	const copy = dialog.getByRole('button', { name: 'Copy' })
+	await expect(copy).toBeEnabled()
+	await expect(dialog.getByText('Spring offsite', { exact: true })).toBeVisible()
+	await expect(dialog.getByText('About you', { exact: true })).toBeVisible()
+	await expect(dialog.getByRole('combobox')).toHaveCount(0)
+	await expect(copy).toHaveAccessibleDescription(
+		'Copy to Spring offsite Paste into About you',
+	)
+	await copy.click()
+	await expect(dialog).toHaveCount(0)
+
+	const { questions } = await api(page.request, 'GET', `/forms/${target.form.id}`)
+	expect(questions.map(({ text }) => text)).toEqual([
+		'About you',
+		'Your name',
 		'Your e-mail address',
 	])
 })
@@ -452,9 +524,7 @@ test('Copying a question to a form that refuses it says why and keeps the dialog
 		.click()
 	await page.getByRole('button', { name: 'Copy to another form' }).click()
 	const dialog = page.getByRole('dialog', { name: 'Copy to another form' })
-	await dialog
-		.getByRole('combobox', { name: 'Copy to' })
-		.selectOption({ label: 'Spring offsite' })
+	await expect(dialog.getByText('Spring offsite', { exact: true })).toBeVisible()
 	await dialog.getByRole('button', { name: 'Copy' }).click()
 
 	await expect(
