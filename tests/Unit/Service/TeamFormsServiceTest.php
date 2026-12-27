@@ -331,6 +331,18 @@ class TeamFormsServiceTest extends TestCase {
 		$this->assertNull($otherShare->getCreatedBy());
 	}
 
+	public function testMoveDeletesLinksThatLoseTheirDisabledCreator(): void {
+		$form = self::createForm(['teamId' => 'team1', 'ownerId' => 'team1Owner']);
+		$keptLink = self::createShare(1, IShare::TYPE_LINK, 'kept', 'member');
+		$link = self::createShare(2, IShare::TYPE_LINK, 'lost', 'other');
+		$this->shareMapper->method('findByForm')->willReturn([$keptLink, $link]);
+		$this->formsService->method('isLinkOfDisabledCreator')->willReturn(true);
+		$this->shareMapper->expects($this->once())->method('delete')->with($link);
+		$this->shareMapper->expects($this->never())->method('update');
+
+		$this->service->moveToTeam($form, 'team2', 'member');
+	}
+
 	public function testMoveToUser(): void {
 		$form = self::createForm(['teamId' => 'team1', 'ownerId' => 'team1Owner', 'createdBy' => 'other', 'fileId' => 5]);
 		$teamShare = self::createShare(1, IShare::TYPE_CIRCLE, 'team1');

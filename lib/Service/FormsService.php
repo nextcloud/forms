@@ -595,7 +595,7 @@ class FormsService {
 	 *
 	 * @param string $hash The token of the public link share
 	 * @throws DoesNotExistException If there is no public link share with this token, sharing by link is disabled,
-	 *                               or the owner of the form is disabled and shares of disabled accounts are hidden
+	 *                               or the owner of the form, on a team form the creator of the share, is disabled and shares of disabled accounts are hidden
 	 * @throws MultipleObjectsReturnedException If more than one public link share has this token
 	 */
 	public function getPublicShare(string $hash): Share {
@@ -604,12 +604,23 @@ class FormsService {
 		}
 		$share = $this->shareMapper->findPublicShareByHash($hash);
 		if ($this->configService->getHideDisabledUserShares()) {
-			$ownerId = $this->formMapper->findById($share->getFormId(), true)->getOwnerId();
-			if ($this->userManager->get($ownerId)?->isEnabled() === false) {
-				throw new DoesNotExistException('The owner of the form is disabled');
+			$form = $this->formMapper->findById($share->getFormId(), true);
+			$sharedBy = $form->getTeamId() === null ? $form->getOwnerId() : $share->getCreatedBy();
+			if ($sharedBy !== null && $this->userManager->get($sharedBy)?->isEnabled() === false) {
+				throw new DoesNotExistException('The user who shared the form is disabled');
 			}
 		}
 		return $share;
+	}
+
+	/**
+	 * Whether a public link share of a team form does not work as the user who created it is disabled
+	 */
+	public function isLinkOfDisabledCreator(Share $share): bool {
+		return (int)$share->getShareType() === IShare::TYPE_LINK
+			&& $share->getCreatedBy() !== null
+			&& $this->configService->getHideDisabledUserShares()
+			&& $this->userManager->get($share->getCreatedBy())?->isEnabled() === false;
 	}
 
 	/**
@@ -1150,6 +1161,18 @@ class FormsService {
 			$this->auditLogger->logShare(Operation::ShareDeleted, $message, $share, ['teamId' => $teamIds[$share->getFormId()] ?? null]);
 		}
 		return $formIds;
+	}
+
+	/**
+	 * Delete the public links a user created on forms of teams if they do not work as the user is disabled
+	 */
+	public function deleteLinksOfDisabledCreator(string $userId): void {
+		$shares = array_filter($this->shareMapper->findByCreator($userId), $this->isLinkOfDisabledCreator(...));
+		$teamIds = $this->formMapper->findTeamIds(array_values(array_map(static fn (Share $share): int => $share->getFormId(), $shares)));
+		foreach ($shares as $share) {
+			$this->shareMapper->delete($share);
+			$this->auditLogger->logShare(Operation::ShareDeleted, 'Share %s of form %s was deleted with the disabled user who created it', $share, ['teamId' => $teamIds[$share->getFormId()] ?? null]);
+		}
 	}
 
 	/**

@@ -4351,6 +4351,33 @@ class FormsServiceTest extends TestCase {
 		$this->assertSame($share, $this->formsService->getPublicShare('publicHash'));
 	}
 
+	public static function dataGetPublicShareOfTeamForm(): array {
+		return [
+			'creator enabled, owner of the team disabled' => ['creator', true, false],
+			'creator disabled' => ['creator', false, true],
+			'creator unknown' => [null, false, false],
+		];
+	}
+
+	#[DataProvider('dataGetPublicShareOfTeamForm')]
+	public function testGetPublicShareOfTeamForm(?string $createdBy, bool $creatorEnabled, bool $hidden): void {
+		$share = Share::fromParams(['formId' => 42, 'createdBy' => $createdBy]);
+		$this->configService->method('getAllowPublicLink')->willReturn(true);
+		$this->configService->method('getHideDisabledUserShares')->willReturn(true);
+		$this->shareMapper->method('findPublicShareByHash')->willReturn($share);
+		$this->formMapper->method('findById')->willReturn(Form::fromParams(['id' => 42, 'ownerId' => 'teamOwner', 'teamId' => 'team1']));
+		$this->userManager->method('get')->willReturnCallback(function (string $userId) use ($creatorEnabled): IUser {
+			$user = $this->createMock(IUser::class);
+			$user->method('isEnabled')->willReturn($userId === 'creator' && $creatorEnabled);
+			return $user;
+		});
+
+		if ($hidden) {
+			$this->expectException(DoesNotExistException::class);
+		}
+		$this->assertSame($share, $this->formsService->getPublicShare('publicHash'));
+	}
+
 	public static function dataLoadFormForSubmissionWithPublicLink(): array {
 		return [
 			'owner enabled' => [true],
@@ -4590,6 +4617,29 @@ class FormsServiceTest extends TestCase {
 		$this->formsService->moveFormToTrash($form);
 
 		$this->assertNotNull($form->getDeletedAt());
+	}
+
+	public static function dataDeleteLinksOfDisabledCreator(): array {
+		return [
+			'link of a disabled user' => [IShare::TYPE_LINK, false, true, true],
+			'link of an enabled user' => [IShare::TYPE_LINK, true, true, false],
+			'links of disabled users work' => [IShare::TYPE_LINK, false, false, false],
+			'share with a user' => [IShare::TYPE_USER, false, true, false],
+		];
+	}
+
+	#[DataProvider('dataDeleteLinksOfDisabledCreator')]
+	public function testDeleteLinksOfDisabledCreator(int $shareType, bool $isEnabled, bool $isHidden, bool $isDeleted): void {
+		$share = Share::fromParams(['id' => 1, 'formId' => 7, 'shareType' => $shareType, 'shareWith' => 'target', 'createdBy' => 'gone']);
+		$this->shareMapper->method('findByCreator')->with('gone')->willReturn([$share]);
+		$this->formMapper->method('findTeamIds')->willReturn([7 => 'team1']);
+		$this->configService->method('getHideDisabledUserShares')->willReturn($isHidden);
+		$this->userManager->method('get')->with('gone')->willReturn($this->createConfiguredMock(IUser::class, ['isEnabled' => $isEnabled]));
+		$this->shareMapper->expects($isDeleted ? $this->once() : $this->never())->method('delete')->with($share);
+		$this->auditLogger->expects($isDeleted ? $this->once() : $this->never())->method('logShare')
+			->with(Operation::ShareDeleted, $this->anything(), $share, ['teamId' => 'team1']);
+
+		$this->formsService->deleteLinksOfDisabledCreator('gone');
 	}
 
 	public function testClearCreator(): void {

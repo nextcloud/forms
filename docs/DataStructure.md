@@ -216,7 +216,7 @@ A form with a `teamId` belongs to a team. What its members may do depends on the
 - Without a team folder, file questions cannot be added and no results file can be linked. A form that already has a file question takes no answers until the team has a team folder again.
 - The uploaded files of responses, questions and forms that are deleted while the team has no team folder stay in its former folder. They are there again if that folder becomes the folder of the team again, and have to be deleted by hand.
 - `ownerId` follows the owner of the team. If that is no user of the server, it is the user with the highest role in the team.
-- When the team is deleted, its forms are deleted permanently with their responses, also those in the trash. When the account of the user in `createdBy` is deleted, `createdBy` is `null` and only the owner and admins manage what that user created.
+- When the team is deleted, its forms are deleted permanently with their responses, also those in the trash. When the account of the user in `createdBy` is deleted, `createdBy` is `null` and only the owner and admins manage what that user created. Public links of that user that do not work, as the account is disabled and the shares of disabled accounts are hidden, are deleted then, and also when the form is moved to where that user is no member.
 - While the Teams app is disabled or does not answer, only the user in `ownerId` has the rights of the owner, and members have none beyond their other shares.
 
 ### Label

@@ -129,7 +129,7 @@ class ShareReviewSource implements IShareReviewSource {
 		return new ShareReviewEntry(
 			id: (string)$share['id'],
 			object: $this->resolveObjectName($share),
-			initiator: (string)$share['form_owner'],
+			initiator: (string)($share['created_by'] ?? $share['form_owner']),
 			type: $this->mapShareType((int)$share['share_type']),
 			recipient: (string)$share['share_with'],
 			lastModifiedTimestamp: $time,

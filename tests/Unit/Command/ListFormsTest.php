@@ -60,6 +60,8 @@ class ListFormsTest extends TestCase {
 	public function testJsonOutputAndFilters(): void {
 		$form = $this->form(7, [
 			'title' => 'A <info>title</info>',
+			'teamId' => 'team1',
+			'state' => Constants::FORM_STATE_CLOSED,
 			'accessEnum' => Constants::FORM_ACCESS_SHOWTOALLUSERS,
 			'maxSubmissions' => 2,
 			'deletedAt' => 900,
@@ -79,6 +81,7 @@ class ListFormsTest extends TestCase {
 			'id' => 7,
 			'title' => 'A <info>title</info>',
 			'owner' => 'alice',
+			'team' => 'team1',
 			'state' => 'closed',
 			'submissions' => 2,
 			'internal_shares' => 2,
@@ -152,7 +155,7 @@ class ListFormsTest extends TestCase {
 		$this->shares->method('countSharesByForms')->willReturn([]);
 
 		$this->assertSame(0, $this->tester->execute(['--format' => 'csv']));
-		$this->assertStringStartsWith('id,title,owner,state,', $this->tester->getDisplay());
+		$this->assertStringStartsWith('id,title,owner,team,state,', $this->tester->getDisplay());
 		$stream = fopen('php://temp', 'w+');
 		fwrite($stream, $this->tester->getDisplay());
 		rewind($stream);
@@ -161,14 +164,15 @@ class ListFormsTest extends TestCase {
 		fclose($stream);
 		$this->assertSame('title', $headers[1]);
 		$this->assertSame('Müller, "title"next', $values[1]);
-		$this->assertSame('false', $values[7]);
+		$this->assertSame('', $values[3]);
+		$this->assertSame('false', $values[8]);
 
 		$this->assertSame(0, $this->tester->execute(['--output' => $path]));
 		$this->assertSame("Exported 1 form\n", $this->tester->getDisplay());
 		$this->assertSame("Müller, \"title\"\nnext", json_decode(file_get_contents($path), true, 512, JSON_THROW_ON_ERROR)[0]['title']);
 		$this->assertSame(0, $this->tester->execute(['--output' => $path, '--format' => 'csv']));
 		$this->assertSame("Exported 1 form\n", $this->tester->getDisplay());
-		$this->assertStringStartsWith("\xEF\xBB\xBF" . 'id,title,owner,state,', file_get_contents($path));
+		$this->assertStringStartsWith("\xEF\xBB\xBF" . 'id,title,owner,team,state,', file_get_contents($path));
 		$this->assertStringContainsString('Müller', file_get_contents($path));
 	}
 

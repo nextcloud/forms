@@ -49,6 +49,11 @@ class TransferOwnership extends Command {
 			return self::FAILURE;
 		}
 
+		if ($form->getTeamId() !== null) {
+			$output->writeln('<error>The form belongs to a team, change the owner of the team or move the form out of the team instead</error>');
+			return self::FAILURE;
+		}
+
 		$newOwner = $this->userManager->get((string)$input->getArgument('new-owner'));
 		if ($newOwner === null) {
 			$output->writeln('<error>New owner not found</error>');

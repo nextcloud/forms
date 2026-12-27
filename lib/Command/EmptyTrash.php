@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace OCA\Forms\Command;
 
+use OCA\Forms\Db\Form;
 use OCA\Forms\Db\FormMapper;
 use OCA\Forms\Service\FormsService;
 use OCP\AppFramework\Db\DoesNotExistException;
@@ -33,8 +34,8 @@ class EmptyTrash extends Command {
 	protected function configure(): void {
 		$this->setName('forms:trash:empty')
 			->setDescription('Delete the forms in the trash permanently, of one user or of all users')
-			->addArgument('user-id', InputArgument::OPTIONAL, 'Owner whose forms in the trash are deleted')
-			->addOption('all-users', null, InputOption::VALUE_NONE, 'Delete the forms in the trash of all users');
+			->addArgument('user-id', InputArgument::OPTIONAL, 'Owner whose personal forms in the trash are deleted, forms of teams are kept')
+			->addOption('all-users', null, InputOption::VALUE_NONE, 'Delete the forms in the trash of all users and teams');
 	}
 
 	#[\Override]
@@ -51,7 +52,7 @@ class EmptyTrash extends Command {
 		do {
 			$forms = $allUsers
 				? $this->formMapper->findTrashedBefore(PHP_INT_MAX, self::BATCH_SIZE)
-				: $this->formMapper->findTrashedByOwnerId((string)$userId, 0);
+				: array_filter($this->formMapper->findTrashedByOwnerId((string)$userId, 0), static fn (Form $form): bool => $form->getTeamId() === null);
 			$deletedInBatch = 0;
 			foreach ($forms as $form) {
 				try {

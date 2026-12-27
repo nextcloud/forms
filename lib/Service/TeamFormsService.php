@@ -575,17 +575,20 @@ class TeamFormsService {
 	}
 
 	/**
-	 * Delete a share with the previous or the new team, which the share of the owning team replaces, and set the creator of any other share
+	 * Delete a share with the previous or the new team, which the share of the owning team replaces, and a public link
+	 * that loses its disabled creator, and set the creator of any other share
 	 */
 	private function updateMovedShare(Form $form, Form $source, Share $share, ?string $creator): void {
 		$shareType = (int)$share->getShareType();
 		$shareWith = (string)$share->getShareWith();
-		if ($this->formsService->isOwningTeam($source, $shareType, $shareWith) || $this->formsService->isOwningTeam($form, $shareType, $shareWith)) {
+		$previousCreator = $share->getCreatedBy();
+		if ($this->formsService->isOwningTeam($source, $shareType, $shareWith)
+			|| $this->formsService->isOwningTeam($form, $shareType, $shareWith)
+			|| ($previousCreator !== $creator && $this->formsService->isLinkOfDisabledCreator($share))) {
 			$this->shareMapper->delete($share);
 			$this->auditLogger->logShare(Operation::ShareDeleted, 'Share %s of form %s was deleted as the form was moved', $share, ['teamId' => $form->getTeamId()]);
 			return;
 		}
-		$previousCreator = $share->getCreatedBy();
 		if ($previousCreator === $creator) {
 			return;
 		}

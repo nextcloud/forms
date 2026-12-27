@@ -478,6 +478,19 @@ JSON
 		$this->assertJsonStringEqualsJsonString('[]', $files['forms/trash.json']);
 	}
 
+	public function testExportLeavesOutFormsOfTeams(): void {
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('someUser');
+		$this->formMapper->method('findAllByOwnerId')->willReturn([
+			Form::fromParams(['id' => 1, 'ownerId' => 'someUser', 'teamId' => 'team1']),
+			Form::fromParams(['id' => 2, 'ownerId' => 'someUser', 'teamId' => 'team1', 'deletedAt' => 1700000000]),
+		]);
+		$exportDestination = $this->createMock(IExportDestination::class);
+		$exportDestination->expects($this->exactly(2))->method('addFileContents')->with($this->anything(), '[]');
+
+		$this->formsMigrator->export($user, $exportDestination, $this->createMock(OutputInterface::class));
+	}
+
 	public function testExportPutsTrashedFormsIntoTheTrashFile(): void {
 		$user = $this->createMock(IUser::class);
 		$user->method('getUID')->willReturn('someUser');
@@ -531,8 +544,8 @@ JSON
 		);
 	}
 
-	public function testExportLeavesTheTeamOut(): void {
-		$form = Form::fromParams(['id' => 1, 'ownerId' => 'someUser', 'teamId' => 'team1', 'accessEnum' => 0]);
+	public function testExportHasNoTeamField(): void {
+		$form = Form::fromParams(['id' => 1, 'ownerId' => 'someUser', 'teamId' => null, 'accessEnum' => 0]);
 		$this->formMapper->method('findAllByOwnerId')->willReturn([$form]);
 		$this->formsService->method('getQuestions')->willReturn([]);
 		$this->submissionService->method('getSubmissions')->willReturn([]);

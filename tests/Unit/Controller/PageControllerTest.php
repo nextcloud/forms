@@ -18,7 +18,9 @@ use OCA\Forms\Service\ConfigService;
 use OCA\Forms\Service\FormsService;
 use OCA\Forms\Service\HeaderImageService;
 use OCA\Forms\Service\SubmissionService;
+use OCP\Accounts\IAccount;
 use OCP\Accounts\IAccountManager;
+use OCP\Accounts\IAccountProperty;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Http\ContentSecurityPolicy;
 use OCP\AppFramework\Http\TemplateResponse;
@@ -107,6 +109,32 @@ class PageControllerTest extends TestCase {
 			'perForm' => Constants::MAX_LABELS_PER_FORM,
 		], $initialStates['maxLabels']);
 		$this->assertSame(Constants::MAX_TEMPLATES, $initialStates['maxTemplates']);
+	}
+
+	public static function dataPublicOwnerName(): array {
+		return [
+			'public name' => [null, IAccountManager::SCOPE_LOCAL, 'Shared by Jane'],
+			'private name' => [null, IAccountManager::SCOPE_PRIVATE, ''],
+			'team' => ['team1', IAccountManager::SCOPE_LOCAL, 'Shared by Marketing'],
+			'team without a name' => ['team2', IAccountManager::SCOPE_LOCAL, ''],
+		];
+	}
+
+	#[DataProvider('dataPublicOwnerName')]
+	public function testPublicPageNamesTheOwner(?string $teamId, string $scope, string $expected): void {
+		$this->l10n->method('t')->willReturnCallback(static fn (string $text, array $parameters = []): string => vsprintf($text, $parameters));
+		$this->userSession->method('isLoggedIn')->willReturn(false);
+		$this->circlesService->method('getTeamName')->willReturnCallback(static fn (string $teamId): ?string => $teamId === 'team1' ? 'Marketing' : null);
+		$this->userManager->method('get')->willReturn($this->createMock(IUser::class));
+		$name = $this->createMock(IAccountProperty::class);
+		$name->method('getScope')->willReturn($scope);
+		$name->method('getValue')->willReturn('Jane');
+		$account = $this->createMock(IAccount::class);
+		$account->method('getProperty')->willReturn($name);
+		$this->accountManager->method('getAccount')->willReturn($account);
+
+		$response = self::invokePrivate($this->pageController, 'provideTemplate', ['main', Form::fromParams(['title' => 'Survey', 'ownerId' => 'jane', 'teamId' => $teamId])]);
+		$this->assertSame($expected, $response->getHeaderDetails());
 	}
 
 	public function testIndexProvidesViewPreferences(): void {

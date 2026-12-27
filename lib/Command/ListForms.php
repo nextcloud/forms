@@ -26,12 +26,12 @@ use Symfony\Component\Console\Output\ConsoleOutputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 
 /**
- * @psalm-type FormsListRow = array{id: int, title: string, owner: string, state: string, submissions: int, internal_shares: int, public_shares: int, shared_to_all: bool, shown_in_forms_list: bool, trashed: bool, last_changed: string}
+ * @psalm-type FormsListRow = array{id: int, title: string, owner: string, team: ?string, state: string, submissions: int, internal_shares: int, public_shares: int, shared_to_all: bool, shown_in_forms_list: bool, trashed: bool, last_changed: string}
  */
 class ListForms extends Command {
 	private const BATCH_SIZE = 500;
 	private const HEADERS = [
-		'id', 'title', 'owner', 'state', 'submissions', 'internal_shares', 'public_shares',
+		'id', 'title', 'owner', 'team', 'state', 'submissions', 'internal_shares', 'public_shares',
 		'shared_to_all', 'shown_in_forms_list', 'trashed', 'last_changed',
 	];
 
@@ -50,7 +50,7 @@ class ListForms extends Command {
 	protected function configure(): void {
 		$this->setName('forms:list')
 			->setDescription('List forms on the instance')
-			->setHelp("Share counts and access flags reflect stored settings, which may be disabled by the administrator.\nLast-changed timestamps use ISO 8601 with the server timezone; an unset timestamp is empty.")
+			->setHelp("Share counts and access flags reflect stored settings, which may be disabled by the administrator.\nThe team is the ID of the team that owns a form, whose owner is the owner of the team; it is empty for personal forms.\nLast-changed timestamps use ISO 8601 with the server timezone; an unset timestamp is empty.")
 			->addOption('user', null, InputOption::VALUE_REQUIRED, 'Filter by owner UID')
 			->addOption('title', null, InputOption::VALUE_REQUIRED, 'Filter by a case-insensitive title substring')
 			->addOption('state', null, InputOption::VALUE_REQUIRED, 'Filter by comma-separated states: ' . implode(', ', Constants::FORM_STATE_NAMES) . '; closed includes expired, unopened and full forms')
@@ -168,6 +168,7 @@ class ListForms extends Command {
 					'id' => $id,
 					'title' => (string)$form->getTitle(),
 					'owner' => $form->getOwnerId(),
+					'team' => $form->getTeamId(),
 					'state' => $state,
 					'submissions' => $count,
 					'internal_shares' => $shares[$id]['internal'] ?? 0,
@@ -208,7 +209,7 @@ class ListForms extends Command {
 		$table->render();
 	}
 
-	private static function stringValue(int|string|bool $value): string {
+	private static function stringValue(int|string|bool|null $value): string {
 		return is_bool($value) ? ($value ? 'true' : 'false') : (string)$value;
 	}
 

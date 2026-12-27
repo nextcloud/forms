@@ -50,6 +50,16 @@ class EmptyTrashTest extends TestCase {
 		$this->assertStringContainsString('Deleted 2 forms', $this->tester->getDisplay());
 	}
 
+	public function testKeepsFormsOfTeamsInTheTrashOfAUser(): void {
+		$teamForm = Form::fromParams(['id' => 1, 'ownerId' => 'owner', 'teamId' => 'team1', 'deletedAt' => 1000]);
+		$this->formMapper->method('findTrashedByOwnerId')->willReturn([$teamForm, $this->trashed(2)]);
+		$this->formMapper->method('findById')->willReturnCallback(fn (int $id) => $this->trashed($id));
+		$this->formsService->expects($this->once())->method('deleteForm')
+			->with($this->callback(static fn (Form $form): bool => $form->getId() === 2));
+
+		$this->assertSame(0, $this->tester->execute(['user-id' => 'owner']));
+	}
+
 	public function testEmptyTrashOfAllUsersInBatches(): void {
 		$firstBatch = array_map(fn (int $id) => $this->trashed($id), range(1, EmptyTrash::BATCH_SIZE));
 		$this->formMapper->expects($this->exactly(2))->method('findTrashedBefore')
