@@ -43,7 +43,7 @@ enum Operation: string {
 	 */
 	public function description(): string {
 		return match ($this) {
-			self::FormCreated => 'A form was created, either empty or as a copy of another form',
+			self::FormCreated => 'A form was created, either empty, as a copy of another form or by an account import',
 			self::FormDeleted => 'A form was deleted permanently with its questions, shares, submissions and uploaded files, by a user, together with its deleted owner or after its time in the trash',
 			self::FormTrashed => 'A form was moved to the trash, from which it is deleted permanently after the configured number of days',
 			self::FormRestored => 'A form was restored from the trash',

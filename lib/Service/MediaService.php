@@ -36,6 +36,9 @@ class MediaService {
 	/** @var array<string, ?IShare> the share of each stored address looked up in this request */
 	private array $storedShares = [];
 
+	/** @var array<string, true> the tokens that already count as a failed attempt of this request */
+	private array $failedTokens = [];
+
 	public function __construct(
 		private readonly IShareManager $shareManager,
 		private readonly ITrustedDomainHelper $trustedDomainHelper,
@@ -299,7 +302,7 @@ class MediaService {
 
 	/**
 	 * Get the share of a public share link of this instance to a file that can be downloaded without a password and
-	 * that the caller accepts. Within a request, a share link that leads to no such file counts as a failed attempt of
+	 * that the caller accepts. Within a request, a share link that leads to no such file counts once as a failed attempt of
 	 * the requesting address under {@see THROTTLE_ACTION}, and no lookup runs once the address has reached the maximum
 	 * of failed attempts of the instance.
 	 *
@@ -331,7 +334,8 @@ class MediaService {
 			}
 		} catch (ShareNotFound|NotFoundException) {
 		}
-		if ($ip !== '') {
+		if ($ip !== '' && !isset($this->failedTokens[$token])) {
+			$this->failedTokens[$token] = true;
 			$this->throttler->registerAttempt(self::THROTTLE_ACTION, $ip, ['token' => $token]);
 		}
 		return null;
@@ -374,7 +378,12 @@ class MediaService {
 			return null;
 		}
 		$path = parse_url($url, PHP_URL_PATH);
-		$pattern = '#^' . preg_quote($this->urlGenerator->getWebroot(), '#') . '(?:/index\.php)?/s/([A-Za-z0-9-]+)(?:/download(?:/[^/]+)?)?/?$#';
+		$webroot = preg_quote($this->urlGenerator->getWebroot(), '#');
+		if ($webroot === '') {
+			$configured = (string)preg_replace('#(/index\.php)?/?$#D', '', (string)parse_url($this->urlGenerator->getAbsoluteURL('/'), PHP_URL_PATH), 1);
+			$webroot = '(?:' . preg_quote($configured, '#') . ')?';
+		}
+		$pattern = '#^' . $webroot . '(?:/index\.php)?/s/([A-Za-z0-9-]+)(?:/download(?:/[^/]+)?)?/?$#';
 		return is_string($path) && preg_match($pattern, $path, $matches) === 1 ? $matches[1] : null;
 	}
 }

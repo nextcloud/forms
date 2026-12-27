@@ -40,6 +40,8 @@ class MediaServiceTest extends TestCase {
 	private IThrottler|MockObject $throttler;
 	private ITrustedDomainHelper|MockObject $trustedDomainHelper;
 	private IURLGenerator|MockObject $urlGenerator;
+	private string $webroot = '/nextcloud';
+	private string $absoluteUrl = 'http://localhost/';
 
 	public function setUp(): void {
 		parent::setUp();
@@ -49,7 +51,8 @@ class MediaServiceTest extends TestCase {
 		$this->trustedDomainHelper->method('isTrustedUrl')
 			->willReturnCallback(static fn (string $url): bool => parse_url($url, PHP_URL_HOST) === 'cloud.example.com');
 		$this->urlGenerator = $this->createMock(IURLGenerator::class);
-		$this->urlGenerator->method('getWebroot')->willReturn('/nextcloud');
+		$this->urlGenerator->method('getWebroot')->willReturnCallback(fn (): string => $this->webroot);
+		$this->urlGenerator->method('getAbsoluteURL')->willReturnCallback(fn (): string => $this->absoluteUrl);
 		$this->throttler = $this->createMock(IThrottler::class);
 		$this->preview = $this->createMock(IPreview::class);
 		$this->preview->method('isAvailable')
@@ -103,6 +106,28 @@ class MediaServiceTest extends TestCase {
 		$this->assertSame('image', $this->mediaService->detectType('https://cloud.example.com/nextcloud/s/Ab12Cd34'));
 	}
 
+	public static function dataDetectTypeOnTheCommandLine(): array {
+		return [
+			'subfolder' => ['', 'https://cloud.example.com/nextcloud/', 'https://cloud.example.com/nextcloud/s/Ab12Cd34'],
+			'overwritten web root' => ['/nextcloud', 'http://localhost/', 'https://cloud.example.com/nextcloud/s/Ab12Cd34'],
+			'address with index.php' => ['', 'https://cloud.example.com/index.php/', 'https://cloud.example.com/s/Ab12Cd34'],
+			'outdated subfolder' => ['', 'https://cloud.example.com/old/', 'https://cloud.example.com/s/Ab12Cd34'],
+			'address without a scheme' => ['', 'cloud.example.com/', 'https://cloud.example.com/s/Ab12Cd34'],
+			'root' => ['', 'https://cloud.example.com/', 'https://cloud.example.com/index.php/s/Ab12Cd34'],
+		];
+	}
+
+	/**
+	 * @dataProvider dataDetectTypeOnTheCommandLine
+	 */
+	public function testDetectTypeOnTheCommandLine(string $webroot, string $absoluteUrl, string $url): void {
+		$this->webroot = $webroot;
+		$this->absoluteUrl = $absoluteUrl;
+		$this->mockShare('image/png');
+
+		$this->assertSame('image', $this->mediaService->detectType($url));
+	}
+
 	public static function dataDetectTypeCountsAFailedLookup(): array {
 		return [
 			'missing share' => [null, null],
@@ -126,6 +151,15 @@ class MediaServiceTest extends TestCase {
 			->with(MediaService::THROTTLE_ACTION, '192.0.2.1', ['token' => 'Ab12Cd34']);
 
 		$this->assertNull($this->mediaService->detectType('https://cloud.example.com/nextcloud/s/Ab12Cd34'));
+	}
+
+	public function testDetectTypeCountsAnAddressOnce(): void {
+		$this->shareManager->method('getShareByToken')->willThrowException(new ShareNotFound());
+		$this->throttler->expects($this->exactly(2))->method('registerAttempt');
+
+		foreach (['Ab12Cd34', 'Ab12Cd34', 'Ef56Gh78'] as $token) {
+			$this->assertNull($this->mediaService->detectType('https://cloud.example.com/nextcloud/s/' . $token));
+		}
 	}
 
 	public function testDetectTypeStopsAtTheMaximumDelay(): void {
