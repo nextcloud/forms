@@ -67,6 +67,7 @@ use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\Config\ICachedMountFileInfo;
 use OCP\Files\Config\IUserMountCache;
 use OCP\Files\File;
+use OCP\Files\Folder;
 use OCP\Files\IFilenameValidator;
 use OCP\Files\IRootFolder;
 use OCP\Files\NotFoundException;
@@ -160,7 +161,7 @@ class FormsServiceTest extends TestCase {
 		$this->filenameValidator = $this->createMock(IFilenameValidator::class);
 		$this->filenameValidator->method('sanitizeFilename')
 			->willReturnCallback(static fn (string $fileName, string $replacement): string => str_replace(['/', '\\', "\n"], $replacement, trim($fileName)));
-		$this->filePathHelper = new FilePathHelper($this->rootFolder, $this->filenameValidator);
+		$this->filePathHelper = new FilePathHelper($this->rootFolder, $this->filenameValidator, $this->circlesService);
 
 		$this->l10n = $this->createMock(IL10N::class);
 		$this->l10n->expects($this->any())
@@ -261,6 +262,7 @@ class FormsServiceTest extends TestCase {
 				'showExpiration' => false,
 				'lastUpdated' => 123456789,
 				'canSubmit' => true,
+				'hasTeamFolder' => null,
 				'submissionCount' => 123,
 				'questions' => [
 					[
@@ -852,6 +854,43 @@ class FormsServiceTest extends TestCase {
 			$this->expectException(NoSuchFormException::class);
 		}
 		$this->assertSame($form, $this->formsService->getFormIfAllowed(42, $action));
+	}
+
+	public static function dataTeamFormWithoutTeamFolder(): array {
+		return [
+			'file question' => [Constants::ANSWER_TYPE_FILE, true],
+			'no file question' => [Constants::ANSWER_TYPE_SHORT, false],
+		];
+	}
+
+	#[DataProvider('dataTeamFormWithoutTeamFolder')]
+	public function testATeamFormThatCannotStoreFilesIsClosed(string $type, bool $closed): void {
+		$this->questionMapper->method('findFormIdsWithType')->with([42], Constants::ANSWER_TYPE_FILE)->willReturn($type === Constants::ANSWER_TYPE_FILE ? [42] : []);
+		$this->rootFolder->expects($this->never())->method('getUserFolder');
+		$form = Form::fromParams(['id' => 42, 'ownerId' => 'other', 'teamId' => 'team1', 'state' => Constants::FORM_STATE_ACTIVE, 'expires' => 0]);
+
+		$this->assertSame($closed, $this->formsService->hasFormExpired($form));
+	}
+
+	public function testFindExpiredFormIdsQueriesTheQuestionsOnce(): void {
+		$create = static fn (int $id, ?string $teamId, int $state): Form => Form::fromParams(['id' => $id, 'ownerId' => 'other', 'teamId' => $teamId, 'state' => $state, 'expires' => 0]);
+		$this->questionMapper->expects($this->once())->method('findFormIdsWithType')->with([2, 3], Constants::ANSWER_TYPE_FILE)->willReturn([3]);
+
+		$this->assertSame([1, 3], $this->formsService->findExpiredFormIds([
+			$create(1, 'team1', Constants::FORM_STATE_CLOSED),
+			$create(2, 'team1', Constants::FORM_STATE_ACTIVE),
+			$create(3, 'team1', Constants::FORM_STATE_ACTIVE),
+			$create(4, null, Constants::FORM_STATE_ACTIVE),
+		]));
+	}
+
+	public function testUnlinkFileOfRevokedShareKeepsTheFileOfATeamForm(): void {
+		$form = Form::fromParams(['id' => 42, 'ownerId' => 'other', 'teamId' => 'team1', 'fileId' => 100, 'fileFormat' => 'csv']);
+		$this->rootFolder->expects($this->never())->method('getUserFolder');
+
+		$this->formsService->unlinkFileOfRevokedShare($form, Share::fromParams(['formId' => 42, 'shareType' => IShare::TYPE_USER, 'shareWith' => 'user1']));
+
+		$this->assertSame(100, $form->getFileId());
 	}
 
 	public function testPersonalFormsDoNotAskForATeam(): void {
@@ -1769,6 +1808,19 @@ class FormsServiceTest extends TestCase {
 		$this->shareMapper->method('findByForm')->willReturn([]);
 
 		$this->assertNull($this->formsService->checkUserAccess(self::formOf(42, 'otherUser', true), 'someUser'));
+	}
+
+	public function testMembersSeeExpiredFormsOfTheirTeam(): void {
+		$form = self::formOf(1, 'otherUser');
+		$form->setTeamId('team1');
+		$form->setExpires(1);
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('currentUser');
+		$this->circlesService->method('getUserLevel')->with('team1', 'currentUser')->willReturn(1);
+		$this->formMapper->method('findSharedForms')->willReturn([$form]);
+		$this->submissionMapper->expects($this->never())->method('countSubmissionsByForms');
+
+		$this->assertSame([$form], $this->formsService->getSharedForms($user));
 	}
 
 	public function testIsFormListed_Owned(): void {
@@ -3688,9 +3740,9 @@ class FormsServiceTest extends TestCase {
 
 		$folder = $this->createUserFolderMock();
 		$folder->expects($this->once())
-			->method('getById')
+			->method('getFirstNodeById')
 			->with(100)
-			->willReturn([]);
+			->willReturn(null);
 
 		$this->rootFolder->expects($this->once())
 			->method('getUserFolder')
@@ -3699,6 +3751,25 @@ class FormsServiceTest extends TestCase {
 
 		$this->expectException(NotFoundException::class);
 		$this->formsService->getFilePath($form);
+	}
+
+	public function testGetFilePathOfATeamFormWhoseOwnerWasReplaced(): void {
+		$file = $this->createMock(File::class);
+		$file->method('getPath')->willReturn('/new-owner/files/Marketing/Forms/results.csv');
+		$teamFolder = $this->createMock(Folder::class);
+		$teamFolder->method('getFirstNodeById')->with(100)->willReturn($file);
+		$filePathHelper = $this->createMock(FilePathHelper::class);
+		$filePathHelper->method('getStorageFolder')->willReturn($teamFolder);
+		$userFolder = $this->createUserFolderMock();
+		$userFolder->method('getRelativePath')->willReturn('/Marketing/Forms/results.csv');
+		$this->rootFolder->expects($this->once())->method('getUserFolder')->with('new-owner')->willReturn($userFolder);
+		$service = (new \ReflectionClass(FormsService::class))->newInstanceWithoutConstructor();
+		foreach (['filePathHelper' => $filePathHelper, 'rootFolder' => $this->rootFolder] as $name => $value) {
+			(new \ReflectionProperty(FormsService::class, $name))->setValue($service, $value);
+		}
+
+		$form = Form::fromParams(['fileId' => 100, 'ownerId' => 'old-owner', 'teamId' => 'team']);
+		$this->assertSame('/Marketing/Forms/results.csv', $service->getFilePath($form));
 	}
 
 	public static function dataUnlinkFileOfRevokedShare(): array {

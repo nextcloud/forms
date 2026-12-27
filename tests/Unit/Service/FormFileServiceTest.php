@@ -20,6 +20,7 @@ use OCA\Forms\Db\LabelMapper;
 use OCA\Forms\Exception\InvalidFormFileException;
 use OCA\Forms\Helper\FilePathHelper;
 use OCA\Forms\Model\ImportedForm;
+use OCA\Forms\Service\CirclesService;
 use OCA\Forms\Service\ConfigService;
 use OCA\Forms\Service\FormFileService;
 use OCA\Forms\Service\FormSerializer;
@@ -68,7 +69,7 @@ class FormFileServiceTest extends TestCase {
 		$formsService = $this->getMockBuilder(FormsService::class)->disableOriginalConstructor()->onlyMethods([])->getMock();
 		$fileNameValidator = $this->createMock(IFilenameValidator::class);
 		$fileNameValidator->method('sanitizeFilename')->willReturnArgument(0);
-		$filePathHelper = new FilePathHelper($this->createMock(IRootFolder::class), $fileNameValidator);
+		$filePathHelper = new FilePathHelper($this->createMock(IRootFolder::class), $fileNameValidator, $this->createMock(CirclesService::class));
 		$appManager = $this->createMock(IAppManager::class);
 		$appManager->method('getAppVersion')->with('forms')->willReturn('6.0.0');
 		$l10n = $this->createMock(IL10N::class);

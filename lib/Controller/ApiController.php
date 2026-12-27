@@ -59,6 +59,7 @@ use OCP\AppFramework\OCS\OCSForbiddenException;
 use OCP\AppFramework\OCS\OCSNotFoundException;
 use OCP\AppFramework\OCSController;
 use OCP\BackgroundJob\IJobList;
+use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\Files\IMimeTypeDetector;
 use OCP\Files\IRootFolder;
@@ -424,6 +425,7 @@ class ApiController extends OCSController {
 			&& !$this->mediaService->isHeaderImageValid($keyValuePairs['headerImage'], $form->getHeaderImage())) {
 			throw new OCSBadRequestException('Invalid headerImage, will not update.');
 		}
+		$this->checkMediaOfTeam($form, $keyValuePairs['headerImage']['url'] ?? null, $form->getHeaderImage()['url'] ?? null);
 
 		if (array_key_exists('confirmationEmailQuestionId', $keyValuePairs)) {
 			try {
@@ -457,6 +459,7 @@ class ApiController extends OCSController {
 		// Process file linking
 		$fileLinked = false;
 		if (isset($keyValuePairs['path']) && isset($keyValuePairs['fileFormat'])) {
+			$this->checkLinkedFileOfTeam($form, $currentUserId, $keyValuePairs['path'], $keyValuePairs['fileFormat']);
 			$file = $this->submissionService->writeFileToCloud($form, $keyValuePairs['path'], $keyValuePairs['fileFormat'], null, (bool)$form->getFileTechnicalKeys());
 			$form->setFileId($file->getId());
 			$form->setFileFormat($keyValuePairs['fileFormat']);
@@ -937,6 +940,7 @@ class ApiController extends OCSController {
 			if (!$this->formsService->areExtraSettingsValid($extraSettings, $type)) {
 				throw new OCSBadRequestException('Invalid subtype');
 			}
+			$this->checkQuestionTypeOfTeam($form, (string)$type);
 
 			// Retrieve all active questions sorted by Order.
 			$questions = $this->questionMapper->findByForm($formId);
@@ -978,7 +982,7 @@ class ApiController extends OCSController {
 				'fromId' => $fromId
 			]);
 
-			$sources = $this->findCopySources($formId, [$fromId]);
+			$sources = $this->findCopySources($form, [$fromId]);
 			[$copies, $headers] = $this->questionMapper->inTransaction(fn (): array => $this->insertCopies($form, $sources, $position));
 			return new DataResponse($copies[0], Http::STATUS_CREATED, $headers);
 		}
@@ -1008,7 +1012,7 @@ class ApiController extends OCSController {
 	 * A copy keeps the correlation IDs of the question and its options unless this form holds the correlation ID of the question or of one of its options already, deleted questions included; then it gets new ones.
 	 * A copy keeps the technical name of the question unless this form uses it already, deleted questions included; then the name gets the first free suffix `_2`, `_3`, …, shortened to 200 characters, also when the name breaks the rule. The options of a copy keep their technical names.
 	 * Jumps between copied questions go to the copies. Jumps to questions that are not in this form, to the copy itself, to an earlier question or into the middle of another section are removed, and the header `X-Forms-Adjusted` then holds `removed-jumps` with the ids of the copies and of other questions of the form whose jumps were removed.
-	 * The media of the copies and of their options is checked as when it is saved: media that is not valid is removed, with `removed-media` and the ids of the copies in the header, and the type of the other media is detected again, with `media-type` and the ids of the copies whose media type changed.
+	 * The media of the copies and of their options is checked as when it is saved: media that is not valid, or that a team form may not show, is removed, with `removed-media` and the ids of the copies in the header, and the type of the other media is detected again, with `media-type` and the ids of the copies whose media type changed.
 	 *
 	 * @param int $formId the form id
 	 * @param list<int> $fromIds ids of the questions to copy, in the order of the copies, at most 1000
@@ -1049,7 +1053,7 @@ class ApiController extends OCSController {
 			$ids[] = $id;
 		}
 
-		$sources = $this->findCopySources($formId, $ids);
+		$sources = $this->findCopySources($form, $ids);
 		[$copies, $headers] = $this->questionMapper->inTransaction(fn (): array => $this->insertCopies($form, $sources, $position));
 		return new DataResponse($copies, Http::STATUS_CREATED, $headers);
 	}
@@ -1186,6 +1190,7 @@ class ApiController extends OCSController {
 		if (is_array($keyValuePairs['extraSettings']['media'] ?? null)) {
 			$sentType = $keyValuePairs['extraSettings']['media']['type'] ?? null;
 			$keyValuePairs['extraSettings'] = $this->mediaService->withDetectedType($keyValuePairs['extraSettings'], $question->getExtraSettings());
+			$this->checkMediaOfTeam($form, $keyValuePairs['extraSettings']['media']['url'] ?? null, $question->getExtraSettings()['media']['url'] ?? null);
 			$mediaTypeChanged = $keyValuePairs['extraSettings']['media']['type'] !== $sentType;
 		}
 
@@ -1267,7 +1272,6 @@ class ApiController extends OCSController {
 			$this->jobList->add(DeleteQuestionFoldersJob::class, [
 				'formId' => $form->getId(),
 				'questionId' => $question->getId(),
-				'ownerId' => $form->getOwnerId(),
 			]);
 		}
 
@@ -1628,6 +1632,7 @@ class ApiController extends OCSController {
 			}
 			$sentType = $keyValuePairs['media']['type'] ?? null;
 			$keyValuePairs['media'] = $this->mediaService->withDetectedType(['media' => $keyValuePairs['media']], ['media' => $option->getMedia()])['media'];
+			$this->checkMediaOfTeam($form, $keyValuePairs['media']['url'] ?? null, $option->getMedia()['url'] ?? null);
 			$mediaTypeChanged = $keyValuePairs['media']['type'] !== $sentType;
 		}
 
@@ -2219,7 +2224,7 @@ class ApiController extends OCSController {
 
 		try {
 			// Is the submission valid
-			$answers = $this->submissionService->validateSubmission($questions, $answers, $form->getOwnerId(), $formId);
+			$answers = $this->submissionService->validateSubmission($questions, $answers, $form);
 		} catch (\InvalidArgumentException $e) {
 			throw new OCSBadRequestException($e->getMessage());
 		}
@@ -2349,7 +2354,7 @@ class ApiController extends OCSController {
 		$questions = $this->formsService->getQuestions($formId);
 		try {
 			// Is the submission valid. Exclude this submission so its current yes votes are not counted twice.
-			$answers = $this->submissionService->validateSubmission($questions, $answers, $form->getOwnerId(), $formId, $submissionId);
+			$answers = $this->submissionService->validateSubmission($questions, $answers, $form, $submissionId);
 		} catch (\InvalidArgumentException $e) {
 			throw new OCSBadRequestException($e->getMessage());
 		}
@@ -2583,9 +2588,6 @@ class ApiController extends OCSController {
 				throw new OCSBadRequestException('Invalid file provided');
 			}
 
-			$userFolder = $this->rootFolder->getUserFolder($form->getOwnerId());
-			$userFolder->getStorage()->verifyPath($path, $uploadedFile['name']);
-
 			$extraSettings = $question->getExtraSettings();
 			if (($extraSettings['maxFileSize'] ?? 0) > 0 && $uploadedFile['size'] > $extraSettings['maxFileSize']) {
 				throw new OCSBadRequestException(sprintf('File size exceeds the maximum allowed size of %s bytes.', $extraSettings['maxFileSize']));
@@ -2624,7 +2626,12 @@ class ApiController extends OCSController {
 				}
 			}
 
-			$folder = $this->getUploadFolder($userFolder, $path);
+			$folder = $this->getUploadFolder($form, $path);
+			$folder->getStorage()->verifyPath($path, $uploadedFile['name']);
+			$freeSpace = $folder->getFreeSpace();
+			if ($freeSpace >= 0 && $uploadedFile['size'] > $freeSpace) {
+				throw new OCSBadRequestException(sprintf('Not enough free space to store the file "%s".', $uploadedFile['name']));
+			}
 			$fileName = $folder->getNonExistingName($uploadedFile['name']);
 			$file = $folder->newFile($fileName, file_get_contents($uploadedFile['tmp_name']));
 
@@ -2651,16 +2658,17 @@ class ApiController extends OCSController {
 	// private functions
 
 	/**
-	 * Get the folder at the given path below the form owner's forms folder, creating it if needed
+	 * Get the folder at the given path in the storage folder of the form, creating it if needed
 	 *
 	 * @throws OCSBadRequestException if files cannot be stored there
 	 */
-	private function getUploadFolder(Folder $userFolder, string $path): Folder {
+	private function getUploadFolder(Form $form, string $path): Folder {
 		try {
-			return $this->filePathHelper->getUploadFolder($userFolder, $path);
-		} catch (NotPermittedException $e) {
-			$this->logger->warning('Cannot store form files in {path}', [
-				'path' => $userFolder->getPath() . '/' . $path,
+			return $this->filePathHelper->getUploadFolder($form, $path);
+		} catch (NotFoundException|NotPermittedException $e) {
+			$this->logger->warning('Cannot store files of form {formId} in {path}', [
+				'formId' => $form->getId(),
+				'path' => $path,
 				'exception' => $e,
 			]);
 			throw new OCSBadRequestException('Files cannot be stored for this form at the moment.');
@@ -2776,11 +2784,10 @@ class ApiController extends OCSController {
 				);
 				$answerEntity->setFileId($uploadedFile->getFileId());
 
-				$userFolder = $this->rootFolder->getUserFolder($form->getOwnerId());
 				$path = $this->formsService->getUploadedFilePath($form, $submissionId, $question['id'], $question['name'], $question['text']);
 
-				$folder = $this->getUploadFolder($userFolder, $path);
-				$file = $userFolder->getById($uploadedFile->getFileId())[0];
+				$folder = $this->getUploadFolder($form, $path);
+				$file = $this->filePathHelper->getStorageFolder($form)->getById($uploadedFile->getFileId())[0];
 				$name = $folder->getNonExistingName($file->getName());
 				$file->move($folder->getPath() . '/' . $name);
 
@@ -2901,6 +2908,49 @@ class ApiController extends OCSController {
 		if (isset($keyValuePairs['fileId'])) {
 			$this->logger->info('Not allowed to update fileId');
 			throw new OCSForbiddenException('Not allowed to update fileId');
+		}
+	}
+
+	/**
+	 * Throws if the form belongs to a team without a team folder and the question takes files
+	 */
+	private function checkQuestionTypeOfTeam(Form $form, string $type): void {
+		if ($type === Constants::ANSWER_TYPE_FILE && !$this->filePathHelper->hasStorage($form)) {
+			$this->logger->debug('The team of the form has no team folder to store files in');
+			throw new OCSForbiddenException('File questions need a team folder');
+		}
+	}
+
+	/**
+	 * Throws if the form belongs to a team and the results file would not be in its team folder
+	 *
+	 * @param string $path the path of the file or its folder in the files of the current user; for a file of another format, its folder is used
+	 */
+	private function checkLinkedFileOfTeam(Form $form, string $currentUserId, string $path, string $fileFormat): void {
+		if ($form->getTeamId() === null) {
+			return;
+		}
+		try {
+			$node = $this->rootFolder->getUserFolder($currentUserId)->get($path);
+		} catch (NotFoundException) {
+			throw new OCSNotFoundException('Could not find the file');
+		}
+		if ($node instanceof File && $node->getExtension() !== $fileFormat) {
+			$node = $node->getParent();
+		}
+		if (!$this->filePathHelper->isInStorage($form, $node->getId())) {
+			$this->logger->debug('The results file of a team form must be in the team folder');
+			throw new OCSForbiddenException('The results file must be in the team folder');
+		}
+	}
+
+	/**
+	 * Throws if the form belongs to a team and the media is shared from outside its team folder
+	 */
+	private function checkMediaOfTeam(Form $form, ?string $url, ?string $storedUrl): void {
+		if (!$this->mediaService->isAllowedOnForm($form, $url, $storedUrl)) {
+			$this->logger->debug('The media of a team form must be in the team folder');
+			throw new OCSForbiddenException($this->l10n->t('The media must be in the team folder'));
 		}
 	}
 
@@ -3324,13 +3374,15 @@ class ApiController extends OCSController {
 	 *
 	 * A question that does not exist and a question of a form the user cannot edit are both not found, so the answer does not tell them apart.
 	 *
-	 * @param int $formId the form the questions are copied into, which the user can edit
+	 * @param Form $form the form the questions are copied into, which the user can edit
 	 * @param list<int> $fromIds ids of the questions to copy
 	 * @return list<Question> the questions, in the order of their ids
 	 * @throws NoSuchFormException Could not find question
 	 * @throws OCSBadRequestException Datetime question type no longer supported, for a question of another form
+	 * @throws OCSForbiddenException a team form cannot take a file question without a team folder
 	 */
-	private function findCopySources(int $formId, array $fromIds): array {
+	private function findCopySources(Form $form, array $fromIds): array {
+		$formId = $form->getId();
 		$found = [];
 		foreach ($this->questionMapper->findByIds($fromIds) as $question) {
 			$found[$question->getId()] = $question;
@@ -3356,6 +3408,9 @@ class ApiController extends OCSController {
 				throw new OCSBadRequestException('Datetime question type no longer supported');
 			}
 			$sources[] = $source;
+		}
+		foreach ($sources as $source) {
+			$this->checkQuestionTypeOfTeam($form, $source->getType());
 		}
 		return $sources;
 	}
@@ -3419,7 +3474,7 @@ class ApiController extends OCSController {
 			$mediaRemoved = false;
 			$mediaTypeChanged = false;
 			if (array_key_exists('media', $questionData['extraSettings'])) {
-				[$media, $mediaRemoved, $mediaTypeChanged] = $this->checkCopiedMedia($questionData['extraSettings']['media']);
+				[$media, $mediaRemoved, $mediaTypeChanged] = $this->checkCopiedMedia($form, $source, $questionData['extraSettings']['media']);
 				if ($media === null) {
 					unset($questionData['extraSettings']['media']);
 				} else {
@@ -3444,7 +3499,7 @@ class ApiController extends OCSController {
 				}
 				$optionData['questionId'] = $copy->getId();
 				if ($optionData['media'] !== null) {
-					[$optionData['media'], $optionMediaRemoved, $optionMediaTypeChanged] = $this->checkCopiedMedia($optionData['media']);
+					[$optionData['media'], $optionMediaRemoved, $optionMediaTypeChanged] = $this->checkCopiedMedia($form, $source, $optionData['media']);
 					$mediaRemoved = $mediaRemoved || $optionMediaRemoved;
 					$mediaTypeChanged = $mediaTypeChanged || $optionMediaTypeChanged;
 				}
@@ -3516,11 +3571,14 @@ class ApiController extends OCSController {
 	/**
 	 * The media of a copied question or option, checked as when it is saved
 	 *
+	 * @param Form $form the form of the copy
+	 * @param Question $source the copied question
 	 * @param mixed $media the media of the copied question or option
-	 * @return array{0: ?FormsMedia, 1: bool, 2: bool} the media with its type detected again, or null when it is not valid; whether it was removed; whether its type changed
+	 * @return array{0: ?FormsMedia, 1: bool, 2: bool} the media with its type detected again, or null when it is not valid or the form may not show it; whether it was removed; whether its type changed
 	 */
-	private function checkCopiedMedia(mixed $media): array {
-		if (!is_array($media) || !FormsService::isMediaValid($media)) {
+	private function checkCopiedMedia(Form $form, Question $source, mixed $media): array {
+		if (!is_array($media) || !FormsService::isMediaValid($media)
+			|| ($source->getFormId() !== $form->getId() && !$this->mediaService->isAllowedOnForm($form, $media['url'] ?? null))) {
 			return [null, true, false];
 		}
 		$checked = $this->mediaService->withCurrentType($media);

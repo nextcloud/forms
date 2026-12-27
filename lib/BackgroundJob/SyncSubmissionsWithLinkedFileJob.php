@@ -8,13 +8,15 @@
 namespace OCA\Forms\BackgroundJob;
 
 use OCA\Forms\Db\FormMapper;
+use OCA\Forms\Exception\TeamFolderNotAvailableException;
+use OCA\Forms\Helper\FilePathHelper;
+use OCA\Forms\Service\CirclesService;
 use OCA\Forms\Service\SubmissionService;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\IJobList;
 use OCP\BackgroundJob\QueuedJob;
 use OCP\Files\File;
-use OCP\Files\IRootFolder;
 use OCP\Files\NotFoundException;
 use OCP\IUserManager;
 use OCP\IUserSession;
@@ -31,7 +33,8 @@ class SyncSubmissionsWithLinkedFileJob extends QueuedJob {
 	public function __construct(
 		ITimeFactory $time,
 		private readonly FormMapper $formMapper,
-		private readonly IRootFolder $rootFolder,
+		private readonly FilePathHelper $filePathHelper,
+		private readonly CirclesService $circlesService,
 		private readonly SubmissionService $submissionService,
 		private readonly LoggerInterface $logger,
 		private readonly IUserManager $userManager,
@@ -46,6 +49,7 @@ class SyncSubmissionsWithLinkedFileJob extends QueuedJob {
 	 */
 	#[\Override]
 	public function run($argument): void {
+		$this->circlesService->clearCache();
 		$oldUser = $this->userSession->getUser();
 		$formId = $argument['form_id'];
 		$attempt = $argument['attempt'] ?? 1;
@@ -59,7 +63,12 @@ class SyncSubmissionsWithLinkedFileJob extends QueuedJob {
 			$this->userSession->setUser($user);
 
 			$fileFormat = $form->getFileFormat();
-			$file = $this->rootFolder->getUserFolder($ownerId)->getFirstNodeById($form->getFileId())
+			try {
+				$storageFolder = $this->filePathHelper->getStorageFolder($form);
+			} catch (TeamFolderNotAvailableException $e) {
+				throw new \RuntimeException($e->getMessage(), 0, $e);
+			}
+			$file = $storageFolder->getFirstNodeById($form->getFileId())
 				?? throw new NotFoundException('File not found');
 
 			if (!$file instanceof File || $file->getExtension() !== $fileFormat) {

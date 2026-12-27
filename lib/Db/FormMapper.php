@@ -15,8 +15,6 @@ use OCP\AppFramework\Db\Entity;
 use OCP\AppFramework\Db\QBMapper;
 use OCP\Comments\ICommentsManager;
 use OCP\DB\QueryBuilder\IQueryBuilder;
-use OCP\Files\Folder;
-use OCP\Files\IRootFolder;
 use OCP\IDBConnection;
 use OCP\Share\IShare;
 use Psr\Log\LoggerInterface;
@@ -39,7 +37,6 @@ class FormMapper extends QBMapper {
 		private readonly ICommentsManager $commentsManager,
 		private readonly FilePathHelper $filePathHelper,
 		private readonly UploadedFileMapper $uploadedFileMapper,
-		private readonly IRootFolder $rootFolder,
 		private readonly UploadedFilesShareService $uploadedFilesShareService,
 		private readonly LoggerInterface $logger,
 		private readonly FavoriteMapper $favoriteMapper,
@@ -383,18 +380,8 @@ class FormMapper extends QBMapper {
 	 */
 	private function deleteFormFolder(Form $form): void {
 		try {
-			/** @var Folder $formsFolder */
-			$formsFolder = $this->filePathHelper->getFormsFolder($form->getOwnerId());
-			if ($formsFolder === null) {
-				return;
-			}
-			$formFolderPrefix = $form->getId() . ' - ';
-
-			// Iterate through form folders and delete matching folders
-			foreach ($formsFolder->getDirectoryListing() as $node) {
-				if (str_starts_with((string)$node->getName(), $formFolderPrefix)) {
-					$node->delete();
-				}
+			foreach ($this->filePathHelper->getAllFormFolders($form) as $formFolder) {
+				$formFolder->delete();
 			}
 		} catch (\Throwable $e) {
 			$this->logger->warning('Failed to delete form folder: {error}', [
@@ -411,14 +398,10 @@ class FormMapper extends QBMapper {
 	private function deleteUploadedFiles(Form $form): void {
 		try {
 			$uploadedFiles = $this->uploadedFileMapper->findByFormId($form->getId());
-			$userFolder = $this->rootFolder->getUserFolder($form->getOwnerId());
-
-			foreach ($uploadedFiles as $uploadedFile) {
-				$nodes = $userFolder->getById($uploadedFile->getFileId());
-
-				if (!empty($nodes)) {
-					$node = $nodes[0];
-					$node->delete();
+			if ($uploadedFiles !== [] && $this->filePathHelper->hasStorage($form)) {
+				$storageFolder = $this->filePathHelper->getStorageFolder($form);
+				foreach ($uploadedFiles as $uploadedFile) {
+					$storageFolder->getFirstNodeById($uploadedFile->getFileId())?->delete();
 				}
 			}
 

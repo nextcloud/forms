@@ -456,6 +456,7 @@ class ApiV3Test extends IntegrationBase {
 					'showExpiration' => false,
 					// 'lastUpdated' => time() can not be checked exactly
 					'canSubmit' => true,
+					'hasTeamFolder' => null,
 					'permissions' => Constants::PERMISSION_ALL,
 					'questions' => [],
 					'shares' => [],
@@ -533,6 +534,7 @@ class ApiV3Test extends IntegrationBase {
 					'showExpiration' => false,
 					'lastUpdated' => 123456789,
 					'canSubmit' => true,
+					'hasTeamFolder' => null,
 					'permissions' => Constants::PERMISSION_ALL,
 					'submissionMessage' => 'Back to website',
 					'questions' => [

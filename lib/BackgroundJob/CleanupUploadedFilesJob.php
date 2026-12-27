@@ -10,18 +10,22 @@ namespace OCA\Forms\BackgroundJob;
 use OCA\Forms\Constants;
 use OCA\Forms\Db\FormMapper;
 use OCA\Forms\Db\UploadedFileMapper;
+use OCA\Forms\Helper\FilePathHelper;
+use OCA\Forms\Service\CirclesService;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\TimedJob;
 use OCP\Files\Folder;
-use OCP\Files\IRootFolder;
+use OCP\Files\Node;
+use OCP\Files\NotFoundException;
 use Psr\Log\LoggerInterface;
 
 class CleanupUploadedFilesJob extends TimedJob {
 	private const FILE_LIFETIME = '-1 hour';
 
 	public function __construct(
-		private readonly IRootFolder $rootFolder,
+		private readonly FilePathHelper $filePathHelper,
+		private readonly CirclesService $circlesService,
 		private readonly FormMapper $formMapper,
 		private readonly UploadedFileMapper $uploadedFileMapper,
 		private readonly LoggerInterface $logger,
@@ -37,6 +41,7 @@ class CleanupUploadedFilesJob extends TimedJob {
 	 */
 	#[\Override]
 	public function run($argument): void {
+		$this->circlesService->clearCache();
 		$dateTime = new \DateTimeImmutable(self::FILE_LIFETIME);
 
 		$this->logger->info('Deleting files that were uploaded before {before} and still not submitted.', [
@@ -46,7 +51,7 @@ class CleanupUploadedFilesJob extends TimedJob {
 		$uploadedFiles = $this->uploadedFileMapper->findUploadedEarlierThan($dateTime);
 
 		$deleted = 0;
-		$usersToCleanup = [];
+		$foldersToCleanup = [];
 		foreach ($uploadedFiles as $uploadedFile) {
 			$this->logger->info('Deleting uploaded file "{originalFileName}" for form {formId}.', [
 				'originalFileName' => $uploadedFile->getOriginalFileName(),
@@ -63,14 +68,20 @@ class CleanupUploadedFilesJob extends TimedJob {
 				continue;
 			}
 
-			$usersToCleanup[$form->getOwnerId()] = true;
-			$userFolder = $this->rootFolder->getUserFolder($form->getOwnerId());
+			if (!$this->filePathHelper->hasStorage($form)) {
+				$this->logger->notice('The team folder of form {formId} is not available, its uploaded files are deleted later.', [
+					'formId' => $form->getId(),
+				]);
+				continue;
+			}
+			$storageFolder = $this->filePathHelper->getStorageFolder($form);
+			$foldersToCleanup[$storageFolder->getPath()] = $storageFolder;
+			$node = $storageFolder->getFirstNodeById($uploadedFile->getFileId());
 
-			$nodes = $userFolder->getById($uploadedFile->getFileId());
-
-			if (!empty($nodes)) {
-				$node = $nodes[0];
-				$node->delete();
+			if ($node !== null) {
+				if (!$this->delete($node)) {
+					continue;
+				}
 			} else {
 				$this->logger->warning('Could not find uploaded file "{fileId}" for deletion.', [
 					'fileId' => $uploadedFile->getFileId(),
@@ -84,25 +95,39 @@ class CleanupUploadedFilesJob extends TimedJob {
 
 		$this->logger->info('Deleted {deleted} uploaded files.', ['deleted' => $deleted]);
 
-		// now delete empty folders in user folders
+		// now delete empty folders in user and team folders
 		$deleted = 0;
-		foreach (array_keys($usersToCleanup) as $userId) {
-			$this->logger->info('Cleaning up empty folders for user {userId}.', ['userId' => $userId]);
-			$userFolder = $this->rootFolder->getUserFolder($userId);
-
-			$unsubmittedFilesFolder = $userFolder->get(Constants::UNSUBMITTED_FILES_FOLDER);
+		foreach ($foldersToCleanup as $path => $storageFolder) {
+			$this->logger->info('Cleaning up empty folders in {path}.', ['path' => $path]);
+			try {
+				$unsubmittedFilesFolder = $storageFolder->get(Constants::UNSUBMITTED_FILES_FOLDER);
+			} catch (NotFoundException) {
+				continue;
+			}
 			if (!$unsubmittedFilesFolder instanceof Folder) {
 				continue;
 			}
 
 			foreach ($unsubmittedFilesFolder->getDirectoryListing() as $node) {
-				if ($node->getName() < $dateTime->getTimestamp()) {
-					$node->delete();
+				if ($node->getName() < $dateTime->getTimestamp() && $this->delete($node)) {
 					$deleted++;
 				}
 			}
 		}
 
 		$this->logger->info('Deleted {deleted} folders.', ['deleted' => $deleted]);
+	}
+
+	/**
+	 * @return bool whether the node was deleted, a failure is logged
+	 */
+	private function delete(Node $node): bool {
+		try {
+			$node->delete();
+			return true;
+		} catch (\Throwable $e) {
+			$this->logger->warning('Could not delete {path}, it is tried again later.', ['path' => $node->getPath(), 'exception' => $e]);
+			return false;
+		}
 	}
 }

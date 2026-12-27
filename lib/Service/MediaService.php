@@ -10,6 +10,8 @@ declare(strict_types=1);
 namespace OCA\Forms\Service;
 
 use OCA\Forms\Constants;
+use OCA\Forms\Db\Form;
+use OCA\Forms\Helper\FilePathHelper;
 use OCA\Forms\ResponseDefinitions;
 use OCP\Constants as OCPConstants;
 use OCP\Files\File;
@@ -47,6 +49,7 @@ class MediaService {
 		private readonly IRequest $request,
 		private readonly IPreview $preview,
 		private readonly HeaderImageService $headerImageService,
+		private readonly FilePathHelper $filePathHelper,
 	) {
 	}
 
@@ -113,6 +116,21 @@ class MediaService {
 		}
 		return $this->getSharedFile($url, fn (File $file): bool => $this->getMediaType($file) === Constants::MEDIA_TYPE_IMAGE
 			&& $this->preview->isAvailable($file)) !== null;
+	}
+
+	/**
+	 * Whether a form may show the media at an address: a personal form any media, a form of a team no file that is
+	 * shared from outside the team folder. An address already stored stays allowed.
+	 *
+	 * @param ?string $url the address, already looked up with a throttled method
+	 * @param ?string $storedUrl the address stored so far
+	 */
+	public function isAllowedOnForm(Form $form, ?string $url, ?string $storedUrl = null): bool {
+		if ($form->getTeamId() === null || $url === null || $url === '' || $url === $storedUrl) {
+			return true;
+		}
+		$share = $this->getStoredShare($url);
+		return $share === null || $this->filePathHelper->isInStorage($form, $share->getNodeId());
 	}
 
 	/**

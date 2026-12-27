@@ -34,6 +34,9 @@ class CirclesService {
 
 	private array $owningTeams = [];
 
+	/** @var array<string, ?TeamFolder> the folder of each team looked up in this request */
+	private array $teamFolders = [];
+
 	public function __construct(
 		private readonly IAppManager $appManager,
 		private readonly ContainerInterface $container,
@@ -139,8 +142,11 @@ class CirclesService {
 	 * @return ?TeamFolder null if the team has none or it could not be determined
 	 */
 	public function getTeamFolder(string $teamId): ?TeamFolder {
+		if (array_key_exists($teamId, $this->teamFolders)) {
+			return $this->teamFolders[$teamId];
+		}
 		try {
-			return $this->container->get(ITeamManager::class)->getTeamFolderProvider()?->getTeamFolder($teamId);
+			return $this->teamFolders[$teamId] = $this->container->get(ITeamManager::class)->getTeamFolderProvider()?->getTeamFolder($teamId);
 		} catch (Throwable $e) {
 			$this->logger->warning('Could not get the folder of team {teamId}', ['teamId' => $teamId, 'exception' => $e]);
 			return null;
@@ -167,6 +173,7 @@ class CirclesService {
 	public function clearCache(): void {
 		$this->userLevels = [];
 		$this->owningTeams = [];
+		$this->teamFolders = [];
 	}
 
 	/**

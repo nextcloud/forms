@@ -21,6 +21,7 @@ use OCA\Forms\Db\Submission;
 use OCA\Forms\Db\SubmissionMapper;
 use OCA\Forms\Db\UploadedFileMapper;
 use OCA\Forms\Helper\AnswerKeys;
+use OCA\Forms\Helper\FilePathHelper;
 use OCA\Forms\Helper\JumpHelper;
 use OCA\Forms\Helper\OutputHelper;
 use OCA\Forms\ResponseDefinitions;
@@ -78,6 +79,7 @@ class SubmissionService {
 		private readonly OptionMapper $optionMapper,
 		private readonly IEmailValidator $emailValidator,
 		private readonly IUserConfig $userConfig,
+		private readonly FilePathHelper $filePathHelper,
 	) {
 		$this->currentUser = $userSession->getUser();
 	}
@@ -945,7 +947,7 @@ class SubmissionService {
 			return false;
 		}
 		try {
-			$this->validateSubmission([['isRequired' => true] + $question], [$question['id'] => $answer], '', $formId);
+			$this->validateSubmission([['isRequired' => true] + $question], [$question['id'] => $answer], Form::fromParams(['id' => $formId]));
 		} catch (\InvalidArgumentException) {
 			return false;
 		}
@@ -962,13 +964,12 @@ class SubmissionService {
 	 *
 	 * @param array $questions Array of the questions of the form
 	 * @param array $answers Array of the submitted answers
-	 * @param string $formOwnerId Owner of the form
-	 * @param int $formId Id of the form being submitted
+	 * @param Form $form the form being submitted
 	 * @param ?int $submissionId Submission being edited, so its saved votes are not counted again
 	 * @return array the answers by question id, without the answers to skipped questions
 	 * @throw \InvalidArgumentException if validation failed
 	 */
-	public function validateSubmission(array $questions, array $answers, string $formOwnerId, int $formId, ?int $submissionId = null): array {
+	public function validateSubmission(array $questions, array $answers, Form $form, ?int $submissionId = null): array {
 		$visibleQuestions = self::getQuestionsOnPath($questions, $answers);
 
 		// Check by questions
@@ -1134,7 +1135,7 @@ class SubmissionService {
 					try {
 						$uploadedFile = $this->uploadedFileMapper->getForSubmission(
 							(int)$answer['uploadedFileId'],
-							$formId,
+							$form->getId(),
 							$questionId,
 							$answer['uploadToken'] ?? '',
 						);
@@ -1142,8 +1143,7 @@ class SubmissionService {
 						throw new \InvalidArgumentException(sprintf('File "%s" for question "%s" not exists anymore. Please delete and re-upload the file.', $answer['fileName'] ?? $answer['uploadedFileId'], $question['text']));
 					}
 
-					$nodes = $this->rootFolder->getUserFolder($formOwnerId)->getById($uploadedFile->getFileId());
-					if (empty($nodes)) {
+					if (!$this->filePathHelper->isInStorage($form, $uploadedFile->getFileId())) {
 						throw new \InvalidArgumentException(sprintf('File "%s" for question "%s" not exists anymore. Please delete and re-upload the file.', $answer['fileName'] ?? $answer['uploadedFileId'], $question['text']));
 					}
 				}

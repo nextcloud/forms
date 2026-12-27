@@ -20,8 +20,12 @@ use OCP\Files\Folder;
 use OCP\Files\IFilenameValidator;
 use OCP\Files\IRootFolder;
 use OCP\Files\NotFoundException;
+use OCP\IUser;
+use OCP\IUserManager;
+use OCP\IUserSession;
 use OCP\Share\IManager;
 use OCP\Share\IShare;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 use Test\TestCase;
@@ -33,6 +37,8 @@ class UploadedFilesShareServiceTest extends TestCase {
 	private ShareMapper|MockObject $shareMapper;
 	private IRootFolder|MockObject $rootFolder;
 	private IManager|MockObject $shareManager;
+	private IUserSession|MockObject $userSession;
+	private IUserManager|MockObject $userManager;
 	private LoggerInterface|MockObject $logger;
 
 	protected function setUp(): void {
@@ -41,20 +47,24 @@ class UploadedFilesShareServiceTest extends TestCase {
 		$this->shareMapper = $this->createMock(ShareMapper::class);
 		$this->rootFolder = $this->createMock(IRootFolder::class);
 		$this->shareManager = $this->createMock(IManager::class);
+		$this->userSession = $this->createMock(IUserSession::class);
+		$this->userManager = $this->createMock(IUserManager::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$fileNameValidator = $this->createMock(IFilenameValidator::class);
 		$fileNameValidator->method('sanitizeFilename')->willReturnArgument(0);
 		$filePathHelper = new FilePathHelper(
 			$this->rootFolder,
 			$fileNameValidator,
+			$this->createMock(\OCA\Forms\Service\CirclesService::class),
 		);
 
 		$this->service = new UploadedFilesShareService(
 			$filePathHelper,
 			$this->shareManager,
 			$this->shareMapper,
+			$this->userSession,
+			$this->userManager,
 			$this->logger,
-			$this->rootFolder,
 		);
 	}
 
@@ -111,6 +121,45 @@ class UploadedFilesShareServiceTest extends TestCase {
 		$this->service->removeAllForForm($form);
 	}
 
+	public static function dataUserWhoShares(): array {
+		return [
+			'creator of the share' => ['team1', 'creator', 'respondent', ['creator', 'respondent']],
+			'owner of the team' => ['team1', null, null, ['owner', null]],
+			'personal form in a job' => [null, null, null, ['owner', null]],
+			'personal form' => [null, null, 'editor', ['editor']],
+		];
+	}
+
+	#[DataProvider('dataUserWhoShares')]
+	public function testTheFilesAreSharedByAUserWhoKnowsTheTeam(?string $teamId, ?string $createdBy, ?string $currentUserId, array $expected): void {
+		$getUser = function (?string $userId): ?IUser {
+			if ($userId === null) {
+				return null;
+			}
+			$user = $this->createMock(IUser::class);
+			$user->method('getUID')->willReturn($userId);
+			return $user;
+		};
+		$this->userSession->method('getUser')->willReturn($getUser($currentUserId));
+		$this->userManager->method('get')->willReturnCallback($getUser);
+		$users = [];
+		$this->userSession->method('setVolatileActiveUser')->willReturnCallback(static function (?IUser $user) use (&$users): void {
+			$users[] = $user?->getUID();
+		});
+		$filePathHelper = $this->createMock(FilePathHelper::class);
+		$filePathHelper->method('hasStorage')->willReturn(true);
+		$this->shareManager->method('newShare')->willReturn($this->createMock(IShare::class));
+		$this->shareManager->expects($this->once())->method('createShare')->willThrowException(new \RuntimeException());
+		$service = new UploadedFilesShareService($filePathHelper, $this->shareManager, $this->shareMapper, $this->userSession, $this->userManager, $this->logger);
+
+		$service->addForCollaborator(
+			Form::fromParams(['id' => 2, 'ownerId' => 'owner', 'teamId' => $teamId]),
+			Share::fromParams(['shareType' => IShare::TYPE_CIRCLE, 'shareWith' => 'reviewers', 'createdBy' => $createdBy]),
+		);
+
+		$this->assertSame($expected, $users);
+	}
+
 	public function testRemoveForCollaboratorRevokesSharesOnRenamedFormFolder(): void {
 		$form = new Form();
 		$form->setId(19);
@@ -136,6 +185,16 @@ class UploadedFilesShareServiceTest extends TestCase {
 			->method('deleteShare')
 			->with($fileShare);
 
+		$this->service->removeForCollaborator($form, $share);
+	}
+
+	public function testTheTeamThatOwnsTheFormHasNoFilesShare(): void {
+		$form = Form::fromParams(['id' => 2, 'ownerId' => 'owner', 'teamId' => 'team1']);
+		$share = Share::fromParams(['shareType' => IShare::TYPE_CIRCLE, 'shareWith' => 'team1']);
+		$this->shareManager->expects($this->never())->method('getSharesBy');
+		$this->shareManager->expects($this->never())->method('createShare');
+
+		$this->service->addForCollaborator($form, $share);
 		$this->service->removeForCollaborator($form, $share);
 	}
 

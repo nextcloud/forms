@@ -19,6 +19,7 @@ use OCA\Forms\Service\CirclesService;
 use OCP\App\IAppManager;
 use OCP\Teams\ITeamFolderProvider;
 use OCP\Teams\ITeamManager;
+use OCP\Teams\TeamFolder;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -414,6 +415,29 @@ class CirclesServiceTest extends TestCase {
 			$this->assertSame($user, $currentUser, $method);
 			$this->assertTrue($isSuperSession, $method);
 		}
+	}
+
+	public function testGetTeamFolderIsRememberedUntilTheCacheIsCleared(): void {
+		if (!class_exists(TeamFolder::class)) {
+			$this->markTestSkipped('Team folders are available since Nextcloud 35');
+		}
+		$this->appManager->method('isEnabledForUser')->willReturn(true);
+		$old = new TeamFolder(1, 'Old', null);
+		$new = new TeamFolder(1, 'New', null);
+		$provider = $this->createMock(ITeamFolderProvider::class);
+		$provider->method('getTeamFolder')->willReturnOnConsecutiveCalls(null, $old, $new);
+		$teamManager = $this->createMock(ITeamManager::class);
+		$teamManager->method('getTeamFolderProvider')->willReturn($provider);
+		$this->container->method('get')->with(ITeamManager::class)->willReturn($teamManager);
+		$service = new CirclesService($this->appManager, $this->container, $this->logger);
+
+		$this->assertNull($service->getTeamFolder('team'));
+		$this->assertNull($service->getTeamFolder('team'));
+		$service->clearCache();
+		$this->assertSame($old, $service->getTeamFolder('team'));
+		$this->assertSame($old, $service->getTeamFolder('team'));
+		$service->clearCache();
+		$this->assertSame($new, $service->getTeamFolder('team'));
 	}
 
 	public function testIsWithoutTeamFolder(): void {

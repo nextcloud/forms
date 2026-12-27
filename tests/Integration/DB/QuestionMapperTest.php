@@ -92,6 +92,15 @@ class QuestionMapperTest extends IntegrationBase {
 		$this->assertSame('Active question', $question->getText());
 	}
 
+	public function testFindFormIdsWithType(): void {
+		$formId = $this->testForms[0]['id'];
+		$type = $this->questionMapper->findById($this->testForms[0]['questions'][0]['id'])->getType();
+
+		$this->assertSame([$formId], $this->questionMapper->findFormIdsWithType([$formId, 2147483647], $type));
+		$this->assertSame([], $this->questionMapper->findFormIdsWithType([$formId], 'other'));
+		$this->assertSame([], $this->questionMapper->findFormIdsWithType([], $type));
+	}
+
 	public function testFindByIdSkipsDeletedQuestion(): void {
 		$this->expectException(DoesNotExistException::class);
 		$this->questionMapper->findById($this->testForms[0]['questions'][1]['id']);

@@ -1158,6 +1158,7 @@ JSON
 			$this->createMock(IRequest::class),
 			$this->createMock(IPreview::class),
 			$headerImageService,
+			$this->createMock(\OCA\Forms\Helper\FilePathHelper::class),
 		);
 		$this->formMapper->expects($this->once())
 			->method('insert')
