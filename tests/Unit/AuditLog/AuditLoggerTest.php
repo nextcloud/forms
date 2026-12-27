@@ -77,7 +77,6 @@ class AuditLoggerTest extends TestCase {
 			'shareId' => 9,
 			'formId' => 5,
 			'shareType' => IShare::TYPE_LINK,
-			'shareWith' => null,
 			'permissions' => ['submit'],
 		]);
 

@@ -368,7 +368,6 @@ class ShareApiControllerTest extends TestCase {
 					'shareId' => 13,
 					'formId' => 5,
 					'shareType' => IShare::TYPE_LINK,
-					'shareWith' => null,
 					'permissions' => $permissions,
 				]],
 			]);
@@ -610,8 +609,6 @@ class ShareApiControllerTest extends TestCase {
 			[Operation::ShareDeleted, 'Share %s of form %s was deleted', [
 				'shareId' => 8,
 				'formId' => 5,
-				'shareType' => null,
-				'shareWith' => null,
 				'permissions' => [Constants::PERMISSION_SUBMIT],
 			]],
 		]);
@@ -1133,7 +1130,7 @@ class ShareApiControllerTest extends TestCase {
 					'shareId' => $share['id'],
 					'formId' => $share['formId'],
 					'shareType' => $share['shareType'],
-					'shareWith' => $share['shareType'] === IShare::TYPE_LINK ? null : $share['shareWith'],
+					...($share['shareType'] === IShare::TYPE_LINK ? [] : ['shareWith' => $share['shareWith']]),
 					'permissions' => $keyValuePairs['permissions'],
 					'tokenChanged' => false,
 				]],
@@ -1229,7 +1226,6 @@ class ShareApiControllerTest extends TestCase {
 				'shareId' => 8,
 				'formId' => 5,
 				'shareType' => IShare::TYPE_LINK,
-				'shareWith' => null,
 				'permissions' => [Constants::PERMISSION_SUBMIT],
 				'tokenChanged' => true,
 			]],
