@@ -88,7 +88,7 @@ class UploadedFilesShareService {
 		try {
 			$folders = $this->filePathHelper->getAllFormFoldersById($form->getId(), $form->getOwnerId());
 			foreach ($folders as $folder) {
-				$folderShares = $this->shareManager->getSharesBy($form->getOwnerId(), $formShare->getShareType(), $folder, false, -1);
+				$folderShares = $this->shareManager->getSharesBy($form->getOwnerId(), $formShare->getShareType(), $folder, false, -1, 0, false);
 				foreach ($folderShares as $folderShare) {
 					if ($folderShare->getSharedWith() === $formShare->getShareWith()) {
 						$this->shareManager->deleteShare($folderShare);
