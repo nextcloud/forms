@@ -1071,9 +1071,10 @@ export default defineComponent({
 	) !important;
 }
 
-.question__item--with-actions:not(.question__item--with-target)
-	.question__input {
-	padding-inline-end: calc(var(--default-clickable-area) + 2 * var(--default-grid-baseline)) !important;
+.question__item--with-actions:not(.question__item--with-target) .question__input {
+	padding-inline-end: calc(
+			var(--default-clickable-area) + 2 * var(--default-grid-baseline)
+		) !important;
 
 	&--shifted {
 		padding-inline-end: calc(34px + 2 * var(--default-grid-baseline)) !important;
@@ -1085,7 +1086,9 @@ export default defineComponent({
 	)
 	.question__input {
 	&--shifted {
-		padding-inline-end: calc(var(--default-clickable-area) + 34px + 3 * var(--default-grid-baseline)) !important;
+		padding-inline-end: calc(
+				var(--default-clickable-area) + 34px + 3 * var(--default-grid-baseline)
+			) !important;
 	}
 }
 
