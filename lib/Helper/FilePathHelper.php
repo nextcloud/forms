@@ -30,6 +30,18 @@ class FilePathHelper {
 	}
 
 	/**
+	 * Normalize the name of a download by also replacing control characters and the characters whose ASCII form has a slash,
+	 * such as ½, which the server refuses
+	 */
+	public function normalizeDownloadName(string $fileName): string {
+		return (string)preg_replace(
+			['/\p{Cc}+/u', '/[\x{BC}-\x{BE}\x{F7}\x{2044}\x{2100}\x{2101}\x{2105}\x{2106}\x{2150}-\x{215F}\x{2189}\x{2215}\x{2216}\x{33A7}\x{33A8}\x{33AE}\x{33AF}\x{33C6}\x{33DE}\x{33DF}\x{FE68}\x{FF0F}\x{FF3C}]/u'],
+			[' ', '-'],
+			$this->normalizeFileName($fileName),
+		);
+	}
+
+	/**
 	 * Get the folder path for uploaded files of a form
 	 */
 	public function getFormUploadedFilesFolderPath(Form $form): string {
