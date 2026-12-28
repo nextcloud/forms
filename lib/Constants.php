@@ -129,6 +129,11 @@ class Constants {
 	public const HEADER_IMAGE_TITLE_MAX_LENGTH = 200;
 
 	/**
+	 * Most questions one request can copy
+	 */
+	public const MAX_COPIED_QUESTIONS = 1000;
+
+	/**
 	 * Types of the rows of a user's navigation sections: their own labels, and the
 	 * built-in sections that only keep their position and collapsed state
 	 */

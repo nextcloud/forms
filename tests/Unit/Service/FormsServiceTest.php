@@ -3699,6 +3699,25 @@ class FormsServiceTest extends TestCase {
 		$this->assertEquals(['image/*', 'x-office/document', '.pdf'], $result[1]['accept']);
 	}
 
+	public function testGetQuestionShapesTheQuestionAsTheQuestionsOfTheForm(): void {
+		$this->questionMapper->method('findById')->willReturnMap([
+			[2, $this->createQuestionEntity(['id' => 2, 'type' => Constants::ANSWER_TYPE_FILE, 'isRequired' => false, 'extraSettings' => [
+				'allowedFileTypes' => ['image'],
+				'allowedFileExtensions' => ['pdf'],
+			]])],
+			[3, $this->createQuestionEntity(['id' => 3, 'type' => Constants::ANSWER_TYPE_MULTIPLE, 'isRequired' => false, 'extraSettings' => ['optionsLimitMin' => 2]])],
+		]);
+		$this->optionMapper->method('findByQuestion')->willReturn([]);
+
+		$file = $this->formsService->getQuestion(2);
+		$choice = $this->formsService->getQuestion(3);
+
+		$this->assertSame(['image/*', '.pdf'], $file['accept']);
+		$this->assertFalse($file['isRequired']);
+		$this->assertSame([], $choice['accept']);
+		$this->assertTrue($choice['isRequired']);
+	}
+
 	public function testWithMediaShownToUserDetectsTheTypeOfQuestionMediaAgain(): void {
 		$result = $this->formsService->withMediaShownToUser([
 			['id' => 1, 'type' => 'text', 'extraSettings' => ['media' => ['url' => 'https://cloud.example/s/removed', 'type' => 'image']], 'options' => []],

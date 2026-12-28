@@ -102,6 +102,51 @@ class QuestionMapperTest extends IntegrationBase {
 		$this->questionMapper->findById(2147483647);
 	}
 
+	public function testFindByIdsFindsActiveQuestionsOnly(): void {
+		$questions = $this->questionMapper->findByIds([
+			$this->testForms[0]['questions'][0]['id'],
+			$this->testForms[0]['questions'][1]['id'],
+			$this->testForms[0]['questions'][0]['id'],
+			2147483647,
+		]);
+
+		$this->assertSame(['Active question'], array_map(static fn (Question $question): string => $question->getText(), $questions));
+	}
+
+	public function testInTransactionKeepsTheChangesOfTheCallback(): void {
+		$question = $this->questionMapper->inTransaction(fn (): Question => $this->questionMapper->insert(Question::fromParams([
+			'formId' => $this->testForms[0]['id'],
+			'order' => 3,
+			'type' => 'short',
+			'text' => 'Kept question',
+		])));
+		$this->testForms[0]['questions'][] = ['id' => $question->getId(), 'options' => []];
+
+		$this->assertSame('Kept question', $this->questionMapper->findById($question->getId())->getText());
+	}
+
+	public function testInTransactionRollsBackWhenTheCallbackThrows(): void {
+		$inserted = null;
+		try {
+			$this->questionMapper->inTransaction(function () use (&$inserted): void {
+				$inserted = $this->questionMapper->insert(Question::fromParams([
+					'formId' => $this->testForms[0]['id'],
+					'order' => 3,
+					'type' => 'short',
+					'text' => 'Rolled back question',
+				]));
+				throw new \RuntimeException('Copy failed');
+			});
+			$this->fail('The exception of the callback was not thrown');
+		} catch (\RuntimeException $e) {
+			$this->assertSame('Copy failed', $e->getMessage());
+		}
+
+		$this->assertNotNull($inserted);
+		$this->expectException(DoesNotExistException::class);
+		$this->questionMapper->findById($inserted->getId());
+	}
+
 	public function testInsertAssignsANewCorrelationId(): void {
 		$question = $this->questionMapper->insert(Question::fromParams([
 			'formId' => $this->testForms[0]['id'],

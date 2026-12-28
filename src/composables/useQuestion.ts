@@ -37,6 +37,7 @@ export const QUESTION_EMITS = [
 	'update:values',
 	'delete',
 	'clone',
+	'copyTo',
 	'moveDown',
 	'moveUp',
 	'moveSection',
@@ -475,6 +476,7 @@ export function useQuestion(props: QuestionPropsLike, options: UseQuestionOption
 	const commonListeners = computed(() => {
 		return {
 			clone: onClone,
+			copyTo: () => options.emit('copyTo'),
 			delete: onDelete,
 			'update:text': onTitleChange,
 			'update:description': onDescriptionChange,

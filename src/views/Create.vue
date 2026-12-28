@@ -241,6 +241,7 @@
 							"
 							@update:options="updateQuestionOptions(index, $event)"
 							@clone="cloneQuestion(question, index)"
+							@copyTo="copyToFormQuestionId = question.id"
 							@delete="onDelete(question.id)"
 							@moveDown="onMoveDown(index)"
 							@moveUp="onMoveUp(index)"
@@ -298,7 +299,8 @@
 													? index
 													: null)
 										"
-										@addQuestion="addQuestion" />
+										@addQuestion="addQuestion"
+										@copyQuestions="openCopyDialog" />
 								</div>
 							</template>
 						</component>
@@ -327,7 +329,8 @@
 						:answerTypesFilter="answerTypesFilter"
 						:hasSubtypes="hasSubtypes"
 						primary
-						@addQuestion="addQuestion" />
+						@addQuestion="addQuestion"
+						@copyQuestions="openCopyDialog" />
 				</div>
 				<p class="hidden-visually" aria-live="polite">
 					{{ shuffleAnnouncement }}
@@ -337,6 +340,23 @@
 					:sections="sections"
 					@update:open="closeReorderSections"
 					@save="onReorderSections" />
+				<CopyQuestionsDialog
+					v-if="showCopyDialog"
+					v-model:open="showCopyDialog"
+					:formId="form.id"
+					:targetQuestions="form.questions"
+					:initialSectionIndex="copySectionIndex"
+					:insertPosition="copyInsertPosition"
+					:runRequests="runCopyRequests"
+					@copied="onQuestionsCopied"
+					@reload="onCopyReload" />
+				<CopyToFormDialog
+					v-if="copyToFormQuestionId !== null"
+					:open="copyToFormQuestionId !== null"
+					:formId="form.id"
+					:questionId="copyToFormQuestionId"
+					:runRequests="runCopyToFormRequest"
+					@update:open="copyToFormQuestionId = null" />
 			</section>
 		</template>
 	</NcAppContent>
@@ -379,6 +399,8 @@ import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcRichText from '@nextcloud/vue/components/NcRichText'
 import AddQuestionMenu from '../components/AddQuestionMenu.vue'
+import CopyQuestionsDialog from '../components/CopyQuestionsDialog.vue'
+import CopyToFormDialog from '../components/CopyToFormDialog.vue'
 import FormHeaderImage from '../components/FormHeaderImage.vue'
 import Question from '../components/Questions/Question.vue'
 import QuestionLong from '../components/Questions/QuestionLong.vue'
@@ -436,6 +458,8 @@ export default defineComponent({
 	name: 'Create',
 	components: {
 		Draggable,
+		CopyQuestionsDialog,
+		CopyToFormDialog,
 		NcIconSvgWrapper,
 		AddQuestionMenu,
 		FormHeaderImage,
@@ -1676,6 +1700,103 @@ export default defineComponent({
 			)
 		}
 
+		const showCopyDialog = ref(false)
+		const copyToFormQuestionId = ref<number | null>(null)
+		const copySectionIndex = ref<number | null>(null)
+		const copyInsertPosition = ref<number | null>(null)
+
+		/**
+		 * Open the dialog to copy questions, choosing the section of the add menu it was opened from, or its position in a form without sections
+		 *
+		 * @param position the index of the question the add menu belongs to, `null` for the menu at the end of the form
+		 */
+		const openCopyDialog = (position: number | null): void => {
+			copySectionIndex.value =
+				position === null
+					? null
+					: (props.form.questions
+							.map((question, index) =>
+								question.type === QUESTION_TYPE_SECTION ? index : -1,
+							)
+							.filter((index) => index >= 0 && index <= position)
+							.at(-1) ?? null)
+			copyInsertPosition.value = position === null ? null : position + 2
+			showCopyDialog.value = true
+		}
+
+		/**
+		 * Run the requests of a copy after the pending requests for the questions of the form, showing the questions as loading meanwhile
+		 *
+		 * @param request the requests of the copy
+		 */
+		const runCopyRequests = async <T,>(
+			request: () => Promise<T>,
+		): Promise<T> => {
+			const formId = props.form.id
+			isLoadingQuestions.value = true
+			startChangingQuestions(formId)
+			try {
+				return await queueQuestionRequest(
+					props.form.questions.map(({ id }) => id),
+					request,
+				)
+			} finally {
+				isLoadingQuestions.value = false
+				endChangingQuestions(formId)
+			}
+		}
+
+		/**
+		 * Run the request that copies a question to another form after the pending requests for that question
+		 *
+		 * @param request the request of the copy
+		 */
+		const runCopyToFormRequest = <T,>(request: () => Promise<T>): Promise<T> =>
+			queueQuestionRequest([copyToFormQuestionId.value!], request)
+
+		/**
+		 * Load the form again after copying failed, unless another form is shown by now
+		 *
+		 * @param formId the id of the form the questions were copied into
+		 */
+		const onCopyReload = (formId: number): void => {
+			if (props.form.id === formId) {
+				viewForm.fetchFullForm(formId)
+			}
+		}
+
+		/**
+		 * Show questions copied into the form, without the jumps of other questions that the copies made disallowed, as the server removed them; unless another form is shown by now
+		 *
+		 * @param created the copies the server returned, in their order
+		 * @param position the 1-based position of the first copy, `null` when they were appended
+		 * @param formId the id of the form the questions were copied into
+		 * @param addedSection the section the copy added at the start of the form first, if any
+		 */
+		const onQuestionsCopied = (
+			created: FormsQuestion[],
+			position: number | null,
+			formId: number,
+			addedSection: FormsQuestion | null,
+		): void => {
+			if (props.form.id !== formId) {
+				return
+			}
+			const questions = addedSection
+				? [{ ...addedSection, answers: [] }, ...props.form.questions]
+				: [...props.form.questions]
+			questions.splice(
+				position === null ? questions.length : position - 1,
+				0,
+				...created.map((question) => ({ ...question, answers: [] })),
+			)
+			emit('update:form', {
+				...props.form,
+				questions: withoutDisallowedJumps(questions),
+			})
+			emitEvent('forms:last-updated:set', formId)
+		}
+
 		/**
 		 * Add a new question to the current form
 		 *
@@ -1980,6 +2101,10 @@ export default defineComponent({
 			() => props.hash,
 			() => {
 				headerImageRejected.value = false
+				showCopyDialog.value = false
+				copyToFormQuestionId.value = null
+				copySectionIndex.value = null
+				copyInsertPosition.value = null
 				viewForm.fetchFullForm(props.form.id)
 			},
 		)
@@ -2071,6 +2196,15 @@ export default defineComponent({
 			reorderSectionsFrom,
 			sections,
 			onDelete,
+			showCopyDialog,
+			copyToFormQuestionId,
+			runCopyToFormRequest,
+			copySectionIndex,
+			copyInsertPosition,
+			openCopyDialog,
+			onQuestionsCopied,
+			onCopyReload,
+			runCopyRequests,
 			insertQuestion,
 			cloneQuestion,
 			questionNumbers,

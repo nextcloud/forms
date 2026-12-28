@@ -97,9 +97,9 @@ test.describe('Content blocks', () => {
 			entries.indexOf('Date/Time'),
 		)
 		expect(entries.indexOf('Content')).toBe(entries.indexOf('Layout') + 1)
-		await expect(menu.getByRole('menuitem', { name: 'Questions' })).toHaveCount(
-			0,
-		)
+		await expect(
+			menu.getByRole('menuitem', { name: 'Questions', exact: true }),
+		).toHaveCount(0)
 		await expect(menu.getByRole('menuitem', { name: 'Layout' })).toHaveCount(0)
 	})
 
