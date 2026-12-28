@@ -10,6 +10,7 @@ namespace OCA\Forms\Tests\Unit;
 
 use OCA\Forms\AuditLog\AuditLogger;
 use OCA\Forms\AuditLog\Operation;
+use OCA\Forms\Constants;
 use OCA\Forms\Db\Answer;
 use OCA\Forms\Db\AnswerMapper;
 use OCA\Forms\Db\Form;
@@ -22,6 +23,7 @@ use OCA\Forms\Db\SubmissionMapper;
 use OCA\Forms\FormsMigrator;
 use OCA\Forms\Service\ConfigService;
 use OCA\Forms\Service\FormColorService;
+use OCA\Forms\Service\FormSerializer;
 use OCA\Forms\Service\FormsService;
 use OCA\Forms\Service\HeaderImageService;
 use OCA\Forms\Service\MediaService;
@@ -100,25 +102,20 @@ class FormsMigratorTest extends TestCase {
 		$this->auditLogger = $this->createMock(AuditLogger::class);
 		$this->db = $this->createMock(IDBConnection::class);
 
-		$this->createMigrator();
+		$this->formsMigrator = $this->createMigrator($this->mediaService, $this->configService);
 	}
 
-	private function createMigrator(): void {
-		$this->formsMigrator = new FormsMigrator(
+	private function createMigrator(MediaService $mediaService, ConfigService $configService): FormsMigrator {
+		return new FormsMigrator(
 			$this->answerMapper,
 			$this->formMapper,
-			$this->optionMapper,
-			$this->questionMapper,
 			$this->submissionMapper,
-			$this->formsService,
-			$this->mediaService,
-			$this->formColorService,
+			new FormSerializer($this->formMapper, $this->questionMapper, $this->optionMapper, $this->formsService, $mediaService, $this->formColorService, $this->db),
 			$this->submissionService,
 			$this->l10n,
 			$this->userManager,
-			$this->configService,
+			$configService,
 			$this->auditLogger,
-			$this->db,
 		);
 	}
 
@@ -254,8 +251,7 @@ class FormsMigratorTest extends TestCase {
 		$mediaService = $this->createMock(MediaService::class);
 		$mediaService->method('withDetectedType')->willThrowException(new MaxDelayReached());
 		$mediaService->method('isHeaderImageValid')->willThrowException(new MaxDelayReached());
-		$this->mediaService = $mediaService;
-		$this->createMigrator();
+		$this->formsMigrator = $this->createMigrator($mediaService, $this->configService);
 		$this->formMapper->expects($this->once())->method('insert')
 			->with($this->callback(static fn (Form $form): bool => $form->getHeaderImage() === null));
 		$this->questionMapper->expects($this->once())->method('insert')
@@ -569,7 +565,7 @@ JSON
 	}
 
 	public static function dataImport() {
-		$base = '[{"title":"Link","description":"","created":1646251830,"access":{"permitAllUsers":false,"showToAllUsers":false},"expires":0,"state":0,"lockedBy":null,"lockedUntil":null,"maxSubmissions":null,"isAnonymous":false,"submitMultiple":false,"allowEditSubmissions":false,"showExpiration":false,"lastUpdated":123456789,"confirmationEmailEnabled":true,"confirmationEmailSubject":"Thanks","confirmationEmailBody":"Body","confirmationEmailQuestionId":null,"allowComments":false,"questions":[{"id":14,"order":2,"type":"multiple","isRequired":false,"text":"checkbox","description":"huhu","extraSettings":{},"options":[{"text":"ans1"}]}],"submissions":[{"userId":"anyUser@localhost","timestamp":1651354059,"answers":[{"questionId":14,"text":"ans1"}]}]}]';
+		$base = '[{"title":"Link","description":"","created":1646251830,"access":{"permitAllUsers":false,"showToAllUsers":false},"expires":0,"state":0,"lockedBy":null,"lockedUntil":null,"maxSubmissions":null,"isAnonymous":false,"submitMultiple":false,"allowEditSubmissions":false,"showExpiration":false,"lastUpdated":123456789,"submissionMessage":"Thank you!","confirmationEmailEnabled":true,"confirmationEmailSubject":"Thanks","confirmationEmailBody":"Body","confirmationEmailQuestionId":null,"allowComments":false,"questions":[{"id":14,"order":2,"type":"multiple","isRequired":false,"text":"checkbox","description":"huhu","extraSettings":{},"options":[{"text":"ans1"}]}],"submissions":[{"userId":"anyUser@localhost","timestamp":1651354059,"answers":[{"questionId":14,"text":"ans1"}]}]}]';
 		$withOpeningDate = json_decode($base, true);
 		$withOpeningDate[0]['opens'] = 1700000000;
 		$withOpeningDateAfterExpiration = json_decode($base, true);
@@ -622,6 +618,7 @@ JSON
 			->method('insert')
 			->willReturnCallback(function (Form $form) use ($expectedOpens) {
 				$this->assertSame($expectedOpens, $form->getOpens());
+				$this->assertSame('Thank you!', $form->getSubmissionMessage());
 				$this->assertTrue($form->getConfirmationEmailEnabled());
 				$this->assertSame('Thanks', $form->getConfirmationEmailSubject());
 				$this->assertSame('Body', $form->getConfirmationEmailBody());
@@ -633,6 +630,31 @@ JSON
 		$this->answerMapper->expects($this->once())->method('insert');
 
 		$this->formsMigrator->import($user, $importSource, $output);
+	}
+
+	public function testImportReportsATooLongSubmissionMessage(): void {
+		$formData = json_decode(self::dataImport()['exactlyOneOfEach']['inputJson'], true);
+		$formData[0]['submissionMessage'] = str_repeat('a', Constants::MAX_STRING_LENGTHS['submissionMessage'] + 1);
+
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('someUser');
+		$importSource = $this->createMock(IImportSource::class);
+		$importSource->method('getMigratorVersion')->willReturn(1);
+		$importSource->method('getFileContents')->willReturn(json_encode($formData));
+		$this->formMapper->expects($this->once())
+			->method('insert')
+			->with($this->callback(fn (Form $form): bool => $form->getSubmissionMessage() === null))
+			->willReturnArgument(0);
+		$output = $this->createMock(OutputInterface::class);
+		$output->expects($this->exactly(2))
+			->method('writeln')
+			->willReturnCallback(function (string $line) use (&$lines): void {
+				$lines[] = $line;
+			});
+
+		$this->formsMigrator->import($user, $importSource, $output);
+
+		$this->assertSame('Ignoring the too long submission message of form "Link"', $lines[1]);
 	}
 
 	public function testImportKeepsTechnicalNames(): void {
@@ -988,22 +1010,7 @@ JSON
 			->with($this->callback(fn ($question) => $question->getExtraSettings() === $detected))
 			->willReturnArgument(0);
 
-		$migrator = new FormsMigrator(
-			$this->answerMapper,
-			$this->formMapper,
-			$this->optionMapper,
-			$this->questionMapper,
-			$this->submissionMapper,
-			$this->formsService,
-			$mediaService,
-			$this->formColorService,
-			$this->submissionService,
-			$this->l10n,
-			$this->userManager,
-			$this->configService,
-			$this->auditLogger,
-			$this->db,
-		);
+		$migrator = $this->createMigrator($mediaService, $this->configService);
 		$migrator->import($user, $importSource, $this->createMock(OutputInterface::class));
 	}
 
@@ -1039,22 +1046,7 @@ JSON
 			$lines[] = $line;
 		});
 
-		$migrator = new FormsMigrator(
-			$this->answerMapper,
-			$this->formMapper,
-			$this->optionMapper,
-			$this->questionMapper,
-			$this->submissionMapper,
-			$this->formsService,
-			$mediaService,
-			$this->formColorService,
-			$this->submissionService,
-			$this->l10n,
-			$this->userManager,
-			$this->configService,
-			$this->auditLogger,
-			$this->db,
-		);
+		$migrator = $this->createMigrator($mediaService, $this->configService);
 		$migrator->import($user, $importSource, $output);
 
 		$this->assertSame(!$valid, in_array('Ignoring the header image of form "Link"', $lines, true));
@@ -1106,22 +1098,7 @@ JSON
 			->with($this->callback(fn ($form) => $form->getHeaderImage() === ($kept ? $headerImage : null)))
 			->willReturnArgument(0);
 
-		$migrator = new FormsMigrator(
-			$this->answerMapper,
-			$this->formMapper,
-			$this->optionMapper,
-			$this->questionMapper,
-			$this->submissionMapper,
-			$this->formsService,
-			$mediaService,
-			$this->formColorService,
-			$this->submissionService,
-			$this->l10n,
-			$this->userManager,
-			$this->configService,
-			$this->auditLogger,
-			$this->db,
-		);
+		$migrator = $this->createMigrator($mediaService, $this->configService);
 		$migrator->import($user, $importSource, $this->createMock(OutputInterface::class));
 	}
 
@@ -1227,22 +1204,7 @@ JSON
 			->willReturn(false);
 		$this->formMapper->expects($this->never())->method('insert');
 
-		$migrator = new FormsMigrator(
-			$this->answerMapper,
-			$this->formMapper,
-			$this->optionMapper,
-			$this->questionMapper,
-			$this->submissionMapper,
-			$this->formsService,
-			$this->mediaService,
-			$this->formColorService,
-			$this->submissionService,
-			$this->l10n,
-			$this->userManager,
-			$configService,
-			$this->auditLogger,
-			$this->db,
-		);
+		$migrator = $this->createMigrator($this->mediaService, $configService);
 		$migrator->import($user, $importSource, $this->createMock(OutputInterface::class));
 	}
 
