@@ -46,6 +46,7 @@ use OCA\Forms\Db\Share;
 use OCA\Forms\Db\ShareMapper;
 use OCA\Forms\Db\Submission;
 use OCA\Forms\Db\SubmissionMapper;
+use OCA\Forms\Events\FormSubmittedEvent;
 use OCA\Forms\Exception\NoSuchFormException;
 use OCA\Forms\Helper\FilePathHelper;
 use OCA\Forms\Service\CirclesService;
@@ -2350,9 +2351,65 @@ class FormsServiceTest extends TestCase {
 		$submission = new Submission();
 		$submission->setUserId('someUser');
 		$form = Form::fromParams(['id' => 42, 'ownerId' => 'ownerUser']);
-		$userSession = $this->createMock(IUserSession::class);
 		$eventDispatcher = $this->createMock(IEventDispatcher::class);
 		$eventDispatcher->method('dispatchTyped')->willThrowException(new \InvalidArgumentException('Background job arguments can\'t exceed 32000 characters (json encoded)'));
+		$formsService = $this->createFormsServiceWithoutShares($eventDispatcher);
+
+		$this->logger->expects($this->once())->method('error')->with('Error while dispatching the event of a new submission');
+		$this->confirmationEmailService->expects($this->once())->method('send')->with($form, $submission);
+
+		$formsService->notifyNewSubmission($form, $submission);
+	}
+
+	public static function dataNotifyNewSubmissionFitsTheWebhookPayload(): array {
+		return [
+			'short answers stay' => [20, 100, 'a', null, 100, true],
+			'long answers are cut' => [10, 5000, 'a', 1024, 1024, true],
+			'escaped characters count as written in JSON' => [10, 5000, 'ä', 128, 128, true],
+			'too many answers are cut to the shortest length' => [400, 200, 'a', 128, 128, false],
+		];
+	}
+
+	#[DataProvider('dataNotifyNewSubmissionFitsTheWebhookPayload')]
+	public function testNotifyNewSubmissionFitsTheWebhookPayload(int $count, int $length, string $character, ?int $cutTo, int $textLength, bool $fits): void {
+		$submission = Submission::fromParams(['id' => 7, 'userId' => 'someUser']);
+		$form = Form::fromParams(['id' => 42, 'ownerId' => 'ownerUser']);
+		$keyedAnswers = ['answers' => [], 'answersByKey' => []];
+		for ($i = 1; $i <= $count; $i++) {
+			$text = str_repeat($character, $length);
+			$keyedAnswers['answers'][] = ['id' => $i, 'submissionId' => 7, 'questionId' => $i, 'text' => $text];
+			$keyedAnswers['answersByKey']['q' . $i] = [['other' => $text]];
+		}
+		$events = [];
+		$eventDispatcher = $this->createMock(IEventDispatcher::class);
+		$eventDispatcher->method('dispatchTyped')->willReturnCallback(function (FormSubmittedEvent $event) use (&$events): void {
+			$events[] = $event;
+		});
+		$formsService = $this->createFormsServiceWithoutShares($eventDispatcher);
+
+		if ($cutTo === null) {
+			$this->logger->expects($this->never())->method('error');
+		} else {
+			$this->logger->expects($this->once())->method('error')->with(
+				'Texts of answers were cut to {length} characters to fit the webhook payload of submission {submissionId} of form {formId}',
+				['length' => $cutTo, 'submissionId' => 7, 'formId' => 42],
+			);
+		}
+
+		$formsService->notifyNewSubmission($form, $submission, $keyedAnswers);
+
+		$this->assertCount(1, $events);
+		$payload = $events[0]->getWebhookSerializable();
+		$this->assertCount($count, $payload['answers']);
+		$this->assertSame($textLength, mb_strlen($payload['answers'][0]['text']));
+		$this->assertSame($textLength, mb_strlen($payload['answersByKey']['q1'][0]['other']));
+		$this->assertSame($cutTo !== null, str_ends_with($payload['answers'][0]['text'], '…'));
+		$this->assertSame(7, $payload['answers'][0]['submissionId']);
+		$this->assertSame($fits, strlen(json_encode($payload)) <= 30000);
+	}
+
+	private function createFormsServiceWithoutShares(IEventDispatcher $eventDispatcher): FormsService&MockObject {
+		$userSession = $this->createMock(IUserSession::class);
 		$formsService = $this->getMockBuilder(FormsService::class)
 			->onlyMethods(['getShares'])
 			->setConstructorArgs([
@@ -2384,11 +2441,7 @@ class FormsServiceTest extends TestCase {
 			])
 			->getMock();
 		$formsService->method('getShares')->willReturn([]);
-
-		$this->logger->expects($this->once())->method('error')->with('Error while dispatching the event of a new submission');
-		$this->confirmationEmailService->expects($this->once())->method('send')->with($form, $submission);
-
-		$formsService->notifyNewSubmission($form, $submission);
+		return $formsService;
 	}
 
 	/**

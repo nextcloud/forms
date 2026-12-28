@@ -257,7 +257,7 @@ For a `datepoll` question, `text` is one JSON object. Each key is a slot id and 
 }
 ```
 
-The `FormSubmittedEvent` webhook payload carries `answers` and `answersByKey` with every answer of the submission, also of anonymous forms and including the names and file ids of uploaded files. Only administrators, and users the administrator delegated the webhooks setting to, can register webhooks; the webhooks app keeps each payload in a background job until it is delivered.
+The `FormSubmittedEvent` webhook payload carries `answers` and `answersByKey` with every answer of the submission, also of anonymous forms and including the names and file ids of uploaded files. Only administrators, and users the administrator delegated the webhooks setting to, can register webhooks; the webhooks app keeps each payload in a background job until it is delivered. As a background job takes at most 32000 characters of JSON, texts of answers in a longer payload are cut to 2048 characters, ending with `…`, and halved down to 128 until the payload fits; Forms logs this as an error. A payload that does not fit even then is not delivered, which is logged as well.
 
 ## Permissions
 
