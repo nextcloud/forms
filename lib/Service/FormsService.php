@@ -61,6 +61,13 @@ use Psr\Log\LoggerInterface;
  * @psalm-import-type FormsShare from ResponseDefinitions
  */
 class FormsService {
+	/** Longest JSON of a webhook payload, below the 32000 characters of a background job argument */
+	private const WEBHOOK_PAYLOAD_MAX_LENGTH = 30000;
+	/** Length texts of answers are cut to first when a webhook payload is too long */
+	private const WEBHOOK_TEXT_MAX_LENGTH = 2048;
+	/** Shortest length texts of answers are cut to in a webhook payload */
+	private const WEBHOOK_TEXT_MIN_LENGTH = 128;
+
 	private readonly ?IUser $currentUser;
 
 	public function __construct(
@@ -1213,12 +1220,76 @@ class FormsService {
 		}
 
 		try {
-			$this->eventDispatcher->dispatchTyped(new FormSubmittedEvent($form, $submission, $keyedAnswers));
+			$this->eventDispatcher->dispatchTyped($this->getSubmittedEvent($form, $submission, $keyedAnswers));
 		} catch (\Exception $e) {
 			$this->logger->error('Error while dispatching the event of a new submission', [$e]);
 		}
 
 		$this->confirmationEmailService->send($form, $submission);
+	}
+
+	/**
+	 * The event of a new submission; texts of answers are cut, halving their length down to
+	 * WEBHOOK_TEXT_MIN_LENGTH, until the webhook payload fits WEBHOOK_PAYLOAD_MAX_LENGTH, which is logged as an error
+	 *
+	 * @param array{answers: list<FormsAnswer>, answersByKey: array<string, list<mixed>>|\stdClass} $keyedAnswers the answers of the submission
+	 */
+	private function getSubmittedEvent(Form $form, Submission $submission, array $keyedAnswers): FormSubmittedEvent {
+		$event = new FormSubmittedEvent($form, $submission, $keyedAnswers);
+		$maxLength = self::WEBHOOK_TEXT_MAX_LENGTH;
+		$cutTo = null;
+		while (strlen((string)json_encode($event->getWebhookSerializable())) > self::WEBHOOK_PAYLOAD_MAX_LENGTH
+			&& $maxLength >= self::WEBHOOK_TEXT_MIN_LENGTH) {
+			$event = new FormSubmittedEvent($form, $submission, self::cutTexts($keyedAnswers, $maxLength));
+			$cutTo = $maxLength;
+			$maxLength = intdiv($maxLength, 2);
+		}
+		if ($cutTo !== null) {
+			$this->logger->error('Texts of answers were cut to {length} characters to fit the webhook payload of submission {submissionId} of form {formId}', [
+				'length' => $cutTo,
+				'submissionId' => $submission->getId(),
+				'formId' => $form->getId(),
+			]);
+		}
+		return $event;
+	}
+
+	/**
+	 * The answers with every text longer than the given length cut to that length, ending with "…"
+	 *
+	 * @param array{answers: list<FormsAnswer>, answersByKey: array<string, list<mixed>>|\stdClass} $keyedAnswers the answers of the submission
+	 * @return array{answers: list<FormsAnswer>, answersByKey: array<string, list<mixed>>|\stdClass}
+	 */
+	private static function cutTexts(array $keyedAnswers, int $maxLength): array {
+		foreach ($keyedAnswers['answers'] as $index => $answer) {
+			$keyedAnswers['answers'][$index]['text'] = self::cutText($answer['text'], $maxLength);
+		}
+		if (is_array($keyedAnswers['answersByKey'])) {
+			foreach ($keyedAnswers['answersByKey'] as $key => $values) {
+				$keyedAnswers['answersByKey'][$key] = array_map(static fn (mixed $value): mixed => self::cutValue($value, $maxLength), $values);
+			}
+		}
+		return $keyedAnswers;
+	}
+
+	/**
+	 * The value with every text longer than the given length cut to that length, ending with "…"
+	 */
+	private static function cutValue(mixed $value, int $maxLength): mixed {
+		if (is_string($value)) {
+			return self::cutText($value, $maxLength);
+		}
+		if (is_array($value)) {
+			return array_map(static fn (mixed $item): mixed => self::cutValue($item, $maxLength), $value);
+		}
+		return $value;
+	}
+
+	/**
+	 * The text cut to the given length, ending with "…", if it is longer
+	 */
+	private static function cutText(string $text, int $maxLength): string {
+		return mb_strlen($text) > $maxLength ? mb_substr($text, 0, $maxLength - 1) . '…' : $text;
 	}
 
 	/**
