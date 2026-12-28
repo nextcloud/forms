@@ -122,12 +122,14 @@ class TeamOwnedResourceProvider extends TeamResourceProvider implements ITeamOwn
 		if ($form->getTeamId() !== $teamId) {
 			return parent::toResource($form, $teamId);
 		}
+		$editUrl = $this->getUrl($form, 'edit');
 		return new TeamResource(
 			$this,
 			(string)$form->getId(),
 			$this->getLabel($form),
-			$this->getUrl($form, 'edit'),
+			$editUrl,
 			$this->getIconSvg(),
+			referenceUrl: TeamFormReferenceProvider::getReferenceUrl($editUrl),
 			canRename: !$this->formsService->isFormArchived($form),
 			canDelete: $this->configService->getAllowTrash() ? $this->formsService->canTrashForm($form) : $this->formsService->isFormOwner($form),
 		);

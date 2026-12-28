@@ -17,7 +17,7 @@
 			:groupLabel="t('forms', 'View mode')"
 			@update:active="onChangeView" />
 		<NcButton
-			v-if="canShare && !sidebarOpened"
+			v-if="canShare && !sidebarOpened && !isOnTeamPage"
 			:aria-label="isMobile ? t('forms', 'Share form') : null"
 			variant="tertiary"
 			@click="onShareForm">
@@ -27,6 +27,18 @@
 			<template v-if="!isMobile" #default>
 				{{ t('forms', 'Share') }}
 			</template>
+		</NcButton>
+		<NcButton
+			v-else-if="canShare && isOnTeamPage"
+			variant="tertiary"
+			@click="onShareForm">
+			<template #icon>
+				<NcIconSvgWrapper :svg="IconOpenInNew" directional />
+			</template>
+			{{ t('forms', 'Sharing and settings') }}
+			<span class="hidden-visually">{{
+				t('forms', '(opens in a new tab)')
+			}}</span>
 		</NcButton>
 	</div>
 </template>
@@ -43,9 +55,11 @@ import IconEditFill from '../../img/symbols/edit-fill.svg?raw'
 import IconEdit from '../../img/symbols/edit.svg?raw'
 import IconInsertChartFill from '../../img/symbols/insert_chart-fill.svg?raw'
 import IconInsertChart from '../../img/symbols/insert_chart.svg?raw'
+import IconOpenInNew from '../../img/symbols/open_in_new.svg?raw'
 import IconPersonAdd from '../../img/symbols/person_add.svg?raw'
 import IconVisibilityFill from '../../img/symbols/visibility-fill.svg?raw'
 import IconVisibility from '../../img/symbols/visibility.svg?raw'
+import { useIsOnTeamPage } from '../composables/useTeamPage.ts'
 import { PERMISSION_TYPES } from '../models/Permissions.ts'
 import logger from '../utils/Logger.ts'
 
@@ -125,6 +139,7 @@ export default defineComponent({
 		const route = useRoute()
 		const router = useRouter()
 		const isMobile = useIsMobile()
+		const isOnTeamPage = useIsOnTeamPage()
 
 		const canSubmit = computed(() =>
 			props.permissions.includes(PERMISSION_TYPES.PERMISSION_SUBMIT),
@@ -154,7 +169,7 @@ export default defineComponent({
 
 		const availableViews = computed<TopBarViewOption[]>(() => {
 			const views: TopBarViewOption[] = []
-			if (canSubmit.value) {
+			if (canSubmit.value && !isOnTeamPage) {
 				views.push(submitView)
 			}
 			if (canEdit.value) {
@@ -213,6 +228,8 @@ export default defineComponent({
 		return {
 			t,
 			isMobile,
+			isOnTeamPage,
+			IconOpenInNew,
 			IconPersonAdd,
 			currentView,
 			isPrefillMode,

@@ -1668,9 +1668,9 @@ export default defineComponent({
 
 		watch(showsTemplates, refreshRecentTemplates, { immediate: true })
 
-		// Close sidebar when a different form is selected
+		// Close sidebar when a different form is selected, unless its address asks for the sidebar
 		watch(routeHash, () => {
-			sidebarOpened.value = false
+			sidebarOpened.value = route.hash === '#sharing'
 		})
 
 		const onLastUpdatedByEventBus = (id: number): void => {

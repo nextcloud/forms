@@ -10,8 +10,16 @@
 				{{ submission.userDisplayName }}
 			</h3>
 			<NcActions class="submission-menu" forceMenu>
+				<NcActionLink
+					v-if="canEditSubmission && isOnTeamPage"
+					:href="editUrl">
+					<template #icon>
+						<NcIconSvgWrapper :svg="IconPencil" />
+					</template>
+					{{ t('forms', 'Edit this response') }}
+				</NcActionLink>
 				<NcActionRouter
-					v-if="canEditSubmission"
+					v-else-if="canEditSubmission"
 					:to="{
 						name: 'submit',
 						params: { hash: formHash, submissionId: submission.id },
@@ -64,12 +72,14 @@ import moment from '@nextcloud/moment'
 import { generateUrl } from '@nextcloud/router'
 import { computed, defineComponent } from 'vue'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
+import NcActionLink from '@nextcloud/vue/components/NcActionLink'
 import NcActionRouter from '@nextcloud/vue/components/NcActionRouter'
 import NcActions from '@nextcloud/vue/components/NcActions'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import Answer from './Answer.vue'
 import IconDelete from '../../../img/symbols/delete.svg?raw'
 import IconPencil from '../../../img/symbols/edit.svg?raw'
+import { useIsOnTeamPage } from '../../composables/useTeamPage.ts'
 import { OptionType } from '../../models/Constants.ts'
 import {
 	compareDatePollSlots,
@@ -99,6 +109,7 @@ export default defineComponent({
 		NcIconSvgWrapper,
 		NcActions,
 		NcActionButton,
+		NcActionLink,
 		NcActionRouter,
 	},
 
@@ -141,6 +152,14 @@ export default defineComponent({
 		const submissionDateTime = computed(() => {
 			return moment(props.submission.timestamp, 'X').format('LLLL')
 		})
+
+		const isOnTeamPage = useIsOnTeamPage()
+		const editUrl = computed(() =>
+			generateUrl('/apps/forms/{hash}/submit/{id}', {
+				hash: props.formHash,
+				id: props.submission.id,
+			}),
+		)
 
 		const serializeNode = (node: Node): string => {
 			if (node.nodeType === Node.TEXT_NODE) {
@@ -403,6 +422,8 @@ export default defineComponent({
 		return {
 			IconDelete,
 			IconPencil,
+			isOnTeamPage,
+			editUrl,
 			submissionDateTime,
 			answeredQuestions,
 			onDelete,

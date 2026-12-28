@@ -20,6 +20,7 @@ use OCA\Forms\Listener\BeforeUserDeletedListener;
 use OCA\Forms\Listener\CommentsEntityListener;
 use OCA\Forms\Listener\GroupDeletedListener;
 use OCA\Forms\Listener\TeamLifecycleListener;
+use OCA\Forms\Listener\TeamPageListener;
 use OCA\Forms\Listener\UserDeletedListener;
 use OCA\Forms\Listener\UserPreferenceListener;
 use OCA\Forms\Listener\UserRemovedFromGroupListener;
@@ -27,12 +28,14 @@ use OCA\Forms\Middleware\ThrottleFormAccessMiddleware;
 use OCA\Forms\Search\SearchProvider;
 use OCA\Forms\SetupChecks\FormFilesMoved;
 use OCA\Forms\ShareReview\ShareReviewListener;
+use OCA\Forms\Teams\TeamFormReferenceProvider;
 use OCA\Forms\Teams\TeamOwnedResourceProvider;
 use OCA\Forms\Teams\TeamResourceProvider;
 use OCP\AppFramework\App;
 use OCP\AppFramework\Bootstrap\IBootContext;
 use OCP\AppFramework\Bootstrap\IBootstrap;
 use OCP\AppFramework\Bootstrap\IRegistrationContext;
+use OCP\Collaboration\Reference\RenderReferenceEvent;
 use OCP\Comments\CommentsEntityEvent;
 use OCP\Config\BeforePreferenceSetEvent;
 use OCP\Group\Events\GroupDeletedEvent;
@@ -74,6 +77,7 @@ class Application extends App implements IBootstrap {
 		$context->registerEventListener(ChangingCircleOwnerEvent::class, TeamLifecycleListener::class);
 		$context->registerEventListener(DestroyingCircleEvent::class, TeamLifecycleListener::class, self::BEFORE_TEAM_FOLDER_DELETION);
 		$context->registerEventListener(MembershipsRemovedEvent::class, TeamLifecycleListener::class);
+		$context->registerEventListener(RenderReferenceEvent::class, TeamPageListener::class);
 		$context->registerEventListener(DatasourceEvent::class, AnalyticsDatasourceListener::class);
 		$context->registerEventListener(CommentsEntityEvent::class, CommentsEntityListener::class);
 		$context->registerEventListener(RegisterShareReviewSourceEvent::class, ShareReviewListener::class);
@@ -81,6 +85,7 @@ class Application extends App implements IBootstrap {
 		$context->registerMiddleware(ThrottleFormAccessMiddleware::class);
 		$context->registerSearchProvider(SearchProvider::class);
 		$context->registerUserMigrator(FormsMigrator::class);
+		$context->registerReferenceProvider(TeamFormReferenceProvider::class);
 		$context->registerTeamResourceProvider(interface_exists(ITeamOwnedResourceProvider::class) ? TeamOwnedResourceProvider::class : TeamResourceProvider::class);
 	}
 
