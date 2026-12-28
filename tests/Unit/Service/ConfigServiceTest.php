@@ -10,6 +10,7 @@ namespace OCA\Forms\Tests\Unit\Service;
 
 use OCA\Forms\Service\ConfigService;
 use OCP\AppFramework\Services\IAppConfig;
+use OCP\IAppConfig as IServerAppConfig;
 use OCP\IConfig;
 use OCP\IGroup;
 use OCP\IGroupManager;
@@ -24,6 +25,7 @@ class ConfigServiceTest extends TestCase {
 	private ConfigService $configService;
 	private IConfig|MockObject $config;
 	private IAppConfig|MockObject $appConfig;
+	private IServerAppConfig|MockObject $serverAppConfig;
 	private IGroupManager|MockObject $groupManager;
 	private IUser|MockObject $currentUser;
 
@@ -32,6 +34,7 @@ class ConfigServiceTest extends TestCase {
 
 		$this->config = $this->createMock(IConfig::class);
 		$this->appConfig = $this->createMock(IAppConfig::class);
+		$this->serverAppConfig = $this->createMock(IServerAppConfig::class);
 		$this->groupManager = $this->createMock(IGroupManager::class);
 		$userSession = $this->createMock(IUserSession::class);
 
@@ -47,6 +50,7 @@ class ConfigServiceTest extends TestCase {
 			'forms',
 			$this->config,
 			$this->appConfig,
+			$this->serverAppConfig,
 			$this->groupManager,
 			$userSession
 		);
@@ -329,7 +333,7 @@ class ConfigServiceTest extends TestCase {
 
 	#[DataProvider('dataGetHideDisabledUserShares')]
 	public function testGetHideDisabledUserShares(string $value, bool $expected): void {
-		$this->config->method('getAppValue')
+		$this->serverAppConfig->method('getValueString')
 			->with('files_sharing', 'hide_disabled_user_shares', 'yes')
 			->willReturn($value);
 

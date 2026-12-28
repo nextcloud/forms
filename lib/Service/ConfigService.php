@@ -11,6 +11,7 @@ namespace OCA\Forms\Service;
 use OCA\Forms\Constants;
 use OCA\Forms\ResponseDefinitions;
 use OCP\AppFramework\Services\IAppConfig;
+use OCP\IAppConfig as IServerAppConfig;
 use OCP\IConfig;
 use OCP\IGroup;
 use OCP\IGroupManager;
@@ -28,6 +29,7 @@ class ConfigService {
 		protected string $appName,
 		private readonly IConfig $config,
 		private readonly IAppConfig $appConfig,
+		private readonly IServerAppConfig $serverAppConfig,
 		private readonly IGroupManager $groupManager,
 		IUserSession $userSession,
 	) {
@@ -108,7 +110,7 @@ class ConfigService {
 	 * Whether shares of disabled accounts are hidden, a sharing setting of Nextcloud that is enabled by default
 	 */
 	public function getHideDisabledUserShares(): bool {
-		return $this->config->getAppValue('files_sharing', 'hide_disabled_user_shares', 'yes') === 'yes';
+		return $this->serverAppConfig->getValueString('files_sharing', 'hide_disabled_user_shares', 'yes') === 'yes';
 	}
 
 	/**
