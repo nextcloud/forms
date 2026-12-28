@@ -5,10 +5,10 @@
 
 <template>
 	<NcDialog
-		:name="t('forms', 'Form imported with changes')"
+		:name="t('forms', 'Form created with changes')"
 		:buttons="buttons"
 		@closing="$emit('close')">
-		<p>{{ t('forms', 'These parts of the file were left out.') }}</p>
+		<p>{{ t('forms', 'These parts were left out.') }}</p>
 		<section
 			v-for="({ heading, items }, index) in blocks"
 			:key="heading"
@@ -38,7 +38,7 @@ export interface NoticeBlock {
 }
 
 /**
- * Lists what an import left out of the form
+ * Lists what was left out of a form created from a file or a template
  */
 export default defineComponent({
 	name: 'FormImportNoticeDialog',

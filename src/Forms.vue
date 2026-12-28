@@ -16,7 +16,7 @@
 					<template v-if="canCreateForms" #actions>
 						<NcButton
 							:aria-label="t('forms', 'Import form')"
-							:disabled="importing"
+							:disabled="Boolean(importing)"
 							:title="t('forms', 'Import form')"
 							variant="tertiary"
 							@click="onImportForm">
@@ -25,12 +25,14 @@
 							</template>
 						</NcButton>
 						<NcButton
+							:aria-busy="loadingTemplates"
 							:aria-label="t('forms', 'New form')"
 							:title="t('forms', 'New form')"
 							variant="tertiary"
 							@click="onNewForm">
 							<template #icon>
-								<NcIconSvgWrapper :svg="FormsAddIcon" />
+								<NcLoadingIcon v-if="loadingTemplates" />
+								<NcIconSvgWrapper v-else :svg="FormsAddIcon" />
 							</template>
 						</NcButton>
 					</template>
@@ -180,9 +182,7 @@
 		</NcAppNavigation>
 
 		<NcAppContent v-if="importing" class="forms-importing">
-			<NcEmptyContent
-				class="forms-emptycontent"
-				:name="t('forms', 'Importing form …')">
+			<NcEmptyContent class="forms-emptycontent" :name="importing">
 				<template #icon>
 					<NcLoadingIcon :size="64" />
 				</template>
@@ -245,7 +245,13 @@
 				</template>
 				<template v-if="canCreateForms" #action>
 					<div class="form-buttons">
-						<NcButton variant="primary" @click="onNewForm">
+						<NcButton
+							:aria-busy="loadingTemplates"
+							variant="primary"
+							@click="onNewForm">
+							<template v-if="loadingTemplates" #icon>
+								<NcLoadingIcon />
+							</template>
 							{{ t('forms', 'Create a form') }}
 						</NcButton>
 						<NcButton variant="secondary" @click="onImportForm">
@@ -268,7 +274,13 @@
 				</template>
 				<template v-if="canCreateForms" #action>
 					<div class="form-buttons">
-						<NcButton variant="primary" @click="onNewForm">
+						<NcButton
+							:aria-busy="loadingTemplates"
+							variant="primary"
+							@click="onNewForm">
+							<template v-if="loadingTemplates" #icon>
+								<NcLoadingIcon />
+							</template>
 							{{ t('forms', 'Create new form') }}
 						</NcButton>
 						<NcButton variant="secondary" @click="onImportForm">
@@ -390,6 +402,7 @@ import {
 import { FormState } from './models/Constants.ts'
 import { PERMISSION_TYPES } from './models/Permissions.ts'
 import { importForm } from './utils/FormFile.ts'
+import { chooseTemplate, createFormFromTemplate } from './utils/FormTemplates.ts'
 import logger from './utils/Logger.ts'
 import OcsResponse2Data from './utils/OcsResponse2Data.ts'
 
@@ -426,7 +439,9 @@ export default defineComponent({
 		const isMobile = useIsMobile()
 
 		const loading = ref(true)
-		const importing = ref(false)
+		/** What is shown while a form is created from a form file, empty otherwise */
+		const importing = ref('')
+		const loadingTemplates = ref(false)
 		const formsLoaded = ref(false)
 		const formLoadingError = ref<'rate-limit' | 'generic' | null>(null)
 		const preloadedFormHash = ref<string | null>(null)
@@ -976,22 +991,74 @@ export default defineComponent({
 			{ flush: 'sync' },
 		)
 
-		const onNewForm = async () => {
+		/**
+		 * Create a form from a form file, list it in the navigation and open it.
+		 *
+		 * @param loadingText What to show while it is created.
+		 * @param create Creates the form and calls its parameter when it starts, returns null if none was created.
+		 */
+		const openImportedForm = async (
+			loadingText: string,
+			create: (onStart: () => void) => Promise<FormsForm | null>,
+		): Promise<void> => {
+			try {
+				const newForm = await create(() => {
+					importing.value = loadingText
+					mobileCloseNavigation()
+				})
+				if (!newForm) {
+					return
+				}
+				if (newForm.labels?.length) {
+					await loadLabels()
+				}
+				forms.value.unshift(newForm)
+				filterText.value = ''
+				await router.push({
+					name: 'edit',
+					params: { hash: newForm.hash },
+				})
+				await nextTick()
+			} finally {
+				importing.value = ''
+			}
+		}
+
+		const createBlankForm = async (): Promise<void> => {
+			let newForm: FormsForm
 			try {
 				const response = await axios.post(
 					generateOcsUrl('apps/forms/api/v3/forms'),
 				)
-				const newForm = OcsResponse2Data<FormsForm>(response)
-				forms.value.unshift({ ...newForm, labels: [] })
-				filterText.value = ''
-				router.push({
-					name: 'edit',
-					params: { hash: newForm.hash },
-				})
-				mobileCloseNavigation()
+				newForm = OcsResponse2Data<FormsForm>(response)
 			} catch (error) {
 				logger.error('Unable to create new form', { error })
 				showError(t('forms', 'Unable to create a new form'))
+				return
+			}
+			forms.value.unshift({ ...newForm, labels: [] })
+			filterText.value = ''
+			await router.push({
+				name: 'edit',
+				params: { hash: newForm.hash },
+			})
+			mobileCloseNavigation()
+		}
+
+		const onNewForm = async (): Promise<void> => {
+			if (loadingTemplates.value) {
+				return
+			}
+			loadingTemplates.value = true
+			const template = await chooseTemplate(() => {
+				loadingTemplates.value = false
+			})
+			if (template === 'blank') {
+				await createBlankForm()
+			} else if (template) {
+				await openImportedForm(t('forms', 'Creating form …'), (onStart) =>
+					createFormFromTemplate(template, onStart),
+				)
 			}
 		}
 
@@ -1184,27 +1251,7 @@ export default defineComponent({
 		}
 
 		const onImportForm = async (): Promise<void> => {
-			try {
-				const newForm = await importForm(() => {
-					importing.value = true
-					mobileCloseNavigation()
-				})
-				if (!newForm) {
-					return
-				}
-				if (newForm.labels?.length) {
-					await loadLabels()
-				}
-				forms.value.unshift(newForm)
-				filterText.value = ''
-				await router.push({
-					name: 'edit',
-					params: { hash: newForm.hash },
-				})
-				await nextTick()
-			} finally {
-				importing.value = false
-			}
+			await openImportedForm(t('forms', 'Importing form …'), importForm)
 		}
 
 		const onDeleteForm = async (id: number): Promise<void> => {
@@ -1404,6 +1451,7 @@ export default defineComponent({
 		return {
 			t,
 			importing,
+			loadingTemplates,
 			loading,
 			formLoadingError,
 			preloadedFormHash,
