@@ -39,6 +39,7 @@ use OCA\Forms\Service\FormFileService;
 use OCA\Forms\Service\FormsService;
 use OCA\Forms\Service\MediaService;
 use OCA\Forms\Service\SubmissionService;
+use OCA\Forms\Service\TemplateService;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\IMapperException;
 use OCP\AppFramework\Http;
@@ -61,12 +62,14 @@ use OCP\BackgroundJob\IJobList;
 use OCP\Files\Folder;
 use OCP\Files\IMimeTypeDetector;
 use OCP\Files\IRootFolder;
+use OCP\Files\NotFoundException;
 use OCP\Files\NotPermittedException;
 use OCP\IL10N;
 use OCP\IRequest;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\IUserSession;
+use OCP\Lock\LockedException;
 use OCP\Security\ISecureRandom;
 use Psr\Log\LoggerInterface;
 
@@ -85,6 +88,7 @@ use Psr\Log\LoggerInterface;
  * @psalm-import-type FormsSubmissions from ResponseDefinitions
  * @psalm-import-type FormsPublicSubmissions from ResponseDefinitions
  * @psalm-import-type FormsSummary from ResponseDefinitions
+ * @psalm-import-type FormsTemplate from ResponseDefinitions
  * @psalm-import-type FormsUploadedFile from ResponseDefinitions
  */
 class ApiController extends OCSController {
@@ -120,6 +124,7 @@ class ApiController extends OCSController {
 		private readonly FilePathHelper $filePathHelper,
 		private readonly FavoriteMapper $favoriteMapper,
 		private readonly FormFileService $formFileService,
+		private readonly TemplateService $templateService,
 	) {
 		parent::__construct($appName, $request);
 		$this->currentUser = $userSession->getUser();
@@ -667,6 +672,91 @@ class ApiController extends OCSController {
 		}
 
 		return new DataResponse(['form' => $this->formsService->getForm($imported['form'])] + $imported, Http::STATUS_CREATED);
+	}
+
+	/**
+	 * List the form templates of the current user: the valid form files in their Templates folder
+	 *
+	 * @return DataResponse<Http::STATUS_OK, list<FormsTemplate>, array{}>
+	 *
+	 * 200: the templates, sorted by title, at most 100
+	 */
+	#[CORS()]
+	#[NoAdminRequired()]
+	#[UserRateLimit(limit: 60, period: 60)]
+	#[ApiRoute(verb: 'GET', url: '/api/v3/templates')]
+	public function getTemplates(): DataResponse {
+		return new DataResponse($this->templateService->getTemplates($this->currentUser->getUID()));
+	}
+
+	/**
+	 * Create a form from a template
+	 *
+	 * An optional part is only applied if it is in the template and requested here; otherwise the form gets the settings of a new form.
+	 *
+	 * @param int $templateId the id of the template
+	 * @param bool $confirmationMail (optional) Whether to apply the confirmation mail. Defaults to `false`
+	 * @param bool $datesAndAccess (optional) Whether to apply the opening and expiration date and the access of all users. Defaults to `false`
+	 * @param bool $labels (optional) Whether to give the form the labels in the template, creating the ones the current user does not have. Defaults to `false`
+	 * @return DataResponse<Http::STATUS_CREATED, FormsImportedForm, array{}>
+	 * @throws OCSBadRequestException The template is no valid form file, is too large, or was exported by a newer version of Forms
+	 * @throws OCSForbiddenException The user is not allowed to create forms
+	 * @throws OCSNotFoundException Could not find template
+	 *
+	 * 201: the created form, the ids of the labels it got, the keys in the template that were left out, and the labels that were skipped
+	 */
+	#[CORS()]
+	#[NoAdminRequired()]
+	#[UserRateLimit(limit: 30, period: 60)]
+	#[ApiRoute(verb: 'POST', url: '/api/v3/templates/{templateId}/forms')]
+	public function newFormFromTemplate(int $templateId, bool $confirmationMail = false, bool $datesAndAccess = false, bool $labels = false): DataResponse {
+		if (!$this->configService->canCreateForms()) {
+			throw new OCSForbiddenException('This user is not allowed to create Forms.');
+		}
+
+		try {
+			$content = $this->templateService->getContent($this->currentUser->getUID(), $templateId);
+			$imported = $this->formFileService->import($content, $this->currentUser->getUID(), $confirmationMail, $datesAndAccess, $labels);
+		} catch (NotFoundException $e) {
+			throw new OCSNotFoundException('Could not find template', $e);
+		} catch (InvalidFormFileException $e) {
+			throw new OCSBadRequestException($e->getMessage(), $e);
+		}
+
+		return new DataResponse(['form' => $this->formsService->getForm($imported['form'])] + $imported, Http::STATUS_CREATED);
+	}
+
+	/**
+	 * Save a form as a template: a form file in the Templates folder of the current user, which is created if there is none
+	 *
+	 * An optional part is only in the template if it is requested here and has content.
+	 *
+	 * @param int $formId the form id
+	 * @param bool $confirmationMail (optional) Whether the template contains the confirmation mail. Defaults to `false`
+	 * @param bool $datesAndAccess (optional) Whether the template contains the opening and expiration date and the access of all users. Defaults to `false`
+	 * @param bool $labels (optional) Whether the template contains the names of the labels the current user gave the form. Defaults to `false`
+	 * @return DataResponse<Http::STATUS_CREATED, array{path: string}, array{}>
+	 * @throws OCSForbiddenException The current user has no permission to edit the form, or the template cannot be stored
+	 * @throws OCSNotFoundException Could not find form, or it is in the trash
+	 *
+	 * 201: the path of the template in the files of the current user
+	 */
+	#[CORS()]
+	#[NoAdminRequired()]
+	#[BruteForceProtection(action: 'form')]
+	#[UserRateLimit(limit: 30, period: 60)]
+	#[ApiRoute(verb: 'POST', url: '/api/v3/forms/{formId}/template')]
+	public function saveFormAsTemplate(int $formId, bool $confirmationMail = false, bool $datesAndAccess = false, bool $labels = false): DataResponse {
+		$form = $this->formsService->getFormIfAllowed($formId, Constants::PERMISSION_EDIT);
+
+		try {
+			$path = $this->templateService->saveTemplate($form, $this->currentUser->getUID(), $confirmationMail, $datesAndAccess, $labels);
+		} catch (NotFoundException|NotPermittedException|LockedException $e) {
+			$this->logger->error('Could not save form {formId} as a template', ['formId' => $formId, 'exception' => $e]);
+			throw new OCSForbiddenException('The template cannot be stored', $e);
+		}
+
+		return new DataResponse(['path' => $path], Http::STATUS_CREATED);
 	}
 
 	// Questions

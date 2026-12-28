@@ -68,6 +68,7 @@ When a key concerns more than 100 questions, which only a reorder or a copy of m
 
 - `POST /api/v3/forms/{formId}/questions/copy` copies questions of forms the user can edit into a form, and cloning a question with `fromId` accepts a question of another form the user can edit (see [Copy questions](#copy-questions)).
 - `GET /api/v3/forms/{formId}/export` exports a form to a [form file](DataStructure.md#form-file), and `POST /api/v3/forms/import` creates a form from one.
+- `GET /api/v3/templates` lists the form templates of the user, `POST /api/v3/templates/{templateId}/forms` creates a form from one, and `POST /api/v3/forms/{formId}/template` saves a form as one.
 - `GET /api/v3/forms/{formId}` lists the shares of the form only for users who may edit it. Other users get an empty `shares` list.
 - `GET /api/v3/forms/{formId}/submissions` takes the optional parameters `before` and `after` to get only the submissions of a time range, and `DELETE /api/v3/forms/{formId}/submissions` takes `before` to delete only the submissions older than a given time.
 - Questions can jump to a later question or to the end of the form with the extra settings `goTo` (per answer, on dropdown, radio and linear scale questions) or `next` (after the question, on the other types with jumps), never both (see [Jumps](DataStructure.md#jumps)). Jumps to questions of other forms are rejected, jumps for options that are not options of the question are removed, deleting an option removes its jumps, and narrowing a linear scale removes the jumps of the values that are gone. Submissions and submission updates ignore answers to the questions the jumps skip and do not require them, the path ends at an unanswered question with a jump per answer past the following question, and an answer "Other" needs a text where the question has a jump for "Other". Updating, reordering and copying questions removes jumps to the question itself, to an earlier question or into the middle of another section; the response header `X-Forms-Adjusted` then lists the questions concerned under `removed-jumps` (see [Adjustments by the server](#adjustments-by-the-server)). Copying or importing a form drops such jumps as well, without the header, as these create a new form.
@@ -366,6 +367,66 @@ Creates a form from a [form file](DataStructure.md#form-file). The current user 
   "labels": [3],
   "droppedKeys": ["form.access"],
   "skippedLabels": []
+}
+```
+
+### List form templates
+
+Lists the [form files](DataStructure.md#form-file) in the Templates folder of the current user and its subfolders, sorted by title. Files that are no valid form file or larger than 5 MiB are left out. At most 100 templates are listed, the first ones by file name.
+
+- Endpoint: `/api/v3/templates`
+- Method: `GET`
+- Response: Array of templates
+    - `id`: the id of the file
+    - `name`: the name of the file without `.form.json`
+    - `title`, `color`, `headerImage`: as in the file; the header image may not exist on this server
+    - `parts`: the optional parts with content, any of `confirmationMail`, `datesAndAccess` and `labels`
+- Restrictions: At most 60 requests per minute and user, further ones are rejected with **Status-Code TOO_MANY_REQUESTS**.
+
+```
+"data": [
+  {
+    "id": 512,
+    "name": "Event registration",
+    "title": "Event registration",
+    "color": "#0082c9",
+    "headerImage": null,
+    "parts": ["labels"]
+  }
+]
+```
+
+### Create a form from a template
+
+Same as [Import a form](#import-a-form) with the content of the template.
+
+- Endpoint: `/api/v3/templates/{templateId}/forms`
+- Method: `POST`
+- Url-Parameters:
+  | Parameter | Type | Description |
+  |-----------|---------|-------------|
+  | _templateId_ | Integer | ID of the template |
+- Parameters: _confirmationMail_, _datesAndAccess_ and _labels_ as in [Import a form](#import-a-form)
+- Response, restrictions and errors: as in [Import a form](#import-a-form), and **Status-Code NOT_FOUND** if there is no such file in the Templates folder
+
+### Save a form as a template
+
+Exports the form to a file in the Templates folder of the current user. The folder is created if the user has none, and a number is appended to the file name if it is taken. Needs the permission to edit the form.
+
+- Endpoint: `/api/v3/forms/{formId}/template`
+- Method: `POST`
+- Url-Parameters:
+  | Parameter | Type | Description |
+  |-----------|---------|-------------|
+  | _formId_ | Integer | ID of the form |
+- Parameters: _confirmationMail_, _datesAndAccess_ and _labels_ as in [Export a form](#export-a-form)
+- Response: **Status-Code CREATED** and the `path` of the file in the files of the user
+- Restrictions: At most 30 requests per minute and user, further ones are rejected with **Status-Code TOO_MANY_REQUESTS**.
+- Errors: **Status-Code FORBIDDEN** if the user may not edit the form or the file cannot be stored
+
+```
+"data": {
+  "path": "Templates/Event registration.form.json"
 }
 ```
 
