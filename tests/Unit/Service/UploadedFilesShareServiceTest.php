@@ -102,7 +102,7 @@ class UploadedFilesShareServiceTest extends TestCase {
 		$fileShare->method('getSharedWith')->willReturn('bob');
 		$this->shareManager->expects($this->once())
 			->method('getSharesBy')
-			->with('alice', IShare::TYPE_USER, $folder, false, -1)
+			->with('alice', IShare::TYPE_USER, $folder, false, -1, 0, false)
 			->willReturn([$fileShare]);
 		$this->shareManager->expects($this->once())
 			->method('deleteShare')
@@ -130,7 +130,7 @@ class UploadedFilesShareServiceTest extends TestCase {
 		$fileShare->method('getSharedWith')->willReturn('carol');
 		$this->shareManager->expects($this->once())
 			->method('getSharesBy')
-			->with('alice', IShare::TYPE_USER, $oldTitleFolder, false, -1)
+			->with('alice', IShare::TYPE_USER, $oldTitleFolder, false, -1, 0, false)
 			->willReturn([$fileShare]);
 		$this->shareManager->expects($this->once())
 			->method('deleteShare')
