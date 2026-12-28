@@ -87,6 +87,7 @@ use OCP\IUserSession;
 use OCP\Log\Audit\CriticalActionPerformedEvent;
 use OCP\Security\ISecureRandom;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 use Test\TestCase;
@@ -4398,6 +4399,21 @@ class ApiControllerTest extends TestCase {
 		$this->assertSame($header, $response->getHeaders()['X-Forms-Adjusted'] ?? null);
 		$this->assertSame($header === null ? ['next' => self::q(4)] : [], $questions[1]->getExtraSettings());
 		$this->assertSame(array_unique($stored), $stored);
+	}
+
+	#[TestWith([-1, true])]
+	#[TestWith([60, false])]
+	public function testOwnerLocksAFormAfterTheLockOfAnotherUserExpired(int $lockedFor, bool $isLocked): void {
+		$form = Form::fromParams(['id' => 7, 'ownerId' => 'currentUser', 'accessEnum' => 0, 'lockedBy' => 'editor', 'lockedUntil' => time() + $lockedFor]);
+		$this->formsService->method('getFormIfAllowed')->willReturn($form);
+
+		if (!$isLocked) {
+			$this->expectException(OCSForbiddenException::class);
+		}
+		$this->apiController->updateForm(7, ['lockedUntil' => 0]);
+
+		$this->assertSame('currentUser', $form->getLockedBy());
+		$this->assertSame(0, $form->getLockedUntil());
 	}
 
 	public function testTeamAdminLocksInTheirOwnName(): void {
