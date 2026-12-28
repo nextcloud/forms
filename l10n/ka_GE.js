@@ -42,6 +42,7 @@ OC.L10N.register(
     "Permissions" : "უფლებები",
     "Share link" : "ბმულის გაზიარება",
     "Copy to clipboard" : "კოპირება ბუფერში",
+    "Internal link" : "Internal link",
     "Edit" : "შეცვლა",
     "Share" : "გაზიარება",
     "Deleted" : "გაუქმდა",

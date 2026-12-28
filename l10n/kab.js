@@ -72,6 +72,7 @@ OC.L10N.register(
     "Add link" : "Rnu aseɣwen",
     "Copy to clipboard" : "Nɣel-it ar tecfawit",
     "Share {formTitle}" : "Bḍu {formTitle}",
+    "Internal link" : "Internal link",
     "View" : "Askan",
     "Edit" : "Ẓreg",
     "Share" : "Bḍu",
