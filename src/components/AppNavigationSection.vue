@@ -132,6 +132,14 @@ const listId = `${id}-list`
 		cursor: pointer;
 
 		&:hover {
+			background-color: color-mix(
+				in srgb,
+				var(--color-primary-element) 8%,
+				transparent
+			);
+		}
+
+		.app-navigation--legacy &:hover {
 			background-color: var(--color-background-hover);
 		}
 	}
