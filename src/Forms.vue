@@ -688,9 +688,10 @@ export default defineComponent({
 		/**
 		 * The navigation sections in the user's order with the forms each lists. Labels and
 		 * built-in sections come from the server; none show until they are loaded, and the
-		 * built-in sections show in their default order if they could not be loaded. While
-		 * the filter is used, a label whose name matches lists all its forms, those whose
-		 * title matches first, every other section only the forms whose title matches.
+		 * built-in sections show in their default order if they could not be loaded. A
+		 * section without forms is hidden. While the filter is used, a label whose name
+		 * matches shows even without forms and lists all its forms, those whose title
+		 * matches first, every other section only the forms whose title matches.
 		 */
 		const sections = computed(() => {
 			if (!labelsLoaded.value) {
@@ -750,13 +751,10 @@ export default defineComponent({
 								]
 							: builtIn[label.type],
 				}))
-				.filter(({ label, forms: sectionForms }) => {
-					return (
-						sectionForms.length > 0
-						|| (label.type === 'custom'
-							&& (query === null || matchingLabelIds.has(label.id)))
-					)
-				})
+				.filter(
+					({ label, forms: sectionForms }) =>
+						sectionForms.length > 0 || matchingLabelIds.has(label.id),
+				)
 		})
 
 		/**

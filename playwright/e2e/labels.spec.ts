@@ -83,6 +83,25 @@ test('A labelled form is listed under its label until the label is removed', asy
 		.click()
 	await expect(appNavigation.getOwnForm('Budget review')).toBeVisible()
 	await expect(appNavigation.getLabelForms('Finance')).toHaveCount(1)
+
+	await appNavigation.openFormLabels('Team offsite')
+	await page
+		.getByRole('dialog', { name: 'Form actions' })
+		.getByText('Finance', { exact: true })
+		.click()
+	const headings = appNavigation.navigationLocator.getByRole('heading', {
+		level: 2,
+	})
+	await expect(headings).toHaveText(['Your forms'])
+	await expect(page.getByText('No forms with this label')).toBeHidden()
+
+	await appNavigation.openFormLabels('Team offsite')
+	await page
+		.getByRole('dialog', { name: 'Form actions' })
+		.getByText('Finance', { exact: true })
+		.click()
+	await expect(headings).toHaveText(['Finance', 'Your forms'])
+	await expect(appNavigation.getLabelForm('Finance', 'Team offsite')).toBeVisible()
 })
 
 test('A new form can be labelled right away', async ({ page, appNavigation }) => {
@@ -136,20 +155,20 @@ test('Labels can be renamed, moved and deleted', async ({ page, appNavigation })
 	const headings = appNavigation.navigationLocator.getByRole('heading', {
 		level: 2,
 	})
-	await expect(headings).toHaveText(['Finance', 'Events', 'Empty'])
+	await expect(headings).toHaveText(['Finance', 'Events'])
 	await appNavigation.filterLocator.fill('budget')
 	await expect(headings).toHaveText(['Finance'])
 	await appNavigation.filterLocator.fill('')
 
 	await appNavigation.clickLabelAction('Events', 'Move up')
-	await expect(headings).toHaveText(['Events', 'Finance', 'Empty'])
+	await expect(headings).toHaveText(['Events', 'Finance'])
 	await expect(
 		appNavigation.navigationLocator.getByRole('button', {
 			name: 'Actions for label Events',
 		}),
 	).toBeFocused()
 	await page.reload({ waitUntil: 'networkidle' })
-	await expect(headings).toHaveText(['Events', 'Finance', 'Empty'])
+	await expect(headings).toHaveText(['Events', 'Finance'])
 
 	await appNavigation.navigationLocator
 		.getByRole('button', { name: 'Actions for label Finance' })
@@ -171,10 +190,10 @@ test('Labels can be renamed, moved and deleted', async ({ page, appNavigation })
 		.getByRole('button', { name: 'Delete label' })
 		.click()
 	await expect(appNavigation.getOwnForm('Budget review')).toBeVisible()
-	await expect(headings).toHaveText(['Events', 'Empty', 'Your forms'])
+	await expect(headings).toHaveText(['Events', 'Your forms'])
 	await expect(
 		appNavigation.navigationLocator.getByRole('button', {
-			name: 'Empty',
+			name: 'Your forms',
 			exact: true,
 		}),
 	).toBeFocused()
@@ -397,6 +416,8 @@ test('The filter lists the forms of a matching label under that label only', asy
 	await expect(headings).toHaveCount(0)
 	await expect(appNavigation.filterLocator).toBeFocused()
 	await appNavigation.filterLocator.fill('')
+	await expect(headings).toHaveText(['Finance', 'Events', 'Your forms'])
+	await appNavigation.filterLocator.fill('unused')
 	await appNavigation.navigationLocator
 		.getByRole('button', { name: 'Actions for label Unused' })
 		.click()
