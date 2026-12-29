@@ -211,6 +211,7 @@
 			<ArchivedFormsList
 				v-if="formsList === 'archived'"
 				:forms="archivedForms"
+				:ownFormIds="ownFormIds"
 				@archiveToggled="focusNeighbourOf"
 				@clone="onCloneForm"
 				@delete="onFormDeleted" />

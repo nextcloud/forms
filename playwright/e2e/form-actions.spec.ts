@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+import { createRandomUser, login } from '@nextcloud/e2e-test-server/playwright'
 import { expect, mergeTests } from '@playwright/test'
 import { test as appNavigationTest } from '../support/fixtures/navigation.ts'
 import { test as randomUserTest } from '../support/fixtures/random-user.ts'
@@ -61,4 +62,36 @@ test('Archiving and unarchiving a form moves the focus to the next one', async (
 	await expect(
 		page.getByRole('heading', { name: 'Archived forms', level: 2 }),
 	).toBeFocused()
+})
+
+test('Only the owner is offered to unarchive or delete an archived form', async ({
+	page,
+	browser,
+	baseURL,
+}) => {
+	const recipient = await createRandomUser()
+	const { id } = await api(page.request, 'POST', '/forms')
+	await api(page.request, 'POST', `/forms/${id}/shares`, {
+		shareType: 0,
+		shareWith: recipient.userId,
+		permissions: ['submit', 'edit', 'results'],
+	})
+	await api(page.request, 'PATCH', `/forms/${id}`, {
+		keyValuePairs: { state: 2 },
+	})
+
+	const recipientPage = await browser.newPage({ baseURL, storageState: undefined })
+	await login(recipientPage.request, recipient)
+	await recipientPage.goto('apps/forms/archived')
+	await recipientPage
+		.getByRole('list', { name: 'Archived forms' })
+		.getByRole('button', { name: 'Form actions' })
+		.click()
+	await expect(
+		recipientPage.getByRole('menuitem', { name: 'Copy form' }),
+	).toBeVisible()
+	for (const name of ['Unarchive form', 'Move to trash', 'Delete form']) {
+		await expect(recipientPage.getByRole('menuitem', { name })).toHaveCount(0)
+	}
+	await recipientPage.close()
 })

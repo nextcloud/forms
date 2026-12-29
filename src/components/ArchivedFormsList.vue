@@ -24,6 +24,7 @@
 				:form="form"
 				:grid="gridView"
 				showDetails
+				:readOnly="!ownFormIds.has(form.id)"
 				forceDisplayActions
 				@archiveToggled="$emit('archiveToggled', $event)"
 				@clone="$emit('clone', $event)"
@@ -54,6 +55,12 @@ export default defineComponent({
 	props: {
 		forms: {
 			type: Array as PropType<FormsForm[]>,
+			required: true,
+		},
+
+		/** Ids of the forms the user owns */
+		ownFormIds: {
+			type: Object as PropType<Set<number>>,
 			required: true,
 		},
 	},
