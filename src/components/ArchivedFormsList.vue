@@ -25,6 +25,7 @@
 				:grid="gridView"
 				showDetails
 				forceDisplayActions
+				@archiveToggled="$emit('archiveToggled', $event)"
 				@clone="$emit('clone', $event)"
 				@delete="(id, permanent) => $emit('delete', id, permanent)" />
 		</template>
@@ -57,7 +58,7 @@ export default defineComponent({
 		},
 	},
 
-	emits: ['clone', 'delete'],
+	emits: ['archiveToggled', 'clone', 'delete'],
 
 	setup() {
 		return { gridView, IconArchive, t }

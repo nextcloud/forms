@@ -341,7 +341,14 @@ export default defineComponent({
 		},
 	},
 
-	emits: ['mobileCloseNavigation', 'openSharing', 'clone', 'delete', 'moved'],
+	emits: [
+		'archiveToggled',
+		'mobileCloseNavigation',
+		'openSharing',
+		'clone',
+		'delete',
+		'moved',
+	],
 
 	setup(props, { emit }) {
 		const route = useRoute()
@@ -579,6 +586,7 @@ export default defineComponent({
 				;(props.form as FormsForm).state = isArchived.value
 					? FormState.FormClosed
 					: FormState.FormArchived
+				emit('archiveToggled', props.form.id)
 			} catch (error) {
 				logger.error('Error changing archived state of form', {
 					error,

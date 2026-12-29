@@ -31,3 +31,34 @@ test('Sharing a form that is not open opens its sharing options', async ({
 		page.getByRole('complementary').getByText('Share link'),
 	).toBeVisible()
 })
+
+test('Archiving and unarchiving a form moves the focus to the next one', async ({
+	page,
+	appNavigation,
+}) => {
+	await appNavigation.clickFormAction('Bees', 'Archive form')
+	await expect(appNavigation.getOwnForm('Bees')).toBeHidden()
+	await expect(appNavigation.getOwnForm('Ants')).toBeFocused()
+
+	await appNavigation.clickFormAction('Ants', 'Archive form')
+	await expect(appNavigation.filterLocator).toBeFocused()
+
+	await appNavigation.openArchivedForms()
+	const archived = page
+		.getByRole('list', { name: 'Archived forms' })
+		.getByRole('listitem')
+	await expect(archived).toHaveCount(2)
+	const link = await archived.nth(1).getByRole('link').getAttribute('href')
+	await archived.first().getByRole('button', { name: 'Form actions' }).click()
+	await page.getByRole('menuitem', { name: 'Unarchive form' }).click()
+	await expect(archived).toHaveCount(1)
+	await expect(archived.getByRole('link')).toBeFocused()
+	await expect(archived.getByRole('link')).toHaveAttribute('href', link!)
+
+	await archived.getByRole('button', { name: 'Form actions' }).click()
+	await page.getByRole('menuitem', { name: 'Unarchive form' }).click()
+	await expect(archived).toHaveCount(0)
+	await expect(
+		page.getByRole('heading', { name: 'Archived forms', level: 2 }),
+	).toBeFocused()
+})

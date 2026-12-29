@@ -136,6 +136,7 @@
 					:unlisted="unlistedFormIds.has(form.id)"
 					@openSharing="openSharing"
 					@moved="focusMovedForm"
+					@archiveToggled="focusNeighbourOf"
 					@mobileCloseNavigation="mobileCloseNavigation"
 					@clone="onCloneForm"
 					@delete="onFormDeleted" />
@@ -199,6 +200,7 @@
 			<ArchivedFormsList
 				v-if="formsList === 'archived'"
 				:forms="archivedForms"
+				@archiveToggled="focusNeighbourOf"
 				@clone="onCloneForm"
 				@delete="onFormDeleted" />
 			<TrashedFormsList
@@ -1125,7 +1127,8 @@ export default defineComponent({
 
 		/**
 		 * Move the focus to the link of the form next to a form that is removed from its list, or
-		 * to the navigation filter if it was the last one, once the focus got lost with it.
+		 * to the heading of the list or the navigation filter if it was the last one, once the
+		 * focus got lost with it.
 		 *
 		 * @param formId The id of the removed form.
 		 */
@@ -1135,6 +1138,9 @@ export default defineComponent({
 				item?.nextElementSibling,
 				item?.previousElementSibling,
 			]
+			const heading = item
+				?.closest('.forms-list')
+				?.querySelector<HTMLElement>('.forms-list__heading')
 			await nextTick()
 			if (document.activeElement !== document.body) {
 				return
@@ -1144,6 +1150,8 @@ export default defineComponent({
 				?.querySelector<HTMLElement>('a')
 			if (link) {
 				link.focus()
+			} else if (heading?.isConnected) {
+				heading.focus()
 			} else {
 				focusFilter()
 			}
@@ -1486,6 +1494,7 @@ export default defineComponent({
 			shownForms,
 			setSectionRef,
 			focusMovedForm,
+			focusNeighbourOf,
 			labelNameMaxLength,
 			onLabelActionsOpen,
 			onMoveLabel,
