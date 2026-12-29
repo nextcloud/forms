@@ -101,13 +101,14 @@ class PageControllerTest extends TestCase {
 		$this->assertSame(Constants::MAX_TEMPLATES, $initialStates['maxTemplates']);
 	}
 
-	public function testIndexProvidesGridView(): void {
+	public function testIndexProvidesViewPreferences(): void {
 		$user = $this->createMock(IUser::class);
 		$user->method('getUID')->willReturn('alice');
 		$this->userSession->method('getUser')->willReturn($user);
-		$this->userConfig->expects($this->once())->method('getValueString')
-			->with('alice', 'forms', Constants::USER_CONFIG_GRID_VIEW, '0')
-			->willReturn('1');
+		$this->userConfig->method('getValueString')->willReturnMap([
+			['alice', 'forms', Constants::USER_CONFIG_GRID_VIEW, '0', false, '1'],
+			['alice', 'forms', Constants::USER_CONFIG_HIDE_TEMPLATES, '0', false, '0'],
+		]);
 		$initialStates = [];
 		$this->initialState->method('provideInitialState')
 			->willReturnCallback(function (string $key, $value) use (&$initialStates): void {
@@ -117,6 +118,7 @@ class PageControllerTest extends TestCase {
 		$this->pageController->index();
 
 		$this->assertTrue($initialStates['gridView']);
+		$this->assertFalse($initialStates['hideTemplates']);
 	}
 
 	public function testListViewLoadsNoForm(): void {

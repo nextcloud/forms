@@ -163,6 +163,8 @@ export interface FormsForm {
 	favorite?: boolean
 	labels?: number[]
 	ownerId: string
+	ownerDisplayName?: string
+	shareTypes?: number[]
 	created: number
 	access: FormsAccess | Record<string, unknown>
 	expires: number

@@ -11,6 +11,11 @@
 		<img
 			v-if="imageSrc && !imageFailed"
 			class="form-preview__image"
+			:class="{
+				'form-preview__image--shipped':
+					form.headerImage?.library
+					&& isShippedHeaderImage(form.headerImage.library),
+			}"
 			:src="imageSrc"
 			alt=""
 			loading="lazy"
@@ -27,7 +32,7 @@ import type { FormsForm } from '../types/Entities.d.ts'
 import { computed, defineComponent, ref, watch } from 'vue'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import FormsIcon from '../../img/forms-dark.svg?raw'
-import { toHeaderImageSrc } from '../utils/MediaSrc.ts'
+import { isShippedHeaderImage, toHeaderImageSrc } from '../utils/MediaSrc.ts'
 
 export default defineComponent({
 	name: 'FormPreview',
@@ -58,6 +63,7 @@ export default defineComponent({
 			FormsIcon,
 			imageFailed,
 			imageSrc,
+			isShippedHeaderImage,
 		}
 	},
 })
@@ -85,7 +91,12 @@ export default defineComponent({
 		inset: 0;
 		width: 100%;
 		height: 100%;
+		border-radius: inherit;
 		object-fit: cover;
+
+		&--shipped {
+			object-position: 83%;
+		}
 	}
 }
 </style>

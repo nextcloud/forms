@@ -77,6 +77,9 @@ class Constants {
 	/** User preference of whether forms lists show as a grid, '1', or as a list, '0' */
 	public const USER_CONFIG_GRID_VIEW = 'grid_view';
 
+	/** User preference of whether the overview hides the templates, '1', or shows them, '0' */
+	public const USER_CONFIG_HIDE_TEMPLATES = 'hide_templates';
+
 	public const PUBLIC_SHARE_TOKEN_MIN_LENGTH = 1;
 	public const PUBLIC_SHARE_TOKEN_MAX_LENGTH = 256;
 	public const PUBLIC_SHARE_HASH_REQUIREMENT = '[a-zA-Z0-9]{' . self::PUBLIC_SHARE_TOKEN_MIN_LENGTH . ',' . self::PUBLIC_SHARE_TOKEN_MAX_LENGTH . '}';

@@ -184,6 +184,7 @@ test('Navigating away clears a temporary error and loads a listed form', async (
 
 	await page.goto(`apps/forms/${form.hash}/submit`)
 	await expect(page.getByText('Too many requests', { exact: true })).toBeVisible()
+	await expect(page).not.toHaveTitle(/Overview/)
 	await page.getByRole('link', { name: /Available form/ }).click()
 	await expect(page.getByRole('heading', { name: 'Available form' })).toBeVisible()
 	await expect(page.getByText('Too many requests', { exact: true })).toHaveCount(0)

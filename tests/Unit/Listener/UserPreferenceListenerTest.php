@@ -19,6 +19,7 @@ class UserPreferenceListenerTest extends TestCase {
 		return [
 			'grid view on' => ['forms', 'grid_view', '1', true],
 			'grid view off' => ['forms', 'grid_view', '0', true],
+			'templates hidden' => ['forms', 'hide_templates', '1', true],
 			'other value' => ['forms', 'grid_view', 'yes', false],
 			'other key' => ['forms', 'theme', '1', false],
 			'other app' => ['files', 'grid_view', '1', false],
@@ -26,7 +27,7 @@ class UserPreferenceListenerTest extends TestCase {
 	}
 
 	#[DataProvider('dataPreference')]
-	public function testAcceptsOnlyTheGridView(string $appId, string $key, string $value, bool $valid): void {
+	public function testAcceptsOnlyTheViewPreferences(string $appId, string $key, string $value, bool $valid): void {
 		$event = new BeforePreferenceSetEvent('user', $appId, $key, $value);
 
 		(new UserPreferenceListener())->handle($event);

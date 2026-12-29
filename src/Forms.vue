@@ -29,7 +29,7 @@
 							:aria-label="t('forms', 'New form')"
 							:title="t('forms', 'New form')"
 							variant="tertiary"
-							@click="onNewForm">
+							@click="onNewForm()">
 							<template #icon>
 								<NcLoadingIcon v-if="loadingTemplates" />
 								<NcIconSvgWrapper v-else :svg="FormsAddIcon" />
@@ -38,6 +38,17 @@
 					</template>
 				</NcAppNavigationSearch>
 			</template>
+
+			<ul class="forms-navigation-overview">
+				<NcAppNavigationItem
+					:name="t('forms', 'Overview')"
+					:to="{ name: 'root' }"
+					@click="mobileCloseNavigation">
+					<template #icon>
+						<NcIconSvgWrapper :svg="IconHome" />
+					</template>
+				</NcAppNavigationItem>
+			</ul>
 
 			<AppNavigationSection
 				v-for="(section, index) in sections"
@@ -210,8 +221,12 @@
 				@delete="onDeleteFormPermanently" />
 		</NcAppContent>
 
-		<!-- No forms & loading emptycontents -->
-		<NcAppContent v-else-if="loading || !routeHash || !routeAllowed">
+		<!-- Overview, no forms & loading emptycontents -->
+		<NcAppContent
+			v-else-if="loading || !routeHash || !routeAllowed"
+			:pageHeading="
+				loading || formLoadingError ? undefined : t('forms', 'Overview')
+			">
 			<NcEmptyContent
 				v-if="loading"
 				class="forms-emptycontent"
@@ -250,7 +265,7 @@
 						<NcButton
 							:aria-busy="loadingTemplates"
 							variant="primary"
-							@click="onNewForm">
+							@click="onNewForm()">
 							<template v-if="loadingTemplates" #icon>
 								<NcLoadingIcon />
 							</template>
@@ -263,34 +278,23 @@
 				</template>
 			</NcEmptyContent>
 
-			<NcEmptyContent
+			<FormsOverview
 				v-else
-				class="forms-emptycontent"
-				:name="
-					canCreateForms
-						? t('forms', 'Select a form or create a new one')
-						: t('forms', 'Please select a form')
-				">
-				<template #icon>
-					<NcIconSvgWrapper :svg="FormsIcon" :size="64" />
-				</template>
-				<template v-if="canCreateForms" #action>
-					<div class="form-buttons">
-						<NcButton
-							:aria-busy="loadingTemplates"
-							variant="primary"
-							@click="onNewForm">
-							<template v-if="loadingTemplates" #icon>
-								<NcLoadingIcon />
-							</template>
-							{{ t('forms', 'Create new form') }}
-						</NcButton>
-						<NcButton variant="secondary" @click="onImportForm">
-							{{ t('forms', 'Import a form') }}
-						</NcButton>
-					</div>
-				</template>
-			</NcEmptyContent>
+				:canCreateForms="canCreateForms"
+				:forms="recentForms"
+				:loadingTemplates="loadingTemplates"
+				:ownFormIds="ownFormIds"
+				:templates="recentTemplates"
+				:unlistedFormIds="unlistedFormIds"
+				@archiveToggled="focusNeighbourOf($event, '#app-content-vue')"
+				@newForm="onNewForm"
+				@importForm="onImportForm"
+				@openSharing="openSharing"
+				@clone="onCloneForm"
+				@delete="
+					(id, permanent) =>
+						onFormDeleted(id, permanent, '#app-content-vue')
+				" />
 		</NcAppContent>
 
 		<NcAppContent v-else-if="selectedForm.deletedAt">
@@ -342,7 +346,7 @@
 
 <script lang="ts">
 import type { ComponentPublicInstance } from 'vue'
-import type { FormsForm, FormsLabel } from './types/Entities.d.ts'
+import type { FormsForm, FormsLabel, FormsTemplate } from './types/Entities.d.ts'
 
 import { getCurrentUser } from '@nextcloud/auth'
 import axios, { isAxiosError } from '@nextcloud/axios'
@@ -378,6 +382,7 @@ import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import AppNavigationForm from './components/AppNavigationForm.vue'
 import AppNavigationSection from './components/AppNavigationSection.vue'
 import ArchivedFormsList from './components/ArchivedFormsList.vue'
+import FormsOverview from './components/FormsOverview.vue'
 import TrashedFormsList from './components/TrashedFormsList.vue'
 import Sidebar from './views/Sidebar.vue'
 import FormsIcon from '../img/forms-dark.svg?raw'
@@ -389,7 +394,9 @@ import IconArrowUp from '../img/symbols/arrow_upward.svg?raw'
 import IconDelete from '../img/symbols/delete.svg?raw'
 import IconPencil from '../img/symbols/edit.svg?raw'
 import IconRestore from '../img/symbols/history.svg?raw'
+import IconHome from '../img/symbols/home.svg?raw'
 import IconUpload from '../img/symbols/upload.svg?raw'
+import { hideTemplates } from './composables/useHideTemplates.ts'
 import {
 	nameMaxLength as labelNameMaxLength,
 	useLabels,
@@ -404,11 +411,19 @@ import {
 import { FormState } from './models/Constants.ts'
 import { PERMISSION_TYPES } from './models/Permissions.ts'
 import { importForm } from './utils/FormFile.ts'
-import { chooseTemplate, createFormFromTemplate } from './utils/FormTemplates.ts'
+import {
+	chooseTemplate,
+	createFormFromTemplate,
+	loadTemplates,
+} from './utils/FormTemplates.ts'
 import logger from './utils/Logger.ts'
 import OcsResponse2Data from './utils/OcsResponse2Data.ts'
 
 const formsAppName = 'forms'
+
+/** Number of forms and of templates the overview shows */
+const recentFormsCount = 10
+const recentTemplatesCount = 4
 
 type SectionHandle = InstanceType<typeof AppNavigationSection>
 
@@ -420,6 +435,7 @@ export default defineComponent({
 		AppNavigationForm,
 		AppNavigationSection,
 		ArchivedFormsList,
+		FormsOverview,
 		TrashedFormsList,
 		NcIconSvgWrapper,
 		NcActionButton,
@@ -444,6 +460,9 @@ export default defineComponent({
 		/** What is shown while a form is created from a form file, empty otherwise */
 		const importing = ref('')
 		const loadingTemplates = ref(false)
+		const creatingForm = ref(false)
+		/** The most recently changed templates */
+		const recentTemplates = ref<FormsTemplate[] | null>(null)
 		const formsLoaded = ref(false)
 		const formLoadingError = ref<'rate-limit' | 'generic' | null>(null)
 		const preloadedFormHash = ref<string | null>(null)
@@ -556,6 +575,9 @@ export default defineComponent({
 			if (sharedIndex > -1) {
 				allSharedForms.value[sharedIndex] = {
 					...form,
+					ownerDisplayName:
+						allSharedForms.value[sharedIndex].ownerDisplayName,
+
 					favorite: allSharedForms.value[sharedIndex].favorite,
 					labels: allSharedForms.value[sharedIndex].labels,
 				}
@@ -614,6 +636,10 @@ export default defineComponent({
 						form.state !== FormState.FormArchived && !form.deletedAt,
 				)
 				.sort((a, b) => b.lastUpdated - a.lastUpdated),
+		)
+
+		const recentForms = computed(() =>
+			activeForms.value.slice(0, recentFormsCount),
 		)
 
 		const foldedTitles = computed(
@@ -1002,13 +1028,16 @@ export default defineComponent({
 		 *
 		 * @param loadingText What to show while it is created.
 		 * @param create Creates the form and calls its parameter when it starts, returns null if none was created.
+		 * @param focused What gets the focus back if none was created.
 		 */
 		const openImportedForm = async (
 			loadingText: string,
 			create: (onStart: () => void) => Promise<FormsForm | null>,
+			focused = document.activeElement,
 		): Promise<void> => {
+			let newForm: FormsForm | null = null
 			try {
-				const newForm = await create(() => {
+				newForm = await create(() => {
 					importing.value = loadingText
 					mobileCloseNavigation()
 				})
@@ -1027,6 +1056,14 @@ export default defineComponent({
 				await nextTick()
 			} finally {
 				importing.value = ''
+				await nextTick()
+				if (
+					!newForm
+					&& document.activeElement === document.body
+					&& focused instanceof HTMLElement
+				) {
+					focused.focus()
+				}
 			}
 		}
 
@@ -1051,20 +1088,39 @@ export default defineComponent({
 			mobileCloseNavigation()
 		}
 
-		const onNewForm = async (): Promise<void> => {
-			if (loadingTemplates.value) {
+		/**
+		 * Create a form and open it.
+		 *
+		 * @param choice The template or 'blank' for a form without one, by default the user chooses.
+		 */
+		const onNewForm = async (
+			choice?: FormsTemplate | 'blank',
+		): Promise<void> => {
+			if (creatingForm.value) {
 				return
 			}
-			loadingTemplates.value = true
-			const template = await chooseTemplate(() => {
-				loadingTemplates.value = false
-			})
-			if (template === 'blank') {
-				await createBlankForm()
-			} else if (template) {
-				await openImportedForm(t('forms', 'Creating form …'), (onStart) =>
-					createFormFromTemplate(template, onStart),
-				)
+			creatingForm.value = true
+			const focused = document.activeElement
+			try {
+				let template: FormsTemplate | 'blank' | null | undefined = choice
+				if (!template) {
+					loadingTemplates.value = true
+					template = await chooseTemplate(() => {
+						loadingTemplates.value = false
+					})
+				}
+				if (template === 'blank') {
+					await createBlankForm()
+				} else if (template) {
+					const chosen = template
+					await openImportedForm(
+						t('forms', 'Creating form …'),
+						(onStart) => createFormFromTemplate(chosen, onStart),
+						focused,
+					)
+				}
+			} finally {
+				creatingForm.value = false
 			}
 		}
 
@@ -1109,7 +1165,7 @@ export default defineComponent({
 				return
 			}
 			const link = document.querySelector<HTMLElement>(
-				`[data-form-id="${formId}"] a`,
+				`#app-navigation-vue [data-form-id="${formId}"] a`,
 			)
 			if (link) {
 				link.focus()
@@ -1131,9 +1187,15 @@ export default defineComponent({
 		 * focus got lost with it.
 		 *
 		 * @param formId The id of the removed form.
+		 * @param container The selector of what contains the list, by default the first list with the form.
 		 */
-		const focusNeighbourOf = async (formId: number): Promise<void> => {
-			const item = document.querySelector(`[data-form-id="${formId}"]`)
+		const focusNeighbourOf = async (
+			formId: number,
+			container = '',
+		): Promise<void> => {
+			const item = document.querySelector(
+				`${container} [data-form-id="${formId}"]`,
+			)
 			const neighbours = [
 				item?.nextElementSibling,
 				item?.previousElementSibling,
@@ -1330,10 +1392,15 @@ export default defineComponent({
 		 *
 		 * @param id The id of the form.
 		 * @param permanent Whether the form was deleted permanently instead of moved to the trash.
+		 * @param container The selector of what contains the list it was deleted from, see {@link focusNeighbourOf}.
 		 */
-		const onFormDeleted = (id: number, permanent = false): void => {
+		const onFormDeleted = (
+			id: number,
+			permanent = false,
+			container?: string,
+		): void => {
 			const form = forms.value.find((ownForm) => ownForm.id === id)
-			void focusNeighbourOf(id)
+			void focusNeighbourOf(id, container)
 			void onDeleteForm(id)
 			if (!form || permanent) {
 				return
@@ -1410,6 +1477,53 @@ export default defineComponent({
 			},
 		)
 
+		/** The number of the latest request, whose templates are shown */
+		let templatesRequest = 0
+
+		/**
+		 * Load the templates of the overview. It shows none if that fails.
+		 * The focus moves to the first card if what had it is gone.
+		 */
+		const loadRecentTemplates = async (): Promise<void> => {
+			const request = ++templatesRequest
+			let templates: FormsTemplate[] = []
+			try {
+				templates = await loadTemplates(recentTemplatesCount)
+			} catch (error) {
+				logger.error('Unable to load the form templates', { error })
+			}
+			if (request !== templatesRequest) {
+				return
+			}
+			const focused = document.activeElement
+			recentTemplates.value = templates
+			await nextTick()
+			if (!focused?.isConnected) {
+				document
+					.querySelector<HTMLElement>('.template-cards--row button')
+					?.focus()
+			}
+		}
+
+		const showsTemplates = computed(
+			() =>
+				canCreateForms.value
+				&& !hideTemplates.value
+				&& !formLoadingError.value
+				&& (route.name === 'root'
+					|| (Boolean(routeHash.value)
+						&& !loading.value
+						&& !routeAllowed.value)),
+		)
+
+		const refreshRecentTemplates = (): void => {
+			if (showsTemplates.value) {
+				void loadRecentTemplates()
+			}
+		}
+
+		watch(showsTemplates, refreshRecentTemplates, { immediate: true })
+
 		// Close sidebar when a different form is selected
 		watch(routeHash, () => {
 			sidebarOpened.value = false
@@ -1453,17 +1567,21 @@ export default defineComponent({
 			cleanupStaleLocalStorageEntries()
 			subscribe('forms:last-updated:set', onLastUpdatedByEventBusEvent)
 			subscribe('forms:ownership-transfered', onOwnershipTransferredEvent)
+			subscribe('forms:templates:changed', refreshRecentTemplates)
 		})
 
 		onUnmounted(() => {
 			unsubscribe('forms:last-updated:set', onLastUpdatedByEventBusEvent)
 			unsubscribe('forms:ownership-transfered', onOwnershipTransferredEvent)
+			unsubscribe('forms:templates:changed', refreshRecentTemplates)
 		})
 
 		return {
 			t,
 			importing,
 			loadingTemplates,
+			recentTemplates,
+			recentForms,
 			loading,
 			formLoadingError,
 			preloadedFormHash,
@@ -1525,6 +1643,7 @@ export default defineComponent({
 			IconDelete,
 			IconPencil,
 			IconArchive,
+			IconHome,
 			IconRestore,
 			FormsAddIcon,
 			IconUpload,
@@ -1540,6 +1659,10 @@ export default defineComponent({
 	flex-wrap: wrap;
 	justify-content: center;
 	gap: var(--default-grid-baseline);
+}
+
+.forms-navigation-overview {
+	padding-inline: var(--app-navigation-padding);
 }
 
 .forms-navigation-footer {

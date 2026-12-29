@@ -20,20 +20,19 @@
 		@click="mobileCloseNavigation"
 		@update:menuOpen="onMenuOpen">
 		<template #icon>
-			<FormPreview v-if="grid" :form="form">
+			<FormPreview
+				v-if="grid || thumbnail"
+				:class="{ 'app-navigation-form__thumbnail': !grid }"
+				:form="form">
 				<span
-					v-if="loading || isExpired || form.favorite"
+					v-if="loading || form.favorite"
 					class="app-navigation-form__badge">
-					<NcLoadingIcon v-if="loading" :size="20" />
-					<NcIconSvgWrapper
-						v-else-if="isExpired"
-						:svg="IconCheck"
-						:size="20" />
+					<NcLoadingIcon v-if="loading" :size="grid ? 20 : 16" />
 					<NcIconSvgWrapper
 						v-else
 						class="app-navigation-form__favorite"
 						:svg="IconStarFilled"
-						:size="20" />
+						:size="grid ? 20 : 16" />
 				</span>
 			</FormPreview>
 			<NcLoadingIcon v-else-if="loading" :size="16" />
@@ -72,6 +71,10 @@
 			{{ formSubtitle }}
 		</template>
 		<template v-if="showDetails && !grid" #details>
+			<FormSharing
+				v-if="sharingColumn"
+				class="app-navigation-form__sharing"
+				:form="form" />
 			<span class="app-navigation-form__responses">
 				{{ responses }}
 			</span>
@@ -250,6 +253,7 @@ import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcListItem from '@nextcloud/vue/components/NcListItem'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import FormPreview from './FormPreview.vue'
+import FormSharing from './FormSharing.vue'
 import FormsIcon from '../../img/forms-dark.svg?raw'
 import IconArchive from '../../img/symbols/archive.svg?raw'
 import IconArrowBack from '../../img/symbols/arrow_back.svg?raw'
@@ -288,6 +292,7 @@ export default defineComponent({
 
 	components: {
 		FormPreview,
+		FormSharing,
 		NcActionButton,
 		NcActionCheckbox,
 		NcActionInput,
@@ -318,6 +323,18 @@ export default defineComponent({
 
 		/** Show the form as a card with a preview, see {@link FormPreview} */
 		grid: {
+			type: Boolean,
+			default: false,
+		},
+
+		/** Show a small square preview instead of the icon in the list, see {@link FormPreview} */
+		thumbnail: {
+			type: Boolean,
+			default: false,
+		},
+
+		/** Show how the form is shared beside the title in the list, see {@link FormSharing} */
+		sharingColumn: {
 			type: Boolean,
 			default: false,
 		},
@@ -769,6 +786,32 @@ export default defineComponent({
 		stroke-linejoin: round;
 		paint-order: stroke;
 		vector-effect: non-scaling-stroke;
+	}
+}
+
+.app-navigation-form__thumbnail {
+	--thumbnail-size: calc(var(--default-grid-baseline) * 6);
+	overflow: visible;
+	width: var(--thumbnail-size);
+	height: var(--thumbnail-size);
+	margin: calc((var(--default-clickable-area) - var(--thumbnail-size)) / 2);
+	border-radius: var(--border-radius);
+
+	> :deep(.icon-vue) {
+		min-width: 0;
+		min-height: 0;
+
+		svg {
+			max-width: calc(var(--thumbnail-size) * 6 / 11);
+			max-height: calc(var(--thumbnail-size) * 6 / 11);
+		}
+	}
+
+	.app-navigation-form__badge {
+		inset-block-start: calc(var(--default-grid-baseline) * -2);
+		inset-inline-end: calc(var(--default-grid-baseline) * -2);
+		width: calc(var(--default-grid-baseline) * 4);
+		height: calc(var(--default-grid-baseline) * 4);
 	}
 }
 

@@ -69,7 +69,7 @@ import { useColumnHeader } from '../composables/useColumnHeader.ts'
 import { gridView, toggleGridView } from '../composables/useGridView.ts'
 
 export interface FormsListColumn {
-	key: 'date' | 'deleted' | 'responses'
+	key: 'date' | 'deleted' | 'responses' | 'sharing'
 	name: string
 }
 
