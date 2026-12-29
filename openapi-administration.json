@@ -1291,10 +1291,6 @@
     },
     "tags": [
         {
-            "name": "form_file_api",
-            "description": "Exports a form to a form file and creates a form from one"
-        },
-        {
             "name": "header_image_api",
             "description": "The library of header images that editors pick from and admins extend"
         },

@@ -48,11 +48,13 @@ use OCA\Forms\Db\Submission;
 use OCA\Forms\Db\SubmissionMapper;
 use OCA\Forms\Db\UploadedFile;
 use OCA\Forms\Db\UploadedFileMapper;
+use OCA\Forms\Exception\InvalidFormFileException;
 use OCA\Forms\Exception\NoSuchFormException;
 use OCA\Forms\Helper\FilePathHelper;
 use OCA\Forms\Service\ConfigService;
 use OCA\Forms\Service\ConfirmationEmailService;
 use OCA\Forms\Service\FormColorService;
+use OCA\Forms\Service\FormFileService;
 use OCA\Forms\Service\FormsService;
 use OCA\Forms\Service\MediaService;
 use OCA\Forms\Service\SubmissionService;
@@ -113,6 +115,7 @@ class ApiControllerTest extends TestCase {
 	private IMimeTypeDetector|MockObject $mimeTypeDetector;
 	private IJobList|MockObject $jobList;
 	private FavoriteMapper|MockObject $favoriteMapper;
+	private FormFileService|MockObject $formFileService;
 	private ISecureRandom|MockObject $secureRandom;
 	private IEventDispatcher|MockObject $eventDispatcher;
 	/** @var list<object> */
@@ -165,6 +168,7 @@ class ApiControllerTest extends TestCase {
 		$this->mimeTypeDetector = $this->createMock(IMimeTypeDetector::class);
 		$this->jobList = $this->createMock(IJobList::class);
 		$this->favoriteMapper = $this->createMock(FavoriteMapper::class);
+		$this->formFileService = $this->createMock(FormFileService::class);
 		$this->secureRandom = $this->createMock(ISecureRandom::class);
 		$this->secureRandom->method('generate')->willReturn('abcdefghijklmnopqrstuvwxyz012345');
 		$this->dispatchedEvents = [];
@@ -200,6 +204,7 @@ class ApiControllerTest extends TestCase {
 			new AuditLogger($this->eventDispatcher),
 			$this->filePathHelper,
 			$this->favoriteMapper,
+			$this->formFileService,
 		);
 	}
 
@@ -7200,5 +7205,55 @@ class ApiControllerTest extends TestCase {
 
 		$this->expectException(OCSBadRequestException::class);
 		$this->apiController->uploadFiles(1, 10, '');
+	}
+
+	public function testExportForm(): void {
+		$form = new Form();
+		$this->formsService->expects($this->once())->method('getFormIfAllowed')->with(7, Constants::PERMISSION_EDIT)->willReturn($form);
+		$this->formFileService->expects($this->once())->method('export')->with($form, 'currentUser', true, false, true)->willReturn('{}');
+		$this->formFileService->method('getFileName')->with($form)->willReturn('Survey.form.json');
+
+		$response = $this->apiController->exportForm(7, confirmationMail: true, labels: true);
+
+		$this->assertSame('{}', $response->render());
+		$this->assertSame('attachment; filename=Survey.form.json', $response->getHeaders()['Content-Disposition']);
+	}
+
+	public function testExportFormNeedsEditPermission(): void {
+		$this->formsService->method('getFormIfAllowed')->willThrowException(new NoSuchFormException('', Http::STATUS_FORBIDDEN));
+		$this->formFileService->expects($this->never())->method('export');
+
+		$this->expectException(NoSuchFormException::class);
+		$this->apiController->exportForm(7);
+	}
+
+	public function testImportForm(): void {
+		$form = new Form();
+		$this->configService->method('canCreateForms')->willReturn(true);
+		$this->formFileService->expects($this->once())->method('import')->with('{}', 'currentUser', false, true, false)
+			->willReturn(['form' => $form, 'labels' => [3], 'droppedKeys' => ['form.theme'], 'skippedLabels' => []]);
+		$this->formsService->method('getForm')->with($form)->willReturn(['id' => 7]);
+
+		$response = $this->apiController->importForm('{}', datesAndAccess: true);
+
+		$this->assertSame(Http::STATUS_CREATED, $response->getStatus());
+		$this->assertSame(['form' => ['id' => 7], 'labels' => [3], 'droppedKeys' => ['form.theme'], 'skippedLabels' => []], $response->getData());
+	}
+
+	public function testImportFormRefusesInvalidFile(): void {
+		$this->configService->method('canCreateForms')->willReturn(true);
+		$this->formFileService->method('import')->willThrowException(new InvalidFormFileException('This is not a form file.'));
+
+		$this->expectException(OCSBadRequestException::class);
+		$this->expectExceptionMessage('This is not a form file.');
+		$this->apiController->importForm('x');
+	}
+
+	public function testImportFormNeedsPermissionToCreateForms(): void {
+		$this->configService->method('canCreateForms')->willReturn(false);
+		$this->formFileService->expects($this->never())->method('import');
+
+		$this->expectException(OCSForbiddenException::class);
+		$this->apiController->importForm('{}');
 	}
 }
