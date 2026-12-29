@@ -33,6 +33,20 @@ test('Sharing a form that is not open opens its sharing options', async ({
 	).toBeVisible()
 })
 
+test('Sharing a form closes the navigation on a narrow screen', async ({
+	page,
+	appNavigation,
+}) => {
+	await page.setViewportSize({ width: 600, height: 844 })
+	await page.getByRole('button', { name: 'Open navigation' }).click()
+	await appNavigation.clickFormAction('Ants', 'Share form')
+
+	await expect(
+		page.getByRole('complementary').getByText('Share link'),
+	).toBeVisible()
+	await expect(page.getByRole('button', { name: 'Open navigation' })).toBeVisible()
+})
+
 test('Archiving and unarchiving a form moves the focus to the next one', async ({
 	page,
 	appNavigation,

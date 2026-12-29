@@ -513,6 +513,7 @@ export default defineComponent({
 
 		const onShareForm = (): void => {
 			emit('openSharing', props.form.hash)
+			mobileCloseNavigation()
 		}
 
 		const onCloneForm = (): void => {
