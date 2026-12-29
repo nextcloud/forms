@@ -21,6 +21,7 @@ OC.L10N.register(
     "Remove from favorites" : "რჩეულებიდან მოშორება",
     "Name" : "სახელი",
     "Modified" : "შეიცვალა",
+    "Select all" : "ყველას არჩევა",
     "Change" : "შეცვლა",
     "Save" : "Save",
     "Uploaded" : "აიტვირთა",
