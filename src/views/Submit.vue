@@ -21,24 +21,7 @@
 			:summaryUrl="summaryUrl"
 			:showsResponses="showsResponses" />
 
-		<!-- Form is loading -->
-		<NcEmptyContent
-			v-if="isLoadingForm"
-			class="forms-emptycontent"
-			:name="
-				t(
-					'forms',
-					'Loading {title} …',
-					{ title: form.title },
-					{ escape: false, sanitize: false },
-				)
-			">
-			<template #icon>
-				<NcLoadingIcon :size="64" />
-			</template>
-		</NcEmptyContent>
-
-		<template v-else>
+		<template v-if="!isLoadingForm">
 			<!-- Forms title & description-->
 			<header>
 				<FormHeaderImage
@@ -327,6 +310,12 @@
 				<p>{{ t('forms', 'Do you want to clear all answers?') }}</p>
 			</NcDialog>
 		</template>
+
+		<!-- Form is loading, shown until the content above is rendered -->
+		<FormLoadingContent
+			v-if="isLoadingForm"
+			:title="form.title"
+			:questionCount="form.questions?.length" />
 	</NcAppContent>
 </template>
 
@@ -374,6 +363,7 @@ import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcProgressBar from '@nextcloud/vue/components/NcProgressBar'
 import NcRichText from '@nextcloud/vue/components/NcRichText'
 import FormHeaderImage from '../components/FormHeaderImage.vue'
+import FormLoadingContent from '../components/FormLoadingContent.vue'
 import PublicTopBar from '../components/PublicTopBar.vue'
 import Question from '../components/Questions/Question.vue'
 import QuestionLong from '../components/Questions/QuestionLong.vue'
@@ -505,6 +495,7 @@ export default defineComponent({
 		NcProgressBar,
 		NcRichText,
 		FormHeaderImage,
+		FormLoadingContent,
 		PublicTopBar,
 		SeeResultsButton,
 		Question,

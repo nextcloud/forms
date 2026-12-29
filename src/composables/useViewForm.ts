@@ -16,6 +16,7 @@ import { t } from '@nextcloud/l10n'
 import moment from '@nextcloud/moment'
 import { generateOcsUrl } from '@nextcloud/router'
 import { computed, nextTick, ref } from 'vue'
+import { LARGE_FORM_NOTE_MS, LARGE_FORM_QUESTIONS } from '../models/Constants.ts'
 import CancelableRequest from '../utils/CancelableRequest.ts'
 import logger from '../utils/Logger.ts'
 import OcsResponse2Data from '../utils/OcsResponse2Data.ts'
@@ -103,7 +104,16 @@ export function useViewForm(options: UseViewFormOptions): UseViewFormResult {
 			const response = await request(
 				generateOcsUrl('apps/forms/api/v3/forms/{id}', { id }),
 			)
-			options.emit('update:form', OcsResponse2Data(response))
+			const form = OcsResponse2Data(response)
+			options.emit('update:form', form)
+			if (form.questions.length >= LARGE_FORM_QUESTIONS) {
+				await new Promise((resolve) => {
+					setTimeout(resolve, LARGE_FORM_NOTE_MS)
+				})
+				if (cancelFetchFullForm !== cancel) {
+					return
+				}
+			}
 			isLoadingForm.value = false
 		} catch (error) {
 			if (isCancel(error)) {

@@ -300,6 +300,69 @@ test('A failed import keeps the open form without loading it again', async ({
 	expect(loaded).toEqual([])
 })
 
+test('Loading stays in the page until the questions are rendered', async ({
+	page,
+	form,
+}) => {
+	await page.evaluate(() => {
+		const changes: string[] = []
+		Object.assign(window, { changes })
+		const has = (nodes: NodeList, selector: string) =>
+			[...nodes].some(
+				(node) =>
+					node instanceof Element
+					&& (node.matches(selector) || node.querySelector(selector)),
+			)
+		new MutationObserver((records) => {
+			for (const { addedNodes, removedNodes } of records) {
+				if (has(removedNodes, '.forms-importing')) {
+					changes.push('import removed')
+				}
+				if (has(addedNodes, '.form-loading')) {
+					changes.push('loading added')
+				}
+				if (has(addedNodes, '.question')) {
+					changes.push('questions added')
+				}
+				if (has(removedNodes, '.form-loading')) {
+					changes.push('loading removed')
+				}
+			}
+		}).observe(document.body, { childList: true, subtree: true })
+	})
+	await chooseFile(page, formFile())
+	await expect(form.titleField).toHaveValue('Pets')
+	expect(await page.evaluate(() => Reflect.get(window, 'changes'))).toEqual([
+		'loading added',
+		'import removed',
+		'questions added',
+		'loading removed',
+	])
+})
+
+test('Loading a large form says that it takes long', async ({ page, form }) => {
+	let release = () => {}
+	const released = new Promise<void>((resolve) => {
+		release = resolve
+	})
+	await page.route(/\/api\/v3\/forms\/\d+$/, async (route) => {
+		await released
+		await route.continue()
+	})
+	const questions = Array.from({ length: 200 }, (_, index) => ({
+		type: 'short',
+		text: `Question ${index + 1}`,
+	}))
+	await chooseFile(page, formFile({ questions }))
+	await expect(
+		page.getByText(
+			'This form has 200 questions. Opening it may take some time.',
+		),
+	).toBeVisible()
+	release()
+	await expect(form.titleField).toHaveValue('Pets')
+})
+
 test('Cancelling the import creates no form', async ({ page, appNavigation }) => {
 	await chooseFile(page, formFile({ labels: ['Animals'] }))
 
