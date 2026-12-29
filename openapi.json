@@ -573,6 +573,9 @@
                     "id",
                     "hash",
                     "title",
+                    "ownerId",
+                    "ownerDisplayName",
+                    "shareTypes",
                     "expires",
                     "opens",
                     "permissions",
@@ -598,6 +601,22 @@
                     },
                     "title": {
                         "type": "string"
+                    },
+                    "ownerId": {
+                        "type": "string"
+                    },
+                    "ownerDisplayName": {
+                        "type": "string"
+                    },
+                    "shareTypes": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    },
+                    "access": {
+                        "$ref": "#/components/schemas/Access"
                     },
                     "expires": {
                         "type": "integer",

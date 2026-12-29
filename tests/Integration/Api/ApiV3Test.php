@@ -320,6 +320,10 @@ class ApiV3Test extends IntegrationBase {
 					[
 						'hash' => '0123456789abcdef',
 						'title' => 'Title of a Form',
+						'ownerId' => 'test',
+						'ownerDisplayName' => 'Test Displayname',
+						'shareTypes' => [0, 3],
+						'access' => ['permitAllUsers' => false, 'showToAllUsers' => false],
 						'expires' => 0,
 						'opens' => 0,
 						'state' => 0,
@@ -338,6 +342,10 @@ class ApiV3Test extends IntegrationBase {
 					[
 						'hash' => 'zyxwvutsrq654321',
 						'title' => 'Title of a third Form',
+						'ownerId' => 'test',
+						'ownerDisplayName' => 'Test Displayname',
+						'shareTypes' => [0],
+						'access' => ['permitAllUsers' => true, 'showToAllUsers' => true],
 						'expires' => 0,
 						'opens' => 0,
 						'state' => 0,
@@ -380,6 +388,9 @@ class ApiV3Test extends IntegrationBase {
 					[
 						'hash' => 'abcdefghij123456',
 						'title' => 'Title of a second Form',
+						'ownerId' => 'someUser',
+						'ownerDisplayName' => 'someUser',
+						'shareTypes' => [],
 						'expires' => 0,
 						'opens' => 0,
 						'state' => 0,

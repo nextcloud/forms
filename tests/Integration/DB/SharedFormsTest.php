@@ -184,6 +184,16 @@ class SharedFormsTest extends IntegrationBase {
 		$this->assertSame([], $shareMapper->findByForm($formIds[1]));
 	}
 
+	public function testFindShareTypesByForms(): void {
+		$formIds = array_map(fn (int $index) => $this->testForms[$index]['id'], [0, 2, 3]);
+		$unknownIds = range(max($formIds) + 100000, max($formIds) + 101500);
+
+		$this->assertEquals(
+			[$formIds[0] => [0], $formIds[2] => [0]],
+			\OCP\Server::get(ShareMapper::class)->findShareTypesByForms([$formIds[0], ...$unknownIds, ...$formIds]),
+		);
+	}
+
 	/**
 	 * Test that only shared forms that are shown to user are listed
 	 */

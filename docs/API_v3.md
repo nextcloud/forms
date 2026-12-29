@@ -118,6 +118,13 @@ Returns condensed objects of all Forms beeing owned by the authenticated user.
     "id": 6,
     "hash": "yWeMwcwCwoqRs8T2",
     "title": "Form 2",
+    "ownerId": "jonas",
+    "ownerDisplayName": "Jonas",
+    "shareTypes": [1, 3],
+    "access": {
+      "permitAllUsers": false,
+      "showToAllUsers": false
+    },
     "expires": 0,
     "opens": 0,
     "permissions": [
@@ -139,6 +146,13 @@ Returns condensed objects of all Forms beeing owned by the authenticated user.
     "id": 3,
     "hash": "em4djk8B9BpXnkYG",
     "title": "Form 1",
+    "ownerId": "jonas",
+    "ownerDisplayName": "Jonas",
+    "shareTypes": [],
+    "access": {
+      "permitAllUsers": false,
+      "showToAllUsers": false
+    },
     "expires": 0,
     "opens": 0,
     "permissions": [
@@ -163,7 +177,7 @@ Returns condensed objects of all Forms, that are shared & shown to the authentic
 - Endpoint: `/api/v3/forms?type=shared`
 - Method: `GET`
 - Parameters: None
-- Response: Array of condensed Form Objects, sorted as newest first, similar to [List owned Forms](#list-owned-forms).
+- Response: Array of condensed Form Objects, sorted as newest first, similar to [List owned Forms](#list-owned-forms), but with an empty `shareTypes` and without `access`.
 
 ```
 See above, 'List owned forms'
