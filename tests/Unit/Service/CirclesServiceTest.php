@@ -106,8 +106,58 @@ class CirclesServiceTest extends TestCase {
 		} else {
 			$e->willReturn($circle);
 		}
+		$openSessions = 0;
+		$circlesManager->method('startSuperSession')
+			->willReturnCallback(function () use (&$openSessions): void {
+				$openSessions++;
+			});
+		$circlesManager->method('stopSession')
+			->willReturnCallback(function () use (&$openSessions): void {
+				$openSessions--;
+			});
 
 		$this->assertEquals($circlesService->getCircle('circle'), $expected);
+		$this->assertSame(0, $openSessions);
+	}
+
+	public static function dataGetUserTeamIds(): array {
+		return [
+			'teams found' => [false, ['team']],
+			'lookup failed' => [true, []],
+		];
+	}
+
+	#[DataProvider('dataGetUserTeamIds')]
+	public function testGetUserTeamIds(bool $throws, array $expected): void {
+		$this->appManager->method('isEnabledForUser')
+			->with('circles')
+			->willReturn(true);
+		$circlesManager = $this->createMock(CirclesManager::class);
+		$this->container->method('get')
+			->with(CirclesManager::class)
+			->willReturn($circlesManager);
+		$openSessions = 0;
+		$circlesManager->expects($this->once())
+			->method('startSession')
+			->willReturnCallback(function () use (&$openSessions): void {
+				$openSessions++;
+			});
+		$circlesManager->method('stopSession')
+			->willReturnCallback(function () use (&$openSessions): void {
+				$openSessions--;
+			});
+		$probeCircles = $circlesManager->method('probeCircles');
+		if ($throws) {
+			$probeCircles->willThrowException(new \RuntimeException());
+		} else {
+			$circle = $this->createMock(Circle::class);
+			$circle->method('getSingleId')->willReturn('team');
+			$probeCircles->willReturn([$circle]);
+		}
+
+		$circlesService = new CirclesService($this->appManager, $this->container, $this->logger);
+		$this->assertSame($expected, $circlesService->getUserTeamIds('user'));
+		$this->assertSame(0, $openSessions);
 	}
 
 	public static function dataGetVisibleCircle(): array {
