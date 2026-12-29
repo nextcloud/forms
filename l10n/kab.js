@@ -34,6 +34,7 @@ OC.L10N.register(
     "Labels" : "Tibzimin",
     "Name" : "Isem",
     "Modified" : "Yettwabeddel",
+    "Select all" : "Fren-iten akk",
     "Change" : "Snifel",
     "Save" : "Sekles",
     "Library" : "Tanedlist",

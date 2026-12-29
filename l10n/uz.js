@@ -30,6 +30,7 @@ OC.L10N.register(
     "Labels" : "Yorliqlar",
     "Name" : "Nomi",
     "Modified" : "O'zgartirilgan",
+    "Select all" : "Barchasini tanash",
     "Save" : "Saqlash",
     "Delete" : "O'chirish",
     "Hidden" : "Yashirin",

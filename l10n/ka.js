@@ -40,6 +40,7 @@ OC.L10N.register(
     "Switch to grid view" : "Switch to grid view",
     "Name" : "სახელი",
     "Modified" : "Modified",
+    "Select all" : "Select all",
     "Change" : "Change",
     "Save" : "Save",
     "Library" : "Library",
