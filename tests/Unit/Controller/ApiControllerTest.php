@@ -7264,9 +7264,9 @@ class ApiControllerTest extends TestCase {
 
 	public function testGetTemplates(): void {
 		$templates = [['id' => 4, 'name' => 'pets', 'title' => 'Pets', 'color' => null, 'headerImage' => null, 'parts' => ['labels']]];
-		$this->templateService->method('getTemplates')->with('currentUser')->willReturn($templates);
+		$this->templateService->method('getTemplates')->with('currentUser', 3)->willReturn($templates);
 
-		$this->assertSame($templates, $this->apiController->getTemplates()->getData());
+		$this->assertSame($templates, $this->apiController->getTemplates(3)->getData());
 	}
 
 	public function testNewFormFromTemplate(): void {

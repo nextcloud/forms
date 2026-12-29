@@ -376,6 +376,10 @@ Lists the [form files](DataStructure.md#form-file) in the Templates folder of th
 
 - Endpoint: `/api/v3/templates`
 - Method: `GET`
+- Parameters:
+  | Parameter | Type | Optional | Description |
+  |-----------|---------|----------|-------------|
+  | _limit_ | Integer | yes | Return only this many templates, from 1 to 100, the most recently changed ones first and not sorted by title |
 - Response: Array of templates
     - `id`: the id of the file
     - `name`: the name of the file without `.form.json`

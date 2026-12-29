@@ -3035,6 +3035,19 @@
                 ],
                 "parameters": [
                     {
+                        "name": "limit",
+                        "in": "query",
+                        "description": "(optional) Return only this many templates, the most recently changed ones first. Defaults to `null`",
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "nullable": true,
+                            "default": null,
+                            "minimum": 1,
+                            "maximum": 100
+                        }
+                    },
+                    {
                         "name": "OCS-APIRequest",
                         "in": "header",
                         "description": "Required to be true for the API request to pass",
@@ -3047,7 +3060,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "the templates, sorted by title, at most 100",
+                        "description": "the templates, at most 100, sorted by title if there is no limit",
                         "content": {
                             "application/json": {
                                 "schema": {

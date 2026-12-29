@@ -56,13 +56,14 @@ class TemplateServiceTest extends TestCase {
 		$this->templateService = new TemplateService($this->formFileService, $this->templateManager, $rootFolder, $l10n, $this->createMock(LoggerInterface::class));
 	}
 
-	private function file(int $id, string $name, string $content = ''): File&MockObject {
+	private function file(int $id, string $name, string $content = '', int $mtime = 0): File&MockObject {
 		$file = $this->createMock(File::class);
 		$file->method('getId')->willReturn($id);
 		$file->method('getName')->willReturn($name);
 		$file->method('getPath')->willReturn('/someUser/files/Templates/' . $name);
 		$file->method('getSize')->willReturn(strlen($content));
 		$file->method('getContent')->willReturn($content);
+		$file->method('getMTime')->willReturn($mtime);
 		return $file;
 	}
 
@@ -122,6 +123,22 @@ class TemplateServiceTest extends TestCase {
 		$this->formFileService->expects($this->exactly(Constants::MAX_TEMPLATE_FILES))->method('getSummary')->willThrowException(new InvalidFormFileException());
 
 		$this->assertSame([], $this->templateService->getTemplates('someUser'));
+	}
+
+	public function testGetTemplatesReadsOnlyTheMostRecentlyChanged(): void {
+		$this->templateManager->method('hasTemplateDirectory')->willReturn(true);
+		$oldest = $this->file(1, 'a.form.json', 'Apes', 1);
+		$oldest->expects($this->never())->method('getContent');
+		$this->folder->method('search')->willReturn([
+			$oldest,
+			$this->file(2, 'b.form.json', 'Bees', 2),
+			$this->file(3, 'c.form.json', 'invalid', 3),
+			$this->file(4, 'd.form.json', 'Zoo', 4),
+		]);
+		$this->formFileService->method('getSummary')->willReturnCallback(static fn (string $content): array
+			=> $content === 'invalid' ? throw new InvalidFormFileException() : self::summary($content));
+
+		$this->assertSame([4, 2], array_column($this->templateService->getTemplates('someUser', 2), 'id'));
 	}
 
 	public function testGetTemplatesWithoutTemplateFolder(): void {
