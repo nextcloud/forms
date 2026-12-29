@@ -522,6 +522,15 @@ A form file holds one form without responses, shares, ids and state, to create t
 - `headerImage` keeps the share link or the file name in the header image library, not the image itself. It is left out if this server cannot show it. Media keep their address, but share links of another server are only shown as a link, and not at all on options; the import reports that. If many share links of media are unknown to this server, the media looked up after them are left out.
 - The confirmation email, the dates and access, and the labels are only in the file if they were chosen for the export and have content, and only applied if they are chosen for the import.
 
+Forms are exported and imported in the app, with the [API](API_v3.md#export-a-form), or by administrators with `occ`:
+
+```
+occ forms:export <form-id> [--output=<file>] [--confirmation-mail] [--dates-and-access] [--labels]
+occ forms:import <file> --user=<owner> [--confirmation-mail] [--dates-and-access] [--labels]
+```
+
+The path of the file must be absolute. Without `--output` the form file is printed. `--labels` exports the labels the owner gave the form, and imports them for the new owner.
+
 ### Format version
 
 `formatVersion` is independent of the version of the app. A new minor version only adds keys: a server that does not know them imports the rest of the form and reports them. A new major version changes or removes keys and is refused by servers that do not know it.
