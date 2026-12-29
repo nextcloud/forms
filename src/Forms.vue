@@ -346,7 +346,7 @@
 </template>
 
 <script lang="ts">
-import type { ComponentPublicInstance } from 'vue'
+import type { ComponentPublicInstance, Ref } from 'vue'
 import type { FormsForm, FormsLabel, FormsTemplate } from './types/Entities.d.ts'
 
 import { getCurrentUser } from '@nextcloud/auth'
@@ -853,42 +853,43 @@ export default defineComponent({
 			sidebarOpened.value = true
 		}
 
-		const loadForms = async () => {
-			loading.value = true
-
+		/**
+		 * @param type Which forms to load.
+		 * @param list Gets the forms, unchanged if they cannot be loaded.
+		 */
+		const loadFormsList = async (
+			type: 'owned' | 'shared',
+			list: Ref<FormsForm[]>,
+		): Promise<void> => {
 			try {
 				const response = await axios.get(
 					generateOcsUrl('apps/forms/api/v3/forms'),
+					{ params: { type } },
 				)
-				forms.value = OcsResponse2Data(response)
+				list.value = OcsResponse2Data(response)
 			} catch (error) {
-				logger.error('Error while loading owned forms list', { error })
+				logger.error(`Error while loading ${type} forms list`, { error })
 				showError(
 					t('forms', 'An error occurred while loading the forms list'),
 				)
 			}
+		}
 
-			// Load shared forms
-			try {
-				const response = await axios.get(
-					generateOcsUrl('apps/forms/api/v3/forms?type=shared'),
-				)
-				allSharedForms.value = OcsResponse2Data(response)
-			} catch (error) {
-				logger.error('Error while loading shared forms list', {
-					error,
-				})
-				showError(
-					t('forms', 'An error occurred while loading the forms list'),
-				)
-			}
-
-			try {
-				trashedForms.value = await loadTrashedForms()
-			} catch (error) {
-				logger.error('Error while loading deleted forms list', { error })
-			}
-
+		const loadForms = async () => {
+			loading.value = true
+			await Promise.all([
+				loadFormsList('owned', forms),
+				loadFormsList('shared', allSharedForms),
+				loadTrashedForms()
+					.then((trashed) => {
+						trashedForms.value = trashed
+					})
+					.catch((error) => {
+						logger.error('Error while loading deleted forms list', {
+							error,
+						})
+					}),
+			])
 			loading.value = false
 			formsLoaded.value = true
 		}
