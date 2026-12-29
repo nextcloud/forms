@@ -4,56 +4,24 @@
 -->
 
 <template>
-	<section ref="section" class="forms-list">
-		<div class="forms-list__title">
-			<h2 ref="heading" class="forms-list__heading" tabindex="-1">
-				{{ t('forms', 'Deleted forms') }}
-			</h2>
-			<NcButton
-				:aria-label="
-					gridView
-						? t('forms', 'Switch to list view')
-						: t('forms', 'Switch to grid view')
-				"
-				:title="
-					gridView
-						? t('forms', 'Switch to list view')
-						: t('forms', 'Switch to grid view')
-				"
-				variant="tertiary"
-				@click="toggleGridView">
-				<template #icon>
-					<NcIconSvgWrapper :svg="gridView ? IconLists : IconGridView" />
-				</template>
-			</NcButton>
-		</div>
-		<p class="forms-list__hint">
-			{{
-				n(
-					'forms',
-					'Deleted forms are removed permanently after {days} day.',
-					'Deleted forms are removed permanently after {days} days.',
-					trashRetentionDays,
-					{ days: trashRetentionDays },
-				)
-			}}
-		</p>
-		<div
-			v-if="forms.length > 0 && !gridView"
-			class="forms-list__header"
-			aria-hidden="true">
-			<span>{{ t('forms', 'Name') }}</span>
-			<span class="forms-list__header-details">
-				{{ t('forms', 'Deleted') }}
-			</span>
-		</div>
-		<ul
-			v-if="forms.length > 0"
-			:class="{ 'forms-list__grid': gridView }"
-			:aria-label="t('forms', 'Deleted forms')">
+	<FormsList
+		ref="list"
+		:name="t('forms', 'Deleted forms')"
+		:hint="
+			n(
+				'forms',
+				'Deleted forms are removed permanently after {days} day.',
+				'Deleted forms are removed permanently after {days} days.',
+				trashRetentionDays,
+				{ days: trashRetentionDays },
+			)
+		"
+		:forms="forms"
+		:columns="[{ key: 'deleted', name: t('forms', 'Deleted') }]"
+		:emptyName="t('forms', 'No deleted forms')"
+		:emptyIcon="IconDelete">
+		<template #default="{ form }">
 			<NcListItem
-				v-for="form in forms"
-				:key="form.id"
 				:data-trashed-form-id="form.id"
 				:actionsAriaLabel="t('forms', 'Form actions')"
 				:name="form.title || t('forms', 'New form')"
@@ -129,13 +97,8 @@
 					</NcActionButton>
 				</template>
 			</NcListItem>
-		</ul>
-		<NcEmptyContent v-else :name="t('forms', 'No deleted forms')">
-			<template #icon>
-				<NcIconSvgWrapper :svg="IconDelete" :size="64" />
-			</template>
-		</NcEmptyContent>
-	</section>
+		</template>
+	</FormsList>
 </template>
 
 <script lang="ts">
@@ -148,18 +111,15 @@ import { useIsMobile } from '@nextcloud/vue'
 import { defineComponent, ref, watch } from 'vue'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 import NcButton from '@nextcloud/vue/components/NcButton'
-import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcListItem from '@nextcloud/vue/components/NcListItem'
 import FormPreview from './FormPreview.vue'
+import FormsList from './FormsList.vue'
 import FormsIcon from '../../img/forms-dark.svg?raw'
 import IconDelete from '../../img/symbols/delete.svg?raw'
 import IconDeleteForever from '../../img/symbols/delete_forever.svg?raw'
-import IconGridView from '../../img/symbols/grid_view.svg?raw'
 import IconRestore from '../../img/symbols/history.svg?raw'
-import IconLists from '../../img/symbols/lists.svg?raw'
-import { useColumnHeader } from '../composables/useColumnHeader.ts'
-import { gridView, toggleGridView } from '../composables/useGridView.ts'
+import { gridView } from '../composables/useGridView.ts'
 import {
 	permanentDeletionDate,
 	trashRetentionDays,
@@ -171,9 +131,9 @@ export default defineComponent({
 
 	components: {
 		FormPreview,
+		FormsList,
 		NcActionButton,
 		NcButton,
-		NcEmptyContent,
 		NcIconSvgWrapper,
 		NcListItem,
 	},
@@ -188,10 +148,8 @@ export default defineComponent({
 	emits: ['restore', 'delete'],
 
 	setup(props, { emit }) {
-		const heading = ref<HTMLElement | null>(null)
-		const section = ref<HTMLElement | null>(null)
+		const list = ref<InstanceType<typeof FormsList> | null>(null)
 		const isMobile = useIsMobile()
-		useColumnHeader(section, () => [props.forms, gridView.value])
 
 		watch(
 			() => props.forms,
@@ -208,7 +166,11 @@ export default defineComponent({
 							`[data-trashed-form-id="${next.id}"] a`,
 						)
 					: null
-				;(link ?? heading.value)?.focus()
+				if (link) {
+					link.focus()
+				} else {
+					list.value?.focusHeading()
+				}
 			},
 			{ flush: 'post' },
 		)
@@ -265,16 +227,12 @@ export default defineComponent({
 		}
 
 		return {
-			heading,
 			isMobile,
-			section,
+			list,
 			deletedLabel,
 			deletionDetails,
 			gridView,
 			relativeDate,
-			toggleGridView,
-			IconGridView,
-			IconLists,
 			onDeletePermanently,
 			trashRetentionDays,
 			FormsIcon,
@@ -287,9 +245,3 @@ export default defineComponent({
 	},
 })
 </script>
-
-<style scoped lang="scss">
-@use '../scssmixins/formsList.scss' as *;
-
-@include forms-list;
-</style>

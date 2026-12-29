@@ -7,7 +7,7 @@
 	<NcListItem
 		:active="isActive"
 		:actions-aria-label="t('forms', 'Form actions')"
-		:counterNumber="details ? 0 : form.submissionCount"
+		:counterNumber="showDetails ? 0 : form.submissionCount"
 		:data-form-id="form.id"
 		compact
 		forceMenu
@@ -45,7 +45,7 @@
 			<NcIconSvgWrapper v-else :svg="FormsIcon" :size="16" />
 		</template>
 		<template #name>
-			<span :title="details ? formTitle : undefined">{{ formTitle }}</span>
+			<span :title="showDetails ? formTitle : undefined">{{ formTitle }}</span>
 			<span v-if="form.favorite" class="hidden-visually">
 				{{ t('forms', 'Favorite') }}
 			</span>
@@ -56,7 +56,7 @@
 		<template v-if="sharedIndicator" #indicator>
 			<NcIconSvgWrapper :svg="IconPersonAdd" :size="16" />
 		</template>
-		<template v-if="grid && details" #subname>
+		<template v-if="grid && showDetails" #subname>
 			<span v-if="responses" class="app-navigation-form__responses-line">
 				{{ responses }}
 			</span>
@@ -64,20 +64,20 @@
 				{{ formSubtitle }}
 			</template>
 			<template v-else>
-				<span class="hidden-visually">{{ detailsLabel }}</span>
-				<span aria-hidden="true">{{ details }}</span>
+				<span class="hidden-visually">{{ modifiedLabel }}</span>
+				<span aria-hidden="true">{{ modified }}</span>
 			</template>
 		</template>
 		<template v-else-if="hasSubtitle" #subname>
 			{{ formSubtitle }}
 		</template>
-		<template v-if="details && !grid" #details>
+		<template v-if="showDetails && !grid" #details>
 			<span class="app-navigation-form__responses">
 				{{ responses }}
 			</span>
 			<span class="app-navigation-form__date">
-				<span class="hidden-visually">{{ detailsLabel }}</span>
-				<span aria-hidden="true">{{ details }}</span>
+				<span class="hidden-visually">{{ modifiedLabel }}</span>
+				<span aria-hidden="true">{{ modified }}</span>
 			</span>
 		</template>
 		<template v-if="!loading && showLabels" #actions>
@@ -310,16 +310,10 @@ export default defineComponent({
 			required: false,
 		},
 
-		/** Text shown beside the title, like a date column */
-		details: {
-			type: String,
-			default: '',
-		},
-
-		/** What screen readers announce instead of {@link details}, naming its column */
-		detailsLabel: {
-			type: String,
-			default: '',
+		/** Show when the form was modified and its responses beside the title */
+		showDetails: {
+			type: Boolean,
+			default: false,
 		},
 
 		/** Show the form as a card with a preview, see {@link FormPreview} */
@@ -450,6 +444,16 @@ export default defineComponent({
 		 * Return, if form has Subtitle
 		 */
 		const hasSubtitle = computed(() => formSubtitle.value !== '')
+
+		const modified = computed(() => relativeDate(props.form.lastUpdated))
+		const modifiedLabel = computed(() =>
+			t(
+				'forms',
+				'Modified {relativeDate}',
+				{ relativeDate: modified.value },
+				{ escape: false, sanitize: false },
+			),
+		)
 
 		const responses = computed(() =>
 			props.form.submissionCount === undefined
@@ -713,6 +717,8 @@ export default defineComponent({
 			formTitle,
 			formSubtitle,
 			hasSubtitle,
+			modified,
+			modifiedLabel,
 			responses,
 			routerTarget,
 			mobileCloseNavigation,
