@@ -264,7 +264,7 @@ class FormsMigratorTest extends TestCase {
 			'extraSettings' => ['media' => ['url' => 'https://cloud.example.com/s/a', 'type' => 'image']], 'options' => [],
 		]]], $output);
 
-		$this->assertStringContainsString('Ignoring media of form "Form"', $output->fetch());
+		$this->assertStringContainsString('Some media of form "Form"', $output->fetch());
 	}
 
 	public function testExportUsesTheStoredIsRequired(): void {

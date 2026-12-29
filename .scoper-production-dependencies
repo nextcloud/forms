@@ -1,2 +1,5 @@
+opis/json-schema
+opis/string
+opis/uri
 symfony/uid
 symfony/polyfill-uuid

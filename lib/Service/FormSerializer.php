@@ -113,7 +113,12 @@ class FormSerializer {
 		$form->setState(in_array($formData['state'] ?? null, array_keys(Constants::FORM_STATE_NAMES), true) ? $formData['state'] : Constants::FORM_STATE_ACTIVE);
 		$form->setDeletedAt(isset($formData['deletedAt']) ? (int)$formData['deletedAt'] : null);
 		$form->setHeaderImage($formData['headerImage'] ?? null);
-		$this->formColorService->updateColor($form);
+		$color = $formData['color'] ?? null;
+		if ($form->getHeaderImage() === null && is_string($color) && preg_match('/^#[0-9a-f]{6}$/D', $color) === 1) {
+			$form->setColor($color);
+		} else {
+			$this->formColorService->updateColor($form);
+		}
 
 		return $this->atomic(function () use ($form, $formData, $ignored, $afterInsert): ImportedForm {
 			$imported = $this->insert($form, $formData, $ignored);
@@ -185,13 +190,14 @@ class FormSerializer {
 	 * @return array<string, mixed>
 	 */
 	private function withDetectedMedia(array $formData, array &$ignored): array {
+		$types = [];
 		if (isset($formData['headerImage']) && !$this->isHeaderImageValid($formData['headerImage'])) {
 			$ignored[] = 'headerImage';
 			$formData['headerImage'] = null;
 		}
 		foreach ($formData['questions'] as $questionKey => $question) {
 			if (array_key_exists('media', $question['extraSettings'])) {
-				$media = $this->detectMedia($question['extraSettings']['media'], 'questions.extraSettings.media', $ignored);
+				$media = $this->detectMedia($question['extraSettings']['media'], $types, 'questions.extraSettings.media', $ignored);
 				if ($media === null) {
 					unset($formData['questions'][$questionKey]['extraSettings']['media']);
 				} else {
@@ -202,7 +208,7 @@ class FormSerializer {
 			foreach ($question['options'] as $optionKey => $option) {
 				if (isset($option['media'])) {
 					$formData['questions'][$questionKey]['options'][$optionKey]['media'] = $optionMedia
-						? $this->detectMedia($option['media'], 'questions.options.media', $ignored)
+						? $this->detectMedia($option['media'], $types, 'questions.options.media', $ignored)
 						: null;
 				}
 			}
@@ -219,22 +225,26 @@ class FormSerializer {
 	}
 
 	/**
-	 * @param string $key what to add to the ignored keys if the media was not looked up
+	 * @param array<string, array{?string}> $types the types of the addresses looked up so far
+	 * @param string $key what to add to the ignored keys if the media was not looked up, or had a type and cannot be shown here
 	 * @param list<string> $ignored
 	 * @return ?array<string, mixed> the media with its type, or null if it is invalid or was not looked up
 	 */
-	private function detectMedia(mixed $media, string $key, array &$ignored): ?array {
+	private function detectMedia(mixed $media, array &$types, string $key, array &$ignored): ?array {
 		if (!is_array($media) || !FormsService::isMediaValid($media)) {
 			return null;
 		}
 		try {
-			return $this->mediaService->withDetectedType(['media' => $media])['media'];
+			$types[$media['url'] ?? ''] ??= [$this->mediaService->withDetectedType(['media' => $media])['media']['type'] ?? null];
+			$detected = array_replace($media, ['type' => $types[$media['url'] ?? ''][0]]);
+			unset($detected['editable']);
 		} catch (MaxDelayReached) {
-			if (!in_array($key, $ignored, true)) {
-				$ignored[] = $key;
-			}
-			return null;
+			$detected = null;
 		}
+		if (($detected['type'] ?? null) === null && ($detected === null || isset($media['type'])) && !in_array($key, $ignored, true)) {
+			$ignored[] = $key;
+		}
+		return $detected;
 	}
 
 	/**

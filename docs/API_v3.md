@@ -67,6 +67,7 @@ When a key concerns more than 100 questions, which only a reorder or a copy of m
 ### Other API changes
 
 - `POST /api/v3/forms/{formId}/questions/copy` copies questions of forms the user can edit into a form, and cloning a question with `fromId` accepts a question of another form the user can edit (see [Copy questions](#copy-questions)).
+- `GET /api/v3/forms/{formId}/export` exports a form to a [form file](DataStructure.md#form-file), and `POST /api/v3/forms/import` creates a form from one.
 - `GET /api/v3/forms/{formId}` lists the shares of the form only for users who may edit it. Other users get an empty `shares` list.
 - `GET /api/v3/forms/{formId}/submissions` takes the optional parameters `before` and `after` to get only the submissions of a time range, and `DELETE /api/v3/forms/{formId}/submissions` takes `before` to delete only the submissions older than a given time.
 - Questions can jump to a later question or to the end of the form with the extra settings `goTo` (per answer, on dropdown, radio and linear scale questions) or `next` (after the question, on the other types with jumps), never both (see [Jumps](DataStructure.md#jumps)). Jumps to questions of other forms are rejected, jumps for options that are not options of the question are removed, deleting an option removes its jumps, and narrowing a linear scale removes the jumps of the values that are gone. Submissions and submission updates ignore answers to the questions the jumps skip and do not require them, the path ends at an unanswered question with a jump per answer past the following question, and an answer "Other" needs a text where the question has a jump for "Other". Updating, reordering and copying questions removes jumps to the question itself, to an earlier question or into the middle of another section; the response header `X-Forms-Adjusted` then lists the questions concerned under `removed-jumps` (see [Adjustments by the server](#adjustments-by-the-server)). Copying or importing a form drops such jumps as well, without the header, as these create a new form.
@@ -318,6 +319,54 @@ Creates a clone of a form (without submissions).
 
 ```
 See section 'Request full data of a form'.
+```
+
+### Export a form
+
+Exports the questions and settings of a form, without responses and shares, to a [form file](DataStructure.md#form-file). Needs the permission to edit the form.
+
+- Endpoint: `/api/v3/forms/{formId}/export`
+- Method: `GET`
+- Url-Parameters:
+  | Parameter | Type | Description |
+  |-----------|---------|-------------|
+  | _formId_ | Integer | ID of the form to export |
+- Parameters:
+  | Parameter | Type | Optional | Description |
+  |-----------|---------|----------|-------------|
+  | _confirmationMail_ | Boolean | yes | Whether to include the confirmation email. Defaults to `false`. |
+  | _datesAndAccess_ | Boolean | yes | Whether to include `opens`, `expires` and `access`. Defaults to `false`. |
+  | _labels_ | Boolean | yes | Whether to include the names of the labels the current user gave the form. Defaults to `false`. |
+- Response: The form file as a download, without the OCS envelope. Requested parts without content are left out, for example `opens`, `expires` and `access` if none of them is set.
+
+### Import a form
+
+Creates a form from a [form file](DataStructure.md#form-file). The current user becomes its owner. A number is appended to the title if the user has a form with the same title.
+
+- Endpoint: `/api/v3/forms/import`
+- Method: `POST`
+- Parameters:
+  | Parameter | Type | Optional | Description |
+  |-----------|---------|----------|-------------|
+  | _content_ | String | no | The content of the form file, at most 5 MiB, 1000 questions and 10000 options |
+  | _confirmationMail_ | Boolean | yes | Whether to apply the confirmation email in the file. Defaults to `false`. |
+  | _datesAndAccess_ | Boolean | yes | Whether to apply `opens`, `expires` and `access` in the file. Defaults to `false`. |
+  | _labels_ | Boolean | yes | Whether to give the form the labels in the file, creating the ones the user does not have. Defaults to `false`. |
+- Response: **Status-Code CREATED** and
+    - `form`: the full object of the new form, see [Request full data of a Form](#request-full-data-of-a-form)
+    - `labels`: the ids of the labels the form got
+    - `droppedKeys`: what was left out because it comes from a newer minor version of the format, the administrator does not allow it, or it cannot be restored, like a header image this server does not have
+    - `skippedLabels`: the labels that were left out because of an invalid name or the limits for labels
+- Restrictions: At most 30 imports per minute and user, further ones are rejected with **Status-Code TOO_MANY_REQUESTS**.
+- Errors: **Status-Code BAD_REQUEST** with a translated message if the content is not a valid form file or comes from a newer major version of the format, **Status-Code FORBIDDEN** if the user is not allowed to create forms. No form is created then.
+
+```
+"data": {
+  "form": { … },
+  "labels": [3],
+  "droppedKeys": ["form.access"],
+  "skippedLabels": []
+}
 ```
 
 ### Update form properties

@@ -12,6 +12,7 @@
 
 - **📝 Simple design:** No mass of options, only the essentials. Works well on mobile of course.
 - **📊 View & export results:** Results are visualized and can be downloaded as CSV, ODS or XLSX, saved to Files or kept in sync with a linked spreadsheet, with question texts or stable technical keys as column headers.
+- **📦 Export & import forms:** Save a form with its questions and settings, but without responses, to a file, and import it on the same or another Nextcloud as a copy or template.
 - **🔒 Data under your control!** Unlike in Google Forms, Typeform, Doodle and others, the survey info and responses are kept private on your instance.
 - **🧑‍💻 Connect to your software:** Easily integrate Forms into your service with our full-fledged [REST-API](https://github.com/nextcloud/forms/blob/main/docs/API_v3.md).
 - **🙋 Get involved!** We have lots of stuff planned like more question types, collaboration on forms, [and much more](https://github.com/nextcloud/forms/milestones)!

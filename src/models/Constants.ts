@@ -35,6 +35,16 @@ export const INPUT_DEBOUNCE_MS = 400
 export const MEDIA_URL_DEBOUNCE_MS = 5000
 
 /**
+ * The number of questions from which on a form counts as large
+ */
+export const LARGE_FORM_QUESTIONS = 200
+
+/**
+ * The time in milliseconds to show the note about a large form before it is rendered
+ */
+export const LARGE_FORM_NOTE_MS = 100
+
+/**
  * A constant representing the prefix used for identifying "other" answers
  */
 export const QUESTION_EXTRASETTINGS_OTHER_PREFIX = 'system-other-answer:'

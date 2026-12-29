@@ -1646,7 +1646,7 @@ class FormsService {
 	 * An old name such as Asia/Calcutta counts only when this system's timezone data still includes it.
 	 * A raw offset such as +02:00 is not a timezone name.
 	 */
-	private static function isDatePollTimeZone(mixed $timeZone): bool {
+	public static function isDatePollTimeZone(mixed $timeZone): bool {
 		if (!is_string($timeZone) || $timeZone === '') {
 			return false;
 		}

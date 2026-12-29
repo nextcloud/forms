@@ -486,3 +486,42 @@ Supported option types and their intended usage.
 | `column` | Represents a column header when rendering options in a grid-style question.                |
 
 `row` and `column` option types are primarily used together with `grid` question types to build a two-dimensional selection matrix. `choice` is the default for normal option lists.
+
+## Form file
+
+A form file holds one form without responses, shares, ids and state, to create the same form again, also on another server. Its name ends with `.form.json`. The JSON Schema [`schema/form-1.json`](../schema/form-1.json) describes every key; keys that are not in it are invalid.
+
+```
+{
+  "$schema": "https://raw.githubusercontent.com/nextcloud/forms/main/schema/form-1.json",
+  "formatVersion": "1.0",
+  "appVersion": "6.0.0",
+  "form": {
+    "title": "Pets",
+    "questions": [
+      {
+        "correlationId": "01936b7e-0000-7000-8000-000000000001",
+        "type": "dropdown",
+        "text": "Which pet?",
+        "name": "pet",
+        "extraSettings": {},
+        "options": [{ "text": "Cat" }, { "text": "Dog" }]
+      }
+    ]
+  }
+}
+```
+
+- Only `formatVersion`, the `title` of the form, its `questions`, and the `type` and `text` of a question are required, so files can be written by hand or by other programs. Everything else gets the value of a new form.
+- Questions and options have the order of their lists. The slots of a date poll are sorted by time.
+- `correlationId` identifies questions and options within the file: jumps (`goTo`, `next`) and `confirmationEmailQuestion` refer to it. A missing, invalid or repeated one is replaced. Jumps with an unknown target are dropped, see [Jumps](#jumps).
+- An invalid, reserved or repeated technical `name` is left out, see [Technical names](#technical-names).
+- `extraSettings` follow [Extra Settings](#extra-settings); invalid ones are refused, but a time zone of a date poll that this server does not know is left out. A grid without `questionType` gets `radio`.
+- A file has at most 5 MB, 1000 questions and 10000 options.
+- Questions of the deprecated type `datetime` are exported, but a file with one is refused by the import. Replace it in the file by a `date` and a `time` question to import the form.
+- `headerImage` keeps the share link or the file name in the header image library, not the image itself. It is left out if this server cannot show it. Media keep their address, but share links of another server are only shown as a link, and not at all on options; the import reports that. If many share links of media are unknown to this server, the media looked up after them are left out.
+- The confirmation email, the dates and access, and the labels are only in the file if they were chosen for the export and have content, and only applied if they are chosen for the import.
+
+### Format version
+
+`formatVersion` is independent of the version of the app. A new minor version only adds keys: a server that does not know them imports the rest of the form and reports them. A new major version changes or removes keys and is refused by servers that do not know it.

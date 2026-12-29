@@ -17,6 +17,7 @@ use OCA\Forms\Db\Label;
 use OCA\Forms\Db\LabelMapper;
 use OCA\Forms\Exception\NoSuchFormException;
 use OCA\Forms\Service\FormsService;
+use OCA\Forms\Service\LabelService;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\DataResponse;
@@ -54,6 +55,7 @@ class LabelApiControllerTest extends TestCase {
 			$this->labelMapper,
 			$this->formLabelMapper,
 			$this->formsService,
+			new LabelService($this->labelMapper),
 		);
 	}
 

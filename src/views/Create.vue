@@ -18,23 +18,7 @@
 			@shareForm="onShareForm" />
 
 		<NcEmptyContent
-			v-if="isLoadingForm"
-			class="emtpycontent"
-			:name="
-				t(
-					'forms',
-					'Loading {title} …',
-					{ title: form.title },
-					{ escape: false, sanitize: false },
-				)
-			">
-			<template #icon>
-				<NcLoadingIcon :size="64" />
-			</template>
-		</NcEmptyContent>
-
-		<NcEmptyContent
-			v-else-if="isFormArchived"
+			v-if="!isLoadingForm && isFormArchived"
 			class="emtpycontent"
 			:name="t('forms', 'Form is archived')"
 			:description="
@@ -51,7 +35,7 @@
 		</NcEmptyContent>
 
 		<NcEmptyContent
-			v-else-if="isFormLocked"
+			v-else-if="!isLoadingForm && isFormLocked"
 			class="emtpycontent"
 			:name="t('forms', 'Form is locked')"
 			:description="
@@ -74,7 +58,7 @@
 			</template>
 		</NcEmptyContent>
 
-		<template v-else>
+		<template v-else-if="!isLoadingForm">
 			<!-- Forms title & description-->
 			<header>
 				<FormHeaderImage
@@ -359,6 +343,12 @@
 					@update:open="copyToFormQuestionId = null" />
 			</section>
 		</template>
+
+		<!-- Form is loading, shown until the content above is rendered -->
+		<FormLoadingContent
+			v-if="isLoadingForm"
+			:title="form.title"
+			:questionCount="form.questions?.length" />
 	</NcAppContent>
 </template>
 
@@ -402,6 +392,7 @@ import AddQuestionMenu from '../components/AddQuestionMenu.vue'
 import CopyQuestionsDialog from '../components/CopyQuestionsDialog.vue'
 import CopyToFormDialog from '../components/CopyToFormDialog.vue'
 import FormHeaderImage from '../components/FormHeaderImage.vue'
+import FormLoadingContent from '../components/FormLoadingContent.vue'
 import Question from '../components/Questions/Question.vue'
 import QuestionLong from '../components/Questions/QuestionLong.vue'
 import QuestionMultiple from '../components/Questions/QuestionMultiple.vue'
@@ -463,6 +454,7 @@ export default defineComponent({
 		NcIconSvgWrapper,
 		AddQuestionMenu,
 		FormHeaderImage,
+		FormLoadingContent,
 		ReorderSectionsDialog,
 		NcAppContent,
 		NcButton,

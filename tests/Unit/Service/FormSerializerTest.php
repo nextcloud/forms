@@ -11,6 +11,7 @@ namespace OCA\Forms\Tests\Unit\Service;
 
 use OCA\Forms\Db\Form;
 use OCA\Forms\Db\FormMapper;
+use OCA\Forms\Db\Option;
 use OCA\Forms\Db\OptionMapper;
 use OCA\Forms\Db\Question;
 use OCA\Forms\Db\QuestionMapper;
@@ -21,6 +22,7 @@ use OCA\Forms\Service\MediaService;
 use OCA\Forms\Tests\Unit\CorrelationIdsTrait;
 use OCP\AppFramework\Db\Entity;
 use OCP\IDBConnection;
+use OCP\Security\Bruteforce\MaxDelayReached;
 use PHPUnit\Framework\MockObject\MockObject;
 use Test\TestCase;
 
@@ -31,7 +33,9 @@ class FormSerializerTest extends TestCase {
 	private FormsService&MockObject $formsService;
 	private MediaService&MockObject $mediaService;
 	private FormColorService&MockObject $formColorService;
+	private IDBConnection&MockObject $db;
 	private QuestionMapper&MockObject $questionMapper;
+	private OptionMapper&MockObject $optionMapper;
 	private FormSerializer $formSerializer;
 
 	/** @var list<Entity> the inserted questions and options in their order */
@@ -52,15 +56,21 @@ class FormSerializerTest extends TestCase {
 		});
 		$this->questionMapper = $this->createMock(QuestionMapper::class);
 		$this->questionMapper->method('insert')->willReturnCallback($insert);
-		$optionMapper = $this->createMock(OptionMapper::class);
-		$optionMapper->method('insert')->willReturnCallback($insert);
+		$this->optionMapper = $this->createMock(OptionMapper::class);
+		$this->optionMapper->method('insert')->willReturnCallback($insert);
 		$this->formsService = $this->createMock(FormsService::class);
 		$this->formsService->method('generateFormHash')->willReturn('abcdefg');
 		$this->mediaService = $this->createMock(MediaService::class);
 		$this->mediaService->method('withDetectedType')->willReturnArgument(0);
 		$this->formColorService = $this->createMock(FormColorService::class);
 
-		$this->formSerializer = new FormSerializer($this->formMapper, $this->questionMapper, $optionMapper, $this->formsService, $this->mediaService, $this->formColorService, $this->createMock(IDBConnection::class));
+		$this->db = $this->createMock(IDBConnection::class);
+
+		$this->createSerializer();
+	}
+
+	private function createSerializer(): void {
+		$this->formSerializer = new FormSerializer($this->formMapper, $this->questionMapper, $this->optionMapper, $this->formsService, $this->mediaService, $this->formColorService, $this->db);
 	}
 
 	private static function formData(array $formData = []): array {
@@ -127,6 +137,65 @@ class FormSerializerTest extends TestCase {
 		$this->assertSame([100 => ['Cat' => 101]], $imported->optionIdsByText);
 		$this->assertSame([100 => [self::o(35) => 101, self::o(36) => 102]], $imported->optionIdsByCorrelationId);
 		$this->assertSame([], $imported->ignored);
+	}
+
+	public function testDeserializeLooksUpMediaBeforeStoringAndLeavesOutTheRestAtTheLimit(): void {
+		$lookups = 0;
+		$mediaService = $this->createMock(MediaService::class);
+		$mediaService->method('withDetectedType')->willReturnCallback(function (array $settings) use (&$lookups): array {
+			$this->assertSame([], $this->inserted);
+			if (++$lookups > 1) {
+				throw new MaxDelayReached();
+			}
+			return ['media' => ['type' => 'image'] + $settings['media']];
+		});
+		$this->db->expects($this->once())->method('beginTransaction')->willReturnCallback(function () use (&$lookups): void {
+			$this->assertSame(3, $lookups);
+		});
+		$this->mediaService = $mediaService;
+		$this->createSerializer();
+		$media = ['url' => 'https://cloud.example.com/s/a'];
+		$question = ['order' => 1, 'isRequired' => false, 'text' => 'Q', 'description' => ''];
+
+		$imported = $this->formSerializer->deserialize(self::formData(['questions' => [
+			$question + ['id' => 1, 'type' => 'short', 'extraSettings' => ['media' => $media], 'options' => []],
+			$question + ['id' => 2, 'type' => 'short', 'extraSettings' => ['media' => ['url' => 'https://cloud.example.com/s/b'], 'lengthMax' => 5], 'options' => []],
+			$question + ['id' => 3, 'type' => 'multiple', 'extraSettings' => [], 'options' => [['text' => 'A', 'media' => ['url' => 'https://cloud.example.com/s/c']]]],
+		]]), 'newOwner');
+
+		$this->assertSame(['questions.extraSettings.media', 'questions.options.media'], $imported->ignored);
+		$this->assertSame(['media' => $media + ['type' => 'image']], $this->inserted[0]->getExtraSettings());
+		$this->assertSame(['lengthMax' => 5], $this->inserted[1]->getExtraSettings());
+		$this->assertNull($this->inserted[3]->getMedia());
+	}
+
+	public function testDeserializeLooksUpAnAddressOnce(): void {
+		$this->mediaService = $this->createMock(MediaService::class);
+		$this->mediaService->expects($this->exactly(2))->method('withDetectedType')->willReturnCallback(static fn (array $settings): array => ['media' => ['type' => 'image'] + $settings['media']]);
+		$this->createSerializer();
+		$option = static fn (string $url, string $alt): array => ['text' => 'A', 'media' => ['url' => $url, 'alt' => $alt, 'type' => null]];
+
+		$this->formSerializer->deserialize(self::formData(['questions' => [
+			['id' => 1, 'order' => 1, 'type' => 'multiple', 'isRequired' => false, 'text' => 'Q', 'description' => '', 'extraSettings' => [], 'options' => [
+				$option('https://a.example/s/a', 'One'), $option('https://a.example/s/a', 'Two'), $option('https://a.example/s/b', 'Three'),
+			]],
+		]]), 'newOwner');
+
+		$this->assertSame(['One', 'Two', 'Three'], array_map(static fn (Option $option): string => $option->getMedia()['alt'], array_values(array_filter($this->inserted, static fn (object $entity): bool => $entity instanceof Option))));
+	}
+
+	public function testDeserializeReportsMediaThatCannotBeShownHere(): void {
+		$this->mediaService = $this->createMock(MediaService::class);
+		$this->mediaService->method('withDetectedType')->willReturnCallback(static fn (array $settings): array => ['media' => ['type' => null] + $settings['media']]);
+		$this->createSerializer();
+		$question = ['id' => 1, 'order' => 1, 'type' => 'short', 'isRequired' => false, 'text' => 'Q', 'description' => '', 'options' => []];
+
+		$known = $this->formSerializer->deserialize(self::formData(['questions' => [$question + ['extraSettings' => ['media' => ['url' => 'https://a.example/s/a', 'type' => 'image']]]]]), 'newOwner');
+		$link = $this->formSerializer->deserialize(self::formData(['questions' => [$question + ['extraSettings' => ['media' => ['url' => 'https://a.example', 'type' => null]]]]]), 'newOwner');
+
+		$this->assertSame(['questions.extraSettings.media'], $known->ignored);
+		$this->assertSame([], $link->ignored);
+		$this->assertSame('https://a.example/s/a', $this->inserted[0]->getExtraSettings()['media']['url']);
 	}
 
 	public function testDeserializeReportsIgnoredValues(): void {

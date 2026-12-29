@@ -15,6 +15,16 @@
 					:label="t('forms', 'Filter forms')">
 					<template v-if="canCreateForms" #actions>
 						<NcButton
+							:aria-label="t('forms', 'Import form')"
+							:disabled="importing"
+							:title="t('forms', 'Import form')"
+							variant="tertiary"
+							@click="onImportForm">
+							<template #icon>
+								<NcIconSvgWrapper :svg="IconUpload" />
+							</template>
+						</NcButton>
+						<NcButton
 							:aria-label="t('forms', 'New form')"
 							:title="t('forms', 'New form')"
 							variant="tertiary"
@@ -169,6 +179,16 @@
 			</template>
 		</NcAppNavigation>
 
+		<NcAppContent v-if="importing" class="forms-importing">
+			<NcEmptyContent
+				class="forms-emptycontent"
+				:name="t('forms', 'Importing form …')">
+				<template #icon>
+					<NcLoadingIcon :size="64" />
+				</template>
+			</NcEmptyContent>
+		</NcAppContent>
+
 		<NcAppContent
 			v-if="!loading && formsList"
 			:pageHeading="
@@ -224,9 +244,14 @@
 					<NcIconSvgWrapper :svg="FormsIcon" :size="64" />
 				</template>
 				<template v-if="canCreateForms" #action>
-					<NcButton variant="primary" @click="onNewForm">
-						{{ t('forms', 'Create a form') }}
-					</NcButton>
+					<div class="form-buttons">
+						<NcButton variant="primary" @click="onNewForm">
+							{{ t('forms', 'Create a form') }}
+						</NcButton>
+						<NcButton variant="secondary" @click="onImportForm">
+							{{ t('forms', 'Import a form') }}
+						</NcButton>
+					</div>
 				</template>
 			</NcEmptyContent>
 
@@ -242,9 +267,14 @@
 					<NcIconSvgWrapper :svg="FormsIcon" :size="64" />
 				</template>
 				<template v-if="canCreateForms" #action>
-					<NcButton variant="primary" @click="onNewForm">
-						{{ t('forms', 'Create new form') }}
-					</NcButton>
+					<div class="form-buttons">
+						<NcButton variant="primary" @click="onNewForm">
+							{{ t('forms', 'Create new form') }}
+						</NcButton>
+						<NcButton variant="secondary" @click="onImportForm">
+							{{ t('forms', 'Import a form') }}
+						</NcButton>
+					</div>
 				</template>
 			</NcEmptyContent>
 		</NcAppContent>
@@ -345,6 +375,7 @@ import IconArrowUp from '../img/symbols/arrow_upward.svg?raw'
 import IconDelete from '../img/symbols/delete.svg?raw'
 import IconPencil from '../img/symbols/edit.svg?raw'
 import IconRestore from '../img/symbols/history.svg?raw'
+import IconUpload from '../img/symbols/upload.svg?raw'
 import {
 	nameMaxLength as labelNameMaxLength,
 	useLabels,
@@ -358,6 +389,7 @@ import {
 } from './composables/useTrash.ts'
 import { FormState } from './models/Constants.ts'
 import { PERMISSION_TYPES } from './models/Permissions.ts'
+import { importForm } from './utils/FormFile.ts'
 import logger from './utils/Logger.ts'
 import OcsResponse2Data from './utils/OcsResponse2Data.ts'
 
@@ -394,6 +426,7 @@ export default defineComponent({
 		const isMobile = useIsMobile()
 
 		const loading = ref(true)
+		const importing = ref(false)
 		const formsLoaded = ref(false)
 		const formLoadingError = ref<'rate-limit' | 'generic' | null>(null)
 		const preloadedFormHash = ref<string | null>(null)
@@ -1150,6 +1183,30 @@ export default defineComponent({
 			}
 		}
 
+		const onImportForm = async (): Promise<void> => {
+			try {
+				const newForm = await importForm(() => {
+					importing.value = true
+					mobileCloseNavigation()
+				})
+				if (!newForm) {
+					return
+				}
+				if (newForm.labels?.length) {
+					await loadLabels()
+				}
+				forms.value.unshift(newForm)
+				filterText.value = ''
+				await router.push({
+					name: 'edit',
+					params: { hash: newForm.hash },
+				})
+				await nextTick()
+			} finally {
+				importing.value = false
+			}
+		}
+
 		const onDeleteForm = async (id: number): Promise<void> => {
 			const formIndex = forms.value.findIndex((form) => form.id === id)
 			if (formIndex < 0) {
@@ -1346,6 +1403,7 @@ export default defineComponent({
 
 		return {
 			t,
+			importing,
 			loading,
 			formLoadingError,
 			preloadedFormHash,
@@ -1398,6 +1456,7 @@ export default defineComponent({
 			formsList,
 			isOwnSelectedForm,
 			trashedFormDescription,
+			onImportForm,
 			onLastUpdatedByEventBus,
 			IconArrowBack,
 			IconArrowDown,
@@ -1407,6 +1466,7 @@ export default defineComponent({
 			IconArchive,
 			IconRestore,
 			FormsAddIcon,
+			IconUpload,
 			FormsIcon,
 		}
 	},
@@ -1414,6 +1474,13 @@ export default defineComponent({
 </script>
 
 <style scoped lang="scss">
+.form-buttons {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: var(--default-grid-baseline);
+}
+
 .forms-navigation-footer {
 	display: flex;
 	flex-direction: column;
@@ -1433,5 +1500,10 @@ export default defineComponent({
 
 .forms-emptycontent {
 	height: 100%;
+}
+
+/* Hides the open form, which stays mounted during an import */
+.forms-importing ~ :deep(*) {
+	display: none !important;
 }
 </style>
