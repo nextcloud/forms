@@ -811,9 +811,13 @@ export default defineComponent({
 			}
 		}
 
-		const openSharing = (hash: string): void => {
+		const openSharing = async (hash: string): Promise<void> => {
 			if (hash !== routeHash.value) {
-				router.push({ name: 'edit', params: { hash } })
+				await router.push({ name: 'edit', params: { hash } })
+				await nextTick()
+				if (hash !== routeHash.value) {
+					return
+				}
 			}
 
 			sidebarActive.value = 'forms-sharing'
