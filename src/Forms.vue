@@ -226,7 +226,7 @@
 		<NcAppContent
 			v-else-if="loading || !routeHash || !routeAllowed"
 			:pageHeading="
-				loading || formLoadingError ? undefined : t('forms', 'Overview')
+				loading || loadingError ? undefined : t('forms', 'Overview')
 			">
 			<NcEmptyContent
 				v-if="loading"
@@ -238,13 +238,21 @@
 			</NcEmptyContent>
 
 			<NcEmptyContent
-				v-else-if="formLoadingError"
+				v-else-if="loadingError"
 				class="forms-emptycontent"
 				role="alert"
 				:name="
-					formLoadingError === 'rate-limit'
-						? t('forms', 'Too many requests')
-						: t('forms', 'An error occurred while loading the form')
+					{
+						'rate-limit': t('forms', 'Too many requests'),
+						generic: t(
+							'forms',
+							'An error occurred while loading the form',
+						),
+						list: t(
+							'forms',
+							'An error occurred while loading the forms list',
+						),
+					}[loadingError]
 				"
 				:description="
 					t('forms', 'Please reload the page or try again later.')
@@ -465,6 +473,8 @@ export default defineComponent({
 		/** The most recently changed templates */
 		const recentTemplates = ref<FormsTemplate[] | null>(null)
 		const formsLoaded = ref(false)
+		/** Whether the own or the shared forms could not be loaded */
+		const listFailed = ref(false)
 		const formLoadingError = ref<'rate-limit' | 'generic' | null>(null)
 		const preloadedFormHash = ref<string | null>(null)
 		/** Ids of the forms opened by their link that the navigation does not list */
@@ -598,6 +608,13 @@ export default defineComponent({
 				|| trashedForms.value.length > 0
 			)
 		})
+
+		/** Why the app shows an error instead of a form or the overview, null if it does not */
+		const loadingError = computed(
+			() =>
+				formLoadingError.value
+				?? (listFailed.value && !hasForms.value ? 'list' : null),
+		)
 
 		/**
 		 * Fold a text to lower case without diacritics for comparison.
@@ -868,6 +885,7 @@ export default defineComponent({
 				)
 				list.value = OcsResponse2Data(response)
 			} catch (error) {
+				listFailed.value = true
 				logger.error(`Error while loading ${type} forms list`, { error })
 				showError(
 					t('forms', 'An error occurred while loading the forms list'),
@@ -1511,7 +1529,7 @@ export default defineComponent({
 			() =>
 				canCreateForms.value
 				&& !hideTemplates.value
-				&& !formLoadingError.value
+				&& !loadingError.value
 				&& (route.name === 'root'
 					|| (Boolean(routeHash.value)
 						&& !loading.value
@@ -1585,7 +1603,7 @@ export default defineComponent({
 			recentTemplates,
 			recentForms,
 			loading,
-			formLoadingError,
+			loadingError,
 			preloadedFormHash,
 			unlistedFormIds,
 			sidebarOpened,

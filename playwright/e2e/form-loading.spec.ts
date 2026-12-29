@@ -134,6 +134,21 @@ for (const { status, message } of [
 	})
 }
 
+test('The start page tells when the lists of forms cannot be loaded', async ({
+	page,
+}) => {
+	await api(page.request, 'POST', '/forms')
+	await page.route(/\/api\/v3\/forms\?type=(owned|shared)$/, (route) =>
+		route.fulfill({ status: 500 }),
+	)
+	await page.goto('apps/forms')
+
+	await expect(
+		page.getByRole('alert').filter({ hasText: 'Please reload the page' }),
+	).toContainText('An error occurred while loading the forms list')
+	await expect(page.getByText('No forms created yet')).toHaveCount(0)
+})
+
 test('A form missing from the lists loads once and refreshes after submission', async ({
 	page,
 }) => {
