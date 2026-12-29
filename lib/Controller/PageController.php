@@ -79,6 +79,7 @@ class PageController extends Controller {
 			'perUser' => Constants::MAX_LABELS_PER_USER,
 			'perForm' => Constants::MAX_LABELS_PER_FORM,
 		]);
+		$this->initialState->provideInitialState('maxTemplates', Constants::MAX_TEMPLATES);
 		$this->initialState->provideInitialState('appConfig', $this->configService->getAppConfig());
 		$this->initialState->provideInitialState('headerImageVersions', $this->headerImageService->getVersions());
 		$this->initialState->provideInitialState('gridView', $this->userConfig->getValueString(

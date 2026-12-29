@@ -143,6 +143,36 @@ test('Create a blank form or none from the picker', async ({
 	await expect(appNavigation.ownFormsLocator).toHaveCount(2)
 })
 
+test('The picker tells that not all templates may be shown', async ({
+	page,
+	appNavigation,
+}) => {
+	const hint = getPicker(page).getByText('At most 100 templates are shown')
+	for (const count of [99, 100]) {
+		await page.route(/\/api\/v3\/templates$/, (route) =>
+			route.fulfill({
+				json: {
+					ocs: {
+						data: Array.from({ length: count }, (_, id) => ({
+							id,
+							name: `Survey ${id}`,
+							title: `Survey ${id}`,
+							headerImage: null,
+							color: null,
+							parts: [],
+						})),
+					},
+				},
+			}),
+		)
+		await appNavigation.newFormLocator.click()
+		await expect(getPicker(page).getByRole('listitem')).toHaveCount(count + 1)
+		await expect(hint).toHaveCount(count === 100 ? 1 : 0)
+		await page.keyboard.press('Escape')
+		await expect(getPicker(page)).toBeHidden()
+	}
+})
+
 test('Optional parts are chosen when saving and when creating', async ({
 	page,
 	appNavigation,

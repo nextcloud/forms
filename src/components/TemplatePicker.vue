@@ -8,6 +8,15 @@
 		:name="t('forms', 'New form')"
 		:size="templates.length > 2 ? 'large' : 'normal'"
 		@closing="$emit('close')">
+		<NcNoteCard v-if="templates.length >= maxTemplates" type="info">
+			{{
+				t(
+					'forms',
+					'At most {count} templates are shown, the first ones by file name.',
+					{ count: maxTemplates },
+				)
+			}}
+		</NcNoteCard>
 		<ul class="template-picker" :aria-label="t('forms', 'Templates')">
 			<li class="template-picker__item">
 				<div
@@ -43,13 +52,18 @@
 import type { PropType } from 'vue'
 import type { FormsTemplate } from '../types/Entities.d.ts'
 
+import { loadState } from '@nextcloud/initial-state'
 import { t } from '@nextcloud/l10n'
 import { computed, defineComponent } from 'vue'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
+import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import FormPreview from './FormPreview.vue'
 import FormsAddIcon from '../../img/forms_add.svg?raw'
 import { getShareToken } from '../utils/MediaSrc.ts'
+
+/** Number of templates the server lists at most */
+const maxTemplates = loadState<number>('forms', 'maxTemplates', 100)
 
 /**
  * Asks whether to start a new form blank or from a template
@@ -61,6 +75,7 @@ export default defineComponent({
 		FormPreview,
 		NcDialog,
 		NcIconSvgWrapper,
+		NcNoteCard,
 	},
 
 	props: {
@@ -103,7 +118,7 @@ export default defineComponent({
 			}),
 		)
 
-		return { cards, FormsAddIcon, t }
+		return { cards, FormsAddIcon, maxTemplates, t }
 	},
 })
 </script>
