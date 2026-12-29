@@ -47,7 +47,11 @@ class CirclesService {
 			$circlesManager = $this->container->get(CirclesManager::class);
 			// Enforce current user condition since we always want the full list of members
 			$circlesManager->startSuperSession();
-			return $circlesManager->getCircle($circleId);
+			try {
+				return $circlesManager->getCircle($circleId);
+			} finally {
+				$circlesManager->stopSession();
+			}
 		} catch (Throwable) {
 		}
 		return null;
@@ -147,8 +151,11 @@ class CirclesService {
 		try {
 			$user = $teamsManager->getLocalFederatedUser($userId);
 			$teamsManager->startSession($user);
-			$teams = $teamsManager->probeCircles();
-			$teamsManager->stopSession();
+			try {
+				$teams = $teamsManager->probeCircles();
+			} finally {
+				$teamsManager->stopSession();
+			}
 		} catch (Throwable $error) {
 			$this->logger->debug('Could not fetch users of team', ['error' => $error]);
 			return [];
