@@ -146,7 +146,16 @@ const listId = `${id}-list`
 
 	&__name {
 		flex: 1 1 auto;
-		padding-inline-start: calc(var(--default-grid-baseline) * 4);
+		min-width: 0;
+		padding-inline: calc(var(--default-grid-baseline) * 4)
+			var(--default-clickable-area);
+		overflow-wrap: anywhere;
+	}
+
+	&__heading > &__name {
+		margin-inline-end: calc(
+			var(--default-clickable-area) + var(--default-grid-baseline) * 2
+		);
 	}
 
 	&__toggle &__chevron {

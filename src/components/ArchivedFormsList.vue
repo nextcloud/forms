@@ -28,7 +28,9 @@
 				forceDisplayActions
 				@archiveToggled="$emit('archiveToggled', $event)"
 				@clone="$emit('clone', $event)"
-				@delete="(id, permanent) => $emit('delete', id, permanent)" />
+				@delete="
+					(id, permanent, item) => $emit('delete', id, permanent, item)
+				" />
 		</template>
 	</FormsList>
 </template>

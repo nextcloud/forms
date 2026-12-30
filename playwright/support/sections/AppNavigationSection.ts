@@ -46,6 +46,13 @@ export class AppNavigationSection {
 		await this.page.waitForURL(/apps\/forms\/archived$/)
 	}
 
+	public async openLabels(): Promise<void> {
+		await this.navigationLocator
+			.getByRole('link', { name: 'Labels', exact: true })
+			.click()
+		await this.page.waitForURL(/apps\/forms\/labels$/)
+	}
+
 	public getOwnForm(name: string | RegExp): Locator {
 		return this.ownFormsLocator.getByRole('link', { name })
 	}

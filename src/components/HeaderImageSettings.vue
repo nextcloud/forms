@@ -209,10 +209,10 @@ import type { PropType } from 'vue'
 import type { FormsLibraryImage } from '../types/Entities.d.ts'
 
 import axios, { isAxiosError } from '@nextcloud/axios'
-import { getDialogBuilder, showError } from '@nextcloud/dialogs'
+import { showError } from '@nextcloud/dialogs'
 import { n, t } from '@nextcloud/l10n'
 import { generateOcsUrl } from '@nextcloud/router'
-import { computed, defineComponent, onMounted, reactive, ref } from 'vue'
+import { computed, defineComponent, nextTick, onMounted, reactive, ref } from 'vue'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 import NcActions from '@nextcloud/vue/components/NcActions'
 import NcButton from '@nextcloud/vue/components/NcButton'
@@ -227,6 +227,7 @@ import IconEdit from '../../img/symbols/edit.svg?raw'
 import IconReplace from '../../img/symbols/swap_horiz.svg?raw'
 import IconUpload from '../../img/symbols/upload.svg?raw'
 import IconHidden from '../../img/symbols/visibility_off.svg?raw'
+import confirmDestructive, { focusMenuButton } from '../utils/ConfirmDestructive.ts'
 import logger from '../utils/Logger.ts'
 import {
 	renewHeaderImageVersion,
@@ -414,6 +415,7 @@ export default defineComponent({
 		 * @param image the uploaded image
 		 */
 		function openEdit(image: FormsLibraryImage): void {
+			focusMenuButton()
 			editing.value = image
 			editDraft.title = image.title
 			editDraft.alt = image.alt
@@ -505,11 +507,15 @@ export default defineComponent({
 		}
 
 		/**
-		 * Ask before deleting an uploaded image, telling how many forms show it
+		 * Ask before deleting an uploaded image, telling how many forms show it. Deleting it
+		 * moves the focus to the actions of the image next to it, or to the upload button.
 		 *
 		 * @param image the uploaded image
 		 */
 		async function onDelete(image: FormsLibraryImage): Promise<void> {
+			focusMenuButton()
+			const card = document.activeElement?.closest('li')
+			const group = card?.closest('section')
 			const url = generateOcsUrl(API + '/{name}', { name: image.name })
 			let forms: number
 			try {
@@ -523,9 +529,9 @@ export default defineComponent({
 				showError(t('forms', 'The image could not be deleted.'))
 				return
 			}
-			let confirmed = false
-			await getDialogBuilder(t('forms', 'Delete header image'))
-				.setText(
+			const confirmed = await confirmDestructive({
+				name: t('forms', 'Delete header image'),
+				text:
 					forms === 0
 						? t(
 								'forms',
@@ -541,31 +547,26 @@ export default defineComponent({
 								{ title: image.title },
 								{ escape: false, sanitize: false },
 							),
-				)
-				.setButtons([
-					{ label: t('forms', 'Cancel'), callback: () => {} },
-					{
-						label: t('forms', 'Delete'),
-						variant: 'error',
-						callback: () => {
-							confirmed = true
-						},
-					},
-				])
-				.build()
-				.show()
-				.catch(() => {})
+				labelConfirm: t('forms', 'Delete'),
+				labelReject: t('forms', 'Cancel'),
+			})
 			if (!confirmed) {
 				return
 			}
 			try {
 				await axios.delete(url)
+				const next =
+					card?.nextElementSibling ?? card?.previousElementSibling ?? group
 				images.value = images.value.filter(({ name }) => name !== image.name)
 				if (props.hidden.includes(image.name)) {
 					emit(
 						'update:hidden',
 						props.hidden.filter((hidden) => hidden !== image.name),
 					)
+				}
+				await nextTick()
+				if (document.activeElement === document.body) {
+					next?.querySelector('button')?.focus()
 				}
 			} catch (error) {
 				logger.error('Error while deleting a header image', { error })

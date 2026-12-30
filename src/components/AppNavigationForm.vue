@@ -5,6 +5,7 @@
 
 <template>
 	<NcListItem
+		ref="item"
 		:active="isActive"
 		:actions-aria-label="t('forms', 'Form actions')"
 		:counterNumber="showDetails ? 0 : form.submissionCount"
@@ -233,7 +234,7 @@
 </template>
 
 <script lang="ts">
-import type { PropType } from 'vue'
+import type { ComponentPublicInstance, PropType } from 'vue'
 import type { FormsForm } from '../types/Entities.d.ts'
 
 import { getCurrentUser } from '@nextcloud/auth'
@@ -242,7 +243,7 @@ import { showError } from '@nextcloud/dialogs'
 import { n, t } from '@nextcloud/l10n'
 import moment from '@nextcloud/moment'
 import { generateOcsUrl } from '@nextcloud/router'
-import { computed, defineComponent, ref } from 'vue'
+import { computed, defineComponent, nextTick, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 import NcActionCheckbox from '@nextcloud/vue/components/NcActionCheckbox'
@@ -369,6 +370,7 @@ export default defineComponent({
 
 	setup(props, { emit }) {
 		const route = useRoute()
+		const item = ref<ComponentPublicInstance | null>(null)
 		const loading = ref(false)
 		const { customLabels, createLabel, setFormLabels } = useLabels()
 		const showLabels = ref(false)
@@ -521,6 +523,16 @@ export default defineComponent({
 		}
 
 		/**
+		 * Move the focus from the menu of the form to its link, unless it is elsewhere already
+		 */
+		const leaveMenu = (): void => {
+			const focused = document.activeElement
+			if (focused === document.body || focused?.closest('[role="menu"]')) {
+				item.value?.$el.querySelector('a')?.focus()
+			}
+		}
+
+		/**
 		 * Move the form to the trash, or delete it permanently
 		 *
 		 * @param permanent Delete the form permanently instead of moving it to the trash
@@ -537,7 +549,7 @@ export default defineComponent({
 						params: permanent ? { permanent: true } : { trash: true },
 					},
 				)
-				emit('delete', props.form.id, permanent)
+				emit('delete', props.form.id, permanent, item.value?.$el)
 			} catch (error) {
 				if (isAxiosError(error) && error.response?.status === 412) {
 					trashEnabled.value = false
@@ -554,6 +566,8 @@ export default defineComponent({
 				)
 			} finally {
 				loading.value = false
+				await nextTick()
+				leaveMenu()
 			}
 			return true
 		}
@@ -570,6 +584,7 @@ export default defineComponent({
 				labelConfirm: t('forms', 'Delete permanently'),
 				labelReject: t('forms', 'Cancel'),
 			})
+			item.value?.$el.querySelector('a')?.focus()
 
 			if (shouldDelete) {
 				await onDeleteForm(true)
@@ -604,12 +619,13 @@ export default defineComponent({
 				;(props.form as FormsForm).state = isArchived.value
 					? FormState.FormClosed
 					: FormState.FormArchived
-				emit('archiveToggled', props.form.id)
+				emit('archiveToggled', item.value?.$el)
 			} catch (error) {
 				logger.error('Error changing archived state of form', {
 					error,
 				})
 				showError(t('forms', 'Error changing archived state of form'))
+				leaveMenu()
 			}
 		}
 
@@ -706,6 +722,7 @@ export default defineComponent({
 
 		return {
 			t,
+			item,
 			FormsIcon,
 			IconArchive,
 			IconArrowBack,
