@@ -8,6 +8,16 @@ import type { IDialogSeverity } from '@nextcloud/dialogs'
 import { getDialogBuilder } from '@nextcloud/dialogs'
 
 /**
+ * Move the focus from an open actions menu to the button that opened it.
+ */
+export function focusMenuButton(): void {
+	const menu = document.activeElement?.closest('[role="menu"]')
+	if (menu) {
+		document.querySelector<HTMLElement>(`[aria-controls="${menu.id}"]`)?.focus()
+	}
+}
+
+/**
  * Ask to confirm a destructive action, with the confirm button styled as destructive. Closing
  * the dialog returns the focus to where it was, or to the button of the actions menu it was in.
  *
@@ -26,11 +36,7 @@ export default async function confirmDestructive(options: {
 	labelReject: string
 	severity?: IDialogSeverity
 }): Promise<boolean | null> {
-	const menu = document.activeElement?.closest('[role="menu"]')
-	if (menu) {
-		document.querySelector<HTMLElement>(`[aria-controls="${menu.id}"]`)?.focus()
-	}
-
+	focusMenuButton()
 	let result: boolean | null = null
 	const builder = getDialogBuilder(options.name)
 		.setText(options.text)

@@ -132,6 +132,8 @@ test('Admins upload, describe, replace, hide and delete header images', async ({
 
 	await item.getByRole('button', { name: 'Actions for Our team' }).click()
 	await page.getByRole('menuitem', { name: 'Edit header image' }).click()
+	const replace = page.getByRole('dialog', { name: 'Edit Our team' })
+	await expect(replace.locator(':focus')).toBeVisible()
 	const replaceInput = page.locator('input[type="file"]').nth(1)
 	await expect(replaceInput).toHaveAttribute('accept', '.png')
 	await replaceInput.setInputFiles({
@@ -160,13 +162,12 @@ test('Admins upload, describe, replace, hide and delete header images', async ({
 	expect((await replaced).status()).toBe(200)
 	await expect(item.locator('img')).toHaveAttribute('src', /\?v=[0-9a-z]+$/)
 	await expect(item.locator('img')).not.toHaveAttribute('src', previewSrc!)
-	await page
-		.getByRole('dialog', { name: 'Edit Our team' })
-		.getByRole('button', { name: 'Cancel' })
-		.click()
+	await replace.getByRole('button', { name: 'Cancel' }).click()
 	expect(
 		(await pickerImages(page.request)).find((image) => image.name === name),
 	).toMatchObject({ title: 'Our team' })
+	const actions = item.getByRole('button', { name: 'Actions for Our team' })
+	await expect(actions).toBeFocused()
 
 	const form = await api(page.request, 'POST', '/forms')
 	await api(page.request, 'PATCH', `/forms/${form.id}`, {
@@ -226,14 +227,23 @@ test('Admins upload, describe, replace, hide and delete header images', async ({
 	await expect(uploadedSwitch).toBeChecked()
 	await expect.poll(() => pickerNames(page.request)).toContain(name)
 
-	await item.getByRole('button', { name: 'Actions for Our team' }).click()
+	await actions.click()
 	await page.getByRole('menuitem', { name: 'Delete header image' }).click()
 	const dialog = page.getByRole('dialog', { name: 'Delete header image' })
+	const cancel = dialog.getByRole('button', { name: 'Cancel' })
+	await expect(cancel).toBeFocused()
+	await cancel.press('Enter')
+	await expect(actions).toBeFocused()
+	await actions.press('Enter')
+	await page.getByRole('menuitem', { name: 'Delete header image' }).click()
 	await expect(dialog).toContainText(
 		'1 form shows Our team as header image and will show none after it is deleted.',
 	)
 	await dialog.getByRole('button', { name: 'Delete' }).click()
 	await expect(item).toHaveCount(0)
+	await expect(
+		uploadedGroup.getByRole('button').and(page.locator(':focus')),
+	).toBeVisible()
 	expect(await pickerNames(page.request)).not.toContain(name)
 	expect(
 		(
