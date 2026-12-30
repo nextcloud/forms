@@ -32,6 +32,7 @@ OC.L10N.register(
     "Modified" : "O'zgartirilgan",
     "Select all" : "Barchasini tanash",
     "Save" : "Saqlash",
+    "Close" : "Yopish",
     "Delete" : "O'chirish",
     "Hidden" : "Yashirin",
     "Edit {title}" : " {title}ni tahrirlash",
@@ -78,6 +79,8 @@ OC.L10N.register(
     "Color" : "Rang",
     "Email address" : "E-pochta manzili",
     "URL" : "URL",
-    "Maybe" : "Balki"
+    "Maybe" : "Balki",
+    "Export" : "Eksport",
+    "Import" : "Import"
 },
 "nplurals=1; plural=0;");

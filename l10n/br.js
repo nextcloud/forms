@@ -21,6 +21,7 @@ OC.L10N.register(
     "Add to favorites" : "Ouzhpennañ d'ar penndibaboù",
     "Name" : "Anv",
     "Modified" : "Cheñchet",
+    "Select all" : "Dibab pep tra",
     "Change" : "Cheñch",
     "Save" : "Save",
     "Uploaded" : "Pellkaset",

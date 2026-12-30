@@ -43,6 +43,7 @@ OC.L10N.register(
     "Select all" : "Select all",
     "Change" : "Change",
     "Save" : "Save",
+    "Close" : "Close",
     "Library" : "Library",
     "Uploaded" : "Uploaded",
     "Delete" : "Delete",
@@ -95,6 +96,8 @@ OC.L10N.register(
     "Image" : "Image",
     "Phone number" : "Phone number",
     "Email address" : "Email address",
-    "URL" : "URL"
+    "URL" : "URL",
+    "Export" : "Export",
+    "Import" : "Import"
 },
 "nplurals=2; plural=(n!=1);");

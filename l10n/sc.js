@@ -12,6 +12,7 @@ OC.L10N.register(
     "Copy" : "Còpia",
     "Anonymous response" : "Risposta anònima",
     "Shared by %s" : "Cumpartzidu dae %s",
+    "New form" : "Mòdulu nou",
     "responses" : "rispostas",
     "Party" : "Festa",
     "Graduation" : "Làurea",
@@ -27,7 +28,6 @@ OC.L10N.register(
     "Read" : "Leghe",
     "Submit" : "Imbia",
     "📝 Simple surveys and questionnaires, self-hosted" : "📝 Sondàgios e cuestionàrios simpres, autònomos",
-    "New form" : "Mòdulu nou",
     "Favorites" : "Preferidos",
     "Shared with you" : "Cumpartzidos cun tegus",
     "An error occurred while loading the forms list" : "B'at àpidu un'errore in su carrigamentu de sa lista de mòdulos",
@@ -66,6 +66,7 @@ OC.L10N.register(
     "Modified" : "Modificadu",
     "Change" : "Càmbia",
     "Save" : "Save",
+    "Close" : "Close",
     "Library" : "Libreria",
     "Uploaded" : "Carrigadu",
     "Delete" : "Cantzella",
@@ -179,6 +180,8 @@ OC.L10N.register(
     "Phone number" : "Nùmeru de telèfonu",
     "Email address" : "Indiritzu de posta eletrònica",
     "URL" : "URL",
+    "Export" : "Esporta",
+    "Import" : "Importa",
     "Are you sure you want to delete {title}?" : "A beru boles cantzellare {title}?"
 },
 "nplurals=2; plural=(n != 1);");

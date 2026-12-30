@@ -41,6 +41,7 @@
     "Select all" : "Select all",
     "Change" : "Change",
     "Save" : "Save",
+    "Close" : "Close",
     "Library" : "Library",
     "Uploaded" : "Uploaded",
     "Delete" : "Delete",
@@ -93,6 +94,8 @@
     "Image" : "Image",
     "Phone number" : "Phone number",
     "Email address" : "Email address",
-    "URL" : "URL"
+    "URL" : "URL",
+    "Export" : "Export",
+    "Import" : "Import"
 },"pluralForm" :"nplurals=2; plural=(n!=1);"
 }
