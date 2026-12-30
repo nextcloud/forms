@@ -80,7 +80,9 @@
 					@archiveToggled="$emit('archiveToggled', $event)"
 					@openSharing="$emit('openSharing', $event)"
 					@clone="$emit('clone', $event)"
-					@delete="(id, permanent) => $emit('delete', id, permanent)" />
+					@delete="
+						(id, permanent, item) => $emit('delete', id, permanent, item)
+					" />
 			</template>
 		</FormsList>
 	</div>
@@ -163,7 +165,9 @@ export default defineComponent({
 	},
 
 	emits: {
-		archiveToggled: (id: number) => typeof id === 'number',
+		archiveToggled: (item?: Element) =>
+			item === undefined || item instanceof Element,
+
 		/**
 		 * Create a form
 		 *
@@ -175,9 +179,10 @@ export default defineComponent({
 		importForm: () => true,
 		openSharing: (hash: string) => typeof hash === 'string',
 		clone: (id: number) => typeof id === 'number',
-		delete: (id: number, permanent?: boolean) =>
+		delete: (id: number, permanent?: boolean, item?: Element) =>
 			typeof id === 'number'
-			&& (permanent === undefined || typeof permanent === 'boolean'),
+			&& (permanent === undefined || typeof permanent === 'boolean')
+			&& (item === undefined || item instanceof Element),
 	},
 
 	setup(props) {

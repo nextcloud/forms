@@ -300,15 +300,12 @@
 				:ownFormIds="ownFormIds"
 				:templates="recentTemplates"
 				:unlistedFormIds="unlistedFormIds"
-				@archiveToggled="focusNeighbourOf($event, '#app-content-vue')"
+				@archiveToggled="focusNeighbourOf"
 				@newForm="onNewForm"
 				@importForm="onImportForm"
 				@openSharing="openSharing"
 				@clone="onCloneForm"
-				@delete="
-					(id, permanent) =>
-						onFormDeleted(id, permanent, '#app-content-vue')
-				" />
+				@delete="onFormDeleted" />
 		</NcAppContent>
 
 		<NcAppContent v-else-if="selectedForm.deletedAt">
@@ -1236,16 +1233,9 @@ export default defineComponent({
 		 * to the heading of the list or the navigation filter if it was the last one, once the
 		 * focus got lost with it.
 		 *
-		 * @param formId The id of the removed form.
-		 * @param container The selector of what contains the list, by default the first list with the form.
+		 * @param item The entry of the removed form.
 		 */
-		const focusNeighbourOf = async (
-			formId: number,
-			container = '',
-		): Promise<void> => {
-			const item = document.querySelector(
-				`${container} [data-form-id="${formId}"]`,
-			)
+		const focusNeighbourOf = async (item?: Element): Promise<void> => {
 			const neighbours = [
 				item?.nextElementSibling,
 				item?.previousElementSibling,
@@ -1448,15 +1438,15 @@ export default defineComponent({
 		 *
 		 * @param id The id of the form.
 		 * @param permanent Whether the form was deleted permanently instead of moved to the trash.
-		 * @param container The selector of what contains the list it was deleted from, see {@link focusNeighbourOf}.
+		 * @param item The entry the form was deleted with.
 		 */
 		const onFormDeleted = (
 			id: number,
 			permanent = false,
-			container?: string,
+			item?: Element,
 		): void => {
 			const form = forms.value.find((ownForm) => ownForm.id === id)
-			void focusNeighbourOf(id, container)
+			void focusNeighbourOf(item)
 			void onDeleteForm(id)
 			if (!form || permanent) {
 				return

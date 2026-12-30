@@ -115,6 +115,41 @@ test('A labelled form is listed under its label until the label is removed', asy
 	await expect(appNavigation.getLabelForm('Finance', 'Team offsite')).toBeVisible()
 })
 
+test('The focus stays in the section in which a form with several labels is archived or deleted', async ({
+	page,
+	appNavigation,
+}) => {
+	const [offsite, summit, party] = await createForms(page.request, [
+		'Team offsite',
+		'Summit',
+		'Summer party',
+	])
+	const events = await api(page.request, 'POST', '/labels', { name: 'Events' })
+	const travel = await api(page.request, 'POST', '/labels', { name: 'Travel' })
+	for (const id of [offsite, summit]) {
+		await api(page.request, 'PUT', `/forms/${id}/labels`, {
+			labelIds: [events.id, travel.id],
+		})
+	}
+	await api(page.request, 'PUT', `/forms/${party}/labels`, {
+		labelIds: [travel.id],
+	})
+	await page.goto('apps/forms', { waitUntil: 'networkidle' })
+
+	for (const [name, action] of [
+		['Team offsite', 'Archive form'],
+		['Summit', 'Move to trash'],
+	]) {
+		const item = appNavigation.getLabelForms('Travel').filter({ hasText: name })
+		await item.hover()
+		await item.getByRole('button', { name: 'Form actions' }).click()
+		await page.getByRole('menuitem', { name: action }).click()
+		await expect(
+			appNavigation.getLabelForms('Travel').locator('a:focus'),
+		).toBeVisible()
+	}
+})
+
 test('A new form can be labelled right away', async ({ page, appNavigation }) => {
 	await api(page.request, 'POST', '/labels', { name: 'Events' })
 	await page.goto('apps/forms', { waitUntil: 'networkidle' })

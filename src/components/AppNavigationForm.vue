@@ -5,6 +5,7 @@
 
 <template>
 	<NcListItem
+		ref="item"
 		:active="isActive"
 		:actions-aria-label="t('forms', 'Form actions')"
 		:counterNumber="showDetails ? 0 : form.submissionCount"
@@ -233,7 +234,7 @@
 </template>
 
 <script lang="ts">
-import type { PropType } from 'vue'
+import type { ComponentPublicInstance, PropType } from 'vue'
 import type { FormsForm } from '../types/Entities.d.ts'
 
 import { getCurrentUser } from '@nextcloud/auth'
@@ -369,6 +370,7 @@ export default defineComponent({
 
 	setup(props, { emit }) {
 		const route = useRoute()
+		const item = ref<ComponentPublicInstance | null>(null)
 		const loading = ref(false)
 		const { customLabels, createLabel, setFormLabels } = useLabels()
 		const showLabels = ref(false)
@@ -537,7 +539,7 @@ export default defineComponent({
 						params: permanent ? { permanent: true } : { trash: true },
 					},
 				)
-				emit('delete', props.form.id, permanent)
+				emit('delete', props.form.id, permanent, item.value?.$el)
 			} catch (error) {
 				if (isAxiosError(error) && error.response?.status === 412) {
 					trashEnabled.value = false
@@ -604,7 +606,7 @@ export default defineComponent({
 				;(props.form as FormsForm).state = isArchived.value
 					? FormState.FormClosed
 					: FormState.FormArchived
-				emit('archiveToggled', props.form.id)
+				emit('archiveToggled', item.value?.$el)
 			} catch (error) {
 				logger.error('Error changing archived state of form', {
 					error,
@@ -706,6 +708,7 @@ export default defineComponent({
 
 		return {
 			t,
+			item,
 			FormsIcon,
 			IconArchive,
 			IconArrowBack,
