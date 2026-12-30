@@ -58,6 +58,7 @@ use OCA\Forms\Service\FormFileService;
 use OCA\Forms\Service\FormsService;
 use OCA\Forms\Service\MediaService;
 use OCA\Forms\Service\SubmissionService;
+use OCA\Forms\Service\TemplateService;
 use OCA\Forms\Tests\Unit\AuditLog\AuditEvents;
 use OCA\Forms\Tests\Unit\CorrelationIdsTrait;
 use OCA\Forms\Tests\Unit\UserFolderMockTrait;
@@ -75,6 +76,7 @@ use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\Files\IMimeTypeDetector;
 use OCP\Files\IRootFolder;
+use OCP\Files\NotFoundException;
 use OCP\Files\NotPermittedException;
 use OCP\Files\Storage\IStorage;
 use OCP\IL10N;
@@ -116,6 +118,7 @@ class ApiControllerTest extends TestCase {
 	private IJobList|MockObject $jobList;
 	private FavoriteMapper|MockObject $favoriteMapper;
 	private FormFileService|MockObject $formFileService;
+	private TemplateService|MockObject $templateService;
 	private ISecureRandom|MockObject $secureRandom;
 	private IEventDispatcher|MockObject $eventDispatcher;
 	/** @var list<object> */
@@ -169,6 +172,7 @@ class ApiControllerTest extends TestCase {
 		$this->jobList = $this->createMock(IJobList::class);
 		$this->favoriteMapper = $this->createMock(FavoriteMapper::class);
 		$this->formFileService = $this->createMock(FormFileService::class);
+		$this->templateService = $this->createMock(TemplateService::class);
 		$this->secureRandom = $this->createMock(ISecureRandom::class);
 		$this->secureRandom->method('generate')->willReturn('abcdefghijklmnopqrstuvwxyz012345');
 		$this->dispatchedEvents = [];
@@ -205,6 +209,7 @@ class ApiControllerTest extends TestCase {
 			$this->filePathHelper,
 			$this->favoriteMapper,
 			$this->formFileService,
+			$this->templateService,
 		);
 	}
 
@@ -7255,5 +7260,77 @@ class ApiControllerTest extends TestCase {
 
 		$this->expectException(OCSForbiddenException::class);
 		$this->apiController->importForm('{}');
+	}
+
+	public function testGetTemplates(): void {
+		$templates = [['id' => 4, 'name' => 'pets', 'title' => 'Pets', 'color' => null, 'headerImage' => null, 'parts' => ['labels']]];
+		$this->templateService->method('getTemplates')->with('currentUser')->willReturn($templates);
+
+		$this->assertSame($templates, $this->apiController->getTemplates()->getData());
+	}
+
+	public function testNewFormFromTemplate(): void {
+		$form = new Form();
+		$this->configService->method('canCreateForms')->willReturn(true);
+		$this->templateService->method('getContent')->with('currentUser', 4)->willReturn('{}');
+		$this->formFileService->expects($this->once())->method('import')->with('{}', 'currentUser', false, true, false)
+			->willReturn(['form' => $form, 'labels' => [], 'droppedKeys' => [], 'skippedLabels' => []]);
+		$this->formsService->method('getForm')->with($form)->willReturn(['id' => 7]);
+
+		$response = $this->apiController->newFormFromTemplate(4, datesAndAccess: true);
+
+		$this->assertSame(Http::STATUS_CREATED, $response->getStatus());
+		$this->assertSame(['form' => ['id' => 7], 'labels' => [], 'droppedKeys' => [], 'skippedLabels' => []], $response->getData());
+	}
+
+	public function testNewFormFromUnknownTemplate(): void {
+		$this->configService->method('canCreateForms')->willReturn(true);
+		$this->templateService->method('getContent')->willThrowException(new NotFoundException());
+		$this->formFileService->expects($this->never())->method('import');
+
+		$this->expectException(OCSNotFoundException::class);
+		$this->apiController->newFormFromTemplate(4);
+	}
+
+	public function testNewFormFromInvalidTemplate(): void {
+		$this->configService->method('canCreateForms')->willReturn(true);
+		$this->formFileService->method('import')->willThrowException(new InvalidFormFileException('This is not a form file.'));
+
+		$this->expectException(OCSBadRequestException::class);
+		$this->apiController->newFormFromTemplate(4);
+	}
+
+	public function testNewFormFromTemplateNeedsPermissionToCreateForms(): void {
+		$this->configService->method('canCreateForms')->willReturn(false);
+		$this->templateService->expects($this->never())->method('getContent');
+
+		$this->expectException(OCSForbiddenException::class);
+		$this->apiController->newFormFromTemplate(4);
+	}
+
+	public function testSaveFormAsTemplate(): void {
+		$form = new Form();
+		$this->formsService->expects($this->once())->method('getFormIfAllowed')->with(7, Constants::PERMISSION_EDIT)->willReturn($form);
+		$this->templateService->expects($this->once())->method('saveTemplate')->with($form, 'currentUser', false, false, true)->willReturn('Templates/Pets.form.json');
+
+		$response = $this->apiController->saveFormAsTemplate(7, labels: true);
+
+		$this->assertSame(Http::STATUS_CREATED, $response->getStatus());
+		$this->assertSame(['path' => 'Templates/Pets.form.json'], $response->getData());
+	}
+
+	public function testSaveFormAsTemplateNeedsEditPermission(): void {
+		$this->formsService->method('getFormIfAllowed')->willThrowException(new NoSuchFormException('', Http::STATUS_FORBIDDEN));
+		$this->templateService->expects($this->never())->method('saveTemplate');
+
+		$this->expectException(NoSuchFormException::class);
+		$this->apiController->saveFormAsTemplate(7);
+	}
+
+	public function testSaveFormAsTemplateWithoutStorage(): void {
+		$this->templateService->method('saveTemplate')->willThrowException(new NotPermittedException());
+
+		$this->expectException(OCSForbiddenException::class);
+		$this->apiController->saveFormAsTemplate(7);
 	}
 }

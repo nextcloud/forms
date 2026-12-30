@@ -30,6 +30,8 @@ use Psr\Log\LoggerInterface;
 
 /**
  * Writes a form to a form file and creates a form from one. The format is described by `schema/form-1.json`.
+ *
+ * @psalm-import-type FormsHeaderImage from \OCA\Forms\ResponseDefinitions
  */
 class FormFileService {
 	public const FILE_EXTENSION = '.form.json';
@@ -60,6 +62,9 @@ class FormFileService {
 	private const QUESTION_KEYS = ['correlationId', 'type', 'isRequired', 'text', 'name', 'description'];
 	private const OPTION_KEYS = ['correlationId', 'text', 'name', 'optionType', 'media'];
 
+	private ?\stdClass $schema = null;
+	private ?Validator $validator = null;
+
 	public function __construct(
 		private readonly FormSerializer $formSerializer,
 		private readonly FormMapper $formMapper,
@@ -78,13 +83,15 @@ class FormFileService {
 
 	/**
 	 * The name of the form file of a form, at most 250 bytes long
+	 *
+	 * @param string $suffix what to append to the title
 	 */
-	public function getFileName(Form $form): string {
+	public function getFileName(Form $form, string $suffix = ''): string {
 		$title = trim((string)$form->getTitle());
 		if ($title === '') {
 			$title = $this->l10n->t('New form');
 		}
-		return $this->filePathHelper->normalizeDownloadName(mb_strcut($title, 0, 250 - strlen(self::FILE_EXTENSION)) . self::FILE_EXTENSION);
+		return $this->filePathHelper->normalizeDownloadName(mb_strcut($title, 0, 250 - strlen($suffix . self::FILE_EXTENSION)) . $suffix . self::FILE_EXTENSION);
 	}
 
 	/**
@@ -125,7 +132,7 @@ class FormFileService {
 		}, $formData['questions']);
 
 		$content = json_encode([
-			'$schema' => self::getSchema()->{'$id'},
+			'$schema' => $this->getSchema()->{'$id'},
 			'formatVersion' => self::FORMAT_MAJOR . '.' . self::FORMAT_MINOR,
 			'appVersion' => $this->appManager->getAppVersion(Application::APP_ID),
 			'form' => $fileForm,
@@ -174,14 +181,45 @@ class FormFileService {
 	}
 
 	/**
+	 * What a form file shows before a form is created from it. The header image is not checked.
+	 *
+	 * @param string $content the content of the file
+	 * @return array{title: string, color: ?string, headerImage: ?FormsHeaderImage, parts: list<'confirmationMail'|'datesAndAccess'|'labels'>} with the optional parts that have content in the file
+	 * @throws InvalidFormFileException
+	 */
+	public function getSummary(string $content): array {
+		$droppedKeys = [];
+		$fileForm = $this->parse($content, $droppedKeys);
+		$parts = array_filter([
+			'confirmationMail' => self::pick($fileForm, [...self::CONFIRMATION_MAIL_KEYS, 'confirmationEmailQuestion']),
+			'datesAndAccess' => self::pick($fileForm, self::DATES_AND_ACCESS_KEYS),
+			'labels' => self::pick($fileForm, ['labels']),
+		], self::hasContent(...));
+		return [
+			'title' => $fileForm['title'],
+			'color' => $fileForm['color'] ?? null,
+			'headerImage' => isset($fileForm['headerImage']['url']) || isset($fileForm['headerImage']['library']) ? $fileForm['headerImage'] : null,
+			'parts' => array_keys($parts),
+		];
+	}
+
+	/**
+	 * @param int|float $size the size of a form file in bytes
+	 * @throws InvalidFormFileException
+	 */
+	public function checkSize(int|float $size): void {
+		if ($size > Constants::MAX_FORM_FILE_SIZE) {
+			throw new InvalidFormFileException($this->l10n->t('The file is larger than %s MB.', [(string)intdiv(Constants::MAX_FORM_FILE_SIZE, 1024 * 1024)]));
+		}
+	}
+
+	/**
 	 * @param list<string> $droppedKeys extended by the keys of a newer minor version and the time zones this server does not know
 	 * @return array<string, mixed> the form in the file, in the structure of the schema
 	 * @throws InvalidFormFileException
 	 */
 	private function parse(string $content, array &$droppedKeys): array {
-		if (strlen($content) > Constants::MAX_FORM_FILE_SIZE) {
-			throw new InvalidFormFileException($this->l10n->t('The file is larger than %s MB.', [(string)intdiv(Constants::MAX_FORM_FILE_SIZE, 1024 * 1024)]));
-		}
+		$this->checkSize(strlen($content));
 
 		$file = preg_match('/(?<!\\\\)(?:\\\\\\\\)*+\\\\u0000/', $content) === 0 ? json_decode($content, false, 64) : null;
 		$version = $file instanceof \stdClass ? ($file->formatVersion ?? null) : null;
@@ -200,14 +238,15 @@ class FormFileService {
 			throw new InvalidFormFileException($this->l10n->t('The form has more than %s options.', [(string)Constants::MAX_IMPORTED_OPTIONS]));
 		}
 
-		$schema = self::getSchema();
+		$schema = $this->getSchema();
 		if ((int)$matches[2] > self::FORMAT_MINOR) {
 			$dropped = [];
 			self::dropUnknownKeys($file, $schema, $schema, '', $dropped);
 			$droppedKeys = array_map(strval(...), array_slice(array_keys($dropped), 0, self::MAX_REPORTED_KEYS));
 		}
 
-		$error = (new Validator())->validate($file, $schema)->error();
+		$this->validator ??= new Validator();
+		$error = $this->validator->validate($file, $schema)->error();
 		if ($error !== null) {
 			while ($error->subErrors() !== []) {
 				$error = $error->subErrors()[0];
@@ -477,8 +516,8 @@ class FormFileService {
 		return new InvalidFormFileException($this->l10n->t('The form file is invalid at "%1$s": %2$s', [$place === '' ? '$' : $place, mb_strimwidth($reason, 0, 500, '…')]));
 	}
 
-	private static function getSchema(): \stdClass {
-		return json_decode((string)file_get_contents(self::SCHEMA_FILE), false, 512, JSON_THROW_ON_ERROR);
+	private function getSchema(): \stdClass {
+		return $this->schema ??= json_decode((string)file_get_contents(self::SCHEMA_FILE), false, 512, JSON_THROW_ON_ERROR);
 	}
 
 	/**

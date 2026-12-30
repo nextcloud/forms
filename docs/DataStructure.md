@@ -531,6 +531,10 @@ occ forms:import <file> --user=<owner> [--confirmation-mail] [--dates-and-access
 
 The path of the file must be absolute. Without `--output` the form file is printed. `--labels` exports the labels the owner gave the form, and imports them for the new owner.
 
+### Templates
+
+Form files in the Templates folder of a user, or in its subfolders, are offered as templates for new forms. They are recognised by the end of their name, `.form.json`.
+
 ### Format version
 
 `formatVersion` is independent of the version of the app. A new minor version only adds keys: a server that does not know them imports the rest of the form and reports them. A new major version changes or removes keys and is refused by servers that do not know it.

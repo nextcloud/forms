@@ -88,6 +88,16 @@ export interface FormsHeaderImage {
 	editable?: boolean
 }
 
+/** A form file in the Templates folder of the user */
+export interface FormsTemplate {
+	id: number
+	name: string
+	title: string
+	color: string | null
+	headerImage: FormsHeaderImage | null
+	parts: ('confirmationMail' | 'datesAndAccess' | 'labels')[]
+}
+
 /** An image of the header image library */
 export interface FormsLibraryImage {
 	name: string
@@ -101,7 +111,6 @@ export interface FormsMedia {
 	url?: string | null
 	alt?: string | null
 	type?: 'image' | 'video' | 'audio' | null
-	/** Whether the share link of the shown file currently also allows changing, adding or deleting files; only sent to editors */
 	editable?: boolean | null
 }
 

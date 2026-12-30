@@ -197,7 +197,7 @@ test('Import shows a confirmation email that is not allowed', async ({
 	await dialog.getByRole('button', { name: 'Import' }).click()
 	await expect(appNavigation.getOwnForm('Pets')).toBeVisible()
 	await expect(
-		page.getByRole('dialog', { name: 'Form imported with changes' }),
+		page.getByRole('dialog', { name: 'Form created with changes' }),
 	).toBeHidden()
 
 	const setting = ['forms', 'allowConfirmationEmail']
@@ -379,7 +379,7 @@ test('Import names the settings that were left out', async ({
 }) => {
 	await chooseFile(page, formFile({ allowComments: true, theme: 'dark' }, '1.9'))
 
-	const notice = page.getByRole('dialog', { name: 'Form imported with changes' })
+	const notice = page.getByRole('dialog', { name: 'Form created with changes' })
 	await expect(notice.getByRole('list')).toHaveCount(2)
 	await expect(
 		notice

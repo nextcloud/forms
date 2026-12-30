@@ -98,6 +98,7 @@ class PageControllerTest extends TestCase {
 			'perUser' => Constants::MAX_LABELS_PER_USER,
 			'perForm' => Constants::MAX_LABELS_PER_FORM,
 		], $initialStates['maxLabels']);
+		$this->assertSame(Constants::MAX_TEMPLATES, $initialStates['maxTemplates']);
 	}
 
 	public function testIndexProvidesGridView(): void {

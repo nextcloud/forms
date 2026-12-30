@@ -126,6 +126,39 @@ class FormFileServiceTest extends TestCase {
 		];
 	}
 
+	public function testGetSummary(): void {
+		$content = self::file([
+			'title' => 'Pets', 'color' => '#123456', 'headerImage' => ['library' => 'cat.webp'],
+			'confirmationEmailEnabled' => false, 'opens' => 0, 'access' => ['permitAllUsers' => true, 'showToAllUsers' => false], 'labels' => ['Animals'],
+		]);
+
+		$this->assertSame([
+			'title' => 'Pets',
+			'color' => '#123456',
+			'headerImage' => ['library' => 'cat.webp'],
+			'parts' => ['datesAndAccess', 'labels'],
+		], $this->formFileService->getSummary($content));
+	}
+
+	public function testGetSummaryOfMinimalFile(): void {
+		$this->assertSame(['title' => 'Survey', 'color' => null, 'headerImage' => null, 'parts' => []], $this->formFileService->getSummary(self::file(['headerImage' => ['alt' => 'Cat']])));
+	}
+
+	public function testGetSummaryRefusesInvalidFile(): void {
+		$this->expectException(InvalidFormFileException::class);
+		$this->formFileService->getSummary('{}');
+	}
+
+	public function testGetFileNameKeepsTheSuffixOfLongTitles(): void {
+		$form = new Form();
+		$form->setTitle(str_repeat('ü', 200));
+
+		$name = $this->formFileService->getFileName($form, ' (2)');
+
+		$this->assertStringEndsWith('ü (2).form.json', $name);
+		$this->assertLessThanOrEqual(250, strlen($name));
+	}
+
 	public function testExportWithoutOptionalParts(): void {
 		$this->formSerializer->method('serialize')->willReturn(self::serializedForm());
 

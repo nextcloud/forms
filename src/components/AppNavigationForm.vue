@@ -176,6 +176,15 @@
 				</template>
 				{{ t('forms', 'Export form') }}
 			</NcActionButton>
+			<NcActionButton
+				v-if="canEdit"
+				closeAfterClick
+				@click="saveAsTemplate(form.id)">
+				<template #icon>
+					<NcIconSvgWrapper :svg="IconLibraryAdd" />
+				</template>
+				{{ t('forms', 'Save as template') }}
+			</NcActionButton>
 			<NcActionSeparator v-if="canEdit && !readOnly" />
 			<NcActionButton
 				v-if="canEdit && !readOnly"
@@ -252,6 +261,7 @@ import IconDownload from '../../img/symbols/download.svg?raw'
 import IconPencil from '../../img/symbols/edit.svg?raw'
 import IconInsertChart from '../../img/symbols/insert_chart.svg?raw'
 import IconLabel from '../../img/symbols/label.svg?raw'
+import IconLibraryAdd from '../../img/symbols/library_add.svg?raw'
 import IconNewLabel from '../../img/symbols/new_label.svg?raw'
 import IconPersonAdd from '../../img/symbols/person_add.svg?raw'
 import IconStarFilled from '../../img/symbols/star-fill.svg?raw'
@@ -267,6 +277,7 @@ import { FormState } from '../models/Constants.ts'
 import { PERMISSION_TYPES } from '../models/Permissions.ts'
 import confirmDestructive from '../utils/ConfirmDestructive.ts'
 import { exportForm } from '../utils/FormFile.ts'
+import { saveAsTemplate } from '../utils/FormTemplates.ts'
 import logger from '../utils/Logger.ts'
 import { relativeDate } from '../utils/RelativeDate.ts'
 
@@ -687,6 +698,7 @@ export default defineComponent({
 			IconDeleteForever,
 			IconDownload,
 			IconPencil,
+			IconLibraryAdd,
 			IconInsertChart,
 			IconPersonAdd,
 			IconStar,
@@ -705,6 +717,7 @@ export default defineComponent({
 			routerTarget,
 			mobileCloseNavigation,
 			exportForm,
+			saveAsTemplate,
 			onShareForm,
 			onCloneForm,
 			onConfirmDeletePermanently,

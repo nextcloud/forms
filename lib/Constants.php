@@ -118,6 +118,12 @@ class Constants {
 	public const MAX_IMPORTED_QUESTIONS = 1000;
 	public const MAX_IMPORTED_OPTIONS = 10000;
 
+	/** Most templates offered for a new form */
+	public const MAX_TEMPLATES = 100;
+
+	/** Most files read to find templates, as some may be no valid form files */
+	public const MAX_TEMPLATE_FILES = 200;
+
 	/**
 	 * Header image library: the image types admins can upload with their file extensions, the limits for storing an
 	 * upload, the width of the smaller copy the picker shows, and the most characters of a file name and of a title

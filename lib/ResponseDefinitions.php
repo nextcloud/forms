@@ -259,6 +259,15 @@ namespace OCA\Forms;
  *   skippedLabels: list<string>,
  * }
  *
+ * @psalm-type FormsTemplate = array{
+ *   id: int,
+ *   name: string,
+ *   title: string,
+ *   color: ?string,
+ *   headerImage: ?FormsHeaderImage,
+ *   parts: list<'confirmationMail'|'datesAndAccess'|'labels'>,
+ * }
+ *
  * @psalm-type FormsUploadedFile = array{
  *   uploadedFileId: int,
  *   fileName: string,

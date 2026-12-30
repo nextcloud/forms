@@ -33,7 +33,7 @@ const partKeys = {
 
 export type FormFilePart = keyof typeof partKeys
 
-const allParts = Object.keys(partKeys) as FormFilePart[]
+export const allParts = Object.keys(partKeys) as FormFilePart[]
 
 interface ImportedForm {
 	form: FormsForm
@@ -51,19 +51,18 @@ export async function exportForm(formId: number): Promise<void> {
 	try {
 		let response = await fetchFile(formId, allParts)
 		const availableParts = getParts(parseForm(await response.data.text()))
+		const parts = await chooseParts(availableParts, {
+			name: t('forms', 'Export form'),
+			description: t(
+				'forms',
+				'The file contains the questions and settings of the form, but no responses and shares. Choose what else to include.',
+			),
+			confirmLabel: t('forms', 'Export'),
+		})
+		if (!parts) {
+			return
+		}
 		if (availableParts.length) {
-			const parts = await spawnDialog(FormFilePartsDialog, {
-				name: t('forms', 'Export form'),
-				description: t(
-					'forms',
-					'The file contains the questions and settings of the form, but no responses and shares. Choose what else to include.',
-				),
-				confirmLabel: t('forms', 'Export'),
-				parts: availableParts,
-			})
-			if (!parts) {
-				return
-			}
 			response = await fetchFile(formId, parts)
 		}
 
@@ -80,11 +79,39 @@ export async function exportForm(formId: number): Promise<void> {
 }
 
 /**
+ * Ask which of the optional parts to use, unless there are none
+ *
+ * @param parts The parts to choose from.
+ * @param texts The texts of the dialog.
+ * @param texts.name The title.
+ * @param texts.description What the choice is about.
+ * @param texts.confirmLabel The label of the button that confirms it.
+ * @param disallowedParts The parts that are shown but cannot be chosen.
+ * @return The chosen parts, or null if the user cancelled.
+ */
+export async function chooseParts(
+	parts: FormFilePart[],
+	texts: { name: string; description: string; confirmLabel: string },
+	disallowedParts: FormFilePart[] = [],
+): Promise<FormFilePart[] | null> {
+	if (!parts.length) {
+		return []
+	}
+	return (
+		(await spawnDialog(FormFilePartsDialog, {
+			...texts,
+			parts,
+			disallowedParts,
+		})) ?? null
+	)
+}
+
+/**
  * @param formId The id of the form.
  * @param parts The optional parts to include.
  * @return The response with the form file.
  */
-function fetchFile(formId: number, parts: FormFilePart[]) {
+export function fetchFile(formId: number, parts: FormFilePart[]) {
 	return axios.get<Blob>(
 		generateOcsUrl('apps/forms/api/v3/forms/{formId}/export', { formId }),
 		{ params: toFlags(parts), responseType: 'blob' },
@@ -110,40 +137,58 @@ export async function importForm(onStart: () => void): Promise<FormsForm | null>
 	try {
 		const content = await file.text()
 		const form = parseForm(content)
-		const availableParts = getParts(form)
-		const parts = availableParts.length
-			? await spawnDialog(FormFilePartsDialog, {
-					name: t('forms', 'Import form'),
-					description: t(
-						'forms',
-						'The file contains more than the questions and settings of the form. Choose what else to import.',
-					),
-					confirmLabel: t('forms', 'Import'),
-					parts: availableParts,
-					disallowedParts: getDisallowedParts(form),
-				})
-			: []
+		const parts = await chooseParts(
+			getParts(form),
+			{
+				name: t('forms', 'Import form'),
+				description: t(
+					'forms',
+					'The file contains more than the questions and settings of the form. Choose what else to import.',
+				),
+				confirmLabel: t('forms', 'Import'),
+			},
+			getDisallowedParts(form),
+		)
 		if (!parts) {
 			return null
 		}
 
 		onStart()
-		const response = await axios.post(
+		return await createFormFromFile(
 			generateOcsUrl('apps/forms/api/v3/forms/import'),
 			{ content, ...toFlags(parts) },
 		)
-		const imported = OcsResponse2Data<ImportedForm>(response)
-		reportOmissions(imported)
-		return { ...imported.form, labels: imported.labels }
 	} catch (error) {
 		logger.error('Unable to import form', { error })
-		const message =
-			isAxiosError(error) && error.response?.status === 400
-				? error.response.data?.ocs?.meta?.message
-				: ''
-		showError(message || t('forms', 'Unable to import form'))
+		showError(getInvalidFileReason(error) || t('forms', 'Unable to import form'))
 		return null
 	}
+}
+
+/**
+ * @param error The error of a request that reads a form file.
+ * @return Why the server refused the file, empty for any other error.
+ */
+export function getInvalidFileReason(error: unknown): string {
+	return isAxiosError(error) && error.response?.status === 400
+		? (error.response.data?.ocs?.meta?.message ?? '')
+		: ''
+}
+
+/**
+ * Create a form from a form file and tell the user what was left out
+ *
+ * @param url The endpoint that creates the form.
+ * @param data The API parameters.
+ * @return The created form with its labels.
+ */
+export async function createFormFromFile(
+	url: string,
+	data: object,
+): Promise<FormsForm> {
+	const imported = OcsResponse2Data<ImportedForm>(await axios.post(url, data))
+	reportOmissions(imported)
+	return { ...imported.form, labels: imported.labels }
 }
 
 /**
@@ -174,7 +219,7 @@ function hasContent(value: unknown): boolean {
  * @param content The content of a form file.
  * @return The form in the file, empty if the file is invalid.
  */
-function parseForm(content: string): Record<string, unknown> {
+export function parseForm(content: string): Record<string, unknown> {
 	try {
 		return JSON.parse(content)?.form ?? {}
 	} catch {
@@ -186,7 +231,7 @@ function parseForm(content: string): Record<string, unknown> {
  * @param form The form in a form file.
  * @return The optional parts with content.
  */
-function getParts(form: Record<string, unknown>): FormFilePart[] {
+export function getParts(form: Record<string, unknown>): FormFilePart[] {
 	return allParts.filter((part) =>
 		partKeys[part].some((key) => hasContent(form[key])),
 	)
@@ -196,7 +241,7 @@ function getParts(form: Record<string, unknown>): FormFilePart[] {
  * @param form The form in a form file.
  * @return The optional parts that the administrator does not allow.
  */
-function getDisallowedParts(form: Record<string, unknown>): FormFilePart[] {
+export function getDisallowedParts(form: Record<string, unknown>): FormFilePart[] {
 	const { allowConfirmationEmail } = loadState<{
 		allowConfirmationEmail?: boolean
 	}>('forms', 'appConfig', {})
@@ -209,7 +254,7 @@ function getDisallowedParts(form: Record<string, unknown>): FormFilePart[] {
  * @param parts The chosen parts.
  * @return The API parameters.
  */
-function toFlags(parts: FormFilePart[]): Partial<Record<FormFilePart, true>> {
+export function toFlags(parts: FormFilePart[]): Partial<Record<FormFilePart, true>> {
 	return Object.fromEntries(parts.map((part) => [part, true]))
 }
 
