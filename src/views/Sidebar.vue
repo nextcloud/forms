@@ -271,11 +271,18 @@ export default defineComponent({
 			emitEvent('forms:last-updated:set', props.form.id)
 		}
 
-		const onUpdateShare = (share: ShareWithId): void => {
+		/**
+		 * Show changed properties of a share. API-Request is done in sharing-tab.
+		 *
+		 * @param share The id of the share and its changed properties
+		 */
+		const onUpdateShare = (
+			share: Pick<ShareWithId, 'id'> & Partial<FormsShare>,
+		): void => {
 			const newShares = localShares.value.map((currentShare) =>
 				'id' in (currentShare as unknown as Record<string, unknown>)
 				&& (currentShare as ShareWithId).id === share.id
-					? share
+					? { ...currentShare, ...share }
 					: currentShare,
 			)
 			localShares.value = newShares
