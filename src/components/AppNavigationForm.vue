@@ -243,7 +243,7 @@ import { showError } from '@nextcloud/dialogs'
 import { n, t } from '@nextcloud/l10n'
 import moment from '@nextcloud/moment'
 import { generateOcsUrl } from '@nextcloud/router'
-import { computed, defineComponent, ref } from 'vue'
+import { computed, defineComponent, nextTick, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 import NcActionCheckbox from '@nextcloud/vue/components/NcActionCheckbox'
@@ -523,6 +523,16 @@ export default defineComponent({
 		}
 
 		/**
+		 * Move the focus from the menu of the form to its link, unless it is elsewhere already
+		 */
+		const leaveMenu = (): void => {
+			const focused = document.activeElement
+			if (focused === document.body || focused?.closest('[role="menu"]')) {
+				item.value?.$el.querySelector('a')?.focus()
+			}
+		}
+
+		/**
 		 * Move the form to the trash, or delete it permanently
 		 *
 		 * @param permanent Delete the form permanently instead of moving it to the trash
@@ -556,6 +566,8 @@ export default defineComponent({
 				)
 			} finally {
 				loading.value = false
+				await nextTick()
+				leaveMenu()
 			}
 			return true
 		}
@@ -613,6 +625,7 @@ export default defineComponent({
 					error,
 				})
 				showError(t('forms', 'Error changing archived state of form'))
+				leaveMenu()
 			}
 		}
 

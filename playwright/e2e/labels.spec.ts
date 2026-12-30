@@ -121,6 +121,33 @@ test('A labelled form is listed under its label until the label is removed', asy
 	await expect(appNavigation.getLabelForm('Finance', 'Team offsite')).toBeVisible()
 })
 
+test('The focus returns to a form that could not be archived or deleted', async ({
+	page,
+	appNavigation,
+}) => {
+	await createForms(page.request, ['Team offsite', 'Budget review'])
+	await page.goto('apps/forms', { waitUntil: 'networkidle' })
+	await page.route(/\/api\/v3\/forms\/\d+(\?trash=true)?$/, (route) =>
+		route.fulfill({ status: 500, json: {} }),
+	)
+
+	await appNavigation.clickFormAction('Budget review', 'Archive form')
+	await expect(
+		page.getByText('Error changing archived state of form'),
+	).toBeVisible()
+	await expect(appNavigation.getOwnForm('Budget review')).toBeFocused()
+
+	await appNavigation.clickFormAction('Team offsite', 'Move to trash')
+	await expect(page.getByText('Error while deleting Team offsite')).toBeVisible()
+	await expect(appNavigation.getOwnForm('Team offsite')).toBeFocused()
+	await page.keyboard.press('Tab')
+	await expect(
+		appNavigation.ownFormsLocator
+			.filter({ hasText: 'Team offsite' })
+			.getByRole('button', { name: 'Form actions' }),
+	).toBeFocused()
+})
+
 test('The focus stays in the section in which a form with several labels is archived or deleted', async ({
 	page,
 	appNavigation,
