@@ -112,3 +112,36 @@ test('Removing "View responses" also removes "Delete responses"', async ({
 	const { shares } = await api(page.request, 'GET', `/forms/${form.id}`)
 	expect(shares).toMatchObject([{ permissions: ['submit'] }])
 })
+
+test('Permissions changed in quick succession are all saved', async ({ page }) => {
+	const recipient = await createRandomUser()
+	const form = await api(page.request, 'POST', '/forms')
+	await api(page.request, 'POST', `/forms/${form.id}/shares`, {
+		shareType: 0,
+		shareWith: recipient.userId,
+		permissions: ['submit'],
+	})
+	const savedPermissions = async () =>
+		(await api(page.request, 'GET', `/forms/${form.id}`)).shares[0].permissions
+	await page.goto(`apps/forms/${form.hash}/edit`)
+	await page.getByRole('button', { name: 'Share', exact: true }).click()
+	await page
+		.getByRole('complementary')
+		.getByRole('listitem')
+		.filter({ hasText: recipient.userId })
+		.getByRole('button')
+		.first()
+		.click()
+
+	const viewResponses = page.getByRole('menuitemcheckbox', {
+		name: 'View responses',
+	})
+	await page.getByRole('menuitemcheckbox', { name: 'Edit form' }).click()
+	await viewResponses.click()
+	await expect.poll(savedPermissions).toEqual(['submit', 'edit', 'results'])
+	await expect(viewResponses).toBeChecked()
+
+	await viewResponses.click()
+	await expect.poll(savedPermissions).toEqual(['submit', 'edit'])
+	await expect(viewResponses).not.toBeChecked()
+})
