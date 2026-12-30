@@ -273,6 +273,7 @@ import type { FormsForm } from '../../types/Entities.d.ts'
 import { getCurrentUser } from '@nextcloud/auth'
 import axios from '@nextcloud/axios'
 import { showError } from '@nextcloud/dialogs'
+import { emit as emitEvent } from '@nextcloud/event-bus'
 import { loadState } from '@nextcloud/initial-state'
 import { t } from '@nextcloud/l10n'
 import { generateOcsUrl } from '@nextcloud/router'
@@ -501,67 +502,83 @@ export default defineComponent({
 			}
 		}
 
-		let shareUpdates: Promise<void> = Promise.resolve()
-		const latestUpdates = new Map<number, ShareLike>()
-		const savedShares = new Map<number, ShareLike>()
+		const wantedPermissions = new Map<number, string[]>()
+		const permissionRequests = new Map<number, Promise<void>>()
 
 		/**
-		 * Update the permissions for a share through the API.
-		 * The change is shown at once and undone if saving it fails. Updates are saved one after the other.
+		 * Let the browser ask before the page is left
 		 *
-		 * @param updatedShare The share payload with the new permission set.
+		 * @param event The beforeunload event
 		 */
-		function updateShare(updatedShare: ShareLike): Promise<void> {
+		function warnBeforeUnload(event: BeforeUnloadEvent): void {
+			event.preventDefault()
+		}
+
+		/**
+		 * Save the wanted permissions of a share until they no longer change.
+		 * If the last request fails, the last saved permissions are shown again.
+		 *
+		 * @param id The id of the share
+		 */
+		async function savePermissions(id: number): Promise<void> {
 			const formId = props.form.id
-			const { id } = updatedShare
-			if (!latestUpdates.has(id)) {
-				savedShares.set(
-					id,
-					(props.form.shares as ShareLike[]).find(
-						(share) => share.id === id,
-					) ?? updatedShare,
-				)
-			}
-			latestUpdates.set(id, updatedShare)
-			emit('updateShare', { id, permissions: updatedShare.permissions })
+			let saved = (props.form.shares as ShareLike[]).find(
+				(share) => share.id === id,
+			)?.permissions
+			let sent: string[] | undefined
+			let failed = false
+			isLoading.value = true
+			window.addEventListener('beforeunload', warnBeforeUnload)
 
-			shareUpdates = shareUpdates.then(async () => {
-				isLoading.value = true
-
+			while (sent !== wantedPermissions.get(id)) {
+				sent = wantedPermissions.get(id)
 				try {
 					await axios.patch(
 						generateOcsUrl(
 							'apps/forms/api/v3/forms/{id}/shares/{shareId}',
 							{ id: formId, shareId: id },
 						),
-						{
-							keyValuePairs: {
-								permissions: updatedShare.permissions,
-							},
-						},
+						{ keyValuePairs: { permissions: sent } },
 					)
-					savedShares.set(id, updatedShare)
+					saved = sent
+					failed = false
+					emitEvent('forms:last-updated:set', formId)
 				} catch (error) {
+					failed = true
 					logger.error('Error while updating share', {
 						error,
-						share: updatedShare,
+						shareId: id,
+						permissions: sent,
 					})
-					showError(
-						t('forms', 'There was an error while updating the share'),
-					)
-				} finally {
-					isLoading.value = false
 				}
+			}
 
-				if (latestUpdates.get(id) === updatedShare) {
-					latestUpdates.delete(id)
-					emit('updateShare', {
-						id,
-						permissions: savedShares.get(id)?.permissions,
-					})
-				}
-			})
-			return shareUpdates
+			wantedPermissions.delete(id)
+			permissionRequests.delete(id)
+			if (permissionRequests.size === 0) {
+				isLoading.value = false
+				window.removeEventListener('beforeunload', warnBeforeUnload)
+			}
+			if (failed) {
+				emit('updateShare', { id, permissions: saved })
+				showError(t('forms', 'There was an error while updating the share'))
+			}
+		}
+
+		/**
+		 * Update the permissions for a share through the API.
+		 * The change is shown at once and undone if saving it fails.
+		 * While a request for the share is running, only its newest permissions wait to be saved.
+		 *
+		 * @param updatedShare The share payload with the new permission set.
+		 */
+		function updateShare(updatedShare: ShareLike): void {
+			const { id, permissions } = updatedShare
+			wantedPermissions.set(id, permissions)
+			if (!permissionRequests.has(id)) {
+				permissionRequests.set(id, savePermissions(id))
+			}
+			emit('updateShare', { id, permissions })
 		}
 
 		/**
@@ -641,17 +658,19 @@ export default defineComponent({
 		}
 
 		/**
-		 * Remove share
+		 * Remove share, after its permission changes are saved
 		 *
 		 * @param share the share to delete
 		 */
 		const removeShare = async (share: ShareLike): Promise<void> => {
+			const formId = props.form.id
+			await permissionRequests.get(share.id)
 			isLoading.value = true
 
 			try {
 				await axios.delete(
 					generateOcsUrl('apps/forms/api/v3/forms/{id}/shares/{shareId}', {
-						id: props.form.id,
+						id: formId,
 						shareId: share.id,
 					}),
 				)
@@ -717,6 +736,7 @@ export default defineComponent({
 				)
 
 				emit('updateShare', { id: share.id, shareWith: token })
+				emitEvent('forms:last-updated:set', props.form.id)
 			} catch (error) {
 				logger.error('Error while updating share token', {
 					error,
