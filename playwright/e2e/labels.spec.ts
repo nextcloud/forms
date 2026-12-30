@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import type { APIRequestContext } from '@playwright/test'
+import type { APIRequestContext, Locator, Page } from '@playwright/test'
 
 import { runOcc } from '@nextcloud/e2e-test-server/docker'
 import { createRandomUser, login } from '@nextcloud/e2e-test-server/playwright'
@@ -35,6 +35,17 @@ async function createForms(
 		ids.push(form.id)
 	}
 	return ids
+}
+
+/**
+ * @param page The page.
+ * @return The rows of the labels view, without its header.
+ */
+function getLabelRows(page: Page): Locator {
+	return page
+		.getByRole('table', { name: 'Labels' })
+		.locator('tbody')
+		.getByRole('row')
 }
 
 test('A labelled form is listed under its label until the label is removed', async ({
@@ -471,4 +482,281 @@ test('The filter lists the forms whose title matches first under a matching labe
 		'Event registration',
 		'Summer party',
 	])
+})
+
+test('The labels view creates, lists, renames and deletes labels', async ({
+	page,
+	appNavigation,
+}) => {
+	const [offsite, trashed] = await createForms(page.request, [
+		'Team offsite',
+		'Old survey',
+	])
+	const finance = await api(page.request, 'POST', '/labels', { name: 'Finance' })
+	for (const id of [offsite, trashed]) {
+		await api(page.request, 'PUT', `/forms/${id}/labels`, {
+			labelIds: [finance.id],
+		})
+	}
+	await api(page.request, 'DELETE', `/forms/${trashed}`)
+	await page.goto('apps/forms', { waitUntil: 'networkidle' })
+	await appNavigation.openLabels()
+	const main = page.getByRole('main')
+	const items = getLabelRows(page)
+	await expect(items).toHaveText([/Finance\s*2 forms/])
+
+	const newLabel = main.getByRole('textbox', { name: 'New label' })
+	await newLabel.fill('Unused')
+	await newLabel.press('Enter')
+	await expect(items).toHaveText([/Finance\s*2 forms/, /Unused\s*0 forms/])
+	await expect(main.getByRole('status')).toHaveText('Label Unused created')
+	await expect(newLabel).toBeFocused()
+	await expect(newLabel).toHaveValue('')
+
+	const rename = main.getByRole('textbox', { name: 'Rename label' })
+	await main.getByRole('button', { name: 'Rename label Finance' }).click()
+	await expect(rename).toBeFocused()
+	await rename.fill('Dropped')
+	await rename.press('Escape')
+	await expect(
+		main.getByRole('button', { name: 'Rename label Finance' }),
+	).toBeFocused()
+	await main.getByRole('button', { name: 'Rename label Finance' }).click()
+	await expect(rename).toHaveValue('Finance')
+	await rename.fill('unused')
+	await rename.press('Enter')
+	await expect(
+		page.getByText('A label named "unused" already exists'),
+	).toBeVisible()
+	await rename.fill('Money')
+	await rename.press('Enter')
+	await expect(
+		main.getByRole('button', { name: 'Rename label Money' }),
+	).toBeFocused()
+	await expect(appNavigation.getLabelForm('Money', 'Team offsite')).toBeVisible()
+
+	const confirm = page
+		.getByRole('dialog', { name: 'Delete label' })
+		.getByRole('button', { name: 'Delete label' })
+	await main.getByRole('button', { name: 'Rename label Money' }).click()
+	await main.getByRole('button', { name: 'Delete label Unused' }).click()
+	await confirm.click()
+	await expect(items).toHaveCount(1)
+	await expect(rename).toBeFocused()
+	await rename.press('Escape')
+	await expect(
+		main.getByRole('button', { name: 'Rename label Money' }),
+	).toBeFocused()
+
+	await main.getByRole('button', { name: 'Delete label Money' }).click()
+	await confirm.click()
+	await expect(main.getByText('No labels yet')).toBeVisible()
+	await expect(
+		main.getByRole('heading', { name: 'Labels', level: 2 }),
+	).toBeFocused()
+	await expect(appNavigation.getOwnForm('Team offsite')).toBeVisible()
+
+	await page.reload({ waitUntil: 'networkidle' })
+	await expect(main.getByText('No labels yet')).toBeVisible()
+})
+
+test('The labels view keeps the focus and what is typed while labels are saved', async ({
+	page,
+}) => {
+	await api(page.request, 'POST', '/labels', { name: 'Finance' })
+	await page.goto('apps/forms/labels', { waitUntil: 'networkidle' })
+	const main = page.getByRole('main')
+	const newLabel = main.getByRole('textbox', { name: 'New label' })
+	const create = main.getByRole('button', { name: 'Create label' })
+	const status = main.getByRole('status')
+	const rename = main.getByRole('textbox', { name: 'Rename label' })
+	const requests: (() => void)[] = []
+	await page.route(/\/api\/v3\/labels(\/\d+)?$/, async (route) => {
+		await new Promise<void>((resolve) => requests.push(resolve))
+		await route.continue()
+	})
+	const answerRequest = async () => {
+		await expect.poll(() => requests.length).toBe(1)
+		requests.shift()!()
+	}
+
+	for (const name of ['Events', 'Travel']) {
+		await newLabel.fill(name)
+		await newLabel.press('Tab')
+		await create.press('Enter')
+		await expect(status).toHaveText('')
+		await answerRequest()
+		await expect(status).toHaveText(`Label ${name} created`)
+		await expect(create).toBeFocused()
+	}
+	await newLabel.fill('Hiring')
+	await newLabel.press('Enter')
+	await newLabel.fill('Sales')
+	await answerRequest()
+	await expect(status).toHaveText('Label Hiring created')
+	await expect(newLabel).toHaveValue('Sales')
+
+	for (const [name, newName] of [
+		['Events', 'Parties'],
+		['Travel', 'Trips'],
+	]) {
+		await main.getByRole('button', { name: `Rename label ${name}` }).click()
+		await rename.fill(newName)
+		await rename.press('Enter')
+	}
+	await expect.poll(() => requests.length).toBe(2)
+	requests.splice(0).forEach((answer) => answer())
+	await expect(
+		main.getByRole('button', { name: 'Rename label Parties' }),
+	).toBeVisible()
+	await expect(
+		main.getByRole('button', { name: 'Rename label Trips' }),
+	).toBeFocused()
+
+	await main.getByRole('button', { name: 'Rename label Trips' }).click()
+	await rename.fill('Travel')
+	await rename.press('Enter')
+	await rename.fill('Journeys')
+	const saved = page.waitForResponse(/\/api\/v3\/labels\/\d+$/)
+	await answerRequest()
+	await saved
+	await expect(rename).toHaveValue('Journeys')
+	await rename.press('Escape')
+	await expect(
+		main.getByRole('button', { name: 'Rename label Travel' }),
+	).toBeFocused()
+
+	await main.getByRole('button', { name: 'Rename label Finance' }).click()
+	await rename.fill('Money')
+	await rename.dispatchEvent('keydown', { key: 'Escape', isComposing: true })
+	await expect(rename).toHaveValue('Money')
+	await rename.press('Enter')
+	await newLabel.focus()
+	await answerRequest()
+	await expect(
+		main.getByRole('button', { name: 'Rename label Money' }),
+	).toBeVisible()
+	await expect(newLabel).toBeFocused()
+
+	await page.unrouteAll()
+	await page.route(/\/api\/v3\/labels\/\d+$/, (route) =>
+		route.fulfill({ status: 500, json: {} }),
+	)
+	await main.getByRole('button', { name: 'Rename label Money' }).click()
+	await rename.fill('Finance')
+	await rename.press('Tab')
+	await main.getByRole('button', { name: 'Save' }).press('Enter')
+	await expect(page.getByText('Could not rename the label "Money"')).toBeVisible()
+	await expect(main.getByRole('button', { name: 'Save' })).toBeFocused()
+})
+
+test('The labels view sorts the labels and keeps the focus', async ({ page }) => {
+	const [offsite, party] = await createForms(page.request, [
+		'Team offsite',
+		'Summer party',
+	])
+	const ids: number[] = []
+	for (const name of ['Travel', 'Events', 'Zoo', 'Finance']) {
+		ids.push((await api(page.request, 'POST', '/labels', { name })).id)
+	}
+	await api(page.request, 'PUT', `/forms/${offsite}/labels`, {
+		labelIds: [ids[0], ids[1]],
+	})
+	await api(page.request, 'PUT', `/forms/${party}/labels`, {
+		labelIds: [ids[0]],
+	})
+	await page.goto('apps/forms/labels', { waitUntil: 'networkidle' })
+	const main = page.getByRole('main')
+	const names = getLabelRows(page).getByRole('rowheader')
+	const nameColumn = main.getByRole('columnheader', { name: 'Name' })
+	const formsColumn = main.getByRole('columnheader', { name: 'Forms' })
+	await expect(names).toHaveText(['Travel', 'Events', 'Zoo', 'Finance'])
+	await expect(nameColumn).toHaveAttribute('aria-sort', 'none')
+	const sortIcon = nameColumn.locator('.button-vue__icon')
+	await expect(sortIcon).toHaveCSS('opacity', '0')
+
+	const sortByForms = formsColumn.getByRole('button')
+	await sortByForms.press('Enter')
+	await expect(names).toHaveText(['Zoo', 'Finance', 'Events', 'Travel'])
+	await expect(formsColumn).toHaveAttribute('aria-sort', 'ascending')
+	await sortByForms.press('Enter')
+	await expect(names).toHaveText(['Travel', 'Events', 'Zoo', 'Finance'])
+	await expect(formsColumn).toHaveAttribute('aria-sort', 'descending')
+	await expect(sortByForms).toBeFocused()
+
+	await nameColumn.getByRole('button').click()
+	await expect(names).toHaveText(['Events', 'Finance', 'Travel', 'Zoo'])
+	await expect(nameColumn).toHaveAttribute('aria-sort', 'ascending')
+	await expect(formsColumn).toHaveAttribute('aria-sort', 'none')
+	await expect(sortIcon).toHaveCSS('opacity', '1')
+
+	const rename = main.getByRole('textbox', { name: 'Rename label' })
+	await main.getByRole('button', { name: 'Rename label Events' }).click()
+	await rename.fill('Workshops')
+	await rename.press('Enter')
+	await expect(names).toHaveText(['Finance', 'Travel', 'Workshops', 'Zoo'])
+	await expect(
+		main.getByRole('button', { name: 'Rename label Workshops' }),
+	).toBeFocused()
+
+	let save = (): void => {}
+	const typed = new Promise<void>((resolve) => {
+		save = resolve
+	})
+	await page.route(/\/api\/v3\/labels\/\d+$/, async (route) => {
+		await typed
+		await route.continue()
+	})
+	await main.getByRole('button', { name: 'Rename label Workshops' }).click()
+	await rename.fill('Events')
+	await rename.press('Enter')
+	await rename.fill('Meetings')
+	save()
+	await expect(getLabelRows(page).first().getByRole('textbox')).toBeFocused()
+	await expect(rename).toHaveValue('Meetings')
+	await rename.press('Escape')
+	await page.unrouteAll()
+
+	await sortByForms.click()
+	await expect(names).toHaveText(['Zoo', 'Finance', 'Events', 'Travel'])
+	const confirm = page
+		.getByRole('dialog', { name: 'Delete label' })
+		.getByRole('button', { name: 'Delete label' })
+	await main.getByRole('button', { name: 'Delete label Zoo' }).click()
+	await confirm.click()
+	await expect(names).toHaveText(['Finance', 'Events', 'Travel'])
+	await expect(
+		main.getByRole('button', { name: 'Rename label Finance' }),
+	).toBeFocused()
+})
+
+test('The labels view shows a label name next to its icon in any text direction', async ({
+	page,
+}) => {
+	const names = ['Finance', 'اللوجستيات']
+	for (const name of names) {
+		await api(page.request, 'POST', '/labels', { name })
+	}
+	await page.goto('apps/forms/labels', { waitUntil: 'networkidle' })
+	const [latin, arabic] = await Promise.all(
+		names.map((name) =>
+			getLabelRows(page).getByText(name, { exact: true }).boundingBox(),
+		),
+	)
+	expect(latin!.x).toBe(arabic!.x)
+})
+
+test('The labels view tells that the labels could not be loaded', async ({
+	page,
+}) => {
+	await api(page.request, 'POST', '/labels', { name: 'Finance' })
+	await page.route(/\/api\/v3\/labels$/, (route) =>
+		route.fulfill({ status: 500, json: {} }),
+	)
+	await page.goto('apps/forms/labels', { waitUntil: 'networkidle' })
+	const main = page.getByRole('main')
+	await expect(
+		main.getByText('An error occurred while loading the labels'),
+	).toBeVisible()
+	await expect(main.getByText('No labels yet')).toBeHidden()
 })

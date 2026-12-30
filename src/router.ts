@@ -25,6 +25,11 @@ const routes = [
 		components: { default: EmptyContent },
 	},
 	{
+		path: '/labels',
+		name: 'labels',
+		components: { default: EmptyContent },
+	},
+	{
 		path: '/trash',
 		name: 'trash',
 		components: { default: EmptyContent },

@@ -129,7 +129,7 @@
 						v-if="section.label.type === 'custom'"
 						class="action--error"
 						closeAfterClick
-						@click="onDeleteLabel(section.label)">
+						@click="onDeleteSection(section.label)">
 						<template #icon>
 							<NcIconSvgWrapper :svg="IconDelete" />
 						</template>
@@ -167,9 +167,15 @@
 			</p>
 
 			<template #footer>
-				<ul
-					v-if="archivedForms.length > 0 || showTrashEntry"
-					class="forms-navigation-footer">
+				<ul class="forms-navigation-footer">
+					<NcAppNavigationItem
+						:name="t('forms', 'Labels')"
+						:to="{ name: 'labels' }"
+						@click="mobileCloseNavigation">
+						<template #icon>
+							<NcIconSvgWrapper :svg="IconLabel" />
+						</template>
+					</NcAppNavigationItem>
 					<NcAppNavigationItem
 						v-if="archivedForms.length > 0"
 						class="forms__archived-forms-toggle"
@@ -201,15 +207,14 @@
 			</NcEmptyContent>
 		</NcAppContent>
 
-		<NcAppContent
-			v-if="!loading && formsList"
-			:pageHeading="
-				formsList === 'archived'
-					? t('forms', 'Archived forms')
-					: t('forms', 'Deleted forms')
-			">
+		<NcAppContent v-if="!loading && formsList" :pageHeading="formsListHeading">
+			<LabelsList
+				v-if="formsList === 'labels'"
+				:forms="labelledForms"
+				:loaded="labelsLoaded"
+				@delete="onDeleteLabel" />
 			<ArchivedFormsList
-				v-if="formsList === 'archived'"
+				v-else-if="formsList === 'archived'"
 				:forms="archivedForms"
 				:ownFormIds="ownFormIds"
 				@archiveToggled="focusNeighbourOf"
@@ -359,7 +364,7 @@ import type { FormsForm, FormsLabel, FormsTemplate } from './types/Entities.d.ts
 
 import { getCurrentUser } from '@nextcloud/auth'
 import axios, { isAxiosError } from '@nextcloud/axios'
-import { getDialogBuilder, showError, showUndo } from '@nextcloud/dialogs'
+import { showError, showUndo } from '@nextcloud/dialogs'
 import { emit, subscribe, unsubscribe } from '@nextcloud/event-bus'
 import { loadState } from '@nextcloud/initial-state'
 import { t } from '@nextcloud/l10n'
@@ -392,6 +397,7 @@ import AppNavigationForm from './components/AppNavigationForm.vue'
 import AppNavigationSection from './components/AppNavigationSection.vue'
 import ArchivedFormsList from './components/ArchivedFormsList.vue'
 import FormsOverview from './components/FormsOverview.vue'
+import LabelsList from './components/LabelsList.vue'
 import TrashedFormsList from './components/TrashedFormsList.vue'
 import Sidebar from './views/Sidebar.vue'
 import FormsIcon from '../img/forms-dark.svg?raw'
@@ -404,6 +410,7 @@ import IconDelete from '../img/symbols/delete.svg?raw'
 import IconPencil from '../img/symbols/edit.svg?raw'
 import IconRestore from '../img/symbols/history.svg?raw'
 import IconHome from '../img/symbols/home.svg?raw'
+import IconLabel from '../img/symbols/label.svg?raw'
 import IconUpload from '../img/symbols/upload.svg?raw'
 import { hideTemplates } from './composables/useHideTemplates.ts'
 import {
@@ -419,6 +426,7 @@ import {
 } from './composables/useTrash.ts'
 import { FormState } from './models/Constants.ts'
 import { PERMISSION_TYPES } from './models/Permissions.ts'
+import confirmDestructive from './utils/ConfirmDestructive.ts'
 import { importForm } from './utils/FormFile.ts'
 import {
 	chooseTemplate,
@@ -445,6 +453,7 @@ export default defineComponent({
 		AppNavigationSection,
 		ArchivedFormsList,
 		FormsOverview,
+		LabelsList,
 		TrashedFormsList,
 		NcIconSvgWrapper,
 		NcActionButton,
@@ -501,10 +510,23 @@ export default defineComponent({
 		const forms = ref<FormsForm[]>([])
 		const allSharedForms = ref<FormsForm[]>([])
 		const trashedForms = ref<FormsForm[]>([])
-		/** The list of archived or deleted forms shown instead of a form */
-		const formsList = computed<'archived' | 'trash' | null>(() =>
-			route.name === 'archived' || route.name === 'trash' ? route.name : null,
+		/** The list of labels, archived or deleted forms shown instead of a form */
+		const formsList = computed(
+			() =>
+				(['labels', 'archived', 'trash'] as const).find(
+					(name) => name === route.name,
+				) ?? null,
 		)
+		const formsListHeading = computed(() => {
+			switch (formsList.value) {
+				case 'labels':
+					return t('forms', 'Labels')
+				case 'archived':
+					return t('forms', 'Archived forms')
+				default:
+					return t('forms', 'Deleted forms')
+			}
+		})
 		const showTrashEntry = computed(
 			() => trashEnabled.value || trashedForms.value.length > 0,
 		)
@@ -568,6 +590,19 @@ export default defineComponent({
 			}
 			return {}
 		})
+
+		/** The own and shared forms of the user that are not in the trash */
+		const listedForms = computed(() =>
+			[...forms.value, ...allSharedForms.value].filter(
+				(form) => !form.deletedAt,
+			),
+		)
+
+		/** The forms that can have labels of the user, also those in the trash */
+		const labelledForms = computed(() => [
+			...listedForms.value,
+			...trashedForms.value,
+		])
 
 		const updateSelectedForm = (form: FormsForm): void => {
 			const index = forms.value.findIndex((f) => f.hash === form.hash)
@@ -648,11 +683,8 @@ export default defineComponent({
 
 		/** The own and shared forms that are not archived or in the trash, most recently updated first */
 		const activeForms = computed(() =>
-			[...forms.value, ...allSharedForms.value]
-				.filter(
-					(form) =>
-						form.state !== FormState.FormArchived && !form.deletedAt,
-				)
+			listedForms.value
+				.filter((form) => form.state !== FormState.FormArchived)
 				.sort((a, b) => b.lastUpdated - a.lastUpdated),
 		)
 
@@ -843,11 +875,11 @@ export default defineComponent({
 				&& sections.value.length === 0,
 		)
 
-		const archivedForms = computed(() => {
-			return [...forms.value, ...allSharedForms.value].filter(
-				(form) => form.state === FormState.FormArchived && !form.deletedAt,
-			)
-		})
+		const archivedForms = computed(() =>
+			listedForms.value.filter(
+				(form) => form.state === FormState.FormArchived,
+			),
+		)
 
 		const mobileCloseNavigation = () => {
 			if (isMobile.value) {
@@ -1276,40 +1308,46 @@ export default defineComponent({
 			await saved
 		}
 
-		const onDeleteLabel = async (label: FormsLabel): Promise<void> => {
-			let confirmed = false
-			await getDialogBuilder(t('forms', 'Delete label'))
-				.setText(
-					t(
-						'forms',
-						'Delete the label "{name}"? Its forms move back to "Your forms" or "Shared with you" unless they have other labels.',
-						{ name: label.name },
-						{ escape: false, sanitize: false },
-					),
-				)
-				.setButtons([
-					{ label: t('forms', 'Cancel'), callback: () => {} },
-					{
-						label: t('forms', 'Delete label'),
-						variant: 'error',
-						callback: () => {
-							confirmed = true
-						},
-					},
-				])
-				.build()
-				.show()
-				.catch(() => {})
-			const index = sections.value.findIndex(
-				(section) => section.label.id === label.id,
-			)
+		/**
+		 * Delete a label once the user confirmed it, and take it off the forms.
+		 *
+		 * @param label The label.
+		 * @return True if the label was deleted.
+		 */
+		const onDeleteLabel = async (label: FormsLabel): Promise<boolean> => {
+			const confirmed = await confirmDestructive({
+				name: t('forms', 'Delete label'),
+				text: t(
+					'forms',
+					'Delete the label "{name}"? Its forms move back to "Your forms" or "Shared with you" unless they have other labels.',
+					{ name: label.name },
+					{ escape: false, sanitize: false },
+				),
+				labelConfirm: t('forms', 'Delete label'),
+				labelReject: t('forms', 'Cancel'),
+			})
 			if (!confirmed || !(await deleteLabel(label))) {
-				return
+				return false
 			}
 			for (const form of [...forms.value, ...allSharedForms.value]) {
 				if (form.labels?.includes(label.id)) {
 					form.labels = form.labels.filter((id) => id !== label.id)
 				}
+			}
+			return true
+		}
+
+		/**
+		 * Delete the label of a navigation section and move the focus to the section next to it.
+		 *
+		 * @param label The label.
+		 */
+		const onDeleteSection = async (label: FormsLabel): Promise<void> => {
+			const index = sections.value.findIndex(
+				(section) => section.label.id === label.id,
+			)
+			if (!(await onDeleteLabel(label))) {
+				return
 			}
 			await nextTick()
 			const next =
@@ -1636,6 +1674,9 @@ export default defineComponent({
 			onMoveLabel,
 			onRenameLabel,
 			onDeleteLabel,
+			onDeleteSection,
+			labelsLoaded,
+			labelledForms,
 			archivedForms,
 			routeHash,
 			routeAllowed,
@@ -1651,6 +1692,7 @@ export default defineComponent({
 			trashedForms,
 			showTrashEntry,
 			formsList,
+			formsListHeading,
 			isOwnSelectedForm,
 			trashedFormDescription,
 			onImportForm,
@@ -1659,6 +1701,7 @@ export default defineComponent({
 			IconArrowDown,
 			IconArrowUp,
 			IconDelete,
+			IconLabel,
 			IconPencil,
 			IconArchive,
 			IconHome,
