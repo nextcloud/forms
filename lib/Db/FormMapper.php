@@ -141,6 +141,40 @@ class FormMapper extends QBMapper {
 	}
 
 	/**
+	 * @param string|null $ownerId
+	 * @param string|null $title
+	 * @param bool $includeTrashed
+	 * @param int $afterId Return forms with an ID greater than this value
+	 * @param int $limit Maximum number of forms to return
+	 * @param list<int>|null $states
+	 * @return Form[]
+	 */
+	public function findForListing(?string $ownerId, ?string $title, bool $includeTrashed, int $afterId, int $limit, ?array $states = null): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('id', 'title', 'owner_id', 'state', 'opens', 'expires', 'max_submissions', 'access_enum', 'last_updated', 'deleted_at')
+			->from($this->getTableName())
+			->where($qb->expr()->gt('id', $qb->createNamedParameter($afterId, IQueryBuilder::PARAM_INT)))
+			->orderBy('id', 'ASC')
+			->setMaxResults($limit);
+
+		if ($ownerId !== null) {
+			$qb->andWhere($qb->expr()->eq('owner_id', $qb->createNamedParameter($ownerId, IQueryBuilder::PARAM_STR)));
+		}
+		if ($title !== null) {
+			$pattern = '%' . $this->db->escapeLikeParameter($title) . '%';
+			$qb->andWhere($qb->expr()->iLike('title', $qb->createNamedParameter($pattern, IQueryBuilder::PARAM_STR)));
+		}
+		if (!$includeTrashed) {
+			$qb->andWhere($qb->expr()->isNull('deleted_at'));
+		}
+		if ($states !== null) {
+			$qb->andWhere($qb->expr()->in('state', $qb->createNamedParameter($states, IQueryBuilder::PARAM_INT_ARRAY)));
+		}
+
+		return $this->findEntities($qb);
+	}
+
+	/**
 	 * Get forms shared with the user, without the forms in the trash
 	 * @param string $userId The user ID
 	 * @param string[] $groups IDs of groups the user is memeber of

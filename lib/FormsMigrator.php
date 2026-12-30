@@ -19,6 +19,7 @@ use OCA\Forms\Db\FormMapper;
 use OCA\Forms\Db\Submission;
 use OCA\Forms\Db\SubmissionMapper;
 use OCA\Forms\Helper\AnswerKeys;
+use OCA\Forms\Helper\OutputHelper;
 use OCA\Forms\Model\ImportedForm;
 use OCA\Forms\Service\ConfigService;
 use OCA\Forms\Service\FormSerializer;
@@ -154,7 +155,7 @@ class FormsMigrator implements IMigrator {
 			}
 			foreach ($data as $formData) {
 				$imported = $this->formSerializer->deserialize($formData, $user->getUID(), fn (ImportedForm $imported) => $this->insertSubmissions($imported, $formData));
-				$title = self::printableTitle($formData['title']);
+				$title = OutputHelper::printableText($formData['title']);
 				if (in_array('opens', $imported->ignored, true)) {
 					$output->writeln('Ignoring invalid opening date of form "' . $title . '"', OutputInterface::OUTPUT_RAW);
 				}
@@ -188,13 +189,6 @@ class FormsMigrator implements IMigrator {
 			throw new \UnexpectedValueException($path . ' is no list of forms');
 		}
 		return $forms;
-	}
-
-	/**
-	 * The title without characters that control a terminal
-	 */
-	private static function printableTitle(string $title): string {
-		return (string)preg_replace('/[\p{Cc}\x{202A}-\x{202E}\x{2066}-\x{2069}]/u', '', $title);
 	}
 
 	/**

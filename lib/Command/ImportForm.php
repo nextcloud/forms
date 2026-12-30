@@ -10,6 +10,7 @@ namespace OCA\Forms\Command;
 
 use OCA\Forms\Constants;
 use OCA\Forms\Exception\InvalidFormFileException;
+use OCA\Forms\Helper\OutputHelper;
 use OCA\Forms\Service\ConfigService;
 use OCA\Forms\Service\FormFileService;
 use OCP\IUserManager;
@@ -89,6 +90,6 @@ class ImportForm extends Command {
 	 * Print a line with text from the file, without its control characters and without formatting
 	 */
 	private static function writeText(OutputInterface $output, string $text): void {
-		$output->writeln((string)preg_replace('/[\p{Cc}\x{202A}-\x{202E}\x{2066}-\x{2069}]/u', '', $text), OutputInterface::OUTPUT_RAW);
+		$output->writeln(OutputHelper::printableText($text), OutputInterface::OUTPUT_RAW);
 	}
 }
