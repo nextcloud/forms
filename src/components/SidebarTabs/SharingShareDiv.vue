@@ -11,34 +11,33 @@
 			:displayName="displayName"
 			:isNoUser="isNoUser" />
 		<div class="share-div__desc">
-			<span>{{ displayName }}</span>
-			<span>{{ displayNameAppendix }}</span>
+			<span class="share-div__name">
+				{{ displayName }} {{ displayNameAppendix }}
+			</span>
+			<SharingAccessMenu
+				:label="accessLabel"
+				:shareName="displayName"
+				:readonly="locked || !isCurrentUserOwner">
+				<NcActionCheckbox
+					:modelValue="canEditForm"
+					@update:modelValue="updatePermissionEdit">
+					{{ t('forms', 'Edit form') }}
+				</NcActionCheckbox>
+				<NcActionCheckbox
+					:modelValue="canAccessResults"
+					@update:modelValue="updatePermissionResults">
+					{{ t('forms', 'View responses') }}
+				</NcActionCheckbox>
+				<NcActionCheckbox
+					:modelValue="canDeleteResults"
+					:disabled="!canAccessResults"
+					@update:modelValue="updatePermissionDeleteResults">
+					{{ t('forms', 'Delete responses') }}
+				</NcActionCheckbox>
+			</SharingAccessMenu>
 		</div>
-		<NcActions class="share-div__actions" :disabled="!isCurrentUserOwner">
-			<NcActionCaption :name="t('forms', 'Permissions')" />
-			<NcActionCheckbox
-				:modelValue="canEditForm"
-				:disabled="locked"
-				@update:modelValue="updatePermissionEdit">
-				{{ t('forms', 'Edit form') }}
-			</NcActionCheckbox>
-			<NcActionCheckbox
-				:modelValue="canAccessResults"
-				:disabled="locked"
-				@update:modelValue="updatePermissionResults">
-				{{ t('forms', 'View responses') }}
-			</NcActionCheckbox>
-			<NcActionCheckbox
-				:modelValue="canDeleteResults"
-				:disabled="!canAccessResults || locked"
-				@update:modelValue="updatePermissionDeleteResults">
-				{{ t('forms', 'Delete responses') }}
-			</NcActionCheckbox>
-			<NcActionSeparator />
-			<NcActionButton
-				class="action--error"
-				:disabled="locked"
-				@click="removeShare">
+		<NcActions v-if="isCurrentUserOwner" forceMenu :disabled="locked">
+			<NcActionButton class="action--error" @click="removeShare">
 				<template #icon>
 					<NcIconSvgWrapper :svg="IconClose" />
 				</template>
@@ -52,12 +51,11 @@
 import { t } from '@nextcloud/l10n'
 import { computed, defineComponent } from 'vue'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
-import NcActionCaption from '@nextcloud/vue/components/NcActionCaption'
 import NcActionCheckbox from '@nextcloud/vue/components/NcActionCheckbox'
 import NcActions from '@nextcloud/vue/components/NcActions'
-import NcActionSeparator from '@nextcloud/vue/components/NcActionSeparator'
 import NcAvatar from '@nextcloud/vue/components/NcAvatar'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
+import SharingAccessMenu from './SharingAccessMenu.vue'
 import IconClose from '../../../img/symbols/close.svg?raw'
 import { useShareTypes } from '../../composables/useShareTypes.ts'
 import { PERMISSION_TYPES } from '../../models/Permissions.ts'
@@ -75,10 +73,9 @@ export default defineComponent({
 		NcIconSvgWrapper,
 		NcActions,
 		NcActionButton,
-		NcActionCaption,
 		NcActionCheckbox,
-		NcActionSeparator,
 		NcAvatar,
+		SharingAccessMenu,
 	},
 
 	props: {
@@ -113,6 +110,22 @@ export default defineComponent({
 		const canEditForm = computed(() =>
 			props.share.permissions.includes(PERMISSION_TYPES.PERMISSION_EDIT),
 		)
+		const accessLabel = computed(() => {
+			if (canEditForm.value) {
+				if (canDeleteResults.value) {
+					return t('forms', 'Can edit the form, view and delete responses')
+				}
+				return canAccessResults.value
+					? t('forms', 'Can edit the form and view responses')
+					: t('forms', 'Can edit the form')
+			}
+			if (canDeleteResults.value) {
+				return t('forms', 'Can view and delete responses')
+			}
+			return canAccessResults.value
+				? t('forms', 'Can view responses')
+				: t('forms', 'Can respond')
+		})
 		const isNoUser = computed(
 			() => props.share.shareType !== SHARE_TYPES.SHARE_TYPE_USER,
 		)
@@ -197,6 +210,7 @@ export default defineComponent({
 		return {
 			t,
 			IconClose,
+			accessLabel,
 			SHARE_TYPES,
 			canAccessResults,
 			canDeleteResults,
@@ -216,12 +230,23 @@ export default defineComponent({
 <style lang="scss" scoped>
 .share-div {
 	display: flex;
-	height: var(--default-clickable-area);
+	min-height: calc(
+		var(--default-clickable-area) + 4 * var(--default-grid-baseline)
+	);
 	align-items: center;
 
 	&__desc {
-		padding: 8px;
-		flex-grow: 1;
+		display: flex;
+		flex: 1 1 0;
+		flex-direction: column;
+		align-items: flex-start;
+		min-width: 0;
+		padding-inline: calc(2 * var(--default-grid-baseline));
+	}
+
+	&__name {
+		max-width: 100%;
+		overflow-wrap: anywhere;
 	}
 }
 </style>

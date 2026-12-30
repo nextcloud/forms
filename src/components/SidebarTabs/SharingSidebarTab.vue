@@ -16,60 +16,188 @@
 						lockedUntil === '' ? t('forms', 'never') : lockedUntil,
 				})
 			" />
-		<SharingSearchDiv
-			:currentShares="form.shares"
-			:showLoading="isLoading"
-			:locked="locked"
-			:isCurrentUserOwner="isCurrentUserOwner"
-			@addShare="addShare" />
 
-		<!-- Public Link -->
-		<div
-			v-if="!hasPublicLink && appConfig.allowPublicLink"
-			class="share-div share-div--link">
-			<div class="share-div__avatar">
-				<NcIconSvgWrapper :svg="IconLink" />
-			</div>
-			<span class="share-div__desc">{{ t('forms', 'Share link') }}</span>
-			<NcActions>
-				<NcActionButton
-					:disabled="locked || !isCurrentUserOwner"
-					@click="addPublicLink">
-					<template #icon>
-						<NcIconSvgWrapper :svg="IconPlus" />
-					</template>
-					{{ t('forms', 'Add link') }}
-				</NcActionButton>
-			</NcActions>
-		</div>
-		<TransitionGroup v-else-if="appConfig.allowPublicLink" tag="div">
-			<div
-				v-for="share in publicLinkShares"
-				:key="'share-' + share.id"
-				class="share-div share-div--link"
-				:class="{ 'share-div--embeddable': isEmbeddingAllowed(share) }">
+		<NcFormGroup
+			class="sharing-section"
+			:label="t('forms', 'Internal shares')"
+			noGap>
+			<SharingSearchDiv
+				:currentShares="form.shares"
+				:showLoading="isLoading"
+				:locked="locked"
+				:isCurrentUserOwner="isCurrentUserOwner"
+				@addShare="addShare" />
+
+			<!-- Single shares -->
+			<TransitionGroup tag="ul">
+				<SharingShareDiv
+					v-for="share in sortedShares"
+					:key="'share-' + share.id"
+					:share="share"
+					:locked="locked"
+					:isCurrentUserOwner="isCurrentUserOwner"
+					@removeShare="removeShare"
+					@update:share="updateShare" />
+			</TransitionGroup>
+
+			<!-- Internal link -->
+			<div class="share-div">
 				<div class="share-div__avatar">
-					<NcIconSvgWrapper
-						v-if="isEmbeddingAllowed(share)"
-						:svg="IconLinkBoxVariantOutline" />
-					<NcIconSvgWrapper v-else :svg="IconLink" />
+					<NcIconSvgWrapper :svg="IconOpenInNew" />
 				</div>
-				<div class="share-div__desc share-div__desc--tokenized">
-					<span v-if="!appConfig.allowCustomPublicShareTokens">{{
-						isEmbeddingAllowed(share)
-							? t('forms', 'Embeddable link')
-							: t('forms', 'Share link')
-					}}</span>
+				<div class="share-div__desc share-div__desc--twoline">
+					<span>{{ t('forms', 'Internal link') }}</span>
+					<span>{{ t('forms', 'Only for people with access') }}</span>
+				</div>
+				<NcActions>
+					<NcActionLink
+						:href="getInternalShareLink(form.hash)"
+						@click.prevent="
+							copyLink($event, getInternalShareLink(form.hash))
+						">
+						<template #icon>
+							<NcIconSvgWrapper :svg="IconCopyAll" />
+						</template>
+						{{ t('forms', 'Copy to clipboard') }}
+					</NcActionLink>
+				</NcActions>
+			</div>
+
+			<!-- All users on Instance -->
+			<div v-if="appConfig.allowPermitAll">
+				<div class="share-div">
+					<div class="share-div__avatar">
+						<NcIconSvgWrapper :svg="IconAccountMultiple" />
+					</div>
+					<label for="share-switch__permit-all" class="share-div__desc">
+						{{ t('forms', 'All logged in accounts') }}
+					</label>
+					<NcCheckboxRadioSwitch
+						id="share-switch__permit-all"
+						:modelValue="form.access.permitAllUsers"
+						:disabled="locked || !isCurrentUserOwner"
+						type="switch"
+						@update:modelValue="onPermitAllUsersChange" />
+				</div>
+				<div
+					v-if="appConfig.allowShowToAll && form.access.permitAllUsers"
+					class="share-div share-div--indent">
+					<div class="share-div__avatar">
+						<NcIconSvgWrapper :svg="FormsIcon" :size="16" />
+					</div>
+					<label for="share-switch__show-to-all" class="share-div__desc">
+						{{ t('forms', 'Show to all accounts on sidebar') }}
+					</label>
+					<NcCheckboxRadioSwitch
+						id="share-switch__show-to-all"
+						:modelValue="form.access.showToAllUsers"
+						:disabled="locked || !isCurrentUserOwner"
+						type="switch"
+						@update:modelValue="onShowToAllUsersChange" />
+				</div>
+			</div>
+		</NcFormGroup>
+
+		<NcFormGroup
+			v-if="hasPublicLink || (appConfig.allowPublicLink && isCurrentUserOwner)"
+			class="sharing-section"
+			:label="t('forms', 'Public links')"
+			noGap>
+			<TransitionGroup v-if="appConfig.allowPublicLink" tag="ul">
+				<li
+					v-for="share in publicLinkShares"
+					:key="'share-' + share.id"
+					class="share-div share-div--link"
+					:class="{ 'share-div--embeddable': isEmbeddingAllowed(share) }">
+					<div class="share-div__avatar">
+						<NcIconSvgWrapper
+							v-if="isEmbeddingAllowed(share)"
+							:svg="IconLinkBoxVariantOutline" />
+						<NcIconSvgWrapper v-else :svg="IconLink" />
+					</div>
+					<div class="share-div__desc">
+						<span>{{ getLinkName(share) }}</span>
+						<SharingAccessMenu
+							:label="getLinkAccessLabel(share)"
+							:shareName="getLinkName(share)"
+							:readonly="locked || !isCurrentUserOwner">
+							<NcActionCheckbox
+								:modelValue="isSummaryShown(share)"
+								@update:modelValue="setSummaryShown(share, $event)">
+								<!-- TRANSLATORS: Anyone with this public link can see the summary of all responses -->
+								{{ t('forms', 'Show summary') }}
+							</NcActionCheckbox>
+							<NcActionCheckbox
+								:modelValue="areResponsesShown(share)"
+								:disabled="!isSummaryShown(share)"
+								@update:modelValue="
+									setResponsesShown(share, $event)
+								">
+								<!-- TRANSLATORS: Anyone with this public link can see every single response -->
+								{{ t('forms', 'Show responses') }}
+							</NcActionCheckbox>
+						</SharingAccessMenu>
+					</div>
+					<NcActions :inline="1">
+						<NcActionLink
+							:href="getPublicShareLink(share)"
+							@click.prevent="
+								copyLink($event, getPublicShareLink(share))
+							">
+							<template #icon>
+								<NcIconSvgWrapper :svg="IconCopyAll" />
+							</template>
+							{{ t('forms', 'Copy to clipboard') }}
+						</NcActionLink>
+						<NcActionButton @click="openQrDialog(share)">
+							<template #icon>
+								<NcIconSvgWrapper :svg="IconQr" />
+							</template>
+							{{ t('forms', 'Show QR code') }}
+						</NcActionButton>
+						<NcActionButton
+							v-if="isEmbeddingAllowed(share)"
+							@click="copyEmbeddingCode($event, share)">
+							<template #icon>
+								<NcIconSvgWrapper :svg="IconCodeBrackets" />
+							</template>
+							{{ t('forms', 'Copy embedding code') }}
+						</NcActionButton>
+						<NcActionButton
+							v-else
+							:disabled="locked || !isCurrentUserOwner"
+							@click="makeEmbeddable(share)">
+							<template #icon>
+								<NcIconSvgWrapper :svg="IconLinkBoxVariantOutline" />
+							</template>
+							<!-- TRANSLATORS: This means the link can be embedded into external websites -->
+							{{ t('forms', 'Convert to embeddable link') }}
+						</NcActionButton>
+						<NcActionButton
+							v-if="isEmbeddingAllowed(share) && isSummaryShown(share)"
+							@click="copyEmbeddingCode($event, share, '/summary')">
+							<template #icon>
+								<NcIconSvgWrapper :svg="IconCodeBrackets" />
+							</template>
+							{{ t('forms', 'Copy results embedding code') }}
+						</NcActionButton>
+						<NcActionButton
+							class="action--error"
+							:disabled="locked || !isCurrentUserOwner"
+							@click="removeShare(share)">
+							<template #icon>
+								<NcIconSvgWrapper :svg="IconDelete" />
+							</template>
+							{{ t('forms', 'Remove link') }}
+						</NcActionButton>
+					</NcActions>
 					<NcInputField
-						v-else
+						v-if="appConfig.allowCustomPublicShareTokens"
+						class="share-div__token"
 						:modelValue="getShareTokenInput(share)"
 						:disabled="locked || !isCurrentUserOwner"
 						autocomplete="off"
-						:label="
-							isEmbeddingAllowed(share)
-								? t('forms', 'Embeddable link token')
-								: t('forms', 'Share link token')
-						"
+						:label="getTokenLabel(share)"
 						:helperText="
 							t(
 								'forms',
@@ -89,94 +217,38 @@
 							<NcIconSvgWrapper v-else :svg="IconRefresh" />
 						</template>
 					</NcInputField>
+				</li>
+			</TransitionGroup>
+			<NcNoteCard
+				v-else
+				type="warning"
+				:text="
+					t(
+						'forms',
+						'Sharing by link is disabled by the administrator. The links of this form do not open until it is enabled again.',
+					)
+				" />
+			<div
+				v-if="appConfig.allowPublicLink && isCurrentUserOwner"
+				class="share-div">
+				<div class="share-div__avatar">
+					<NcIconSvgWrapper :svg="IconLink" />
 				</div>
-				<NcActions :inline="1">
-					<NcActionLink
-						:href="getPublicShareLink(share)"
-						@click.prevent="copyLink($event, getPublicShareLink(share))">
-						<template #icon>
-							<NcIconSvgWrapper :svg="IconCopyAll" />
-						</template>
-						{{ t('forms', 'Copy to clipboard') }}
-					</NcActionLink>
-					<NcActionButton @click="openQrDialog(share)">
-						<template #icon>
-							<NcIconSvgWrapper :svg="IconQr" />
-						</template>
-						{{ t('forms', 'Show QR code') }}
-					</NcActionButton>
-					<NcActionButton
-						v-if="isEmbeddingAllowed(share)"
-						@click="copyEmbeddingCode($event, share)">
-						<template #icon>
-							<NcIconSvgWrapper :svg="IconCodeBrackets" />
-						</template>
-						{{ t('forms', 'Copy embedding code') }}
-					</NcActionButton>
-					<NcActionButton
-						v-else
-						:disabled="locked || !isCurrentUserOwner"
-						@click="makeEmbeddable(share)">
-						<template #icon>
-							<NcIconSvgWrapper :svg="IconLinkBoxVariantOutline" />
-						</template>
-						<!-- TRANSLATORS: This means the link can be embedded into external websites -->
-						{{ t('forms', 'Convert to embeddable link') }}
-					</NcActionButton>
-					<NcActionButton
-						v-if="isEmbeddingAllowed(share) && isSummaryShown(share)"
-						@click="copyEmbeddingCode($event, share, '/summary')">
-						<template #icon>
-							<NcIconSvgWrapper :svg="IconCodeBrackets" />
-						</template>
-						{{ t('forms', 'Copy results embedding code') }}
-					</NcActionButton>
-					<NcActionCheckbox
-						:modelValue="isSummaryShown(share)"
-						:disabled="locked || !isCurrentUserOwner"
-						@update:modelValue="setSummaryShown(share, $event)">
-						<!-- TRANSLATORS: Anyone with this public link can see the summary of all responses -->
-						{{ t('forms', 'Show summary') }}
-					</NcActionCheckbox>
-					<NcActionCheckbox
-						:modelValue="areResponsesShown(share)"
-						:disabled="
-							locked || !isCurrentUserOwner || !isSummaryShown(share)
-						"
-						@update:modelValue="setResponsesShown(share, $event)">
-						<!-- TRANSLATORS: Anyone with this public link can see every single response -->
-						{{ t('forms', 'Show responses') }}
-					</NcActionCheckbox>
-					<NcActionButton
-						class="action--error"
-						:disabled="locked || !isCurrentUserOwner"
-						@click="removeShare(share)">
-						<template #icon>
-							<NcIconSvgWrapper :svg="IconDelete" />
-						</template>
-						{{ t('forms', 'Remove link') }}
-					</NcActionButton>
-					<NcActionButton
-						closeAfterClick
-						:disabled="locked || !isCurrentUserOwner"
-						@click="addPublicLink">
-						<template #icon>
-							<NcIconSvgWrapper :svg="IconPlus" />
-						</template>
-						{{ t('forms', 'Add link') }}
-					</NcActionButton>
-				</NcActions>
+				<span class="share-div__desc">
+					{{ t('forms', 'Create public link') }}
+				</span>
+				<NcButton
+					:aria-label="t('forms', 'Create public link')"
+					:disabled="locked"
+					variant="tertiary"
+					@click="addPublicLink">
+					<template #icon>
+						<NcLoadingIcon v-if="isCreatingLink" />
+						<NcIconSvgWrapper v-else :svg="IconPlus" />
+					</template>
+				</NcButton>
 			</div>
-		</TransitionGroup>
-		<NcNoteCard
-			v-else-if="hasPublicLink"
-			type="warning"
-			:text="
-				t(
-					'forms',
-					'Sharing by link is disabled by the administrator. The links of this form do not open until it is enabled again.',
-				)
-			" />
+		</NcFormGroup>
 
 		<QRDialog
 			:title="
@@ -189,80 +261,6 @@
 			"
 			:text="qrDialogText"
 			@closed="qrDialogText = ''" />
-
-		<!-- Internal link -->
-		<div class="share-div">
-			<div class="share-div__avatar">
-				<NcIconSvgWrapper :svg="IconLink" />
-			</div>
-			<div class="share-div__desc share-div__desc--twoline">
-				<span>{{ t('forms', 'Internal link') }}</span>
-				<span>{{
-					t(
-						'forms',
-						'Only works for logged in accounts with access rights',
-					)
-				}}</span>
-			</div>
-			<NcActions>
-				<NcActionLink
-					:href="getInternalShareLink(form.hash)"
-					@click.prevent="
-						copyLink($event, getInternalShareLink(form.hash))
-					">
-					<template #icon>
-						<NcIconSvgWrapper :svg="IconCopyAll" />
-					</template>
-					{{ t('forms', 'Copy to clipboard') }}
-				</NcActionLink>
-			</NcActions>
-		</div>
-
-		<!-- All users on Instance -->
-		<div v-if="appConfig.allowPermitAll">
-			<div class="share-div">
-				<div class="share-div__avatar">
-					<NcIconSvgWrapper :svg="IconAccountMultiple" />
-				</div>
-				<label for="share-switch__permit-all" class="share-div__desc">
-					{{ t('forms', 'Permit access to all logged in accounts') }}
-				</label>
-				<NcCheckboxRadioSwitch
-					id="share-switch__permit-all"
-					:modelValue="form.access.permitAllUsers"
-					:disabled="locked || !isCurrentUserOwner"
-					type="switch"
-					@update:modelValue="onPermitAllUsersChange" />
-			</div>
-			<div
-				v-if="appConfig.allowShowToAll && form.access.permitAllUsers"
-				class="share-div share-div--indent">
-				<div class="share-div__avatar">
-					<NcIconSvgWrapper :svg="FormsIcon" :size="16" />
-				</div>
-				<label for="share-switch__show-to-all" class="share-div__desc">
-					{{ t('forms', 'Show to all accounts on sidebar') }}
-				</label>
-				<NcCheckboxRadioSwitch
-					id="share-switch__show-to-all"
-					:modelValue="form.access.showToAllUsers"
-					:disabled="locked || !isCurrentUserOwner"
-					type="switch"
-					@update:modelValue="onShowToAllUsersChange" />
-			</div>
-		</div>
-
-		<!-- Single shares -->
-		<TransitionGroup tag="ul">
-			<SharingShareDiv
-				v-for="share in sortedShares"
-				:key="'share-' + share.id"
-				:share="share"
-				:locked="locked"
-				:isCurrentUserOwner="isCurrentUserOwner"
-				@removeShare="removeShare"
-				@update:share="updateShare" />
-		</TransitionGroup>
 	</div>
 </template>
 
@@ -273,6 +271,7 @@ import type { FormsForm } from '../../types/Entities.d.ts'
 import { getCurrentUser } from '@nextcloud/auth'
 import axios from '@nextcloud/axios'
 import { showError } from '@nextcloud/dialogs'
+import { emit as emitEvent } from '@nextcloud/event-bus'
 import { loadState } from '@nextcloud/initial-state'
 import { t } from '@nextcloud/l10n'
 import { generateOcsUrl } from '@nextcloud/router'
@@ -282,12 +281,15 @@ import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 import NcActionCheckbox from '@nextcloud/vue/components/NcActionCheckbox'
 import NcActionLink from '@nextcloud/vue/components/NcActionLink'
 import NcActions from '@nextcloud/vue/components/NcActions'
+import NcButton from '@nextcloud/vue/components/NcButton'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
+import NcFormGroup from '@nextcloud/vue/components/NcFormGroup'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcInputField from '@nextcloud/vue/components/NcInputField'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import QRDialog from '../QRDialog.vue'
+import SharingAccessMenu from './SharingAccessMenu.vue'
 import SharingSearchDiv from './SharingSearchDiv.vue'
 import SharingShareDiv from './SharingShareDiv.vue'
 import FormsIcon from '../../../img/forms-dark.svg?raw'
@@ -299,6 +301,7 @@ import IconDelete from '../../../img/symbols/delete.svg?raw'
 import IconAccountMultiple from '../../../img/symbols/group.svg?raw'
 import IconLinkBoxVariantOutline from '../../../img/symbols/iframe.svg?raw'
 import IconLink from '../../../img/symbols/link.svg?raw'
+import IconOpenInNew from '../../../img/symbols/open_in_new.svg?raw'
 import IconQr from '../../../img/symbols/qr_code.svg?raw'
 import IconRefresh from '../../../img/symbols/refresh.svg?raw'
 import { useShareLink } from '../../composables/useShareLink.ts'
@@ -333,11 +336,14 @@ export default defineComponent({
 		NcActionButton,
 		NcActionCheckbox,
 		NcActionLink,
+		NcButton,
 		NcCheckboxRadioSwitch,
+		NcFormGroup,
 		NcInputField,
 		NcLoadingIcon,
 		NcNoteCard,
 		QRDialog,
+		SharingAccessMenu,
 		SharingSearchDiv,
 		SharingShareDiv,
 	},
@@ -374,6 +380,7 @@ export default defineComponent({
 			SHARE_TYPES,
 		})
 		const isLoading = ref(false)
+		const isCreatingLink = ref(false)
 		const appConfig = loadState(
 			formsAppName,
 			'appConfig',
@@ -419,8 +426,10 @@ export default defineComponent({
 			const shares = (props.form.shares as ShareLike[]).filter(
 				(share) => share.shareType === SHARE_TYPES.SHARE_TYPE_LINK,
 			)
-			shares.sort((a: ShareLike, b: ShareLike) =>
-				isEmbeddingAllowed(a) ? 1 : isEmbeddingAllowed(b) ? -1 : 0,
+			shares.sort(
+				(a: ShareLike, b: ShareLike) =>
+					Number(isEmbeddingAllowed(a)) - Number(isEmbeddingAllowed(b))
+					|| a.id - b.id,
 			)
 			return shares
 		})
@@ -478,7 +487,10 @@ export default defineComponent({
 		}
 
 		const addPublicLink = async (): Promise<void> => {
-			isLoading.value = true
+			if (isCreatingLink.value) {
+				return
+			}
+			isCreatingLink.value = true
 
 			try {
 				const response = await axios.post(
@@ -497,68 +509,87 @@ export default defineComponent({
 				logger.error('Error adding public link', { error })
 				showError(t('forms', 'There was an error while adding the link'))
 			} finally {
-				isLoading.value = false
+				isCreatingLink.value = false
 			}
 		}
 
-		let shareUpdates: Promise<void> = Promise.resolve()
-		const latestUpdates = new Map<number, ShareLike>()
-		const savedShares = new Map<number, ShareLike>()
+		const wantedPermissions = new Map<number, string[]>()
+		const permissionRequests = new Map<number, Promise<void>>()
 
 		/**
-		 * Update the permissions for a share through the API.
-		 * The change is shown at once and undone if saving it fails. Updates are saved one after the other.
+		 * Let the browser ask before the page is left
 		 *
-		 * @param updatedShare The share payload with the new permission set.
+		 * @param event The beforeunload event
 		 */
-		function updateShare(updatedShare: ShareLike): Promise<void> {
+		function warnBeforeUnload(event: BeforeUnloadEvent): void {
+			event.preventDefault()
+		}
+
+		/**
+		 * Save the wanted permissions of a share until they no longer change.
+		 * If the last request fails, the last saved permissions are shown again.
+		 *
+		 * @param id The id of the share
+		 */
+		async function savePermissions(id: number): Promise<void> {
 			const formId = props.form.id
-			const { id } = updatedShare
-			if (!latestUpdates.has(id)) {
-				savedShares.set(
-					id,
-					(props.form.shares as ShareLike[]).find(
-						(share) => share.id === id,
-					) ?? updatedShare,
-				)
-			}
-			latestUpdates.set(id, updatedShare)
-			emit('updateShare', updatedShare)
+			let saved = (props.form.shares as ShareLike[]).find(
+				(share) => share.id === id,
+			)?.permissions
+			let sent: string[] | undefined
+			let failed = false
+			isLoading.value = true
+			window.addEventListener('beforeunload', warnBeforeUnload)
 
-			shareUpdates = shareUpdates.then(async () => {
-				isLoading.value = true
-
+			while (sent !== wantedPermissions.get(id)) {
+				sent = wantedPermissions.get(id)
 				try {
 					await axios.patch(
 						generateOcsUrl(
 							'apps/forms/api/v3/forms/{id}/shares/{shareId}',
 							{ id: formId, shareId: id },
 						),
-						{
-							keyValuePairs: {
-								permissions: updatedShare.permissions,
-							},
-						},
+						{ keyValuePairs: { permissions: sent } },
 					)
-					savedShares.set(id, updatedShare)
+					saved = sent
+					failed = false
+					emitEvent('forms:last-updated:set', formId)
 				} catch (error) {
+					failed = true
 					logger.error('Error while updating share', {
 						error,
-						share: updatedShare,
+						shareId: id,
+						permissions: sent,
 					})
-					showError(
-						t('forms', 'There was an error while updating the share'),
-					)
-				} finally {
-					isLoading.value = false
 				}
+			}
 
-				if (latestUpdates.get(id) === updatedShare) {
-					latestUpdates.delete(id)
-					emit('updateShare', savedShares.get(id))
-				}
-			})
-			return shareUpdates
+			wantedPermissions.delete(id)
+			permissionRequests.delete(id)
+			if (permissionRequests.size === 0) {
+				isLoading.value = false
+				window.removeEventListener('beforeunload', warnBeforeUnload)
+			}
+			if (failed) {
+				emit('updateShare', { id, permissions: saved })
+				showError(t('forms', 'There was an error while updating the share'))
+			}
+		}
+
+		/**
+		 * Update the permissions for a share through the API.
+		 * The change is shown at once and undone if saving it fails.
+		 * While a request for the share is running, only its newest permissions wait to be saved.
+		 *
+		 * @param updatedShare The share payload with the new permission set.
+		 */
+		function updateShare(updatedShare: ShareLike): void {
+			const { id, permissions } = updatedShare
+			wantedPermissions.set(id, permissions)
+			if (!permissionRequests.has(id)) {
+				permissionRequests.set(id, savePermissions(id))
+			}
+			emit('updateShare', { id, permissions })
 		}
 
 		/**
@@ -638,17 +669,69 @@ export default defineComponent({
 		}
 
 		/**
-		 * Remove share
+		 * Name of a public link share, numbered when the form has several of its kind
+		 *
+		 * @param share The public link share
+		 */
+		function getLinkName(share: ShareLike): string {
+			const embeddable = isEmbeddingAllowed(share)
+			const sameKind = publicLinkShares.value.filter(
+				(link) => isEmbeddingAllowed(link) === embeddable,
+			)
+			if (sameKind.length === 1) {
+				return embeddable
+					? t('forms', 'Embeddable link')
+					: t('forms', 'Share link')
+			}
+			const number = sameKind.findIndex((link) => link.id === share.id) + 1
+			return embeddable
+				? t('forms', 'Embeddable link ({number})', { number })
+				: t('forms', 'Share link ({number})', { number })
+		}
+
+		/**
+		 * Label of the token field of a public link share
+		 *
+		 * @param share The public link share
+		 */
+		function getTokenLabel(share: ShareLike): string {
+			// TRANSLATORS: {linkName} is the name of a link, e.g. "Share link (1)"
+			return t(
+				'forms',
+				'Token for {linkName}',
+				{ linkName: getLinkName(share) },
+				{ escape: false, sanitize: false },
+			)
+		}
+
+		/**
+		 * What anyone with a public link share can do
+		 *
+		 * @param share The public link share
+		 */
+		function getLinkAccessLabel(share: ShareLike): string {
+			if (areResponsesShown(share)) {
+				return t('forms', 'Can respond and view all responses')
+			}
+			return isSummaryShown(share)
+				? t('forms', 'Can respond and view the summary')
+				: t('forms', 'Can respond')
+		}
+
+		/**
+		 * Remove share, after its permission changes are saved
 		 *
 		 * @param share the share to delete
 		 */
 		const removeShare = async (share: ShareLike): Promise<void> => {
+			const formId = props.form.id
+			await permissionRequests.get(share.id)
 			isLoading.value = true
 
 			try {
 				await axios.delete(
 					generateOcsUrl('apps/forms/api/v3/forms/{id}/shares/{shareId}', {
-						id: props.form.id,
+						id: formId,
 						shareId: share.id,
 					}),
 				)
@@ -701,7 +784,7 @@ export default defineComponent({
 			}
 
 			try {
-				const response = await axios.patch(
+				await axios.patch(
 					generateOcsUrl('apps/forms/api/v3/forms/{id}/shares/{shareId}', {
 						id: props.form.id,
 						shareId: share.id,
@@ -713,11 +796,8 @@ export default defineComponent({
 					},
 				)
 
-				emit('updateShare', {
-					...share,
-					id: OcsResponse2Data(response),
-					shareWith: token,
-				})
+				emit('updateShare', { id: share.id, shareWith: token })
+				emitEvent('forms:last-updated:set', props.form.id)
 			} catch (error) {
 				logger.error('Error while updating share token', {
 					error,
@@ -778,6 +858,7 @@ export default defineComponent({
 			copyLink,
 			getInternalShareLink,
 			getPublicShareLink,
+			isCreatingLink,
 			isCurrentUserOwner,
 			isLoading,
 			loadingShareTokenId,
@@ -797,9 +878,13 @@ export default defineComponent({
 			IconLink,
 			IconLinkBoxVariantOutline,
 			IconAccountMultiple,
+			IconOpenInNew,
 			IconQr,
 			IconRefresh,
 			isEmbeddingAllowed,
+			getLinkName,
+			getLinkAccessLabel,
+			getTokenLabel,
 			t,
 			addShare,
 			addPublicLink,
@@ -828,14 +913,24 @@ export default defineComponent({
 .sidebar-tabs__content {
 	display: flex;
 	flex-direction: column;
+	gap: calc(6 * var(--default-grid-baseline));
+}
+
+.sharing-section {
+	--form-element-label-offset: 0;
+	min-width: 0;
 }
 
 .share-div {
 	display: flex;
-	min-height: var(--default-clickable-area);
+	min-height: calc(
+		var(--default-clickable-area) + 4 * var(--default-grid-baseline)
+	);
 	align-items: center;
 
 	&--link {
+		flex-wrap: wrap;
+
 		.share-div__avatar {
 			background-color: var(--color-primary-element);
 			color: var(--color-primary-element-text);
@@ -850,6 +945,7 @@ export default defineComponent({
 	}
 
 	&--indent {
+		margin-block-start: calc(-2 * var(--default-grid-baseline));
 		margin-inline-start: 40px;
 	}
 
@@ -868,19 +964,21 @@ export default defineComponent({
 	}
 
 	&__desc {
-		padding: 0px 8px;
-		flex-grow: 1;
+		display: flex;
+		flex: 1 1 0;
+		flex-direction: column;
+		align-items: flex-start;
+		min-width: 0;
+		padding-inline: calc(2 * var(--default-grid-baseline));
 
-		&--twoline {
-			span {
-				display: block;
-				min-height: 18px;
-				line-height: 1.2em;
-			}
-			:last-child {
-				color: var(--color-text-maxcontrast);
-			}
+		&--twoline > :last-child {
+			color: var(--color-text-maxcontrast);
 		}
+	}
+
+	&__token {
+		flex-basis: 100%;
+		padding-inline-start: calc(32px + 2 * var(--default-grid-baseline));
 	}
 }
 </style>
