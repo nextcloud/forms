@@ -501,41 +501,64 @@ export default defineComponent({
 			}
 		}
 
+		let shareUpdates: Promise<void> = Promise.resolve()
+		const latestUpdates = new Map<number, ShareLike>()
+		const savedShares = new Map<number, ShareLike>()
+
 		/**
 		 * Update the permissions for a share through the API.
+		 * The change is shown at once and undone if saving it fails. Updates are saved one after the other.
 		 *
 		 * @param updatedShare The share payload with the new permission set.
 		 */
-		async function updateShare(updatedShare: ShareLike): Promise<void> {
-			isLoading.value = true
-
-			try {
-				const response = await axios.patch(
-					generateOcsUrl('apps/forms/api/v3/forms/{id}/shares/{shareId}', {
-						id: props.form.id,
-						shareId: updatedShare.id,
-					}),
-					{
-						keyValuePairs: {
-							permissions: updatedShare.permissions,
-						},
-					},
+		function updateShare(updatedShare: ShareLike): Promise<void> {
+			const formId = props.form.id
+			const { id } = updatedShare
+			if (!latestUpdates.has(id)) {
+				savedShares.set(
+					id,
+					(props.form.shares as ShareLike[]).find(
+						(share) => share.id === id,
+					) ?? updatedShare,
 				)
-				const share = Object.assign(updatedShare, {
-					id: OcsResponse2Data(response),
-				})
-
-				// Add new share
-				emit('updateShare', share)
-			} catch (error) {
-				logger.error('Error while updating share', {
-					error,
-					share: updatedShare,
-				})
-				showError(t('forms', 'There was an error while updating the share'))
-			} finally {
-				isLoading.value = false
 			}
+			latestUpdates.set(id, updatedShare)
+			emit('updateShare', updatedShare)
+
+			shareUpdates = shareUpdates.then(async () => {
+				isLoading.value = true
+
+				try {
+					await axios.patch(
+						generateOcsUrl(
+							'apps/forms/api/v3/forms/{id}/shares/{shareId}',
+							{ id: formId, shareId: id },
+						),
+						{
+							keyValuePairs: {
+								permissions: updatedShare.permissions,
+							},
+						},
+					)
+					savedShares.set(id, updatedShare)
+				} catch (error) {
+					logger.error('Error while updating share', {
+						error,
+						share: updatedShare,
+					})
+					showError(
+						t('forms', 'There was an error while updating the share'),
+					)
+				} finally {
+					isLoading.value = false
+				}
+
+				if (latestUpdates.get(id) === updatedShare) {
+					latestUpdates.delete(id)
+					emit('updateShare', savedShares.get(id))
+				}
+			})
+			return shareUpdates
 		}
 
 		/**
