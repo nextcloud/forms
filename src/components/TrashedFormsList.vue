@@ -105,7 +105,6 @@
 import type { PropType } from 'vue'
 import type { FormsForm } from '../types/Entities.d.ts'
 
-import { getDialogBuilder } from '@nextcloud/dialogs'
 import { n, t } from '@nextcloud/l10n'
 import { useIsMobile } from '@nextcloud/vue'
 import { defineComponent, ref, watch } from 'vue'
@@ -124,6 +123,7 @@ import {
 	permanentDeletionDate,
 	trashRetentionDays,
 } from '../composables/useTrash.ts'
+import confirmDestructive from '../utils/ConfirmDestructive.ts'
 import { relativeDate } from '../utils/RelativeDate.ts'
 
 export default defineComponent({
@@ -198,29 +198,17 @@ export default defineComponent({
 
 		const onDeletePermanently = async (form: FormsForm): Promise<void> => {
 			const title = form.title || t('forms', 'New form')
-			let confirmed = false
-			await getDialogBuilder(t('forms', 'Delete permanently'))
-				.setText(
-					t(
-						'forms',
-						'Delete {title} permanently? Its questions and responses cannot be restored.',
-						{ title },
-						{ escape: false, sanitize: false },
-					),
-				)
-				.setButtons([
-					{ label: t('forms', 'Cancel'), callback: () => {} },
-					{
-						label: t('forms', 'Delete permanently'),
-						variant: 'error',
-						callback: () => {
-							confirmed = true
-						},
-					},
-				])
-				.build()
-				.show()
-				.catch(() => {})
+			const confirmed = await confirmDestructive({
+				name: t('forms', 'Delete permanently'),
+				text: t(
+					'forms',
+					'Delete {title} permanently? Its questions and responses cannot be restored.',
+					{ title },
+					{ escape: false, sanitize: false },
+				),
+				labelConfirm: t('forms', 'Delete permanently'),
+				labelReject: t('forms', 'Cancel'),
+			})
 			if (confirmed) {
 				emit('delete', form.id)
 			}

@@ -209,7 +209,7 @@ import type { PropType } from 'vue'
 import type { FormsLibraryImage } from '../types/Entities.d.ts'
 
 import axios, { isAxiosError } from '@nextcloud/axios'
-import { getDialogBuilder, showError } from '@nextcloud/dialogs'
+import { showError } from '@nextcloud/dialogs'
 import { n, t } from '@nextcloud/l10n'
 import { generateOcsUrl } from '@nextcloud/router'
 import { computed, defineComponent, onMounted, reactive, ref } from 'vue'
@@ -227,6 +227,7 @@ import IconEdit from '../../img/symbols/edit.svg?raw'
 import IconReplace from '../../img/symbols/swap_horiz.svg?raw'
 import IconUpload from '../../img/symbols/upload.svg?raw'
 import IconHidden from '../../img/symbols/visibility_off.svg?raw'
+import confirmDestructive from '../utils/ConfirmDestructive.ts'
 import logger from '../utils/Logger.ts'
 import {
 	renewHeaderImageVersion,
@@ -523,9 +524,9 @@ export default defineComponent({
 				showError(t('forms', 'The image could not be deleted.'))
 				return
 			}
-			let confirmed = false
-			await getDialogBuilder(t('forms', 'Delete header image'))
-				.setText(
+			const confirmed = await confirmDestructive({
+				name: t('forms', 'Delete header image'),
+				text:
 					forms === 0
 						? t(
 								'forms',
@@ -541,20 +542,9 @@ export default defineComponent({
 								{ title: image.title },
 								{ escape: false, sanitize: false },
 							),
-				)
-				.setButtons([
-					{ label: t('forms', 'Cancel'), callback: () => {} },
-					{
-						label: t('forms', 'Delete'),
-						variant: 'error',
-						callback: () => {
-							confirmed = true
-						},
-					},
-				])
-				.build()
-				.show()
-				.catch(() => {})
+				labelConfirm: t('forms', 'Delete'),
+				labelReject: t('forms', 'Cancel'),
+			})
 			if (!confirmed) {
 				return
 			}
