@@ -52,7 +52,10 @@ test('A labelled form is listed under its label until the label is removed', asy
 	page,
 	appNavigation,
 }) => {
-	await createForms(page.request, ['Team offsite', 'Budget review'])
+	const [offsite] = await createForms(page.request, [
+		'Team offsite',
+		'Budget review',
+	])
 	await page.goto('apps/forms', { waitUntil: 'networkidle' })
 
 	await appNavigation.openFormLabels('Budget review')
@@ -72,10 +75,13 @@ test('A labelled form is listed under its label until the label is removed', asy
 	await expect(appNavigation.ownFormsLocator).toHaveCount(1)
 
 	await appNavigation.openFormLabels('Team offsite')
-	await page
-		.getByRole('dialog', { name: 'Form actions' })
-		.getByText('Finance', { exact: true })
-		.click()
+	await Promise.all([
+		page.waitForResponse(new RegExp(`/forms/${offsite}/labels$`)),
+		page
+			.getByRole('dialog', { name: 'Form actions' })
+			.getByText('Finance', { exact: true })
+			.click(),
+	])
 	await expect(appNavigation.getLabelForms('Finance')).toHaveCount(2)
 
 	await page.reload({ waitUntil: 'networkidle' })
@@ -206,7 +212,10 @@ test('Labels can be renamed, moved and deleted', async ({ page, appNavigation })
 	await expect(headings).toHaveText(['Finance'])
 	await appNavigation.filterLocator.fill('')
 
-	await appNavigation.clickLabelAction('Events', 'Move up')
+	await Promise.all([
+		page.waitForResponse(/\/labels\/order$/),
+		appNavigation.clickLabelAction('Events', 'Move up'),
+	])
 	await expect(headings).toHaveText(['Events', 'Finance'])
 	await expect(
 		appNavigation.navigationLocator.getByRole('button', {
@@ -270,14 +279,20 @@ test('Built-in sections move between labels and stay collapsed for the account',
 	})
 	await expect(headings).toHaveText(['Events', 'Your forms'])
 
-	await appNavigation.clickSectionAction('Your forms', 'Move up')
+	await Promise.all([
+		page.waitForResponse(/\/labels\/order$/),
+		appNavigation.clickSectionAction('Your forms', 'Move up'),
+	])
 	await expect(headings).toHaveText(['Your forms', 'Events'])
 	await expect(
 		appNavigation.navigationLocator.getByRole('button', {
 			name: 'Actions for section Your forms',
 		}),
 	).toBeFocused()
-	await appNavigation.toggleSection('Events')
+	await Promise.all([
+		page.waitForResponse(/\/labels\/\d+\/collapsed$/),
+		appNavigation.toggleSection('Events'),
+	])
 	await expect(appNavigation.getLabelForm('Events', 'Team offsite')).toBeHidden()
 
 	await page.evaluate(() => localStorage.clear())
