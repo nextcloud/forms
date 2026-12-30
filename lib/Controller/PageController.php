@@ -81,9 +81,12 @@ class PageController extends Controller {
 		]);
 		$this->initialState->provideInitialState('maxTemplates', Constants::MAX_TEMPLATES);
 		$this->initialState->provideInitialState('appConfig', $this->configService->getAppConfig());
-		$this->initialState->provideInitialState('headerImageVersions', $this->headerImageService->getVersions());
+		$this->initialState->provideInitialState('headerImageVersions', $this->headerImageService->getVersions(true));
+		$userId = $this->userSession->getUser()?->getUID() ?? '';
 		$this->initialState->provideInitialState('gridView', $this->userConfig->getValueString(
-			$this->userSession->getUser()?->getUID() ?? '', $this->appName, Constants::USER_CONFIG_GRID_VIEW, '0') === '1');
+			$userId, $this->appName, Constants::USER_CONFIG_GRID_VIEW, '0') === '1');
+		$this->initialState->provideInitialState('hideTemplates', $this->userConfig->getValueString(
+			$userId, $this->appName, Constants::USER_CONFIG_HIDE_TEMPLATES, '0') === '1');
 
 		if (isset($hash)) {
 			try {

@@ -451,6 +451,10 @@ class FormsServiceTest extends TestCase {
 				'state' => 0,
 				'hash' => 'abcdefg',
 				'title' => 'Form 1',
+				'ownerId' => 'currentUser',
+				'ownerDisplayName' => 'currentUser',
+				'shareTypes' => [],
+				'access' => ['permitAllUsers' => false, 'showToAllUsers' => false],
 				'expires' => 0,
 				'opens' => 0,
 				'lastUpdated' => 123456789,
@@ -498,6 +502,9 @@ class FormsServiceTest extends TestCase {
 				'id' => 42,
 				'hash' => 'abcdefg',
 				'title' => 'Form 1',
+				'ownerId' => 'otherUser',
+				'ownerDisplayName' => 'otherUser',
+				'shareTypes' => [],
 				'expires' => 0,
 				'opens' => 0,
 				'lastUpdated' => 123456789,
@@ -562,6 +569,9 @@ class FormsServiceTest extends TestCase {
 			'id' => 42,
 			'hash' => 'abcdefg',
 			'title' => 'Form 1',
+			'ownerId' => 'otherUser',
+			'ownerDisplayName' => 'otherUser',
+			'shareTypes' => [],
 			'expires' => 0,
 			'opens' => 0,
 			'lastUpdated' => 123456789,
@@ -647,9 +657,15 @@ class FormsServiceTest extends TestCase {
 		$share->setShareWith('currentUser');
 
 		$this->shareMapper->expects($this->once())
+			->method('findShareTypesByForms')
+			->with([42])
+			->willReturn([42 => [IShare::TYPE_GROUP, IShare::TYPE_LINK]]);
+		$this->shareMapper->expects($this->once())
 			->method('findByForms')
 			->with([43])
 			->willReturn([43 => [$share]]);
+		$this->userManager->method('getDisplayName')
+			->willReturnMap([['otherUser', 'Other User']]);
 		$this->shareMapper->expects($this->never())->method('findByForm');
 
 		$this->favoriteMapper->expects($this->once())
@@ -678,6 +694,10 @@ class FormsServiceTest extends TestCase {
 				'id' => 42,
 				'hash' => 'abcdefg',
 				'title' => 'Form 1',
+				'ownerId' => 'currentUser',
+				'ownerDisplayName' => 'currentUser',
+				'shareTypes' => [IShare::TYPE_GROUP, IShare::TYPE_LINK],
+				'access' => ['permitAllUsers' => false, 'showToAllUsers' => false],
 				'expires' => 0,
 				'opens' => 0,
 				'lastUpdated' => 123456789,
@@ -697,6 +717,9 @@ class FormsServiceTest extends TestCase {
 				'id' => 43,
 				'hash' => 'hijklmn',
 				'title' => 'Form 2',
+				'ownerId' => 'otherUser',
+				'ownerDisplayName' => 'Other User',
+				'shareTypes' => [],
 				'expires' => 0,
 				'opens' => 0,
 				'lastUpdated' => 123456789,

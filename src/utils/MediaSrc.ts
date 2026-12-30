@@ -110,6 +110,14 @@ export function toHeaderImagePreviewSrc(name: string): string {
 }
 
 /**
+ * @param name the file name of a library image
+ * @return whether the image is shipped with the app, not uploaded by an admin
+ */
+export function isShippedHeaderImage(name: string): boolean {
+	return !(name in headerImageVersions)
+}
+
+/**
  * Give a library image a new version, so that its addresses show its replaced file
  *
  * @param name the file name of the library image

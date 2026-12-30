@@ -344,16 +344,23 @@ class FormsService {
 		$formIdsWithResultsPermission = [];
 		$formIdsWithoutResultsPermission = [];
 		$shares = [];
+		$shareTypes = [];
 		$favoriteFormIds = [];
 		$labelIds = [];
 		if ($this->currentUser !== null) {
 			$favoriteFormIds = array_flip($this->favoriteMapper->findFormIdsByUser($this->currentUser->getUID()));
 			$labelIds = $this->formLabelMapper->findLabelIdsByUser($this->currentUser->getUID());
+			$ownFormIds = [];
 			$sharedFormIds = [];
 			foreach ($forms as $form) {
-				if ($form->getOwnerId() !== $this->currentUser->getUID()) {
+				if ($form->getOwnerId() === $this->currentUser->getUID()) {
+					$ownFormIds[] = $form->getId();
+				} else {
 					$sharedFormIds[] = $form->getId();
 				}
+			}
+			if ($ownFormIds !== []) {
+				$shareTypes = $this->shareMapper->findShareTypesByForms($ownFormIds);
 			}
 			if ($sharedFormIds !== []) {
 				$shares = $this->shareMapper->findByForms($sharedFormIds);
@@ -361,11 +368,15 @@ class FormsService {
 		}
 
 		foreach ($forms as $key => $form) {
+			$ownerId = $form->getOwnerId();
 			$permissions = $this->getPermissions($form, $shares[$form->getId()] ?? []);
 			$results[$key] = [
 				'id' => $form->getId(),
 				'hash' => $form->getHash(),
 				'title' => $form->getTitle(),
+				'ownerId' => $ownerId,
+				'ownerDisplayName' => $this->userManager->getDisplayName($ownerId) ?? $ownerId,
+				'shareTypes' => $shareTypes[$form->getId()] ?? [],
 				'expires' => $form->getExpires(),
 				'opens' => $form->getOpens(),
 				'lastUpdated' => $form->getLastUpdated(),
@@ -380,6 +391,9 @@ class FormsService {
 				'deletedAt' => $form->getDeletedAt(),
 				'color' => $form->getColor(),
 			];
+			if ($ownerId === $this->currentUser?->getUID()) {
+				$results[$key]['access'] = $form->getAccess();
+			}
 
 			if (in_array(Constants::PERMISSION_RESULTS, $permissions)) {
 				$formIdsWithResultsPermission[$key] = $form->getId();

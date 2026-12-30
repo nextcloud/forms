@@ -40,18 +40,20 @@ class TemplateService {
 	/**
 	 * The templates of the current user, sorted by title and name. Files that are no valid form file are left out.
 	 *
+	 * @param ?int $limit return only this many templates, the most recently changed ones first
 	 * @return list<FormsTemplate>
 	 */
-	public function getTemplates(string $userId): array {
+	public function getTemplates(string $userId, ?int $limit = null): array {
 		if (!$this->templateManager->hasTemplateDirectory()) {
 			return [];
 		}
 		$files = array_filter($this->getTemplateFolder($userId)->search(FormFileService::FILE_EXTENSION), self::isTemplate(...));
-		usort($files, static fn (File $left, File $right): int => strnatcasecmp($left->getName(), $right->getName()));
+		usort($files, static fn (File $left, File $right): int
+			=> ($limit === null ? 0 : $right->getMTime() <=> $left->getMTime()) ?: strnatcasecmp($left->getName(), $right->getName()));
 
 		$templates = [];
 		foreach (array_slice($files, 0, Constants::MAX_TEMPLATE_FILES) as $file) {
-			if (count($templates) === Constants::MAX_TEMPLATES) {
+			if (count($templates) === ($limit ?? Constants::MAX_TEMPLATES)) {
 				break;
 			}
 			try {
@@ -63,7 +65,9 @@ class TemplateService {
 				$this->logger->info('Ignoring the invalid form template {file}', ['file' => $file->getPath(), 'exception' => $e]);
 			}
 		}
-		usort($templates, static fn (array $left, array $right): int => strnatcasecmp($left['title'], $right['title']) ?: strnatcasecmp($left['name'], $right['name']));
+		if ($limit === null) {
+			usort($templates, static fn (array $left, array $right): int => strnatcasecmp($left['title'], $right['title']) ?: strnatcasecmp($left['name'], $right['name']));
+		}
 		return $templates;
 	}
 

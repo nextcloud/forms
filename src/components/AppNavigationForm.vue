@@ -7,7 +7,7 @@
 	<NcListItem
 		:active="isActive"
 		:actions-aria-label="t('forms', 'Form actions')"
-		:counterNumber="details ? 0 : form.submissionCount"
+		:counterNumber="showDetails ? 0 : form.submissionCount"
 		:data-form-id="form.id"
 		compact
 		forceMenu
@@ -20,20 +20,19 @@
 		@click="mobileCloseNavigation"
 		@update:menuOpen="onMenuOpen">
 		<template #icon>
-			<FormPreview v-if="grid" :form="form">
+			<FormPreview
+				v-if="grid || thumbnail"
+				:class="{ 'app-navigation-form__thumbnail': !grid }"
+				:form="form">
 				<span
-					v-if="loading || isExpired || form.favorite"
+					v-if="loading || form.favorite"
 					class="app-navigation-form__badge">
-					<NcLoadingIcon v-if="loading" :size="20" />
-					<NcIconSvgWrapper
-						v-else-if="isExpired"
-						:svg="IconCheck"
-						:size="20" />
+					<NcLoadingIcon v-if="loading" :size="grid ? 20 : 16" />
 					<NcIconSvgWrapper
 						v-else
 						class="app-navigation-form__favorite"
 						:svg="IconStarFilled"
-						:size="20" />
+						:size="grid ? 20 : 16" />
 				</span>
 			</FormPreview>
 			<NcLoadingIcon v-else-if="loading" :size="16" />
@@ -45,7 +44,7 @@
 			<NcIconSvgWrapper v-else :svg="FormsIcon" :size="16" />
 		</template>
 		<template #name>
-			<span :title="details ? formTitle : undefined">{{ formTitle }}</span>
+			<span :title="showDetails ? formTitle : undefined">{{ formTitle }}</span>
 			<span v-if="form.favorite" class="hidden-visually">
 				{{ t('forms', 'Favorite') }}
 			</span>
@@ -56,7 +55,7 @@
 		<template v-if="sharedIndicator" #indicator>
 			<NcIconSvgWrapper :svg="IconPersonAdd" :size="16" />
 		</template>
-		<template v-if="grid && details" #subname>
+		<template v-if="grid && showDetails" #subname>
 			<span v-if="responses" class="app-navigation-form__responses-line">
 				{{ responses }}
 			</span>
@@ -64,20 +63,24 @@
 				{{ formSubtitle }}
 			</template>
 			<template v-else>
-				<span class="hidden-visually">{{ detailsLabel }}</span>
-				<span aria-hidden="true">{{ details }}</span>
+				<span class="hidden-visually">{{ modifiedLabel }}</span>
+				<span aria-hidden="true">{{ modified }}</span>
 			</template>
 		</template>
 		<template v-else-if="hasSubtitle" #subname>
 			{{ formSubtitle }}
 		</template>
-		<template v-if="details && !grid" #details>
+		<template v-if="showDetails && !grid" #details>
+			<FormSharing
+				v-if="sharingColumn"
+				class="app-navigation-form__sharing"
+				:form="form" />
 			<span class="app-navigation-form__responses">
 				{{ responses }}
 			</span>
 			<span class="app-navigation-form__date">
-				<span class="hidden-visually">{{ detailsLabel }}</span>
-				<span aria-hidden="true">{{ details }}</span>
+				<span class="hidden-visually">{{ modifiedLabel }}</span>
+				<span aria-hidden="true">{{ modified }}</span>
 			</span>
 		</template>
 		<template v-if="!loading && showLabels" #actions>
@@ -250,6 +253,7 @@ import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcListItem from '@nextcloud/vue/components/NcListItem'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import FormPreview from './FormPreview.vue'
+import FormSharing from './FormSharing.vue'
 import FormsIcon from '../../img/forms-dark.svg?raw'
 import IconArchive from '../../img/symbols/archive.svg?raw'
 import IconArrowBack from '../../img/symbols/arrow_back.svg?raw'
@@ -288,6 +292,7 @@ export default defineComponent({
 
 	components: {
 		FormPreview,
+		FormSharing,
 		NcActionButton,
 		NcActionCheckbox,
 		NcActionInput,
@@ -310,20 +315,26 @@ export default defineComponent({
 			required: false,
 		},
 
-		/** Text shown beside the title, like a date column */
-		details: {
-			type: String,
-			default: '',
-		},
-
-		/** What screen readers announce instead of {@link details}, naming its column */
-		detailsLabel: {
-			type: String,
-			default: '',
+		/** Show when the form was modified and its responses beside the title */
+		showDetails: {
+			type: Boolean,
+			default: false,
 		},
 
 		/** Show the form as a card with a preview, see {@link FormPreview} */
 		grid: {
+			type: Boolean,
+			default: false,
+		},
+
+		/** Show a small square preview instead of the icon in the list, see {@link FormPreview} */
+		thumbnail: {
+			type: Boolean,
+			default: false,
+		},
+
+		/** Show how the form is shared beside the title in the list, see {@link FormSharing} */
+		sharingColumn: {
 			type: Boolean,
 			default: false,
 		},
@@ -347,7 +358,14 @@ export default defineComponent({
 		},
 	},
 
-	emits: ['mobileCloseNavigation', 'openSharing', 'clone', 'delete', 'moved'],
+	emits: [
+		'archiveToggled',
+		'mobileCloseNavigation',
+		'openSharing',
+		'clone',
+		'delete',
+		'moved',
+	],
 
 	setup(props, { emit }) {
 		const route = useRoute()
@@ -451,6 +469,16 @@ export default defineComponent({
 		 */
 		const hasSubtitle = computed(() => formSubtitle.value !== '')
 
+		const modified = computed(() => relativeDate(props.form.lastUpdated))
+		const modifiedLabel = computed(() =>
+			t(
+				'forms',
+				'Modified {relativeDate}',
+				{ relativeDate: modified.value },
+				{ escape: false, sanitize: false },
+			),
+		)
+
 		const responses = computed(() =>
 			props.form.submissionCount === undefined
 				? ''
@@ -485,6 +513,7 @@ export default defineComponent({
 
 		const onShareForm = (): void => {
 			emit('openSharing', props.form.hash)
+			mobileCloseNavigation()
 		}
 
 		const onCloneForm = (): void => {
@@ -575,6 +604,7 @@ export default defineComponent({
 				;(props.form as FormsForm).state = isArchived.value
 					? FormState.FormClosed
 					: FormState.FormArchived
+				emit('archiveToggled', props.form.id)
 			} catch (error) {
 				logger.error('Error changing archived state of form', {
 					error,
@@ -713,6 +743,8 @@ export default defineComponent({
 			formTitle,
 			formSubtitle,
 			hasSubtitle,
+			modified,
+			modifiedLabel,
 			responses,
 			routerTarget,
 			mobileCloseNavigation,
@@ -755,6 +787,32 @@ export default defineComponent({
 		stroke-linejoin: round;
 		paint-order: stroke;
 		vector-effect: non-scaling-stroke;
+	}
+}
+
+.app-navigation-form__thumbnail {
+	--thumbnail-size: calc(var(--default-grid-baseline) * 6);
+	overflow: visible;
+	width: var(--thumbnail-size);
+	height: var(--thumbnail-size);
+	margin: calc((var(--default-clickable-area) - var(--thumbnail-size)) / 2);
+	border-radius: var(--border-radius);
+
+	> :deep(.icon-vue) {
+		min-width: 0;
+		min-height: 0;
+
+		svg {
+			max-width: calc(var(--thumbnail-size) * 6 / 11);
+			max-height: calc(var(--thumbnail-size) * 6 / 11);
+		}
+	}
+
+	.app-navigation-form__badge {
+		inset-block-start: calc(var(--default-grid-baseline) * -2);
+		inset-inline-end: calc(var(--default-grid-baseline) * -2);
+		width: calc(var(--default-grid-baseline) * 4);
+		height: calc(var(--default-grid-baseline) * 4);
 	}
 }
 

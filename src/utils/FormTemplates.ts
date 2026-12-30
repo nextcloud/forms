@@ -5,8 +5,9 @@
 
 import type { FormsForm, FormsTemplate } from '../types/Entities.d.ts'
 
-import axios from '@nextcloud/axios'
+import axios, { isAxiosError } from '@nextcloud/axios'
 import { showError, showSuccess } from '@nextcloud/dialogs'
+import { emit } from '@nextcloud/event-bus'
 import { t } from '@nextcloud/l10n'
 import { generateOcsUrl } from '@nextcloud/router'
 import { spawnDialog } from '@nextcloud/vue/functions/dialog'
@@ -26,6 +27,18 @@ import logger from './Logger.ts'
 import OcsResponse2Data from './OcsResponse2Data.ts'
 
 /**
+ * Load the templates of the user
+ *
+ * @param limit Load only this many, the most recently changed ones first.
+ */
+export async function loadTemplates(limit?: number): Promise<FormsTemplate[]> {
+	const response = await axios.get(generateOcsUrl('apps/forms/api/v3/templates'), {
+		params: { limit },
+	})
+	return OcsResponse2Data<FormsTemplate[]>(response)
+}
+
+/**
  * Let the user choose a template for a new form, if there are any or they cannot be loaded
  *
  * @param onLoaded Called once the templates are loaded or loading them failed.
@@ -37,10 +50,7 @@ export async function chooseTemplate(
 	let templates: FormsTemplate[] = []
 	let failed = false
 	try {
-		const response = await axios.get(
-			generateOcsUrl('apps/forms/api/v3/templates'),
-		)
-		templates = OcsResponse2Data<FormsTemplate[]>(response)
+		templates = await loadTemplates()
 	} catch (error) {
 		failed = true
 		logger.error('Unable to load the form templates', { error })
@@ -94,6 +104,12 @@ export async function createFormFromTemplate(
 		logger.error(`Unable to create a form from template ${template.id}`, {
 			error,
 		})
+		if (
+			isAxiosError(error)
+			&& [400, 404].includes(error.response?.status ?? 0)
+		) {
+			emit('forms:templates:changed', undefined)
+		}
 		showError(
 			getInvalidFileReason(error)
 				|| t('forms', 'Unable to create a form from this template'),
@@ -127,6 +143,7 @@ export async function saveAsTemplate(formId: number): Promise<void> {
 			toFlags(parts),
 		)
 		const { path } = OcsResponse2Data<{ path: string }>(response)
+		emit('forms:templates:changed', undefined)
 		showSuccess(
 			t(
 				'forms',

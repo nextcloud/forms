@@ -79,6 +79,29 @@ class ShareMapper extends QBMapper {
 	}
 
 	/**
+	 * @param list<int> $formIds
+	 * @return array<int, list<int>> the different share types of each form that has a share, by form id
+	 */
+	public function findShareTypesByForms(array $formIds): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->selectDistinct(['form_id', 'share_type'])
+			->from($this->getTableName())
+			->where($qb->expr()->in('form_id', $qb->createParameter('formIds')))
+			->orderBy('share_type', 'ASC');
+
+		$shareTypes = [];
+		foreach (array_chunk(array_unique($formIds), 1000) as $chunk) {
+			$qb->setParameter('formIds', $chunk, IQueryBuilder::PARAM_INT_ARRAY);
+			$result = $qb->executeQuery();
+			while (($row = $result->fetch()) !== false) {
+				$shareTypes[(int)$row['form_id']][] = (int)$row['share_type'];
+			}
+			$result->closeCursor();
+		}
+		return $shareTypes;
+	}
+
+	/**
 	 * Find Public Share by Hash
 	 * @param string $hash
 	 * @return Share

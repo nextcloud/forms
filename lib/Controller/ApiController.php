@@ -677,16 +677,17 @@ class ApiController extends OCSController {
 	/**
 	 * List the form templates of the current user: the valid form files in their Templates folder
 	 *
+	 * @param int<1, 100>|null $limit (optional) Return only this many templates, the most recently changed ones first. Defaults to `null`
 	 * @return DataResponse<Http::STATUS_OK, list<FormsTemplate>, array{}>
 	 *
-	 * 200: the templates, sorted by title, at most 100
+	 * 200: the templates, at most 100, sorted by title if there is no limit
 	 */
 	#[CORS()]
 	#[NoAdminRequired()]
 	#[UserRateLimit(limit: 60, period: 60)]
 	#[ApiRoute(verb: 'GET', url: '/api/v3/templates')]
-	public function getTemplates(): DataResponse {
-		return new DataResponse($this->templateService->getTemplates($this->currentUser->getUID()));
+	public function getTemplates(?int $limit = null): DataResponse {
+		return new DataResponse($this->templateService->getTemplates($this->currentUser->getUID(), $limit));
 	}
 
 	/**

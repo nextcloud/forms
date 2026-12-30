@@ -20,8 +20,8 @@ test.describe('No forms created - empty content', () => {
 	test('It shows the empty content', async ({ page }) => {
 		await expect(page.getByText('No forms created yet')).toBeVisible()
 		await expect(
-			page.getByRole('button', { name: 'Create a form' }),
-		).toBeVisible()
+			page.getByRole('main').getByRole('button', { name: /form/i }),
+		).toHaveText(['Create a form', 'Import a form'])
 	})
 
 	test('Use button to create new form', async ({ page, appNavigation }) => {
