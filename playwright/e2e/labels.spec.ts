@@ -760,3 +760,38 @@ test('The labels view tells that the labels could not be loaded', async ({
 	).toBeVisible()
 	await expect(main.getByText('No labels yet')).toBeHidden()
 })
+
+test('A long label name does not cover the actions of its section', async ({
+	page,
+	appNavigation,
+}) => {
+	const [offsite] = await createForms(page.request, ['Team offsite'])
+	const names = [
+		'Donaudampfschifffahrtsgesellschaft',
+		'Customer satisfaction surveys 2026',
+	]
+	const labelIds = []
+	for (const name of names) {
+		labelIds.push((await api(page.request, 'POST', '/labels', { name })).id)
+	}
+	await api(page.request, 'PUT', `/forms/${offsite}/labels`, { labelIds })
+	await page.goto('apps/forms', { waitUntil: 'networkidle' })
+
+	for (const filter of ['', 'offsite']) {
+		await appNavigation.filterLocator.fill(filter)
+		for (const name of names) {
+			const actions = await appNavigation.navigationLocator
+				.getByRole('button', { name: `Actions for label ${name}` })
+				.boundingBox()
+			const textEnd = await appNavigation.navigationLocator
+				.getByRole('heading', { name })
+				.getByText(name)
+				.evaluate((element) => {
+					const range = document.createRange()
+					range.selectNodeContents(element)
+					return range.getBoundingClientRect().right
+				})
+			expect(textEnd).toBeLessThanOrEqual(actions!.x)
+		}
+	}
+})
