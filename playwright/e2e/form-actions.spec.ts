@@ -28,9 +28,7 @@ test('Sharing a form that is not open opens its sharing options', async ({
 	await appNavigation.clickFormAction('Ants', 'Share form')
 
 	await expect(page).toHaveURL(/\/edit$/)
-	await expect(
-		page.getByRole('complementary').getByText('Share link'),
-	).toBeVisible()
+	await expect(page.getByRole('group', { name: 'Public links' })).toBeVisible()
 })
 
 test('Sharing a form closes the navigation on a narrow screen', async ({
@@ -41,9 +39,7 @@ test('Sharing a form closes the navigation on a narrow screen', async ({
 	await page.getByRole('button', { name: 'Open navigation' }).click()
 	await appNavigation.clickFormAction('Ants', 'Share form')
 
-	await expect(
-		page.getByRole('complementary').getByText('Share link'),
-	).toBeVisible()
+	await expect(page.getByRole('group', { name: 'Public links' })).toBeVisible()
 	await expect(page.getByRole('button', { name: 'Open navigation' })).toBeVisible()
 })
 

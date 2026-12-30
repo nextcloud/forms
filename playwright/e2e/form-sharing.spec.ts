@@ -13,6 +13,33 @@ import { QuestionType } from '../support/sections/QuestionType.ts'
 
 const test = mergeTests(randomUserTest, appNavigationTest, formTest)
 
+test('Show and change what an account can do', async ({ page }) => {
+	const recipient = await createRandomUser()
+	const form = await api(page.request, 'POST', '/forms')
+	await api(page.request, 'POST', `/forms/${form.id}/shares`, {
+		shareType: 0,
+		shareWith: recipient.userId,
+		permissions: ['submit', 'results'],
+	})
+	await page.goto(`apps/forms/${form.hash}/edit`)
+	await page.getByRole('button', { name: 'Share', exact: true }).click()
+
+	const share = page
+		.getByRole('group', { name: 'Internal shares' })
+		.getByRole('listitem')
+		.filter({ hasText: recipient.userId })
+	await share
+		.getByRole('button', { name: `${recipient.userId} Can view responses` })
+		.click()
+	const shareUpdated = waitForApiResponse(page, 'PATCH')
+	await page.getByRole('menuitemcheckbox', { name: 'Edit form' }).click()
+	await shareUpdated
+
+	await expect(
+		share.getByText('Can edit the form and view responses'),
+	).toBeVisible()
+})
+
 test.describe('Form sharing', () => {
 	test.beforeEach(async ({ page, appNavigation, form }) => {
 		await page.goto('apps/forms')
@@ -27,57 +54,65 @@ test.describe('Form sharing', () => {
 		// Open the sidebar via the Share button in the TopBar
 		await page.getByRole('button', { name: /Share/ }).click()
 		// Sidebar opens on the Sharing tab by default — wait for it
-		await expect(
-			page.getByRole('complementary').getByText('Share link'),
-		).toBeVisible()
+		await expect(page.getByRole('group', { name: 'Public links' })).toBeVisible()
 	})
 
-	test('Add a public share link', async ({ page }) => {
-		// New forms start without a public link share.
-		// NcActions with a single child renders it as an inline button.
-		const shareLinkRow = page.locator('.share-div--link')
-		const addLinkButton = shareLinkRow.getByRole('button', {
-			name: /Add link/,
+	test('Add public share links', async ({ page }) => {
+		const publicLinks = page.getByRole('group', { name: 'Public links' })
+		const createButton = publicLinks.getByRole('button', {
+			name: 'Create public link',
 		})
-		await expect(addLinkButton).toBeVisible()
 
-		const linkCreated = waitForApiResponse(page, 'POST')
-		await addLinkButton.click()
+		let linkCreated = waitForApiResponse(page, 'POST')
+		await createButton.click()
 		await linkCreated
-
-		// After adding, the share link entry renders NcActions with :inline="1",
-		// so the first action ("Copy to clipboard") appears as an inline button.
+		await expect(publicLinks.getByRole('listitem')).toHaveText(
+			/Share link(?! \()/,
+		)
 		await expect(
-			shareLinkRow.getByRole('link', { name: /Copy to clipboard/ }),
+			publicLinks.getByRole('link', { name: 'Copy to clipboard' }),
 		).toBeVisible()
+
+		linkCreated = waitForApiResponse(page, 'POST')
+		await createButton.click()
+		await linkCreated
+		await expect(publicLinks.getByRole('listitem')).toHaveText([
+			/Share link \(1\)/,
+			/Share link \(2\)/,
+		])
 	})
 
 	test('Remove a public share link', async ({ page }) => {
-		// First, add a link
-		const shareLinkRow = page.locator('.share-div--link')
-
+		const publicLinks = page.getByRole('group', { name: 'Public links' })
 		const linkCreated = waitForApiResponse(page, 'POST')
-		await shareLinkRow.getByRole('button', { name: /Add link/ }).click()
+		await publicLinks.getByRole('button', { name: 'Create public link' }).click()
 		await linkCreated
 
-		// The inline "Copy to clipboard" action should now be visible
-		await expect(
-			shareLinkRow.getByRole('link', { name: /Copy to clipboard/ }),
-		).toBeVisible()
-
-		// Open the overflow menu (the "Actions" toggle) to find "Remove link".
-		// NcActions :inline="1" renders the first action inline and puts the
-		// rest behind an overflow toggle button.
-		await shareLinkRow.getByRole('button', { name: /Actions/ }).click()
-
+		const link = publicLinks.getByRole('listitem')
+		await link.getByRole('button', { name: 'Actions' }).click()
 		const linkDeleted = waitForApiResponse(page, 'DELETE')
-		await page.getByRole('menuitem', { name: /Remove link/ }).click()
+		await page.getByRole('menuitem', { name: 'Remove link' }).click()
 		await linkDeleted
 
-		// After removal, the share link row reverts to the "no link" state.
-		// NcActions collapses a single action to an inline button.
+		await expect(link).toHaveCount(0)
 		await expect(
-			shareLinkRow.getByRole('button', { name: /Add link/ }),
+			publicLinks.getByRole('button', { name: 'Create public link' }),
+		).toBeVisible()
+	})
+
+	test('Show what a public share link gives access to', async ({ page }) => {
+		const publicLinks = page.getByRole('group', { name: 'Public links' })
+		const linkCreated = waitForApiResponse(page, 'POST')
+		await publicLinks.getByRole('button', { name: 'Create public link' }).click()
+		await linkCreated
+
+		await publicLinks.getByRole('button', { name: 'Can respond' }).click()
+		const linkUpdated = waitForApiResponse(page, 'PATCH')
+		await page.getByRole('menuitemcheckbox', { name: 'Show summary' }).click()
+		await linkUpdated
+
+		await expect(
+			publicLinks.getByText('Can respond and view the summary'),
 		).toBeVisible()
 	})
 })
@@ -180,8 +215,10 @@ test('Remove a share while its permission changes are being saved', async ({
 	await viewResponses.click()
 	await viewResponses.click()
 	await viewResponses.click()
+	await page.keyboard.press('Escape')
 
 	const shareRemoved = waitForApiResponse(page, 'DELETE')
+	await share.getByRole('button', { name: 'Actions' }).click()
 	await page.getByRole('menuitem', { name: 'Delete' }).click()
 	letRequestsPass()
 	expect((await shareRemoved).ok()).toBeTruthy()
