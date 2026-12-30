@@ -3,11 +3,12 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+import { createRandomUser } from '@nextcloud/e2e-test-server/playwright'
 import { expect, mergeTests } from '@playwright/test'
 import { test as formTest } from '../support/fixtures/form.ts'
 import { test as appNavigationTest } from '../support/fixtures/navigation.ts'
 import { test as randomUserTest } from '../support/fixtures/random-user.ts'
-import { waitForApiResponse } from '../support/helpers.ts'
+import { api, waitForApiResponse } from '../support/helpers.ts'
 import { QuestionType } from '../support/sections/QuestionType.ts'
 
 const test = mergeTests(randomUserTest, appNavigationTest, formTest)
@@ -79,4 +80,35 @@ test.describe('Form sharing', () => {
 			shareLinkRow.getByRole('button', { name: /Add link/ }),
 		).toBeVisible()
 	})
+})
+
+test('Removing "View responses" also removes "Delete responses"', async ({
+	page,
+}) => {
+	const recipient = await createRandomUser()
+	const form = await api(page.request, 'POST', '/forms')
+	await api(page.request, 'POST', `/forms/${form.id}/shares`, {
+		shareType: 0,
+		shareWith: recipient.userId,
+		permissions: ['submit', 'results', 'results_delete'],
+	})
+	await page.goto(`apps/forms/${form.hash}/edit`)
+	await page.getByRole('button', { name: 'Share', exact: true }).click()
+
+	await page
+		.getByRole('complementary')
+		.getByRole('listitem')
+		.filter({ hasText: recipient.userId })
+		.getByRole('button')
+		.first()
+		.click()
+	const shareUpdated = waitForApiResponse(page, 'PATCH')
+	await page.getByRole('menuitemcheckbox', { name: 'View responses' }).click()
+	expect((await shareUpdated).ok()).toBeTruthy()
+
+	await expect(
+		page.getByRole('menuitemcheckbox', { name: 'View responses' }),
+	).not.toBeChecked()
+	const { shares } = await api(page.request, 'GET', `/forms/${form.id}`)
+	expect(shares).toMatchObject([{ permissions: ['submit'] }])
 })
