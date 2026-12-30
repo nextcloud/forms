@@ -420,8 +420,10 @@ export default defineComponent({
 			const shares = (props.form.shares as ShareLike[]).filter(
 				(share) => share.shareType === SHARE_TYPES.SHARE_TYPE_LINK,
 			)
-			shares.sort((a: ShareLike, b: ShareLike) =>
-				isEmbeddingAllowed(a) ? 1 : isEmbeddingAllowed(b) ? -1 : 0,
+			shares.sort(
+				(a: ShareLike, b: ShareLike) =>
+					Number(isEmbeddingAllowed(a)) - Number(isEmbeddingAllowed(b))
+					|| a.id - b.id,
 			)
 			return shares
 		})
