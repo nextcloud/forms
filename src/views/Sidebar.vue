@@ -287,7 +287,6 @@ export default defineComponent({
 			)
 			localShares.value = newShares
 			emit('update:form', { ...props.form, shares: newShares })
-			emitEvent('forms:last-updated:set', props.form.id)
 		}
 
 		watch(

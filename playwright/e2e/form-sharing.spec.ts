@@ -145,3 +145,50 @@ test('Permissions changed in quick succession are all saved', async ({ page }) =
 	await expect.poll(savedPermissions).toEqual(['submit', 'edit'])
 	await expect(viewResponses).not.toBeChecked()
 })
+
+test('Remove a share while its permission changes are being saved', async ({
+	page,
+}) => {
+	const recipient = await createRandomUser()
+	const form = await api(page.request, 'POST', '/forms')
+	await api(page.request, 'POST', `/forms/${form.id}/shares`, {
+		shareType: 0,
+		shareWith: recipient.userId,
+		permissions: ['submit'],
+	})
+	const requests: string[] = []
+	let letRequestsPass = () => {}
+	const allClicked = new Promise<void>((resolve) => {
+		letRequestsPass = resolve
+	})
+	await page.route(/\/shares\/\d+$/, async (route) => {
+		requests.push(route.request().method())
+		await allClicked
+		await route.continue()
+	})
+	await page.goto(`apps/forms/${form.hash}/edit`)
+	await page.getByRole('button', { name: 'Share', exact: true }).click()
+	const share = page
+		.getByRole('complementary')
+		.getByRole('listitem')
+		.filter({ hasText: recipient.userId })
+	await share.getByRole('button').first().click()
+	const viewResponses = page.getByRole('menuitemcheckbox', {
+		name: 'View responses',
+	})
+	await page.getByRole('menuitemcheckbox', { name: 'Edit form' }).click()
+	await viewResponses.click()
+	await viewResponses.click()
+	await viewResponses.click()
+
+	const shareRemoved = waitForApiResponse(page, 'DELETE')
+	await page.getByRole('menuitem', { name: 'Delete' }).click()
+	letRequestsPass()
+	expect((await shareRemoved).ok()).toBeTruthy()
+
+	await expect(share).toHaveCount(0)
+	expect(requests).toEqual(['PATCH', 'PATCH', 'DELETE'])
+	await expect(
+		page.getByText('There was an error while updating the share'),
+	).toHaveCount(0)
+})
