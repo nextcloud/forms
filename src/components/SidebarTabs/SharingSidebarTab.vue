@@ -523,7 +523,7 @@ export default defineComponent({
 				)
 			}
 			latestUpdates.set(id, updatedShare)
-			emit('updateShare', updatedShare)
+			emit('updateShare', { id, permissions: updatedShare.permissions })
 
 			shareUpdates = shareUpdates.then(async () => {
 				isLoading.value = true
@@ -555,7 +555,10 @@ export default defineComponent({
 
 				if (latestUpdates.get(id) === updatedShare) {
 					latestUpdates.delete(id)
-					emit('updateShare', savedShares.get(id))
+					emit('updateShare', {
+						id,
+						permissions: savedShares.get(id)?.permissions,
+					})
 				}
 			})
 			return shareUpdates
@@ -701,7 +704,7 @@ export default defineComponent({
 			}
 
 			try {
-				const response = await axios.patch(
+				await axios.patch(
 					generateOcsUrl('apps/forms/api/v3/forms/{id}/shares/{shareId}', {
 						id: props.form.id,
 						shareId: share.id,
@@ -713,11 +716,7 @@ export default defineComponent({
 					},
 				)
 
-				emit('updateShare', {
-					...share,
-					id: OcsResponse2Data(response),
-					shareWith: token,
-				})
+				emit('updateShare', { id: share.id, shareWith: token })
 			} catch (error) {
 				logger.error('Error while updating share token', {
 					error,
