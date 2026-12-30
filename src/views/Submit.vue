@@ -966,11 +966,11 @@ export default defineComponent({
 		})
 
 		/**
-		 * LocalStorage key of the current user's answer draft, or null without a logged-in user
+		 * LocalStorage key of the current user's answer draft, or null without a logged-in user and while editing a response
 		 */
 		const draftStorageKey = computed<string | null>(() => {
 			const uid = getCurrentUser()?.uid
-			return uid
+			return uid && !submissionId.value
 				? `nextcloud_forms_${uid}_${props.publicView ? props.shareHash : props.hash}`
 				: null
 		})
@@ -1192,32 +1192,6 @@ export default defineComponent({
 		}
 
 		/**
-		 * Replace the stored draft with all current answers (e.g. after loading a submission)
-		 */
-		function saveAllAnswersToLocalStorage(): void {
-			if (!draftStorageKey.value) {
-				return
-			}
-			const state: StoredAnswersMap = {}
-			for (const question of validQuestions.value) {
-				const value = answers.value[question.id]
-				if (
-					value === undefined
-					|| (Array.isArray(value)
-						? value.length === 0
-						: Object.keys(value).length === 0)
-				) {
-					continue
-				}
-				state[`${question.id}`] = {
-					value,
-					type: answerTypes[question.type].component.name ?? '',
-				}
-			}
-			localStorage.setItem(draftStorageKey.value, JSON.stringify(state))
-		}
-
-		/**
 		 * Deletes a non-existing field from local storage
 		 */
 		function deleteFormFieldFromLocalStorage(): void {
@@ -1375,7 +1349,6 @@ export default defineComponent({
 						)
 						.map((question) => question.id),
 				)
-				saveAllAnswersToLocalStorage()
 			} catch (error) {
 				logger.error('Error while loading response', { error })
 				showError(
