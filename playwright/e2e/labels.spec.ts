@@ -156,6 +156,40 @@ test('The focus stays in the section in which a form with several labels is arch
 	}
 })
 
+test('Cancelling a deletion returns the focus to the label or form', async ({
+	page,
+	appNavigation,
+}) => {
+	const forms = await createForms(page.request, ['Team offsite', 'Summer party'])
+	const events = await api(page.request, 'POST', '/labels', { name: 'Events' })
+	for (const id of forms) {
+		await api(page.request, 'PUT', `/forms/${id}/labels`, {
+			labelIds: [events.id],
+		})
+	}
+	await page.goto('apps/forms', { waitUntil: 'networkidle' })
+	const cancel = page.getByRole('dialog').getByRole('button', { name: 'Cancel' })
+
+	await appNavigation.clickLabelAction('Events', 'Delete label')
+	await expect(cancel).toBeFocused()
+	await cancel.press('Enter')
+	await expect(
+		appNavigation.navigationLocator.getByRole('button', {
+			name: 'Actions for label Events',
+		}),
+	).toBeFocused()
+
+	await appNavigation.clickFormAction('Team offsite', 'Delete form')
+	await expect(cancel).toBeFocused()
+	await cancel.press('Enter')
+	await expect(appNavigation.getLabelForm('Events', 'Team offsite')).toBeFocused()
+
+	await appNavigation.clickFormAction('Team offsite', 'Delete form')
+	await expect(cancel).toBeFocused()
+	await page.getByRole('button', { name: 'Delete permanently' }).press('Enter')
+	await expect(appNavigation.getLabelForm('Events', 'Summer party')).toBeFocused()
+})
+
 test('A new form can be labelled right away', async ({ page, appNavigation }) => {
 	await api(page.request, 'POST', '/labels', { name: 'Events' })
 	await page.goto('apps/forms', { waitUntil: 'networkidle' })

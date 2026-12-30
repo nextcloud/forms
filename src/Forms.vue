@@ -1446,8 +1446,8 @@ export default defineComponent({
 			item?: Element,
 		): void => {
 			const form = forms.value.find((ownForm) => ownForm.id === id)
-			void focusNeighbourOf(item)
 			void onDeleteForm(id)
+			void focusNeighbourOf(item)
 			if (!form || permanent) {
 				return
 			}

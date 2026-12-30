@@ -572,6 +572,7 @@ export default defineComponent({
 				labelConfirm: t('forms', 'Delete permanently'),
 				labelReject: t('forms', 'Cancel'),
 			})
+			item.value?.$el.querySelector('a')?.focus()
 
 			if (shouldDelete) {
 				await onDeleteForm(true)
