@@ -22,6 +22,7 @@
     "Select all" : "ყველას არჩევა",
     "Change" : "შეცვლა",
     "Save" : "Save",
+    "Close" : "Close",
     "Uploaded" : "აიტვირთა",
     "Delete" : "წაშლა",
     "Hidden" : "უჩინარი",
@@ -59,6 +60,8 @@
     "Color" : "ფერი",
     "Phone number" : "ტელეფონის ნომერი",
     "URL" : "URL",
-    "Maybe" : "შესაძლოა"
+    "Maybe" : "შესაძლოა",
+    "Export" : "ექსპორტი",
+    "Import" : "იმპორტი"
 },"pluralForm" :"nplurals=2; plural=(n!=1);"
 }

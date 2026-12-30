@@ -30,6 +30,7 @@
     "Modified" : "O'zgartirilgan",
     "Select all" : "Barchasini tanash",
     "Save" : "Saqlash",
+    "Close" : "Yopish",
     "Delete" : "O'chirish",
     "Hidden" : "Yashirin",
     "Edit {title}" : " {title}ni tahrirlash",
@@ -76,6 +77,8 @@
     "Color" : "Rang",
     "Email address" : "E-pochta manzili",
     "URL" : "URL",
-    "Maybe" : "Balki"
+    "Maybe" : "Balki",
+    "Export" : "Eksport",
+    "Import" : "Import"
 },"pluralForm" :"nplurals=1; plural=0;"
 }

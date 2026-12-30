@@ -38,6 +38,7 @@ OC.L10N.register(
     "Modified" : "Modificat",
     "Change" : "Modificar",
     "Save" : "Save",
+    "Close" : "Close",
     "Uploaded" : "Mandat",
     "Delete" : "Suprimir",
     "Hidden" : "Amagat",
@@ -80,6 +81,8 @@ OC.L10N.register(
     "Document" : "Document",
     "Phone number" : "Numèro de telefòn",
     "Email address" : "Adreça mail",
-    "URL" : "URL"
+    "URL" : "URL",
+    "Export" : "Exportar",
+    "Import" : "Importar"
 },
 "nplurals=2; plural=(n > 1);");

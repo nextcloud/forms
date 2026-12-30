@@ -24,6 +24,7 @@ OC.L10N.register(
     "Select all" : "ყველას არჩევა",
     "Change" : "შეცვლა",
     "Save" : "Save",
+    "Close" : "Close",
     "Uploaded" : "აიტვირთა",
     "Delete" : "წაშლა",
     "Hidden" : "უჩინარი",
@@ -61,6 +62,8 @@ OC.L10N.register(
     "Color" : "ფერი",
     "Phone number" : "ტელეფონის ნომერი",
     "URL" : "URL",
-    "Maybe" : "შესაძლოა"
+    "Maybe" : "შესაძლოა",
+    "Export" : "ექსპორტი",
+    "Import" : "იმპორტი"
 },
 "nplurals=2; plural=(n!=1);");

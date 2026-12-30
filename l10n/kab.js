@@ -37,6 +37,7 @@ OC.L10N.register(
     "Select all" : "Fren-iten akk",
     "Change" : "Snifel",
     "Save" : "Sekles",
+    "Close" : "Mdel",
     "Library" : "Tanedlist",
     "Delete" : "Kkes",
     "Hidden" : "Udrig",
@@ -103,6 +104,8 @@ OC.L10N.register(
     "Phone number" : "Uṭṭun n tiliɣri",
     "Email address" : "Tansa imayl",
     "URL" : "URL",
-    "Maybe" : "Ahat"
+    "Maybe" : "Ahat",
+    "Export" : "Sifeḍ",
+    "Import" : "Kter"
 },
 "nplurals=2; plural=(n != 1);");
