@@ -155,13 +155,23 @@ export default defineComponent({
 		}
 
 		/**
+		 * Grant or remove the results permission, removing it also removes the results_delete permission
+		 *
 		 * @param hasPermission If the results permission should be granted
 		 */
 		const updatePermissionResults = (hasPermission: boolean): void => {
-			if (hasPermission === false) {
-				updatePermission(PERMISSION_TYPES.PERMISSION_RESULTS_DELETE, false)
+			if (hasPermission) {
+				updatePermission(PERMISSION_TYPES.PERMISSION_RESULTS, true)
+				return
 			}
-			updatePermission(PERMISSION_TYPES.PERMISSION_RESULTS, hasPermission)
+			emit('update:share', {
+				...(props.share as ShareLike),
+				permissions: (props.share as ShareLike).permissions.filter(
+					(permission) =>
+						permission !== PERMISSION_TYPES.PERMISSION_RESULTS
+						&& permission !== PERMISSION_TYPES.PERMISSION_RESULTS_DELETE,
+				),
+			})
 		}
 
 		/**
