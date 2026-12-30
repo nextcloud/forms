@@ -92,7 +92,6 @@ class FormsMigrator implements IMigrator {
 			if ($formData['deletedAt'] === null) {
 				unset($formData['deletedAt']);
 			}
-			unset($formData['color']);
 			foreach ($formData['submissions'] as $sKey => $submission) {
 				unset($formData['submissions'][$sKey]['id']);
 				unset($formData['submissions'][$sKey]['formId']);
