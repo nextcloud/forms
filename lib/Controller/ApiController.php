@@ -87,6 +87,7 @@ use Psr\Log\LoggerInterface;
  * @psalm-import-type FormsSubmission from ResponseDefinitions
  * @psalm-import-type FormsSubmissions from ResponseDefinitions
  * @psalm-import-type FormsPublicSubmissions from ResponseDefinitions
+ * @psalm-import-type FormsRecentSubmission from ResponseDefinitions
  * @psalm-import-type FormsSummary from ResponseDefinitions
  * @psalm-import-type FormsTemplate from ResponseDefinitions
  * @psalm-import-type FormsUploadedFile from ResponseDefinitions
@@ -1824,6 +1825,24 @@ class ApiController extends OCSController {
 	}
 
 	// Submissions
+
+	/**
+	 * Get the newest submissions to all forms whose responses the current user may see, newest first
+	 *
+	 * Contains the own forms and the forms shared with the `results` permission, without archived forms and forms in
+	 * the trash.
+	 *
+	 * @param int<min, max> $limit (optional) The maximum number of submissions to retrieve, from 1 to 100, other values are capped. Defaults to `25`
+	 * @return DataResponse<Http::STATUS_OK, list<FormsRecentSubmission>, array{}>
+	 *
+	 * 200: the newest submissions, without their answers
+	 */
+	#[CORS()]
+	#[NoAdminRequired()]
+	#[ApiRoute(verb: 'GET', url: '/api/v3/submissions')]
+	public function getRecentSubmissions(int $limit = 25): DataResponse {
+		return new DataResponse($this->submissionService->getRecentSubmissions(max(1, min($limit, 100))));
+	}
 
 	/**
 	 * Get all the submissions of a given form

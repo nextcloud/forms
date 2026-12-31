@@ -51,6 +51,7 @@ use Psr\Log\LoggerInterface;
  * @psalm-import-type FormsSubmission from ResponseDefinitions
  * @psalm-import-type FormsAnswer from ResponseDefinitions
  * @psalm-import-type FormsQuestionSummary from ResponseDefinitions
+ * @psalm-import-type FormsRecentSubmission from ResponseDefinitions
  */
 class SubmissionService {
 	/**
@@ -160,6 +161,32 @@ class SubmissionService {
 		}
 
 		return $submissionList;
+	}
+
+	/**
+	 * Get the newest submissions to all forms whose responses the current user may see, newest first
+	 *
+	 * @param int $limit the maximum number of submissions of all forms together
+	 * @return list<FormsRecentSubmission>
+	 */
+	public function getRecentSubmissions(int $limit): array {
+		$forms = $this->formsService->getFormsWithResultsPermission();
+
+		return array_map(function (Submission $submission) use ($forms): array {
+			$form = $forms[$submission->getFormId()];
+			return $submission->read() + [
+				// TRANSLATORS In lists of recent responses, this text is shown instead of the name of who sent an anonymous response.
+				'userDisplayName' => $submission->isAnonymous() ? $this->l10n->t('Anonymous') : $this->getUserDisplayName($submission->getUserId()),
+				'isAnonymous' => $submission->isAnonymous(),
+				'form' => [
+					'id' => $form->getId(),
+					'hash' => $form->getHash(),
+					'title' => (string)$form->getTitle(),
+					'headerImage' => $form->getHeaderImage(),
+					'color' => $form->getColor(),
+				],
+			];
+		}, $this->submissionMapper->findNewestByForms(array_keys($forms), $limit));
 	}
 
 	/**

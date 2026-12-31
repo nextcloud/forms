@@ -23,6 +23,7 @@ class SubmissionMapper extends QBMapper {
 	use TTransactional;
 
 	private const CHUNK_SIZE = 1000;
+	private const UNION_SIZE = 100;
 
 	/**
 	 * SubmissionMapper constructor.
@@ -83,6 +84,43 @@ class SubmissionMapper extends QBMapper {
 		$this->filterByTimestamp($qb, $before, $after);
 
 		return $this->findEntities($qb);
+	}
+
+	/**
+	 * Get the newest submissions of several forms together, newest first. Reads at most `$limit` submissions of each form.
+	 *
+	 * @param list<int> $formIds The IDs of the forms
+	 * @param int $limit The maximum number of submissions of all forms together
+	 * @return list<Submission>
+	 */
+	public function findNewestByForms(array $formIds, int $limit): array {
+		$rows = [];
+		foreach (array_chunk($formIds, self::UNION_SIZE) as $formIdsChunk) {
+			$queries = [];
+			foreach ($formIdsChunk as $formId) {
+				$qb = $this->db->getQueryBuilder();
+				$qb->select('*')
+					->from($this->getTableName())
+					->where($qb->expr()->eq('form_id', $qb->expr()->literal($formId, IQueryBuilder::PARAM_INT)))
+					->orderBy('timestamp', 'DESC')
+					->addOrderBy('id', 'DESC')
+					->setMaxResults($limit);
+				$queries[] = 'SELECT * FROM (' . $qb->getSQL() . ') form' . $formId;
+			}
+			$newest = $this->db->getQueryBuilder();
+			$newest->select('*')
+				->from($newest->createFunction('(' . implode(' UNION ALL ', $queries) . ')'), 'newest')
+				->orderBy('timestamp', 'DESC')
+				->addOrderBy('id', 'DESC')
+				->setMaxResults($limit);
+			$result = $newest->executeQuery();
+			$rows = [...$rows, ...$result->fetchAll()];
+			$result->closeCursor();
+			usort($rows, fn (array $a, array $b): int => [(int)$b['timestamp'], (int)$b['id']] <=> [(int)$a['timestamp'], (int)$a['id']]);
+			$rows = array_slice($rows, 0, $limit);
+		}
+
+		return array_map($this->mapRowToEntity(...), $rows);
 	}
 
 	/**

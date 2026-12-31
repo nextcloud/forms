@@ -121,6 +121,22 @@ namespace OCA\Forms;
  *   filteredSubmissionsCount: int
  * }
  *
+ * @psalm-type FormsRecentSubmission = array{
+ *   id: int,
+ *   formId: int,
+ *   userId: string,
+ *   timestamp: int,
+ *   userDisplayName: string,
+ *   isAnonymous: bool,
+ *   form: array{
+ *     id: int,
+ *     hash: string,
+ *     title: string,
+ *     headerImage: ?FormsHeaderImage,
+ *     color: ?string,
+ *   },
+ * }
+ *
  * @psalm-type FormsPublicSubmission = array{
  *   id: int,
  *   formId: int,

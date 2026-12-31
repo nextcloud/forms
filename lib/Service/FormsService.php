@@ -700,6 +700,15 @@ class FormsService {
 	}
 
 	/**
+	 * Can the current user see the responses of everyone to a form, not only the own ones as in {@see canSeeResults()}
+	 *
+	 * @param ?list<Share> $shares all shares of the form if already loaded, null to load them
+	 */
+	public function canSeeAllResults(Form $form, ?array $shares = null): bool {
+		return in_array(Constants::PERMISSION_RESULTS, $this->getPermissions($form, $shares), true);
+	}
+
+	/**
 	 * Determines if the current user has permission to delete the results of a given form.
 	 *
 	 * A user can delete the results of a form if the form is not archived and one of the following conditions is met:
@@ -1050,6 +1059,23 @@ class FormsService {
 		}
 		uasort($forms, fn (Form $a, Form $b): int => $b->getLastUpdated() <=> $a->getLastUpdated());
 		return array_slice($forms, 0, $limit, true);
+	}
+
+	/**
+	 * Get the active forms of {@see getActiveForms()} whose responses the current user may all see. Forms of which the
+	 * user only sees the own responses are left out.
+	 *
+	 * @return array<int, Form> the forms by their id
+	 */
+	public function getFormsWithResultsPermission(): array {
+		$forms = $this->getActiveForms();
+		$sharedForms = array_filter($forms, fn (Form $form): bool => $form->getOwnerId() !== $this->currentUser?->getUID());
+		$shares = $this->shareMapper->findByForms(array_keys($sharedForms));
+
+		return array_filter(
+			$forms,
+			fn (Form $form): bool => $this->canSeeAllResults($form, $shares[$form->getId()] ?? []),
+		);
 	}
 
 	/**

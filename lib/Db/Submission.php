@@ -37,6 +37,13 @@ class Submission extends Entity {
 	}
 
 	/**
+	 * @return bool whether the respondent is anonymous, so the user id is a random one
+	 */
+	public function isAnonymous(): bool {
+		return self::isAnonymousUserId($this->getUserId());
+	}
+
+	/**
 	 * @return array{
 	 *     id: int,
 	 *     formId: int,

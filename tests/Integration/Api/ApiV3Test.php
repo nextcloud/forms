@@ -1885,6 +1885,37 @@ class ApiV3Test extends IntegrationBase {
 		$this->assertEquals($expected, $data);
 	}
 
+	public function testGetRecentSubmissions(): void {
+		$resp = $this->http->request('GET', 'api/v3/submissions?limit=100');
+		$data = $this->OcsResponse2Data($resp);
+
+		$this->assertEquals(200, $resp->getStatusCode());
+		$ofTestForms = array_values(array_filter($data, fn (array $submission): bool => in_array($submission['formId'], array_column($this->testForms, 'id'), true)));
+		$this->assertSame(
+			[['someUser', 'abcdefghij123456'], ['user1', '0123456789abcdef'], ['user2', '0123456789abcdef'], ['user3', '0123456789abcdef']],
+			array_map(fn (array $submission): array => [$submission['userId'], $submission['form']['hash']], $ofTestForms),
+		);
+		$this->assertSame('User No. 1', $ofTestForms[1]['userDisplayName']);
+		$this->assertArrayNotHasKey('answers', $ofTestForms[0]);
+
+		$resp = $this->http->request('GET', 'api/v3/submissions?limit=1');
+		$this->assertCount(1, $this->OcsResponse2Data($resp));
+	}
+
+	public function testGetRecentSubmissionsWithoutResultsPermission(): void {
+		$sharedForm = $this->testForms[1];
+		$qb = \OCP\Server::get(IDBConnection::class)->getQueryBuilder();
+		$qb->update('forms_v2_shares')
+			->set('permissions_json', $qb->createNamedParameter(json_encode([Constants::PERMISSION_SUBMIT])))
+			->where($qb->expr()->eq('form_id', $qb->createNamedParameter($sharedForm['id'], IQueryBuilder::PARAM_INT)))
+			->executeStatement();
+
+		$data = $this->OcsResponse2Data($this->http->request('GET', 'api/v3/submissions?limit=100'));
+
+		$this->assertNotEmpty($data);
+		$this->assertNotContains($sharedForm['id'], array_column($data, 'formId'));
+	}
+
 	public function testDeleteSubmission() {
 		// Get submissions first to find a submission ID
 		$resp = $this->http->request('GET', "api/v3/forms/{$this->testForms[0]['id']}/submissions");
