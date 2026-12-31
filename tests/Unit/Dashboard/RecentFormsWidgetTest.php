@@ -123,9 +123,12 @@ class RecentFormsWidgetTest extends TestCase {
 	}
 
 	public function testItemOfAFormWithoutTitle(): void {
-		$this->mockForms([self::form('', 10)]);
+		$untitled = new Form();
+		$untitled->setHash('hash');
+		$untitled->setLastUpdated(5);
+		$this->mockForms([self::form('', 0), $untitled]);
 
-		$this->assertSame('New form', $this->widget->getItems('user')[0]->getTitle());
+		$this->assertSame(['New form', 'New form'], array_map(fn (WidgetItem $item): string => $item->getTitle(), $this->widget->getItems('user')));
 	}
 
 	public function testNoForms(): void {
