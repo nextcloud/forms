@@ -351,10 +351,6 @@ class HeaderImageService {
 	}
 
 	/**
-	 * @return bool whether the picker offers the shipped images, which an admin can turn off all at once, also those
-	 *              of later versions
-	 */
-	/**
 	 * @param IQueryBuilder $qb the query to add the condition to
 	 * @param string $name the file name of an image of the library
 	 * @return string the condition that a form shows the image as header image
@@ -365,6 +361,10 @@ class HeaderImageService {
 		));
 	}
 
+	/**
+	 * @return bool whether the picker offers the shipped images, which an admin can turn off all at once, also those
+	 *              of later versions
+	 */
 	private function allowsShipped(): bool {
 		return $this->appConfig->getAppValueBool(Constants::CONFIG_KEY_ALLOWSHIPPEDHEADERIMAGES, true);
 	}
