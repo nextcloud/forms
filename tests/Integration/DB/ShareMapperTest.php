@@ -56,6 +56,7 @@ class ShareMapperTest extends IntegrationBase {
 				'title' => 'Second form',
 				'shares' => [
 					['shareType' => IShare::TYPE_USER, 'shareWith' => 'user1', 'permissions' => ['submit', 'results']],
+					['shareType' => IShare::TYPE_LINK, 'shareWith' => 'link', 'permissions' => ['submit']],
 				],
 			],
 		];
@@ -75,6 +76,13 @@ class ShareMapperTest extends IntegrationBase {
 		);
 	}
 
+	public function testCountSharesByForms(): void {
+		$this->assertSame([], $this->shareMapper->countSharesByForms([]));
+		$counts = $this->shareMapper->countSharesByForms(array_column($this->testForms, 'id'));
+		$this->assertSame(['internal' => 3, 'public' => 0], $counts[$this->testForms[0]['id']]);
+		$this->assertSame(['internal' => 1, 'public' => 1], $counts[$this->testForms[1]['id']]);
+	}
+
 	public function testDeleteByShareWithRemovesUserSharesOnAllForms(): void {
 		$this->shareMapper->deleteByShareWith(IShare::TYPE_USER, 'user1');
 
@@ -82,7 +90,7 @@ class ShareMapperTest extends IntegrationBase {
 			[[IShare::TYPE_GROUP, 'user1'], [IShare::TYPE_USER, 'user2']],
 			$this->remainingShares(0),
 		);
-		$this->assertSame([], $this->remainingShares(1));
+		$this->assertSame([[IShare::TYPE_LINK, 'link']], $this->remainingShares(1));
 	}
 
 	public function testDeleteByShareWithRemovesOnlyTheGivenShareType(): void {
@@ -92,6 +100,6 @@ class ShareMapperTest extends IntegrationBase {
 			[[IShare::TYPE_USER, 'user1'], [IShare::TYPE_USER, 'user2']],
 			$this->remainingShares(0),
 		);
-		$this->assertSame([[IShare::TYPE_USER, 'user1']], $this->remainingShares(1));
+		$this->assertEqualsCanonicalizing([[IShare::TYPE_USER, 'user1'], [IShare::TYPE_LINK, 'link']], $this->remainingShares(1));
 	}
 }

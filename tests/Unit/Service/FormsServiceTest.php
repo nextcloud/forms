@@ -1820,6 +1820,20 @@ class FormsServiceTest extends TestCase {
 		$this->assertEquals($expected, $this->formsService->hasFormExpired($form));
 	}
 
+	public function testAvailabilityWithTimeSnapshotAndSubmissionLimit(): void {
+		$form = Form::fromParams(['state' => Constants::FORM_STATE_ACTIVE, 'opens' => 1000, 'expires' => 1000, 'maxSubmissions' => 2]);
+		$this->assertTrue($this->formsService->hasFormOpened($form, 1000));
+		$this->assertFalse($this->formsService->hasFormOpened($form, 999));
+		$this->assertFalse($this->formsService->hasFormExpired($form, 1000));
+		$this->assertTrue($this->formsService->hasFormExpired($form, 1001));
+		$this->assertFalse($this->formsService->hasReachedMaxSubmissions($form, 1));
+		$this->assertTrue($this->formsService->hasReachedMaxSubmissions($form, 2));
+		$form->setMaxSubmissions(null);
+		$this->assertFalse($this->formsService->hasReachedMaxSubmissions($form, 2));
+		$form->setMaxSubmissions(0);
+		$this->assertFalse($this->formsService->hasReachedMaxSubmissions($form, 2));
+	}
+
 	public static function dataAreFormDatesValid() {
 		return [
 			'none set' => [0, 0, true],

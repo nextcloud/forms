@@ -22,6 +22,7 @@ use OCA\Forms\Db\SubmissionMapper;
 use OCA\Forms\Db\UploadedFileMapper;
 use OCA\Forms\Helper\AnswerKeys;
 use OCA\Forms\Helper\JumpHelper;
+use OCA\Forms\Helper\OutputHelper;
 use OCA\Forms\ResponseDefinitions;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\OCS\OCSException;
@@ -835,7 +836,7 @@ class SubmissionService {
 
 				if (is_array($value) && isset($value['label'])) { // file question type
 					$cell = $activeWorksheet->getCell([$columnIndex, $row])
-						->setValueExplicit($fileFormat === 'csv' ? $this->escapeCSV($value['label']) : $value['label'], DataType::TYPE_STRING);
+						->setValueExplicit($fileFormat === 'csv' ? OutputHelper::escapeSubmissionCsv($value['label']) : $value['label'], DataType::TYPE_STRING);
 					if ($value['url'] !== null) {
 						$cell->getHyperlink()->setUrl($value['url']);
 					}
@@ -877,19 +878,6 @@ class SubmissionService {
 	 */
 	private static function getExistingCellValue(Worksheet $worksheet, int $column, int $row): mixed {
 		return $worksheet->cellExists([$column, $row]) ? $worksheet->getCell([$column, $row])->getValue() : null;
-	}
-
-	/**
-	 * Escape a value for writing it to a CSV file.
-	 * This is needed to ensure the CSV, when loaded into an spreadsheet application, does not execute potential formulas.
-	 */
-	private function escapeCSV(string $value): string {
-		$BAD_CHARACTERS = ['=', '+', '-', '@', "\t", "\r"];
-		if (strlen($value) > 0 && in_array(mb_str_split($value)[0], $BAD_CHARACTERS, true)) {
-			// Escape the value by adding a leading single quote
-			return "'$value";
-		}
-		return $value;
 	}
 
 	/**
@@ -1778,7 +1766,7 @@ class SubmissionService {
 		if (is_array($value) && isset($value['typedValue'])) {
 			if ($fileFormat === 'csv') {
 				$activeWorksheet->getCell([$column, $row])
-					->setValueExplicit($this->escapeCSV($value['stringValue']), DataType::TYPE_STRING);
+					->setValueExplicit(OutputHelper::escapeSubmissionCsv($value['stringValue']), DataType::TYPE_STRING);
 			} else {
 				$activeWorksheet->setCellValue([$column, $row], $value['typedValue']);
 				if ($value['numberFormat'] !== null) {
@@ -1798,7 +1786,7 @@ class SubmissionService {
 		// CSV is escaped (not typed) to neutralise formula-triggering values when opened in a spreadsheet app.
 		if ($fileFormat === 'csv') {
 			$activeWorksheet->getCell([$column, $row])
-				->setValueExplicit($this->escapeCSV($value), DataType::TYPE_STRING);
+				->setValueExplicit(OutputHelper::escapeSubmissionCsv($value), DataType::TYPE_STRING);
 			return;
 		}
 

@@ -1496,6 +1496,24 @@ class ApiControllerTest extends TestCase {
 		];
 	}
 
+	public function testNewSubmissionRejectsReachedLimitBeforeInsert(): void {
+		$form = new Form();
+		$form->setId(1);
+		$form->setOwnerId('admin');
+		$form->setMaxSubmissions(1);
+		$this->formsService->method('loadFormForSubmission')->willReturn($form);
+		$this->formsService->method('getQuestions')->willReturn([]);
+		$this->formsService->expects($this->once())->method('hasReachedMaxSubmissions')->with($form, 1)->willReturn(true);
+		$this->submissionService->method('validateSubmission')->willReturn([]);
+		$this->formAccess();
+		$this->submissionMapper->method('countSubmissions')->with(1)->willReturn(1);
+		$this->submissionMapper->expects($this->never())->method('insert');
+
+		$this->expectException(OCSForbiddenException::class);
+		$this->expectExceptionMessage('Maximum number of submissions reached');
+		$this->apiController->newSubmission(1, [], '');
+	}
+
 	/**
 	 * @dataProvider dataNewSubmissionMaxSubmissionsAfterInsert
 	 */

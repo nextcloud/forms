@@ -80,6 +80,31 @@ class ShareMapper extends QBMapper {
 
 	/**
 	 * @param list<int> $formIds
+	 * @return array<int, array{internal: int, public: int}>
+	 */
+	public function countSharesByForms(array $formIds): array {
+		$counts = [];
+		foreach (array_chunk(array_unique($formIds), 1000) as $chunk) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('form_id', 'share_type', $qb->func()->count('id', 'share_count'))
+				->from($this->getTableName())
+				->where($qb->expr()->in('form_id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)))
+				->groupBy('form_id')
+				->addGroupBy('share_type');
+			$result = $qb->executeQuery();
+			while ($row = $result->fetch()) {
+				$formId = (int)$row['form_id'];
+				$counts[$formId] ??= ['internal' => 0, 'public' => 0];
+				$type = (int)$row['share_type'] === IShare::TYPE_LINK ? 'public' : 'internal';
+				$counts[$formId][$type] += (int)$row['share_count'];
+			}
+			$result->closeCursor();
+		}
+		return $counts;
+	}
+
+	/**
+	 * @param list<int> $formIds
 	 * @return array<int, list<int>> the different share types of each form that has a share, by form id
 	 */
 	public function findShareTypesByForms(array $formIds): array {

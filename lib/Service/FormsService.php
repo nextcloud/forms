@@ -308,7 +308,7 @@ class FormsService {
 		$submissionCount = $maxSubmissions !== null || $hasResultsPermission
 			? $this->submissionMapper->countSubmissions($form->getId())
 			: 0;
-		$result['isMaxSubmissionsReached'] = $maxSubmissions !== null && $submissionCount >= $maxSubmissions;
+		$result['isMaxSubmissionsReached'] = $this->hasReachedMaxSubmissions($form, $submissionCount);
 
 		// Append submissionCount if currentUser has permissions to see results
 		if ($hasResultsPermission) {
@@ -1071,15 +1071,17 @@ class FormsService {
 	/**
 	 * Check if the form was closed or archived or has expired.
 	 *
-	 * @param Form $form
-	 * @return boolean
+	 * @param Form $form The form to check
+	 * @param int|null $now Current timestamp; defaults to the current time
+	 * @return bool Whether the form has expired, is closed, or is archived
 	 */
-	public function hasFormExpired(Form $form): bool {
+	public function hasFormExpired(Form $form, ?int $now = null): bool {
 		// Check for form state first
 		if ($form->getState() !== Constants::FORM_STATE_ACTIVE) {
 			return true;
 		}
-		return ($form->getExpires() !== 0 && $form->getExpires() < time());
+		$expires = (int)$form->getExpires();
+		return $expires !== 0 && $expires < ($now ?? time());
 	}
 
 	/**
@@ -1095,9 +1097,25 @@ class FormsService {
 
 	/**
 	 * Check if the opening date of the form has been reached.
+	 *
+	 * @param Form $form The form to check
+	 * @param int|null $now Current timestamp; defaults to the current time
+	 * @return bool Whether the opening date has been reached
 	 */
-	public function hasFormOpened(Form $form): bool {
-		return $form->getOpens() <= time();
+	public function hasFormOpened(Form $form, ?int $now = null): bool {
+		return $form->getOpens() <= ($now ?? time());
+	}
+
+	/**
+	 * Check if the form has reached its configured submission limit.
+	 *
+	 * @param Form $form The form to check
+	 * @param int $count Number of submissions received
+	 * @return bool Whether the configured limit has been reached
+	 */
+	public function hasReachedMaxSubmissions(Form $form, int $count): bool {
+		$max = $form->getMaxSubmissions();
+		return $max !== null && $max > 0 && $count >= $max;
 	}
 
 	/**

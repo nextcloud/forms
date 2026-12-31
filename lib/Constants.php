@@ -171,7 +171,7 @@ class Constants {
 	public const FORM_STATE_ARCHIVED = 2;
 
 	/**
-	 * Names of the form states, used in the audit log
+	 * Names of the form states
 	 */
 	public const FORM_STATE_NAMES = [
 		self::FORM_STATE_ACTIVE => 'active',

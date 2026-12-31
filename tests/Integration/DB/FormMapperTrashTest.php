@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace OCA\Forms\Tests\Integration\DB;
 
+use OCA\Forms\Constants;
 use OCA\Forms\Db\Form;
 use OCA\Forms\Db\FormMapper;
 use OCA\Forms\Tests\Integration\IntegrationBase;
@@ -103,10 +104,43 @@ class FormMapperTrashTest extends IntegrationBase {
 		);
 	}
 
+	public function testFindForListingFiltersOwnerTitleAndTrash(): void {
+		$active = $this->formMapper->findById($this->testForms[0]['id']);
+		$active->setTitle('Trash Mapper Literal 100% Match');
+		$active->setDescription('description-only-term');
+		$this->formMapper->update($active);
+		$trashed = $this->formMapper->findById($this->testForms[1]['id'], true);
+		$trashed->setTitle('Trash Mapper Literal 100% Trashed');
+		$this->formMapper->update($trashed);
+
+		$this->assertSame([$active->getId()], $this->ids($this->formMapper->findForListing('trash_alice', '100% mATch', false, 0, 500)));
+		$this->assertSame([], $this->formMapper->findForListing('trash_alice', 'description-only-term', true, 0, 500));
+		$this->assertSame([], $this->formMapper->findForListing('trash_bob', 'Literal', true, 0, 500));
+		$this->assertSame([$active->getId()], $this->ids($this->formMapper->findForListing(null, 'Trash Mapper Literal 100%', false, 0, 500)));
+		$this->assertSame([$active->getId(), $trashed->getId()], $this->ids($this->formMapper->findForListing(null, 'Trash Mapper Literal 100%', true, 0, 500)));
+		$this->assertSame([], $this->formMapper->findForListing('trash_alice', '100_', true, 0, 500));
+		$this->assertSame([$active->getId()], $this->ids($this->formMapper->findForListing('trash_alice', 'Literal', true, 0, 1)));
+		$this->assertSame([$trashed->getId()], $this->ids($this->formMapper->findForListing('trash_alice', 'Literal', true, $active->getId(), 1)));
+		$this->assertSame([], $this->formMapper->findForListing('trash_alice', 'Literal', true, $trashed->getId(), 1));
+	}
+
 	public function testFindSharedFormsLeavesOutTrashedForms(): void {
 		$sharedIds = $this->ids($this->formMapper->findSharedForms('trash_bob'));
 
 		$this->assertSame([$this->testForms[0]['id']], array_values(array_intersect($sharedIds, array_column($this->testForms, 'id'))));
+	}
+
+	public function testFindForListingFiltersStoredStates(): void {
+		$closed = $this->formMapper->findById($this->testForms[1]['id'], true);
+		$closed->setState(Constants::FORM_STATE_CLOSED);
+		$this->formMapper->update($closed);
+		$archived = $this->formMapper->findById($this->testForms[2]['id'], true);
+		$archived->setState(Constants::FORM_STATE_ARCHIVED);
+		$this->formMapper->update($archived);
+
+		$this->assertSame([$closed->getId()], $this->ids($this->formMapper->findForListing('trash_alice', null, true, 0, 500, [Constants::FORM_STATE_CLOSED])));
+		$this->assertSame([$this->testForms[0]['id'], $closed->getId()], $this->ids($this->formMapper->findForListing('trash_alice', null, true, 0, 500, [Constants::FORM_STATE_ACTIVE, Constants::FORM_STATE_CLOSED])));
+		$this->assertSame([$archived->getId()], $this->ids($this->formMapper->findForListing('trash_alice', null, true, 0, 500, [Constants::FORM_STATE_ARCHIVED])));
 	}
 
 	public function testFindTrashedByOwnerId(): void {

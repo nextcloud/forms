@@ -2233,7 +2233,7 @@ class ApiController extends OCSController {
 
 		// Check if max submissions limit is reached
 		$maxSubmissions = $form->getMaxSubmissions();
-		if ($maxSubmissions > 0 && $this->submissionMapper->countSubmissions($formId) >= $maxSubmissions) {
+		if ($maxSubmissions > 0 && $this->formsService->hasReachedMaxSubmissions($form, $this->submissionMapper->countSubmissions($formId))) {
 			throw new OCSForbiddenException('Maximum number of submissions reached');
 		}
 

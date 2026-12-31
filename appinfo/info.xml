@@ -76,6 +76,7 @@
 		<command>OCA\Forms\Command\EmptyTrash</command>
 		<command>OCA\Forms\Command\ExportForm</command>
 		<command>OCA\Forms\Command\ImportForm</command>
+		<command>OCA\Forms\Command\ListForms</command>
 		<command>OCA\Forms\Command\TransferOwnership</command>
 	</commands>
 
