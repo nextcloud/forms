@@ -45,6 +45,14 @@ function getRecentForms(page: Page): Locator {
 	return page.getByRole('list', { name: 'Recent forms' }).getByRole('listitem')
 }
 
+/**
+ * @param page The page.
+ * @return The recent responses.
+ */
+function getRecentResponses(page: Page): Locator {
+	return page.getByRole('list', { name: 'Recent responses' }).getByRole('listitem')
+}
+
 test('The overview lists the ten most recent forms and no archived ones', async ({
 	page,
 	appNavigation,
@@ -71,6 +79,226 @@ test('The overview lists the ten most recent forms and no archived ones', async 
 	await expect(getRecentForms(page)).toHaveCount(10)
 })
 
+test('The overview switches to the recent responses', async ({
+	page,
+	browser,
+	baseURL,
+	appNavigation,
+}) => {
+	const recipient = await createRandomUser()
+	const own = await createForm(page, 'Own survey')
+	await api(page.request, 'PATCH', `/forms/${own}`, {
+		keyValuePairs: { isAnonymous: true },
+	})
+	const withResults = await createForm(page, 'With results')
+	const withoutResults = await createForm(page, 'Without results')
+	const shareWith = recipient.userId
+	await api(page.request, 'POST', `/forms/${withResults}/shares`, {
+		shareType: 0,
+		shareWith,
+		permissions: ['submit', 'results'],
+	})
+	await api(page.request, 'POST', `/forms/${withoutResults}/shares`, {
+		shareType: 0,
+		shareWith,
+	})
+	for (const id of [own, withResults, withoutResults]) {
+		await api(page.request, 'POST', `/forms/${id}/submissions`, { answers: {} })
+	}
+
+	await page.goto('apps/forms')
+	await expect(getRecentForms(page)).toHaveCount(3)
+	await page
+		.getByRole('radio', { name: 'Recent responses' })
+		.click({ force: true })
+	await expect(page).toHaveURL(/apps\/forms\/responses$/)
+	await page.getByRole('radio', { name: 'Recent responses' }).focus()
+	await page.keyboard.press('ArrowLeft')
+	await expect(getRecentForms(page)).toHaveCount(3)
+	await expect(page.getByRole('radio', { name: 'Recent forms' })).toBeFocused()
+	await page.keyboard.press('ArrowRight')
+	await expect(page).toHaveURL(/apps\/forms\/responses$/)
+	await expect(page.getByRole('radio', { name: 'Recent responses' })).toBeFocused()
+	await expect(getRecentResponses(page)).toHaveCount(3)
+	const anonymous = getRecentResponses(page).filter({ hasText: 'Anonymous' })
+	await expect(anonymous.getByTitle('Own survey')).toBeVisible()
+	await expect(anonymous.locator('img[src*="/avatar/guest/%3F/"]')).toBeVisible()
+	await expect(
+		getRecentResponses(page).locator('img[src*="/avatar/"]:visible'),
+	).toHaveCount(3)
+	await expect(page.getByText('Respondent', { exact: true })).toBeVisible()
+	await expect(anonymous.getByTitle(/\d:\d{2}:\d{2}/)).toBeVisible()
+	await expect(anonymous.getByRole('link')).toHaveAccessibleName(
+		/Submitted a few seconds ago/,
+	)
+	await page.setViewportSize({ width: 390, height: 844 })
+	await expect(page.getByText('Respondent', { exact: true })).toBeHidden()
+	await expect(anonymous.locator('.nc-datetime')).toBeVisible()
+	await expect(anonymous.getByTitle('Own survey')).toBeVisible()
+	await expect(anonymous.getByRole('link')).toHaveAccessibleName(
+		/Submitted seconds ago/,
+	)
+	await expect(anonymous.locator('img[src*="/avatar/guest/%3F/"]')).toBeVisible()
+	await page.setViewportSize({ width: 1280, height: 720 })
+	await expect(
+		appNavigation.navigationLocator.getByRole('link', { name: 'Overview' }),
+	).toHaveAttribute('aria-current', 'page')
+	await page.goBack()
+	await expect(getRecentForms(page)).toHaveCount(3)
+
+	const recipientPage = await browser.newPage({ baseURL, storageState: undefined })
+	await login(recipientPage.request, recipient)
+	await api(
+		recipientPage.request,
+		'POST',
+		`/forms/${withoutResults}/submissions`,
+		{ answers: {} },
+	)
+	await recipientPage.goto('apps/forms/responses')
+	await expect(getRecentResponses(recipientPage)).toHaveCount(1)
+	await expect(getRecentResponses(recipientPage)).toContainText('With results')
+	await getRecentResponses(recipientPage).getByRole('link').click()
+	await expect(recipientPage).toHaveURL(/\/results\/responses$/)
+	await expect(
+		recipientPage.getByRole('heading', { name: 'With results' }),
+	).toBeVisible()
+	await recipientPage.close()
+})
+
+test('The recent responses follow the forms while the app is open', async ({
+	page,
+	browser,
+	baseURL,
+}) => {
+	const recipient = await createRandomUser()
+	const recipientPage = await browser.newPage({ baseURL, storageState: undefined })
+	await login(recipientPage.request, recipient)
+	const own = await createForm(recipientPage, 'Own survey')
+	await api(recipientPage.request, 'POST', `/forms/${own}/submissions`, {
+		answers: {},
+	})
+	await recipientPage.goto('apps/forms')
+	await expect(getRecentForms(recipientPage)).toHaveCount(1)
+
+	const shared = await createForm(page, 'Shared later')
+	await api(page.request, 'POST', `/forms/${shared}/shares`, {
+		shareType: 0,
+		shareWith: recipient.userId,
+		permissions: ['submit', 'results'],
+	})
+	await api(page.request, 'POST', `/forms/${shared}/submissions`, { answers: {} })
+	await recipientPage
+		.getByRole('radio', { name: 'Recent responses' })
+		.click({ force: true })
+	await expect(getRecentResponses(recipientPage)).toHaveCount(2)
+
+	const item = recipientPage.locator(`[data-form-id="${own}"]`)
+	await item.hover()
+	await item.getByRole('button', { name: 'Form actions' }).click()
+	await recipientPage.getByRole('menuitem', { name: 'Archive form' }).click()
+	await expect(getRecentResponses(recipientPage)).toHaveCount(1)
+	await expect(getRecentResponses(recipientPage)).toContainText('Shared later')
+	await getRecentResponses(recipientPage).getByRole('link').click()
+	await expect(
+		recipientPage.getByRole('heading', { name: 'Shared later' }),
+	).toBeVisible()
+	await recipientPage.close()
+})
+
+test('A recent response opens the results the user got access to meanwhile', async ({
+	page,
+	browser,
+	baseURL,
+}) => {
+	const recipient = await createRandomUser()
+	const recipientPage = await browser.newPage({ baseURL, storageState: undefined })
+	await login(recipientPage.request, recipient)
+	const form = await createForm(page, 'Results later')
+	const share = (await api(page.request, 'POST', `/forms/${form}/shares`, {
+		shareType: 0,
+		shareWith: recipient.userId,
+		permissions: ['submit'],
+	})) as { id: number }
+	await api(page.request, 'POST', `/forms/${form}/submissions`, { answers: {} })
+	await recipientPage.goto('apps/forms')
+	await expect(getRecentForms(recipientPage)).toHaveCount(1)
+
+	await api(page.request, 'PATCH', `/forms/${form}/shares/${share.id}`, {
+		keyValuePairs: { permissions: ['submit', 'results'] },
+	})
+	await recipientPage
+		.getByRole('radio', { name: 'Recent responses' })
+		.click({ force: true })
+	await getRecentResponses(recipientPage).getByRole('link').click()
+	await expect(
+		recipientPage.getByRole('heading', { name: 'Results later' }),
+	).toBeVisible()
+	await recipientPage.close()
+})
+
+test('The recent responses return with a form restored from the trash', async ({
+	page,
+}) => {
+	const form = await createForm(page, 'Survey')
+	await api(page.request, 'POST', `/forms/${form}/submissions`, { answers: {} })
+	await page.goto('apps/forms')
+	const item = getRecentForms(page)
+	await item.hover()
+	await item.getByRole('button', { name: 'Form actions' }).click()
+	await page.getByRole('menuitem', { name: 'Move to trash' }).click()
+	await expect(getRecentForms(page)).toHaveCount(0)
+	const undo = page.getByRole('button', { name: 'Undo' })
+	await expect(undo).toBeVisible()
+
+	await page
+		.getByRole('radio', { name: 'Recent responses' })
+		.click({ force: true })
+	await expect(page.getByText('No recent responses')).toBeVisible()
+	await undo.click()
+	await expect(getRecentResponses(page)).toHaveCount(1)
+})
+
+test('Older responses move up when the form with the newest ones is archived', async ({
+	page,
+}) => {
+	for (const title of ['Quiet survey', 'Busy survey']) {
+		const id = await createForm(page, title)
+		await api(page.request, 'POST', `/forms/${id}/submissions`, { answers: {} })
+	}
+	await page.route(/\/api\/v3\/submissions/, (route) =>
+		route.continue({
+			url: route.request().url().replace('limit=50', 'limit=1'),
+		}),
+	)
+	await page.goto('apps/forms/responses')
+	await expect(getRecentResponses(page)).toContainText(['Busy survey'])
+
+	const item = page.locator('[data-form-id]').filter({ hasText: 'Busy survey' })
+	await item.hover()
+	await item.getByRole('button', { name: 'Form actions' }).click()
+	await page.getByRole('menuitem', { name: 'Archive form' }).click()
+	await expect(getRecentResponses(page)).toContainText(['Quiet survey'])
+})
+
+test('The recent responses tell if there are none or they cannot be loaded', async ({
+	page,
+}) => {
+	await createForm(page, 'Survey')
+	await page.goto('apps/forms/responses')
+	await expect(page).toHaveTitle(/^Recent responses/)
+	await expect(
+		page.getByRole('status').filter({ hasText: 'No recent responses' }),
+	).toBeVisible()
+
+	await page.route(/\/api\/v3\/submissions/, (route) =>
+		route.fulfill({ status: 500 }),
+	)
+	await page.reload()
+	await expect(page.getByRole('alert')).toContainText(
+		'Could not load the recent responses',
+	)
+})
+
 test('The recent forms switch to a grid', async ({ page }) => {
 	await createForm(page, 'Survey')
 	await page.goto('apps/forms')
@@ -91,6 +319,34 @@ test('The recent forms switch to a grid', async ({ page }) => {
 		.poll(async () => (await preview.boundingBox())!.width)
 		.toBeGreaterThan(100)
 	await expect(date).toHaveText('a few seconds ago')
+})
+
+test('The lists load the header image as a small square', async ({ page }) => {
+	const id = await createForm(page, 'Party')
+	await api(page.request, 'PATCH', `/forms/${id}`, {
+		keyValuePairs: { headerImage: { library: 'nextcloud-party.webp' } },
+	})
+	await api(page.request, 'POST', `/forms/${id}/submissions`, { answers: {} })
+	await page.goto('apps/forms')
+
+	const image = getRecentForms(page).locator('.form-preview img')
+	await expect(image).toHaveAttribute('src', /\/nextcloud-party\.webp\/thumbnail$/)
+	await expect
+		.poll(() =>
+			image.evaluate((element: HTMLImageElement) => [
+				element.naturalWidth,
+				element.naturalHeight,
+			]),
+		)
+		.toEqual([200, 200])
+
+	await page.getByRole('button', { name: 'Switch to grid view' }).click()
+	await expect(image).toHaveAttribute('src', /\/nextcloud-party\.webp\/preview$/)
+
+	await page.goto('apps/forms/responses')
+	await expect(
+		getRecentResponses(page).locator('.form-preview img'),
+	).toHaveAttribute('src', /\/nextcloud-party\.webp\/thumbnail$/)
 })
 
 test('The recent forms tell how they are shared', async ({
@@ -166,6 +422,20 @@ test('Archiving a recent form moves the focus to the next one', async ({ page })
 	await page.getByRole('menuitem', { name: 'Archive form' }).click()
 	await expect(getRecentForms(page)).toHaveCount(1)
 	await expect(getRecentForms(page).getByRole('link')).toBeFocused()
+})
+
+test('Archiving the only recent form moves the focus to the shown list', async ({
+	page,
+}) => {
+	await createForm(page, 'Survey')
+	await page.goto('apps/forms')
+
+	const only = getRecentForms(page)
+	await only.hover()
+	await only.getByRole('button', { name: 'Form actions' }).click()
+	await page.getByRole('menuitem', { name: 'Archive form' }).click()
+	await expect(page.getByText('No recent forms')).toBeVisible()
+	await expect(page.getByRole('radio', { name: 'Recent forms' })).toBeFocused()
 })
 
 test('The recent forms leave out the responses and the date on a narrow screen', async ({

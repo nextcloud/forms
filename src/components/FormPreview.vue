@@ -6,6 +6,7 @@
 <template>
 	<div
 		class="form-preview"
+		:class="{ 'form-preview--thumbnail': thumbnail }"
 		:style="form.color ? { '--form-color': form.color } : undefined"
 		aria-hidden="true">
 		<img
@@ -32,7 +33,16 @@ import type { FormsForm } from '../types/Entities.d.ts'
 import { computed, defineComponent, ref, watch } from 'vue'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import FormsIcon from '../../img/forms-dark.svg?raw'
-import { isShippedHeaderImage, toHeaderImageSrc } from '../utils/MediaSrc.ts'
+import {
+	HEADER_IMAGE_THUMBNAIL_SIZE,
+	isShippedHeaderImage,
+	toHeaderImageSrc,
+} from '../utils/MediaSrc.ts'
+
+const thumbnailSize = {
+	x: HEADER_IMAGE_THUMBNAIL_SIZE,
+	y: HEADER_IMAGE_THUMBNAIL_SIZE,
+}
 
 export default defineComponent({
 	name: 'FormPreview',
@@ -47,12 +57,21 @@ export default defineComponent({
 			type: Object as PropType<Pick<FormsForm, 'color' | 'headerImage'>>,
 			required: true,
 		},
+
+		/** Show it as a small square beside a text */
+		thumbnail: {
+			type: Boolean,
+			default: false,
+		},
 	},
 
 	setup(props) {
 		const imageSrc = computed(
 			() =>
-				toHeaderImageSrc(props.form.headerImage, { x: 480, y: 270 }) || null,
+				toHeaderImageSrc(
+					props.form.headerImage,
+					props.thumbnail ? thumbnailSize : { x: 480, y: 270 },
+				) || null,
 		)
 		const imageFailed = ref(false)
 		watch(imageSrc, () => {
@@ -85,6 +104,25 @@ export default defineComponent({
 		var(--color-main-background)
 	);
 	color: var(--form-color, var(--color-primary-element));
+
+	&--thumbnail {
+		--thumbnail-size: calc(var(--default-grid-baseline) * 6);
+		overflow: visible;
+		width: var(--thumbnail-size);
+		height: var(--thumbnail-size);
+		margin: calc((var(--default-clickable-area) - var(--thumbnail-size)) / 2);
+		border-radius: var(--border-radius);
+
+		> :deep(.icon-vue) {
+			min-width: 0;
+			min-height: 0;
+
+			svg {
+				max-width: calc(var(--thumbnail-size) * 6 / 11);
+				max-height: calc(var(--thumbnail-size) * 6 / 11);
+			}
+		}
+	}
 
 	&__image {
 		position: absolute;

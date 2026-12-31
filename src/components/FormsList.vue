@@ -10,18 +10,11 @@
 				:id="headingId"
 				ref="heading"
 				class="forms-list__heading"
+				:class="{ 'hidden-visually': hideTitle }"
 				tabindex="-1">
 				{{ name }}
 			</h2>
-			<NcButton
-				:aria-label="toggleLabel"
-				:title="toggleLabel"
-				variant="tertiary"
-				@click="toggleGridView">
-				<template #icon>
-					<NcIconSvgWrapper :svg="gridView ? IconLists : IconGridView" />
-				</template>
-			</NcButton>
+			<GridViewToggle v-if="!hideTitle" />
 		</div>
 		<p v-if="hint" class="forms-list__hint">
 			{{ hint }}
@@ -59,14 +52,12 @@ import type { PropType } from 'vue'
 import type { FormsForm } from '../types/Entities.d.ts'
 
 import { t } from '@nextcloud/l10n'
-import { computed, defineComponent, ref, useId } from 'vue'
-import NcButton from '@nextcloud/vue/components/NcButton'
+import { defineComponent, ref, useId } from 'vue'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
-import IconGridView from '../../img/symbols/grid_view.svg?raw'
-import IconLists from '../../img/symbols/lists.svg?raw'
+import GridViewToggle from './GridViewToggle.vue'
 import { useColumnHeader } from '../composables/useColumnHeader.ts'
-import { gridView, toggleGridView } from '../composables/useGridView.ts'
+import { gridView } from '../composables/useGridView.ts'
 
 export interface FormsListColumn {
 	key: 'date' | 'deleted' | 'responses' | 'sharing'
@@ -74,13 +65,13 @@ export interface FormsListColumn {
 }
 
 /**
- * Forms as a list with columns or as a grid of cards. The default slot renders one form.
+ * Forms as a list with columns or as a grid of cards. The slot renders one form.
  */
 export default defineComponent({
 	name: 'FormsList',
 
 	components: {
-		NcButton,
+		GridViewToggle,
 		NcEmptyContent,
 		NcIconSvgWrapper,
 	},
@@ -90,6 +81,12 @@ export default defineComponent({
 		name: {
 			type: String,
 			required: true,
+		},
+
+		/** Leave the heading to screen readers, and the button to switch to the grid to the parent */
+		hideTitle: {
+			type: Boolean,
+			default: false,
 		},
 
 		/** Text below the heading */
@@ -132,15 +129,6 @@ export default defineComponent({
 			heading,
 			headingId: useId(),
 			section,
-			toggleGridView,
-			toggleLabel: computed(() =>
-				gridView.value
-					? t('forms', 'Switch to list view')
-					: t('forms', 'Switch to grid view'),
-			),
-
-			IconGridView,
-			IconLists,
 			t,
 		}
 	},

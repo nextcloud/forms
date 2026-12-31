@@ -111,13 +111,13 @@ class PageController extends Controller {
 	}
 
 	/**
-	 * The list of archived forms, of the user's labels or of forms in the trash
+	 * The list of archived forms, of the user's labels, of recent responses or of forms in the trash
 	 *
 	 * @return TemplateResponse
 	 */
 	#[NoAdminRequired()]
 	#[NoCSRFRequired()]
-	#[FrontpageRoute(verb: 'GET', url: '/{list}', requirements: ['list' => 'archived|labels|trash'])]
+	#[FrontpageRoute(verb: 'GET', url: '/{list}', requirements: ['list' => 'archived|labels|responses|trash'])]
 	public function listView(): TemplateResponse {
 		return $this->index();
 	}

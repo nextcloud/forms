@@ -21,10 +21,7 @@
 		@click="mobileCloseNavigation"
 		@update:menuOpen="onMenuOpen">
 		<template #icon>
-			<FormPreview
-				v-if="grid || thumbnail"
-				:class="{ 'app-navigation-form__thumbnail': !grid }"
-				:form="form">
+			<FormPreview v-if="grid || thumbnail" :form="form" :thumbnail="!grid">
 				<span
 					v-if="loading || form.favorite"
 					class="app-navigation-form__badge">
@@ -797,24 +794,7 @@ export default defineComponent({
 	}
 }
 
-.app-navigation-form__thumbnail {
-	--thumbnail-size: calc(var(--default-grid-baseline) * 6);
-	overflow: visible;
-	width: var(--thumbnail-size);
-	height: var(--thumbnail-size);
-	margin: calc((var(--default-clickable-area) - var(--thumbnail-size)) / 2);
-	border-radius: var(--border-radius);
-
-	> :deep(.icon-vue) {
-		min-width: 0;
-		min-height: 0;
-
-		svg {
-			max-width: calc(var(--thumbnail-size) * 6 / 11);
-			max-height: calc(var(--thumbnail-size) * 6 / 11);
-		}
-	}
-
+.form-preview--thumbnail {
 	.app-navigation-form__badge {
 		inset-block-start: calc(var(--default-grid-baseline) * -2);
 		inset-inline-end: calc(var(--default-grid-baseline) * -2);
