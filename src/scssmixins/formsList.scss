@@ -104,18 +104,17 @@
 		}
 
 		@media (max-width: 768px) {
-			&__header-details,
-			:deep(.list-item-details__details > [aria-hidden='true']),
-			:deep(.app-navigation-form__date > [aria-hidden='true']) {
+			&__header-details {
 				display: none;
 			}
 
-			:deep(.app-navigation-form__sharing),
-			:deep(.app-navigation-form__date) {
+			:deep(.app-navigation-form__sharing) {
 				min-width: 0;
 			}
 
-			:deep(.app-navigation-form__responses) {
+			:deep(.app-navigation-form__responses),
+			:deep(.app-navigation-form__date),
+			:deep(.list-item-details__details > .nc-datetime) {
 				position: absolute;
 				width: 1px;
 				min-width: 0;

@@ -76,6 +76,11 @@ test('The recent forms switch to a grid', async ({ page }) => {
 	await page.goto('apps/forms')
 
 	await expect(getRecentForms(page)).toHaveCount(1)
+	const date = getRecentForms(page).getByTitle(/\d:\d{2}:\d{2}/)
+	await expect(date).toHaveText('a few seconds ago')
+	await expect(getRecentForms(page).getByRole('link')).toHaveAccessibleName(
+		/Modified a few seconds ago/,
+	)
 	const preview = getRecentForms(page).locator('.form-preview')
 	const thumbnail = await preview.boundingBox()
 	expect(thumbnail!.width).toBe(24)
@@ -85,6 +90,7 @@ test('The recent forms switch to a grid', async ({ page }) => {
 	await expect
 		.poll(async () => (await preview.boundingBox())!.width)
 		.toBeGreaterThan(100)
+	await expect(date).toHaveText('a few seconds ago')
 })
 
 test('The recent forms tell how they are shared', async ({
@@ -168,13 +174,16 @@ test('The recent forms leave out the responses and the date on a narrow screen',
 	await createForm(page, 'Survey')
 	await page.goto('apps/forms')
 	const responses = getRecentForms(page).getByText('0 responses')
-	const date = getRecentForms(page).getByText('a few seconds ago', { exact: true })
+	const date = getRecentForms(page).locator('.app-navigation-form__date')
 	await expect(responses).toBeVisible()
 	await expect(date).toBeVisible()
 
 	await page.setViewportSize({ width: 390, height: 844 })
 	await expect(responses).toHaveCSS('width', '1px')
-	await expect(date).toBeHidden()
+	await expect(date).toHaveCSS('width', '1px')
+	await expect(getRecentForms(page).getByRole('link')).toHaveAccessibleName(
+		/Modified a few seconds ago/,
+	)
 })
 
 test('The overview offers the four most recent templates', async ({
