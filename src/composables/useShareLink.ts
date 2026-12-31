@@ -3,9 +3,11 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { showError, showSuccess } from '@nextcloud/dialogs'
+import { showSuccess } from '@nextcloud/dialogs'
 import { t } from '@nextcloud/l10n'
 import { generateUrl } from '@nextcloud/router'
+import { spawnDialog } from '@nextcloud/vue/functions/dialog'
+import ManualCopyDialog from '../components/ManualCopyDialog.vue'
 import logger from '../utils/Logger.ts'
 
 export interface Share {
@@ -69,8 +71,12 @@ export function useShareLink(
 			await navigator.clipboard.writeText(link)
 			showSuccess(t('forms', 'Form link copied'))
 		} catch (error) {
-			showError(t('forms', 'Cannot copy, please copy the link manually'))
 			logger.error('Copy link failed', { error })
+			await spawnDialog(ManualCopyDialog, {
+				name: t('forms', 'Cannot copy, please copy the link manually'),
+				label: t('forms', 'Link'),
+				text: link,
+			})
 		}
 
 		;(event.target as HTMLElement).focus()
@@ -87,8 +93,12 @@ export function useShareLink(
 			await navigator.clipboard.writeText(code)
 			showSuccess(t('forms', 'Embedding code copied'))
 		} catch (error) {
-			showError(t('forms', 'Cannot copy the code'))
 			logger.error('Copy embedding code failed', { error })
+			await spawnDialog(ManualCopyDialog, {
+				name: t('forms', 'Cannot copy the code'),
+				label: t('forms', 'Embedding code'),
+				text: code,
+			})
 		}
 
 		;(event.target as HTMLElement).focus()

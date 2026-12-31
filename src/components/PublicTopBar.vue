@@ -38,6 +38,7 @@ import IconListAltFill from '../../img/symbols/list_alt-fill.svg?raw'
 import IconListAlt from '../../img/symbols/list_alt.svg?raw'
 import IconVisibilityFill from '../../img/symbols/visibility-fill.svg?raw'
 import IconVisibility from '../../img/symbols/visibility.svg?raw'
+import { getLinkHash } from '../utils/PrefilledLink.ts'
 
 type PublicViewId = 'form' | 'summary' | 'responses'
 
@@ -96,7 +97,9 @@ export default defineComponent({
 			const options = [
 				{
 					ariaLabel: t('forms', 'View form'),
-					href: props.formUrl || window.location.href,
+					href: props.formUrl
+						? props.formUrl + getLinkHash()
+						: window.location.href,
 					icon: IconVisibility,
 					iconActive: IconVisibilityFill,
 					title: t('forms', 'Form'),
@@ -104,7 +107,7 @@ export default defineComponent({
 				},
 				{
 					ariaLabel: t('forms', 'Show summary'),
-					href: summaryUrl,
+					href: summaryUrl + getLinkHash(),
 					icon: IconInsertChart,
 					iconActive: IconInsertChartFill,
 					title: t('forms', 'Summary'),
@@ -114,7 +117,7 @@ export default defineComponent({
 			if (props.showsResponses) {
 				options.push({
 					ariaLabel: t('forms', 'Show responses'),
-					href: summaryUrl + '#responses',
+					href: summaryUrl + getLinkHash(true),
 					icon: IconListAlt,
 					iconActive: IconListAltFill,
 					title: t('forms', 'Responses'),

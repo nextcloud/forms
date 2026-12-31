@@ -49,7 +49,7 @@
 					<span>{{ t('forms', 'Internal link') }}</span>
 					<span>{{ t('forms', 'Only for people with access') }}</span>
 				</div>
-				<NcActions>
+				<NcActions :inline="1">
 					<NcActionLink
 						:href="getInternalShareLink(form.hash)"
 						@click.prevent="
@@ -60,6 +60,12 @@
 						</template>
 						{{ t('forms', 'Copy to clipboard') }}
 					</NcActionLink>
+					<NcActionButton closeAfterClick @click="openPrefillMode()">
+						<template #icon>
+							<NcIconSvgWrapper :svg="IconEdit" />
+						</template>
+						{{ t('forms', 'Get pre-filled link') }}
+					</NcActionButton>
 				</NcActions>
 			</div>
 
@@ -154,6 +160,14 @@
 								<NcIconSvgWrapper :svg="IconQr" />
 							</template>
 							{{ t('forms', 'Show QR code') }}
+						</NcActionButton>
+						<NcActionButton
+							closeAfterClick
+							@click="openPrefillMode(share)">
+							<template #icon>
+								<NcIconSvgWrapper :svg="IconEdit" />
+							</template>
+							{{ t('forms', 'Get pre-filled link') }}
 						</NcActionButton>
 						<NcActionButton
 							v-if="isEmbeddingAllowed(share)"
@@ -277,6 +291,7 @@ import { t } from '@nextcloud/l10n'
 import { generateOcsUrl } from '@nextcloud/router'
 import debounce from 'debounce'
 import { computed, defineComponent, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 import NcActionCheckbox from '@nextcloud/vue/components/NcActionCheckbox'
 import NcActionLink from '@nextcloud/vue/components/NcActionLink'
@@ -298,6 +313,7 @@ import IconCheck from '../../../img/symbols/check.svg?raw'
 import IconCodeBrackets from '../../../img/symbols/code.svg?raw'
 import IconCopyAll from '../../../img/symbols/copy_all.svg?raw'
 import IconDelete from '../../../img/symbols/delete.svg?raw'
+import IconEdit from '../../../img/symbols/edit.svg?raw'
 import IconAccountMultiple from '../../../img/symbols/group.svg?raw'
 import IconLinkBoxVariantOutline from '../../../img/symbols/iframe.svg?raw'
 import IconLink from '../../../img/symbols/link.svg?raw'
@@ -368,6 +384,7 @@ export default defineComponent({
 	emits: ['addShare', 'updateShare', 'removeShare', 'update:formProp'],
 
 	setup(props, { emit }) {
+		const router = useRouter()
 		const { SHARE_TYPES } = useShareTypes()
 		const {
 			copyEmbeddingCode,
@@ -848,6 +865,19 @@ export default defineComponent({
 			}
 		}
 
+		/**
+		 * Open the form to build a link with pre-filled answers
+		 *
+		 * @param share the public link share the link uses, without one the internal link
+		 */
+		const openPrefillMode = (share?: ShareLike): void => {
+			void router.push({
+				name: 'prefill',
+				params: { hash: props.form.hash },
+				query: share ? { share: share.id } : {},
+			})
+		}
+
 		const openQrDialog = (share: ShareLike): void => {
 			qrDialogText.value = getPublicShareLink(share)
 		}
@@ -875,6 +905,7 @@ export default defineComponent({
 			IconPlus,
 			IconCodeBrackets,
 			IconDelete,
+			IconEdit,
 			IconLink,
 			IconLinkBoxVariantOutline,
 			IconAccountMultiple,
@@ -903,6 +934,7 @@ export default defineComponent({
 			isShareTokenLoading,
 			setShareTokenInput,
 			generateNewToken,
+			openPrefillMode,
 			openQrDialog,
 		}
 	},

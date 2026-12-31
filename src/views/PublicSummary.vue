@@ -134,6 +134,7 @@ import IconInsertChartFill from '../../img/symbols/insert_chart-fill.svg?raw'
 import { formatDateAnswers, formatDateSummaries } from '../utils/DateAnswers.ts'
 import logger from '../utils/Logger.ts'
 import OcsResponse2Data from '../utils/OcsResponse2Data.ts'
+import { getLinkHash } from '../utils/PrefilledLink.ts'
 
 interface ResponsesResponse {
 	submissions: FormsSubmission[]
@@ -186,7 +187,7 @@ export default defineComponent({
 		const summaries = ref<Record<number, FormsQuestionSummary>>({})
 		const submissionsCount = ref(0)
 		const activeView = ref<'summary' | 'responses'>(
-			props.showsResponses && window.location.hash === '#responses'
+			props.showsResponses && /^#responses(&|$)/.test(window.location.hash)
 				? 'responses'
 				: 'summary',
 		)
@@ -273,9 +274,9 @@ export default defineComponent({
 			window.history.replaceState(
 				null,
 				'',
-				view === 'responses'
-					? '#responses'
-					: window.location.pathname + window.location.search,
+				window.location.pathname
+					+ window.location.search
+					+ getLinkHash(view === 'responses'),
 			)
 			if (view === 'responses') {
 				void loadResponses()

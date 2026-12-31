@@ -82,6 +82,27 @@ test.describe('Form sharing', () => {
 		])
 	})
 
+	test('A link that cannot be copied is shown', async ({ page }) => {
+		await page.evaluate(() => {
+			navigator.clipboard.writeText = () => Promise.reject(new Error('denied'))
+		})
+		const publicLinks = page.getByRole('group', { name: 'Public links' })
+		const linkCreated = waitForApiResponse(page, 'POST')
+		await publicLinks.getByRole('button', { name: 'Create public link' }).click()
+		await linkCreated
+
+		await publicLinks.getByRole('link', { name: 'Copy to clipboard' }).click()
+		const dialog = page.getByRole('dialog', { name: /copy the link manually/ })
+		const link = dialog.getByRole('textbox', { name: 'Link' })
+		await expect(link).toHaveValue(/\/apps\/forms\/s\/\w+$/)
+		await expect(link).toBeFocused()
+		expect(await page.evaluate(() => getSelection()?.toString())).toBe(
+			await link.inputValue(),
+		)
+		await dialog.getByRole('button', { name: 'Close' }).last().click()
+		await expect(dialog).toBeHidden()
+	})
+
 	test('Remove a public share link', async ({ page }) => {
 		const publicLinks = page.getByRole('group', { name: 'Public links' })
 		const linkCreated = waitForApiResponse(page, 'POST')

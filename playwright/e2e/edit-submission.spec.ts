@@ -10,6 +10,7 @@ import { test as randomUserTest } from '../support/fixtures/random-user.ts'
 import { test as resultsTest } from '../support/fixtures/results.ts'
 import { test as submitTest } from '../support/fixtures/submit.ts'
 import { test as topBarTest } from '../support/fixtures/topBar.ts'
+import { api } from '../support/helpers.ts'
 import { GridSubtype, QuestionType } from '../support/sections/QuestionType.ts'
 import { FormsView } from '../support/sections/TopBarSection.ts'
 
@@ -124,4 +125,38 @@ test.describe('Edit submission', () => {
 		).toHaveValue('Rex')
 		await expect(page.getByRole('dialog', { name: 'Clear form' })).toHaveCount(0)
 	})
+})
+
+test('Editing a response keeps the draft of a new one', async ({
+	page,
+	submitView,
+}) => {
+	const form = await api(page.request, 'POST', '/forms')
+	await api(page.request, 'PATCH', `/forms/${form.id}`, {
+		keyValuePairs: { allowEditSubmissions: true, submitMultiple: true },
+	})
+	const question = await api(page.request, 'POST', `/forms/${form.id}/questions`, {
+		type: 'short',
+		text: 'Pet name',
+	})
+	await api(page.request, 'POST', `/forms/${form.id}/submissions`, {
+		answers: { [question.id]: ['Bello'] },
+	})
+	const { submissions } = await api(
+		page.request,
+		'GET',
+		`/forms/${form.id}/submissions`,
+	)
+	const field = submitView.getQuestion('Pet name').getByRole('textbox')
+	page.on('dialog', (dialog) => void dialog.accept())
+
+	await page.goto(`apps/forms/${form.hash}/submit`)
+	await submitView.fillText('Pet name', 'Rex')
+	await page.goto(`apps/forms/${form.hash}/submit/${submissions[0].id}`)
+	await expect(field).toHaveValue('Bello')
+	await submitView.fillText('Pet name', 'Bella')
+	await submitView.submit()
+
+	await page.goto(`apps/forms/${form.hash}/submit`)
+	await expect(field).toHaveValue('Rex')
 })

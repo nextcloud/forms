@@ -62,11 +62,11 @@ export default defineComponent({
 
 	props: {
 		/**
-		 * The active option
+		 * The active option, undefined if none is active
 		 */
 		active: {
-			type: Object as PropType<PillOption>,
-			required: true,
+			type: Object as PropType<PillOption | undefined>,
+			default: undefined,
 		},
 
 		/**
@@ -100,7 +100,9 @@ export default defineComponent({
 	setup(props, { emit }) {
 		const isMobile = useIsSmallMobile()
 		const pillOptions = computed(() => props.options as PillOption[])
-		const activeId = computed(() => String(props.active.id))
+		const activeId = computed(() =>
+			props.active ? String(props.active.id) : undefined,
+		)
 
 		/**
 		 * Emit the full selected option to keep PillMenu API stable
