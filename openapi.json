@@ -6083,7 +6083,7 @@
                     {
                         "name": "limit",
                         "in": "query",
-                        "description": "(optional) The maximum number of submissions to retrieve. Defaults to `null`",
+                        "description": "(optional) The maximum number of submissions to retrieve, from 1 to 1000, other values are capped. Defaults to `null`",
                         "schema": {
                             "type": "integer",
                             "format": "int64",
@@ -7026,7 +7026,7 @@
                     {
                         "name": "limit",
                         "in": "query",
-                        "description": "The maximum number of submissions to retrieve, from 1 to 1000. Defaults to `20`",
+                        "description": "The maximum number of submissions to retrieve, from 1 to 1000, other values are capped. Defaults to `20`",
                         "schema": {
                             "type": "integer",
                             "format": "int64",

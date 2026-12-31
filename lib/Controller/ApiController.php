@@ -1849,7 +1849,7 @@ class ApiController extends OCSController {
 	 *
 	 * @param int $formId of the form
 	 * @param ?string $query (optional) A search query to filter submissions
-	 * @param ?int $limit (optional) The maximum number of submissions to retrieve. Defaults to `null`
+	 * @param int<min, max>|null $limit (optional) The maximum number of submissions to retrieve, from 1 to 1000, other values are capped. Defaults to `null`
 	 * @param int $offset (optional) The offset for pagination. Defaults to `0`
 	 * @param ?string $fileFormat (optional) The file format that should be used for the download. Defaults to `null`
 	 *                            Possible values:
@@ -2032,7 +2032,7 @@ class ApiController extends OCSController {
 	 *
 	 * @param int $formId of the form
 	 * @param string $shareHash the token of the public link share
-	 * @param int $limit The maximum number of submissions to retrieve, from 1 to 1000. Defaults to `20`
+	 * @param int<min, max> $limit The maximum number of submissions to retrieve, from 1 to 1000, other values are capped. Defaults to `20`
 	 * @param int $offset The offset for pagination. Defaults to `0`
 	 * @return DataResponse<Http::STATUS_OK, FormsPublicSubmissions, array{}>|DataResponse<Http::STATUS_NOT_FOUND, list<empty>, array{}>
 	 * @throws OCSForbiddenException This form is not yet taking answers

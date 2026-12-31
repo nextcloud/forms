@@ -1902,6 +1902,14 @@ class ApiV3Test extends IntegrationBase {
 		$this->assertCount(1, $this->OcsResponse2Data($resp));
 	}
 
+	public function testGetSubmissionsCapsTheLimit(): void {
+		$url = "api/v3/forms/{$this->testForms[0]['id']}/submissions?limit=";
+
+		$this->assertCount(3, $this->OcsResponse2Data($this->http->request('GET', $url . '1000'))['submissions']);
+		$this->assertCount(3, $this->OcsResponse2Data($this->http->request('GET', $url . '5000'))['submissions']);
+		$this->assertCount(1, $this->OcsResponse2Data($this->http->request('GET', $url . '0'))['submissions']);
+	}
+
 	public function testGetRecentSubmissionsWithoutResultsPermission(): void {
 		$sharedForm = $this->testForms[1];
 		$qb = \OCP\Server::get(IDBConnection::class)->getQueryBuilder();

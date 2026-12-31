@@ -1271,7 +1271,7 @@ Get all Submissions to a Form
   | Parameter | Type | Description |
   |------------------|----------|-------------|
   | _query_ | String | Phrase for full text search |
-  | _limit_ | Integer | How many items to get |
+  | _limit_ | Integer | How many items to get, from 1 to 1000, other values are capped |
   | _offset_ | Integer | How many items to skip for a pagination |
   | _before_ | Integer | Optional Unix timestamp, only submissions older than it. A submission's `timestamp` is the time it was submitted or last edited |
   | _after_ | Integer | Optional Unix timestamp, only submissions at or after it |
@@ -1448,7 +1448,7 @@ Get the submissions to a form through a public link share with the `results_resp
 - Parameters:
   | Parameter | Type | Description |
   |-----------|---------|-------------|
-  | _limit_ | Integer | How many items to get, from 1 to 1000, default 20 |
+  | _limit_ | Integer | How many items to get, from 1 to 1000, default 20, other values are capped |
   | _offset_ | Integer | How many items to skip for a pagination |
 - Response: As [Get Form Submissions](#get-form-submissions), newest first, with the display name of the respondent as `userDisplayName` ("Anonymous response" for anonymous submissions and those of deleted users), but without `userId` and without answers to `file` questions. `filteredSubmissionsCount` is the number of all submissions. **404 Not Found** (throttled) if the form has no link share with this token that has the `results_responses` permission, **403 Forbidden** if the form is not yet open.
 
