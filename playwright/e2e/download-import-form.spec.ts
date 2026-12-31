@@ -411,7 +411,7 @@ for (const [name, content, message] of [
 	test(`Import refuses ${name}`, async ({ page, appNavigation }) => {
 		await chooseFile(page, content)
 
-		await expect(page.getByText(message)).toBeVisible()
+		await expect(page.getByText(message).first()).toBeVisible()
 		await expect(appNavigation.ownFormsLocator).toHaveCount(0)
 	})
 }
