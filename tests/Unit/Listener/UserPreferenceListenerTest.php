@@ -20,6 +20,10 @@ class UserPreferenceListenerTest extends TestCase {
 			'grid view on' => ['forms', 'grid_view', '1', true],
 			'grid view off' => ['forms', 'grid_view', '0', true],
 			'templates hidden' => ['forms', 'hide_templates', '1', true],
+			'form on the dashboard' => ['forms', 'dashboard_form', '42', true],
+			'no form on the dashboard' => ['forms', 'dashboard_form', '0', true],
+			'invalid form on the dashboard' => ['forms', 'dashboard_form', '-1', false],
+			'too large form on the dashboard' => ['forms', 'dashboard_form', '2147483648', false],
 			'other value' => ['forms', 'grid_view', 'yes', false],
 			'other key' => ['forms', 'theme', '1', false],
 			'other app' => ['files', 'grid_view', '1', false],
@@ -27,7 +31,7 @@ class UserPreferenceListenerTest extends TestCase {
 	}
 
 	#[DataProvider('dataPreference')]
-	public function testAcceptsOnlyTheViewPreferences(string $appId, string $key, string $value, bool $valid): void {
+	public function testAcceptsOnlyValidPreferences(string $appId, string $key, string $value, bool $valid): void {
 		$event = new BeforePreferenceSetEvent('user', $appId, $key, $value);
 
 		(new UserPreferenceListener())->handle($event);

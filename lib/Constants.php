@@ -80,6 +80,9 @@ class Constants {
 	/** User preference of whether the overview hides the templates, '1', or shows them, '0' */
 	public const USER_CONFIG_HIDE_TEMPLATES = 'hide_templates';
 
+	/** User preference of the id of the form whose responses the dashboard shows, '0' for none */
+	public const USER_CONFIG_DASHBOARD_FORM = 'dashboard_form';
+
 	public const PUBLIC_SHARE_TOKEN_MIN_LENGTH = 1;
 	public const PUBLIC_SHARE_TOKEN_MAX_LENGTH = 256;
 	public const PUBLIC_SHARE_HASH_REQUIREMENT = '[a-zA-Z0-9]{' . self::PUBLIC_SHARE_TOKEN_MIN_LENGTH . ',' . self::PUBLIC_SHARE_TOKEN_MAX_LENGTH . '}';

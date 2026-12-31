@@ -19,7 +19,7 @@ const lastSaves = new Map<string, Promise<unknown>>()
  * @param configKey The key the account keeps it under.
  * @param configValue The value.
  */
-async function savePreference(
+export async function savePreference(
 	configKey: string,
 	configValue: string,
 ): Promise<void> {

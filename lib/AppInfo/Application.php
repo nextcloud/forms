@@ -11,6 +11,7 @@ namespace OCA\Forms\AppInfo;
 
 use OCA\Analytics\Datasource\DatasourceEvent;
 use OCA\Forms\Capabilities;
+use OCA\Forms\Dashboard\FormResponsesWidget;
 use OCA\Forms\Dashboard\RecentFormsWidget;
 use OCA\Forms\Dashboard\RecentResponsesWidget;
 use OCA\Forms\FormsMigrator;
@@ -66,6 +67,7 @@ class Application extends App implements IBootstrap {
 		$context->registerSearchProvider(SearchProvider::class);
 		$context->registerDashboardWidget(RecentFormsWidget::class);
 		$context->registerDashboardWidget(RecentResponsesWidget::class);
+		$context->registerDashboardWidget(FormResponsesWidget::class);
 		$context->registerUserMigrator(FormsMigrator::class);
 	}
 

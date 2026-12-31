@@ -14,6 +14,7 @@ use OCA\Forms\Service\ConfigService;
 use OCA\Forms\Service\FormsService;
 use OCA\Forms\Service\HeaderImageService;
 use OCP\Accounts\IAccountManager;
+use OCP\App\IAppManager;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Http\Attribute\BruteForceProtection;
@@ -57,6 +58,7 @@ class PageController extends Controller {
 		private readonly IUserManager $userManager,
 		private readonly IUserSession $userSession,
 		private readonly IUserConfig $userConfig,
+		private readonly IAppManager $appManager,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -87,6 +89,9 @@ class PageController extends Controller {
 			$userId, $this->appName, Constants::USER_CONFIG_GRID_VIEW, '0') === '1');
 		$this->initialState->provideInitialState('hideTemplates', $this->userConfig->getValueString(
 			$userId, $this->appName, Constants::USER_CONFIG_HIDE_TEMPLATES, '0') === '1');
+		$this->initialState->provideInitialState('dashboardFormId', $this->appManager->isEnabledForUser('dashboard')
+			? (int)$this->userConfig->getValueString($userId, $this->appName, Constants::USER_CONFIG_DASHBOARD_FORM, '0')
+			: null);
 
 		if (isset($hash)) {
 			try {

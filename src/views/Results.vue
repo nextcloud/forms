@@ -127,6 +127,14 @@
 							v-model="exportTechnicalKeys">
 							{{ t('forms', 'Technical keys as column headers') }}
 						</NcActionCheckbox>
+						<NcActionCheckbox
+							v-if="dashboardFormId !== null"
+							:modelValue="dashboardFormId === form.id"
+							@update:modelValue="
+								(show: boolean) => showFormOnDashboard(form.id, show)
+							">
+							{{ t('forms', 'Show responses on dashboard') }}
+						</NcActionCheckbox>
 						<NcActionButton
 							v-if="canDeleteSubmissions && !noSubmissions"
 							class="action--error"
@@ -334,6 +342,10 @@ import IconRefresh from '../../img/symbols/refresh.svg?raw'
 import IconMagnify from '../../img/symbols/search.svg?raw'
 import IconFileExcelOutline from '../../img/symbols/table.svg?raw'
 import IconTable from '../../img/symbols/table_chart.svg?raw'
+import {
+	dashboardFormId,
+	showFormOnDashboard,
+} from '../composables/useDashboardForm.ts'
 import { useViewForm } from '../composables/useViewForm.ts'
 import answerTypes from '../models/AnswerTypes.ts'
 import { FormState, INPUT_DEBOUNCE_MS } from '../models/Constants.ts'
@@ -1128,6 +1140,8 @@ export default defineComponent({
 			summaries,
 			filteredSubmissionsCount,
 			isDownloadActionOpened,
+			dashboardFormId,
+			showFormOnDashboard,
 			exportTechnicalKeys,
 			onSpreadsheetTechnicalKeysChange,
 			loadingResults,

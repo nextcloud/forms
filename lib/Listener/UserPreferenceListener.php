@@ -15,8 +15,8 @@ use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventListener;
 
 /**
- * Lets users store whether they see forms lists as a grid and templates in the overview, through the preferences API of
- * the server
+ * Lets users store whether they see forms lists as a grid and templates in the overview and of which form the dashboard
+ * shows the responses, through the preferences API of the server
  *
  * @template-implements IEventListener<BeforePreferenceSetEvent>
  */
@@ -25,8 +25,11 @@ class UserPreferenceListener implements IEventListener {
 	public function handle(Event $event): void {
 		if ($event instanceof BeforePreferenceSetEvent
 			&& $event->getAppId() === 'forms'
-			&& in_array($event->getConfigKey(), [Constants::USER_CONFIG_GRID_VIEW, Constants::USER_CONFIG_HIDE_TEMPLATES], true)
-			&& in_array($event->getConfigValue(), ['0', '1'], true)) {
+			&& match ($event->getConfigKey()) {
+				Constants::USER_CONFIG_GRID_VIEW, Constants::USER_CONFIG_HIDE_TEMPLATES => in_array($event->getConfigValue(), ['0', '1'], true),
+				Constants::USER_CONFIG_DASHBOARD_FORM => ctype_digit($event->getConfigValue()) && (int)$event->getConfigValue() <= 2147483647,
+				default => false,
+			}) {
 			$event->setValid(true);
 		}
 	}
