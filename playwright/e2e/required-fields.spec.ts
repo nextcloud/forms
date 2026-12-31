@@ -213,6 +213,7 @@ test('The error of a question is part of the description of its fields', async (
 	await expect(colorButton).toHaveAccessibleDescription(error)
 	await colorButton.click()
 	await expect(colorButton).toHaveAttribute('aria-expanded', 'true')
+	await expect(page.getByRole('dialog', { name: 'Color picker' })).toBeVisible()
 	await colorButton.click()
 	await expect(colorButton).toHaveAttribute('aria-expanded', 'false')
 	await expect(colorButton).toHaveAccessibleDescription(error)
