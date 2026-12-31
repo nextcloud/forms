@@ -39,7 +39,7 @@
 		&__header {
 			padding-block: var(--default-grid-baseline);
 			padding-inline-start: calc(
-				var(--default-clickable-area) + var(--default-grid-baseline) * 4
+				var(--default-clickable-area) + var(--app-navigation-padding)
 			);
 			display: flex;
 			justify-content: space-between;
@@ -89,7 +89,7 @@
 
 			.list-item {
 				padding-block: calc(var(--default-grid-baseline) * 1.5);
-				padding-inline: calc(var(--default-grid-baseline) * 2);
+				padding-inline: 0 calc(var(--default-grid-baseline) * 2);
 				border-radius: 0;
 			}
 

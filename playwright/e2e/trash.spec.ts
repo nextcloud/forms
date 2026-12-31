@@ -113,3 +113,33 @@ test('Deleting a form permanently from the navigation asks for confirmation', as
 	await expect(appNavigation.getOwnForm('Draft survey')).toBeHidden()
 	expect(await api(page.request, 'GET', '/forms?type=trashed')).toHaveLength(0)
 })
+
+for (const { name, route } of [
+	{ name: 'Archived forms', route: 'archived' },
+	{ name: 'Deleted forms', route: 'trash' },
+]) {
+	test(`The titles in the list of ${name.toLowerCase()} are aligned with its heading`, async ({
+		page,
+	}) => {
+		const form = await createForm(page.request, 'Old survey')
+		if (route === 'archived') {
+			await api(page.request, 'PATCH', `/forms/${form.id}`, {
+				keyValuePairs: { state: 2 },
+			})
+		} else {
+			await api(page.request, 'DELETE', `/forms/${form.id}`)
+		}
+		await page.goto(`apps/forms/${route}`, { waitUntil: 'networkidle' })
+
+		const main = page.getByRole('main')
+		const [heading, column, title] = await Promise.all(
+			[
+				main.getByRole('heading', { name, level: 2 }),
+				main.getByText('Name', { exact: true }),
+				main.getByRole('listitem').getByText('Old survey', { exact: true }),
+			].map((locator) => locator.boundingBox()),
+		)
+		expect(column!.x).toBeCloseTo(heading!.x, 0)
+		expect(title!.x).toBeCloseTo(heading!.x, 0)
+	})
+}
