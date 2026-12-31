@@ -53,6 +53,14 @@ test('A form in the trash can be restored from the list of deleted forms', async
 		.getByRole('list', { name: 'Deleted forms' })
 		.getByRole('listitem')
 		.filter({ hasText: 'Team feedback' })
+	const date = item.getByTitle(/\d:\d{2}:\d{2}/)
+	await expect(date).toHaveText('a few seconds ago')
+	await expect(item.getByRole('link')).toHaveAccessibleName(
+		/Deleted a few seconds ago/,
+	)
+	await page.setViewportSize({ width: 390, height: 844 })
+	await expect(date).toHaveCSS('width', '1px')
+	await page.setViewportSize({ width: 1280, height: 720 })
 	await item.getByRole('button', { name: 'Restore Team feedback' }).click()
 
 	await expect(item).toHaveCount(0)

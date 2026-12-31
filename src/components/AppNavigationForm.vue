@@ -64,8 +64,8 @@
 				{{ formSubtitle }}
 			</template>
 			<template v-else>
-				<span class="hidden-visually">{{ modifiedLabel }}</span>
-				<span aria-hidden="true">{{ modified }}</span>
+				<span class="hidden-visually">{{ t('forms', 'Modified') }}</span>
+				<NcDateTime :timestamp="form.lastUpdated * 1000" ignoreSeconds />
 			</template>
 		</template>
 		<template v-else-if="hasSubtitle" #subname>
@@ -80,8 +80,8 @@
 				{{ responses }}
 			</span>
 			<span class="app-navigation-form__date">
-				<span class="hidden-visually">{{ modifiedLabel }}</span>
-				<span aria-hidden="true">{{ modified }}</span>
+				<span class="hidden-visually">{{ t('forms', 'Modified') }}</span>
+				<NcDateTime :timestamp="form.lastUpdated * 1000" ignoreSeconds />
 			</span>
 		</template>
 		<template v-if="!loading && showLabels" #actions>
@@ -250,6 +250,7 @@ import NcActionCheckbox from '@nextcloud/vue/components/NcActionCheckbox'
 import NcActionInput from '@nextcloud/vue/components/NcActionInput'
 import NcActionRouter from '@nextcloud/vue/components/NcActionRouter'
 import NcActionSeparator from '@nextcloud/vue/components/NcActionSeparator'
+import NcDateTime from '@nextcloud/vue/components/NcDateTime'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcListItem from '@nextcloud/vue/components/NcListItem'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
@@ -299,6 +300,7 @@ export default defineComponent({
 		NcActionInput,
 		NcActionRouter,
 		NcActionSeparator,
+		NcDateTime,
 		NcIconSvgWrapper,
 		NcListItem,
 		NcLoadingIcon,
@@ -470,16 +472,6 @@ export default defineComponent({
 		 * Return, if form has Subtitle
 		 */
 		const hasSubtitle = computed(() => formSubtitle.value !== '')
-
-		const modified = computed(() => relativeDate(props.form.lastUpdated))
-		const modifiedLabel = computed(() =>
-			t(
-				'forms',
-				'Modified {relativeDate}',
-				{ relativeDate: modified.value },
-				{ escape: false, sanitize: false },
-			),
-		)
 
 		const responses = computed(() =>
 			props.form.submissionCount === undefined
@@ -760,8 +752,6 @@ export default defineComponent({
 			formTitle,
 			formSubtitle,
 			hasSubtitle,
-			modified,
-			modifiedLabel,
 			responses,
 			routerTarget,
 			mobileCloseNavigation,

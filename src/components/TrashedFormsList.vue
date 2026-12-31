@@ -39,22 +39,18 @@
 				</template>
 				<template v-if="gridView && form.deletedAt" #subname>
 					<span class="hidden-visually">
-						{{ deletedLabel(form.deletedAt) }}
+						{{ t('forms', 'Deleted') }}
 					</span>
-					<span aria-hidden="true">{{
-						relativeDate(form.deletedAt)
-					}}</span>
+					<NcDateTime :timestamp="form.deletedAt * 1000" ignoreSeconds />
 				</template>
 				<template v-else-if="!gridView" #subname>
 					{{ deletionDetails(form) }}
 				</template>
 				<template v-if="!gridView && form.deletedAt" #details>
 					<span class="hidden-visually">
-						{{ deletedLabel(form.deletedAt) }}
+						{{ t('forms', 'Deleted') }}
 					</span>
-					<span aria-hidden="true">{{
-						relativeDate(form.deletedAt)
-					}}</span>
+					<NcDateTime :timestamp="form.deletedAt * 1000" ignoreSeconds />
 				</template>
 				<template v-if="!gridView" #extra-actions>
 					<NcButton
@@ -110,6 +106,7 @@ import { useIsMobile } from '@nextcloud/vue'
 import { defineComponent, ref, watch } from 'vue'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 import NcButton from '@nextcloud/vue/components/NcButton'
+import NcDateTime from '@nextcloud/vue/components/NcDateTime'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcListItem from '@nextcloud/vue/components/NcListItem'
 import FormPreview from './FormPreview.vue'
@@ -134,6 +131,7 @@ export default defineComponent({
 		FormsList,
 		NcActionButton,
 		NcButton,
+		NcDateTime,
 		NcIconSvgWrapper,
 		NcListItem,
 	},
@@ -175,14 +173,6 @@ export default defineComponent({
 			{ flush: 'post' },
 		)
 
-		const deletedLabel = (deletedAt: number): string =>
-			t(
-				'forms',
-				'Deleted {relativeDate}',
-				{ relativeDate: relativeDate(deletedAt) },
-				{ escape: false, sanitize: false },
-			)
-
 		const deletionDetails = (form: FormsForm): string => {
 			const date = permanentDeletionDate(form)
 			if (date === null) {
@@ -217,10 +207,8 @@ export default defineComponent({
 		return {
 			isMobile,
 			list,
-			deletedLabel,
 			deletionDetails,
 			gridView,
-			relativeDate,
 			onDeletePermanently,
 			trashRetentionDays,
 			FormsIcon,
