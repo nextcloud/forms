@@ -1503,6 +1503,7 @@ class ApiControllerTest extends TestCase {
 		$form->setMaxSubmissions(1);
 		$this->formsService->method('loadFormForSubmission')->willReturn($form);
 		$this->formsService->method('getQuestions')->willReturn([]);
+		$this->formsService->expects($this->once())->method('hasReachedMaxSubmissions')->with($form, 1)->willReturn(true);
 		$this->submissionService->method('validateSubmission')->willReturn([]);
 		$this->formAccess();
 		$this->submissionMapper->method('countSubmissions')->with(1)->willReturn(1);

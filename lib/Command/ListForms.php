@@ -99,7 +99,7 @@ class ListForms extends Command {
 				$this->writeTable($output, $rows);
 				return self::SUCCESS;
 			}
-			if ($path === null && ($format ?? 'json') === 'csv') {
+			if ($path === null && $format === 'csv') {
 				foreach ($rows as &$row) {
 					$row['title'] = OutputHelper::printableText($row['title']);
 					$row['owner'] = OutputHelper::printableText($row['owner']);

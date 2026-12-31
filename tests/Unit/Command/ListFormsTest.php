@@ -265,7 +265,7 @@ class ListFormsTest extends TestCase {
 		$this->assertStringContainsString("'\x1b@owner", file_get_contents($path));
 		$this->assertSame(0, $this->tester->execute(['--output' => $path]));
 		$rows = json_decode(file_get_contents($path), true, 512, JSON_THROW_ON_ERROR);
-		$this->assertSame("\x1b=title\u{202E}", $rows[0]['title']);
+		$this->assertSame("\x1b=title\u{202E}\nnext", $rows[0]['title']);
 		$this->assertSame("\x1b@owner", $rows[0]['owner']);
 	}
 
@@ -274,6 +274,6 @@ class ListFormsTest extends TestCase {
 		$this->submissions->method('countSubmissionsByForms')->willReturn([]);
 		$this->shares->method('countSharesByForms')->willReturn([]);
 		$this->assertSame(1, $this->tester->execute(['--format' => 'json']));
-		$this->assertStringContainsString('Invalid UTF-8', $this->tester->getDisplay());
+		$this->assertStringContainsString('Cannot format forms', $this->tester->getDisplay());
 	}
 }
