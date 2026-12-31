@@ -103,6 +103,20 @@ class HeaderImageControllerTest extends TestCase {
 		$this->assertSame('def', $response->getETag());
 	}
 
+	public function testGetHeaderImageThumbnailIsForUsersOnly(): void {
+		$this->headerImageService->method('getThumbnail')->with('nextcloud-party.webp')
+			->willReturn(['content' => 'square', 'mimeType' => 'image/webp', 'etag' => 'ghi']);
+
+		$response = $this->controller->getHeaderImageThumbnail('nextcloud-party.webp');
+
+		$this->assertInstanceOf(DataDisplayResponse::class, $response);
+		$this->assertSame('square', $response->getData());
+		$method = new \ReflectionMethod($this->controller, 'getHeaderImageThumbnail');
+		$this->assertNotEmpty($method->getAttributes(NoAdminRequired::class));
+		$this->assertNotEmpty($method->getAttributes(UserRateLimit::class));
+		$this->assertEmpty($method->getAttributes(PublicPage::class));
+	}
+
 	public function testGetHeaderImageOfAnUnknownName(): void {
 		$this->headerImageService->method('getImage')->willReturn(null);
 

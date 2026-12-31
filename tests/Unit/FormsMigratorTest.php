@@ -35,6 +35,7 @@ use OCP\Files\IAppData;
 use OCP\Files\NotFoundException;
 use OCP\Files\SimpleFS\ISimpleFile;
 use OCP\Files\SimpleFS\ISimpleFolder;
+use OCP\ICacheFactory;
 use OCP\IDBConnection;
 use OCP\IL10N;
 use OCP\IPreview;
@@ -1129,7 +1130,7 @@ JSON
 		$appConfig = $this->createMock(IAppConfig::class);
 		$appConfig->method('getAppValueArray')->willReturn(['nextcloud-wedding.webp']);
 		$appConfig->method('getAppValueBool')->willReturnArgument(1);
-		$headerImageService = new HeaderImageService($l10n, $appData, $appConfig, $this->createMock(IDBConnection::class));
+		$headerImageService = new HeaderImageService($l10n, $appData, $appConfig, $this->createMock(IDBConnection::class), $this->createMock(ICacheFactory::class));
 		$mediaService = new MediaService(
 			$this->createMock(IShareManager::class),
 			$this->createMock(ITrustedDomainHelper::class),

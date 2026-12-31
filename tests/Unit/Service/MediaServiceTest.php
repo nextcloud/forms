@@ -18,6 +18,7 @@ use OCP\Files\IAppData;
 use OCP\Files\NotFoundException;
 use OCP\Files\NotPermittedException;
 use OCP\Files\SimpleFS\ISimpleFile;
+use OCP\ICacheFactory;
 use OCP\IDBConnection;
 use OCP\IL10N;
 use OCP\IPreview;
@@ -66,12 +67,12 @@ class MediaServiceTest extends TestCase {
 	/**
 	 * @param list<string> $hiddenHeaderImages the shipped header images an admin hid
 	 */
-	private function createMediaService(string $remoteAddress, array $hiddenHeaderImages = []): MediaService {
+	private function createMediaService(string $remoteAddress, array $hiddenHeaderImages = [], ?HeaderImageService $headerImageService = null): MediaService {
 		$request = $this->createMock(IRequest::class);
 		$request->method('getRemoteAddress')->willReturn($remoteAddress);
 		$l10n = $this->createMock(IL10N::class);
 		$l10n->method('t')->willReturnArgument(0);
-		return new MediaService($this->shareManager, $this->trustedDomainHelper, $this->urlGenerator, $this->throttler, $request, $this->preview, $this->headerImageService($l10n, $hiddenHeaderImages));
+		return new MediaService($this->shareManager, $this->trustedDomainHelper, $this->urlGenerator, $this->throttler, $request, $this->preview, $headerImageService ?? $this->headerImageService($l10n, $hiddenHeaderImages));
 	}
 
 	/**
@@ -83,7 +84,7 @@ class MediaServiceTest extends TestCase {
 		$appConfig = $this->createMock(IAppConfig::class);
 		$appConfig->method('getAppValueArray')->willReturn($hidden);
 		$appConfig->method('getAppValueBool')->willReturnArgument(1);
-		return new HeaderImageService($l10n, $appData, $appConfig, $this->createMock(IDBConnection::class));
+		return new HeaderImageService($l10n, $appData, $appConfig, $this->createMock(IDBConnection::class), $this->createMock(ICacheFactory::class));
 	}
 
 	private function mockShare(string $mimeType, ?string $password = null): void {
@@ -91,6 +92,7 @@ class MediaServiceTest extends TestCase {
 		$file->method('getMimetype')->willReturn($mimeType);
 		$share = $this->createMock(IShare::class);
 		$share->method('getNode')->willReturn($file);
+		$share->method('getToken')->willReturn('Ab12Cd34');
 		$share->method('getShareType')->willReturn(IShare::TYPE_LINK);
 		$share->method('getPassword')->willReturn($password);
 		$share->method('getPermissions')->willReturn(Constants::PERMISSION_READ);
@@ -332,6 +334,42 @@ class MediaServiceTest extends TestCase {
 		$this->shareManager->expects($this->never())->method('getShareByToken');
 
 		$this->assertSame(['library' => 'nextcloud-party.webp', 'alt' => null], $this->mediaService->withEditableHeaderImage(['library' => 'nextcloud-party.webp', 'alt' => null]));
+	}
+
+	public static function dataHeaderImageThumbnailUrl(): array {
+		return [
+			'none' => [null, 'image/png', null],
+			'library' => [['library' => 'nextcloud-party.webp'], 'image/png', 'forms.headerImage.getHeaderImageThumbnail {"name":"nextcloud-party.webp"}'],
+			'missing library image' => [['library' => 'gone.webp'], 'image/png', null],
+			'share' => [['url' => 'https://cloud.example.com/nextcloud/s/Ab12Cd34'], 'image/png', 'files_sharing.PublicPreview.getPreview {"token":"Ab12Cd34","x":256,"y":256}'],
+			'share of a video' => [['url' => 'https://cloud.example.com/nextcloud/s/Ab12Cd34'], 'video/mp4', null],
+			'other address' => [['url' => 'https://example.org/image.png'], 'image/png', null],
+		];
+	}
+
+	/**
+	 * @dataProvider dataHeaderImageThumbnailUrl
+	 */
+	public function testGetHeaderImageThumbnailUrl(?array $headerImage, string $mimeType, ?string $expected): void {
+		$this->mockShare($mimeType);
+		$this->urlGenerator->method('linkToRouteAbsolute')
+			->willReturnCallback(static fn (string $route, array $parameters): string => $route . ' ' . json_encode($parameters));
+		$this->throttler->expects($this->never())->method('sleepDelayOrThrowOnMax');
+
+		$this->assertSame($expected, $this->mediaService->getHeaderImageThumbnailUrl($headerImage));
+	}
+
+	public function testThumbnailUrlOfAnUploadedImageCarriesItsVersionAndIsLookedUpOnce(): void {
+		$headerImageService = $this->createMock(HeaderImageService::class);
+		$headerImageService->expects($this->once())->method('exists')->with('party.png')->willReturn(true);
+		$headerImageService->method('getVersions')->with(true)->willReturn(['party.png' => '1a2b3c4d']);
+		$this->urlGenerator->method('linkToRouteAbsolute')
+			->willReturnCallback(static fn (string $route, array $parameters): string => $route . ' ' . json_encode($parameters));
+		$mediaService = $this->createMediaService('192.0.2.1', [], $headerImageService);
+
+		$expected = 'forms.headerImage.getHeaderImageThumbnail {"name":"party.png","v":"1a2b3c4d"}';
+		$this->assertSame($expected, $mediaService->getHeaderImageThumbnailUrl(['library' => 'party.png']));
+		$this->assertSame($expected, $mediaService->getHeaderImageThumbnailUrl(['library' => 'party.png']));
 	}
 
 	public function testDominantColorOfATransparentImageIsNull(): void {

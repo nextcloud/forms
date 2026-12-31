@@ -299,6 +299,27 @@ class FormMapper extends QBMapper {
 	}
 
 	/**
+	 * Get the forms of an owner that are not archived or in the trash, most recently updated first
+	 *
+	 * @param ?int $limit Maximum number of forms to return, null for all of them
+	 * @return Form[]
+	 */
+	public function findActiveByOwnerId(string $ownerId, ?int $limit = null): array {
+		$qb = $this->db->getQueryBuilder();
+
+		$qb->select('*')
+			->from($this->getTableName())
+			->where($qb->expr()->eq('owner_id', $qb->createNamedParameter($ownerId)))
+			->andWhere($qb->expr()->isNull('deleted_at'))
+			->andWhere($qb->expr()->neq('state', $qb->createNamedParameter(Constants::FORM_STATE_ARCHIVED, IQueryBuilder::PARAM_INT)))
+			->addOrderBy('last_updated', 'DESC')
+			->addOrderBy('created', 'DESC')
+			->setMaxResults($limit);
+
+		return $this->findEntities($qb);
+	}
+
+	/**
 	 * Get the forms of an owner that are in the trash, most recently trashed first
 	 *
 	 * @param int $notBefore Unix timestamp; forms moved to the trash earlier are due for permanent deletion and left out

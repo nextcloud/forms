@@ -1034,6 +1034,22 @@ class FormsServiceTest extends TestCase {
 
 		$this->assertFalse($result[0]['favorite']);
 		$this->assertSame([], $result[0]['labels']);
+		$this->assertSame([], $formsService->getActiveForms());
+	}
+
+	public function testGetActiveForms(): void {
+		$this->groupManager->method('getUserGroupIds')->willReturn([]);
+		$this->circlesService->method('getUserTeamIds')->willReturn([]);
+		$forms = [1 => self::formOf(1, 'currentUser'), 2 => self::formOf(2, 'otherUser'), 3 => self::formOf(3, 'currentUser'), 4 => self::formOf(4, 'otherUser')];
+		foreach ([1 => 40, 2 => 50, 3 => 10, 4 => 30] as $id => $lastUpdated) {
+			$forms[$id]->setLastUpdated($lastUpdated);
+		}
+		$forms[2]->setState(Constants::FORM_STATE_ARCHIVED);
+		$this->formMapper->method('findActiveByOwnerId')->willReturnMap([['currentUser', null, [$forms[1], $forms[3]]], ['currentUser', 2, [$forms[1], $forms[3]]]]);
+		$this->formMapper->method('findSharedForms')->willReturn([$forms[2], $forms[4]]);
+
+		$this->assertSame([1, 4, 3], array_keys($this->formsService->getActiveForms()));
+		$this->assertSame([1, 4], array_keys($this->formsService->getActiveForms(2)));
 	}
 
 	public static function dataCanSeeResults() {

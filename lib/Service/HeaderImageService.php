@@ -17,6 +17,8 @@ use OCP\Files\IAppData;
 use OCP\Files\NotFoundException;
 use OCP\Files\SimpleFS\ISimpleFile;
 use OCP\Files\SimpleFS\ISimpleFolder;
+use OCP\ICache;
+use OCP\ICacheFactory;
 use OCP\IDBConnection;
 use OCP\IL10N;
 
@@ -29,17 +31,24 @@ use OCP\IL10N;
  */
 class HeaderImageService {
 	private const SHIPPED_DIRECTORY = __DIR__ . '/../../img/headers/';
+	/** Horizontal position of the motif of the shipped images, as in FormPreview.vue */
+	private const SHIPPED_FOCUS = 0.83;
 	private const FOLDER = 'headers';
 	private const PREVIEW_FOLDER = 'header-previews';
+	private const THUMBNAIL_CACHE_SECONDS = 604800;
 	private const CONFIG_KEY_TEXTS = 'header_image_texts';
 	private const CONFIG_KEY_VERSIONS = 'header_image_versions';
+
+	private readonly ICache $thumbnailCache;
 
 	public function __construct(
 		private readonly IL10N $l10n,
 		private readonly IAppData $appData,
 		private readonly IAppConfig $appConfig,
 		private readonly IDBConnection $db,
+		ICacheFactory $cacheFactory,
 	) {
+		$this->thumbnailCache = $cacheFactory->createDistributed('forms_header_thumbnails');
 	}
 
 	/**
@@ -110,6 +119,50 @@ class HeaderImageService {
 		$content = ($copy ?? $file)->getContent();
 		$copyInfo = $copy !== null ? @getimagesizefromstring($content) : false;
 		return ['content' => $content, 'mimeType' => $copyInfo !== false ? $copyInfo['mime'] : $file->getMimeType(), 'etag' => md5($content)];
+	}
+
+	/**
+	 * Get a square cutout of an image of at most {@see Constants::HEADER_IMAGE_THUMBNAIL_SIZE} pixels, or its smaller
+	 * copy if this server cannot cut the image. The cutout is kept in the distributed cache.
+	 *
+	 * @param string $name the file name of an image
+	 * @return ?array{content: string, mimeType: string, etag: string} the cutout, or null if the library has no image of this name
+	 */
+	public function getThumbnail(string $name): ?array {
+		$preview = $this->getImage($name, true);
+		if ($preview === null) {
+			return null;
+		}
+		$focus = $this->isShipped($name) ? self::SHIPPED_FOCUS : 0.5;
+		$cacheKey = $preview['etag'] . '-' . (string)$focus;
+		$content = base64_decode((string)$this->thumbnailCache->get($cacheKey));
+		if ($content === '') {
+			$content = $this->cutThumbnail($preview['content'], $preview['mimeType'], $focus);
+			if ($content === null) {
+				return $preview;
+			}
+			$this->thumbnailCache->set($cacheKey, base64_encode($content), self::THUMBNAIL_CACHE_SECONDS);
+		}
+		$mimeType = $preview['mimeType'] === 'image/gif' ? 'image/png' : $preview['mimeType'];
+		return ['content' => $content, 'mimeType' => $mimeType, 'etag' => md5($content)];
+	}
+
+	/**
+	 * @param string $content the image to cut
+	 * @param string $type its type, one of {@see Constants::HEADER_IMAGE_UPLOAD_TYPES}
+	 * @param float $focus the horizontal position of the cutout, from 0 for the left edge to 1 for the right edge
+	 * @return ?string the square cutout, or null if this server cannot cut the image
+	 */
+	private function cutThumbnail(string $content, string $type, float $focus): ?string {
+		$image = @imagecreatefromstring($content);
+		if ($image === false) {
+			return null;
+		}
+		$size = min(imagesx($image), imagesy($image));
+		$x = (int)((float)(imagesx($image) - $size) * $focus);
+		$y = intdiv(imagesy($image) - $size, 2);
+		$thumbnailSize = min($size, Constants::HEADER_IMAGE_THUMBNAIL_SIZE);
+		return $this->encode($this->resample($image, $x, $y, $size, $size, $thumbnailSize, $thumbnailSize), $type);
 	}
 
 	/**

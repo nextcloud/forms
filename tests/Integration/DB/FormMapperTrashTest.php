@@ -14,6 +14,8 @@ use OCA\Forms\Db\Form;
 use OCA\Forms\Db\FormMapper;
 use OCA\Forms\Tests\Integration\IntegrationBase;
 use OCP\AppFramework\Db\DoesNotExistException;
+use OCP\DB\QueryBuilder\IQueryBuilder;
+use OCP\IDBConnection;
 use OCP\Share\IShare;
 
 /**
@@ -102,6 +104,31 @@ class FormMapperTrashTest extends IntegrationBase {
 			array_column($this->testForms, 'id'),
 			$this->ids($this->formMapper->findAllByOwnerId('trash_alice', null, true)),
 		);
+	}
+
+	public function testFindActiveByOwnerId(): void {
+		[$kept, $old, $new] = array_column($this->testForms, 'id');
+		$this->assertSame([$kept], $this->ids($this->formMapper->findActiveByOwnerId('trash_alice')));
+
+		$this->setColumns($old, ['deleted_at' => null, 'last_updated' => 3000]);
+		$this->setColumns($new, ['deleted_at' => null, 'last_updated' => 2000]);
+		$this->assertSame([$old, $new, $kept], $this->ids($this->formMapper->findActiveByOwnerId('trash_alice')));
+
+		$this->setColumns($old, ['state' => Constants::FORM_STATE_ARCHIVED]);
+		$this->assertSame([$new, $kept], $this->ids($this->formMapper->findActiveByOwnerId('trash_alice')));
+		$this->assertSame([$new], $this->ids($this->formMapper->findActiveByOwnerId('trash_alice', 1)));
+	}
+
+	/**
+	 * @param array<string, ?int> $columns
+	 */
+	private function setColumns(int $formId, array $columns): void {
+		$qb = \OCP\Server::get(IDBConnection::class)->getQueryBuilder();
+		$qb->update('forms_v2_forms')->where($qb->expr()->eq('id', $qb->createNamedParameter($formId, IQueryBuilder::PARAM_INT)));
+		foreach ($columns as $column => $value) {
+			$qb->set($column, $qb->createNamedParameter($value, $value === null ? IQueryBuilder::PARAM_NULL : IQueryBuilder::PARAM_INT));
+		}
+		$qb->executeStatement();
 	}
 
 	public function testFindForListingFiltersOwnerTitleAndTrash(): void {

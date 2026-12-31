@@ -15,6 +15,7 @@ use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\AnonRateLimit;
 use OCP\AppFramework\Http\Attribute\BruteForceProtection;
 use OCP\AppFramework\Http\Attribute\FrontpageRoute;
+use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
 use OCP\AppFramework\Http\Attribute\OpenAPI;
 use OCP\AppFramework\Http\Attribute\PublicPage;
@@ -69,6 +70,21 @@ class HeaderImageController extends Controller {
 	#[FrontpageRoute(verb: 'GET', url: '/header-images/{name}/preview')]
 	public function getHeaderImagePreview(string $name): DataDisplayResponse|NotFoundResponse {
 		return $this->serve($this->headerImageService->getImage($name, true));
+	}
+
+	/**
+	 * Serve a square cutout of an image of the header image library, cached for a day and revalidated by its ETag
+	 *
+	 * @param string $name the file name of the image
+	 * @return DataDisplayResponse<Http::STATUS_OK, array{'Content-Type': string}>|NotFoundResponse<Http::STATUS_NOT_FOUND, array{}> the cutout, or 404 if the library has no image of this name
+	 */
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	#[BruteForceProtection(action: 'forms_header_image')]
+	#[UserRateLimit(limit: 300, period: 60)]
+	#[FrontpageRoute(verb: 'GET', url: '/header-images/{name}/thumbnail')]
+	public function getHeaderImageThumbnail(string $name): DataDisplayResponse|NotFoundResponse {
+		return $this->serve($this->headerImageService->getThumbnail($name));
 	}
 
 	/**

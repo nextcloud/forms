@@ -36,6 +36,9 @@ class MediaService {
 	/** @var array<string, ?IShare> the share of each stored address looked up in this request */
 	private array $storedShares = [];
 
+	/** @var array<string, ?string> the address of the thumbnail of each library image looked up in this request */
+	private array $libraryThumbnailUrls = [];
+
 	/** @var array<string, true> the tokens that already count as a failed attempt of this request */
 	private array $failedTokens = [];
 
@@ -253,6 +256,44 @@ class MediaService {
 		}
 		$headerImage['editable'] = $this->isEditableShare($headerImage['url'] ?? null);
 		return $headerImage;
+	}
+
+	/**
+	 * Get the address of a square thumbnail of a header image. The lookup of a share link does not count towards the
+	 * throttle of the requesting address, and the result of each lookup is kept for the request.
+	 *
+	 * @param ?FormsHeaderImage $headerImage the header image as stored, or null
+	 * @return ?string the absolute address, or null for no header image or one that is no longer available
+	 */
+	public function getHeaderImageThumbnailUrl(?array $headerImage): ?string {
+		if (isset($headerImage['library'])) {
+			$name = $headerImage['library'];
+			if (!array_key_exists($name, $this->libraryThumbnailUrls)) {
+				$this->libraryThumbnailUrls[$name] = $this->findLibraryThumbnailUrl($name);
+			}
+			return $this->libraryThumbnailUrls[$name];
+		}
+		$share = isset($headerImage['url']) ? $this->getStoredShare($headerImage['url']) : null;
+		if ($share === null || $this->getMediaType($share->getNode()) !== Constants::MEDIA_TYPE_IMAGE) {
+			return null;
+		}
+		return $this->urlGenerator->linkToRouteAbsolute('files_sharing.PublicPreview.getPreview', [
+			'token' => $share->getToken(),
+			'x' => Constants::HEADER_IMAGE_THUMBNAIL_SIZE,
+			'y' => Constants::HEADER_IMAGE_THUMBNAIL_SIZE,
+		]);
+	}
+
+	/**
+	 * @param string $name the file name of an image of the library
+	 * @return ?string the absolute address of its thumbnail, or null if the library has no image of this name
+	 */
+	private function findLibraryThumbnailUrl(string $name): ?string {
+		if (!$this->headerImageService->exists($name)) {
+			return null;
+		}
+		$version = $this->headerImageService->getVersions(true)[$name] ?? null;
+		return $this->urlGenerator->linkToRouteAbsolute('forms.headerImage.getHeaderImageThumbnail', ['name' => $name] + ($version === null ? [] : ['v' => $version]));
 	}
 
 	/**

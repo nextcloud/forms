@@ -11,6 +11,7 @@ namespace OCA\Forms\AppInfo;
 
 use OCA\Analytics\Datasource\DatasourceEvent;
 use OCA\Forms\Capabilities;
+use OCA\Forms\Dashboard\RecentFormsWidget;
 use OCA\Forms\FormsMigrator;
 use OCA\Forms\Listener\AnalyticsDatasourceListener;
 use OCA\Forms\Listener\CommentsEntityListener;
@@ -62,6 +63,7 @@ class Application extends App implements IBootstrap {
 		$context->registerEventListener(BeforePreferenceSetEvent::class, UserPreferenceListener::class);
 		$context->registerMiddleware(ThrottleFormAccessMiddleware::class);
 		$context->registerSearchProvider(SearchProvider::class);
+		$context->registerDashboardWidget(RecentFormsWidget::class);
 		$context->registerUserMigrator(FormsMigrator::class);
 	}
 
