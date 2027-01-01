@@ -176,6 +176,7 @@ interface UseQuestionOptions {
 	emit: (event: string, ...args: unknown[]) => void
 	infoMessage?: Ref<string | null>
 	rootElement?: Ref<RootElementLike | HTMLElement | null>
+	describeRequired?: boolean
 }
 
 interface QuestionPropsLike {
@@ -221,7 +222,7 @@ interface QuestionForwardedProps {
  * Shared question helpers previously provided via QuestionMixin.
  *
  * @param props Question component props used by shared question logic.
- * @param options Emits bridge for forwarding events to parent components.
+ * @param options Emits bridge for forwarding events to parent components; `describeRequired` adds the required state to `describedBy`, for answers whose fields cannot have it.
  */
 export function useQuestion(props: QuestionPropsLike, options: UseQuestionOptions) {
 	const validationError = ref<string | null>(null)
@@ -309,6 +310,8 @@ export function useQuestion(props: QuestionPropsLike, options: UseQuestionOption
 		return !!options.infoMessage?.value
 	})
 
+	const requiredId = computed(() => idPrefix.value + '_required')
+
 	const errorId = computed(() => `${idPrefix.value}_error`)
 
 	const infoId = computed(() => `${idPrefix.value}_info`)
@@ -316,6 +319,9 @@ export function useQuestion(props: QuestionPropsLike, options: UseQuestionOption
 	const describedBy = computed(
 		() =>
 			[
+				options.describeRequired && props.readOnly && props.isRequired
+					? requiredId.value
+					: '',
 				props.readOnly && props.description ? descriptionId.value : '',
 				props.readOnly && media.value?.url && media.value.alt
 					? 'q' + props.index + '_media'

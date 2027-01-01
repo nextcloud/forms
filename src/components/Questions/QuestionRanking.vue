@@ -265,7 +265,11 @@ export default defineComponent({
 
 	setup(props, { emit }) {
 		const rootElement = ref<{ $el?: HTMLElement } | null>(null)
-		const question = useQuestion(props, { emit, rootElement })
+		const question = useQuestion(props, {
+			emit,
+			rootElement,
+			describeRequired: true,
+		})
 		const values = computed<Array<number | string>>(() => {
 			return Array.isArray(props.values)
 				? (props.values as Array<number | string>)

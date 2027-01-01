@@ -320,6 +320,12 @@
 				:media="media"
 				:readOnly="readOnly"
 				@update:media="$emit('update:media', $event)" />
+			<span
+				v-if="readOnly && isRequired && !isSection"
+				:id="requiredId"
+				hidden>
+				{{ t('forms', 'Required') }}
+			</span>
 			<span v-if="readOnly && media?.url && media.alt" :id="mediaId" hidden>
 				{{ media.alt }}
 			</span>
@@ -620,6 +626,7 @@ export default defineComponent({
 		const titleId = computed(() => idPrefix.value + '_title')
 		const descriptionId = computed(() => idPrefix.value + '_desc')
 		const mediaId = computed(() => idPrefix.value + '_media')
+		const requiredId = computed(() => idPrefix.value + '_required')
 		const hasDescription = computed(() => props.description.trim() !== '')
 		const hasError = computed(() => !!props.errorMessage)
 		const hasInfo = computed(() => !!props.infoMessage)
@@ -853,6 +860,7 @@ export default defineComponent({
 			isActionsOpen,
 			mediaFields,
 			mediaId,
+			requiredId,
 			onActionsClosed,
 			onAddMedia,
 			onRemoveMedia,

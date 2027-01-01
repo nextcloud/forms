@@ -223,3 +223,61 @@ test('The error of a question is part of the description of its fields', async (
 		submitView.getQuestion('Your name').getByRole('textbox'),
 	).not.toHaveAccessibleDescription(error)
 })
+
+test('Questions whose fields cannot be marked as required say it in their description', async ({
+	page,
+	submitView,
+}) => {
+	const form = await api(page.request, 'POST', '/forms')
+	const questions: [string, string, Record<string, string[]>][] = [
+		['color', 'Your favorite color', {}],
+		['ranking', 'Your ranking of pets', { choice: ['Cat', 'Dog'] }],
+		['datepoll', 'When can we meet?', { choice: ['1800000000'] }],
+		['grid', 'Rate the food', { row: ['Soup'], column: ['Good', 'Bad'] }],
+	]
+	const ids: number[] = []
+	for (const [type, text, options] of questions) {
+		const question = await api(
+			page.request,
+			'POST',
+			`/forms/${form.id}/questions`,
+			{ type, text, ...(type === 'grid' && { subtype: 'radio' }) },
+		)
+		ids.push(question.id)
+		for (const [optionType, optionTexts] of Object.entries(options)) {
+			await api(
+				page.request,
+				'POST',
+				`/forms/${form.id}/questions/${question.id}/options`,
+				{ optionTexts, optionType },
+			)
+		}
+	}
+	const setRequired = async (isRequired: boolean) => {
+		for (const id of ids) {
+			await api(page.request, 'PATCH', `/forms/${form.id}/questions/${id}`, {
+				keyValuePairs: { isRequired, description: 'Help' },
+			})
+		}
+	}
+	const answers = [
+		submitView
+			.getQuestion('Your favorite color')
+			.getByRole('button', { name: 'Pick a color' }),
+		...questions
+			.slice(1)
+			.map(([, text]) => page.getByRole('group', { name: text })),
+	]
+
+	await setRequired(true)
+	await page.goto(`apps/forms/${form.hash}/submit`)
+	for (const answer of answers) {
+		await expect(answer).toHaveAccessibleDescription('Required Help')
+	}
+
+	await setRequired(false)
+	await page.reload()
+	for (const answer of answers) {
+		await expect(answer).toHaveAccessibleDescription('Help')
+	}
+})
