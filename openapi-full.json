@@ -222,6 +222,7 @@
                     "title",
                     "description",
                     "ownerId",
+                    "teamId",
                     "created",
                     "access",
                     "expires",
@@ -271,6 +272,10 @@
                     },
                     "ownerId": {
                         "type": "string"
+                    },
+                    "teamId": {
+                        "type": "string",
+                        "nullable": true
                     },
                     "created": {
                         "type": "integer",
@@ -670,6 +675,7 @@
                     "ownerId",
                     "ownerDisplayName",
                     "shareTypes",
+                    "teamId",
                     "expires",
                     "opens",
                     "permissions",
@@ -711,6 +717,10 @@
                     },
                     "access": {
                         "$ref": "#/components/schemas/Access"
+                    },
+                    "teamId": {
+                        "type": "string",
+                        "nullable": true
                     },
                     "expires": {
                         "type": "integer",
@@ -1349,6 +1359,7 @@
                     "shareType",
                     "shareWith",
                     "permissions",
+                    "createdBy",
                     "readOnlyAnswers",
                     "displayName"
                 ],
@@ -1373,6 +1384,10 @@
                         "items": {
                             "$ref": "#/components/schemas/Permission"
                         }
+                    },
+                    "createdBy": {
+                        "type": "string",
+                        "nullable": true
                     },
                     "readOnlyAnswers": {
                         "type": "object",

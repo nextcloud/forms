@@ -248,6 +248,7 @@ class FormsServiceTest extends TestCase {
 				'title' => 'Form 1',
 				'description' => 'Description Text',
 				'ownerId' => 'currentUser',
+				'teamId' => null,
 				'created' => 123456789,
 				'access' => [
 					'permitAllUsers' => false,
@@ -319,6 +320,7 @@ class FormsServiceTest extends TestCase {
 						'shareType' => 0,
 						'shareWith' => 'someUser',
 						'permissions' => [Constants::PERMISSION_SUBMIT],
+						'createdBy' => null,
 						'readOnlyAnswers' => null,
 						'displayName' => 'Some User'
 					]
@@ -456,6 +458,7 @@ class FormsServiceTest extends TestCase {
 				'ownerDisplayName' => 'currentUser',
 				'shareTypes' => [],
 				'access' => ['permitAllUsers' => false, 'showToAllUsers' => false],
+				'teamId' => null,
 				'expires' => 0,
 				'opens' => 0,
 				'lastUpdated' => 123456789,
@@ -506,6 +509,7 @@ class FormsServiceTest extends TestCase {
 				'ownerId' => 'otherUser',
 				'ownerDisplayName' => 'otherUser',
 				'shareTypes' => [],
+				'teamId' => null,
 				'expires' => 0,
 				'opens' => 0,
 				'lastUpdated' => 123456789,
@@ -573,6 +577,7 @@ class FormsServiceTest extends TestCase {
 			'ownerId' => 'otherUser',
 			'ownerDisplayName' => 'otherUser',
 			'shareTypes' => [],
+			'teamId' => null,
 			'expires' => 0,
 			'opens' => 0,
 			'lastUpdated' => 123456789,
@@ -699,6 +704,7 @@ class FormsServiceTest extends TestCase {
 				'ownerDisplayName' => 'currentUser',
 				'shareTypes' => [IShare::TYPE_GROUP, IShare::TYPE_LINK],
 				'access' => ['permitAllUsers' => false, 'showToAllUsers' => false],
+				'teamId' => null,
 				'expires' => 0,
 				'opens' => 0,
 				'lastUpdated' => 123456789,
@@ -721,6 +727,7 @@ class FormsServiceTest extends TestCase {
 				'ownerId' => 'otherUser',
 				'ownerDisplayName' => 'Other User',
 				'shareTypes' => [],
+				'teamId' => null,
 				'expires' => 0,
 				'opens' => 0,
 				'lastUpdated' => 123456789,
@@ -761,6 +768,17 @@ class FormsServiceTest extends TestCase {
 		$this->submissionMapper->method('countSubmissionsByForms')->willReturn([]);
 
 		$this->assertSame(['submit'], $this->formsService->getPartialFormArrays([$form])[0]['permissions']);
+	}
+
+	public function testGetPublicFormLeavesTheTeamOut(): void {
+		$form = new Form();
+		$form->setId(42);
+		$form->setOwnerId('someUser');
+		$form->setTeamId('team1');
+		$form->setAccess(['permitAllUsers' => false, 'showToAllUsers' => false]);
+
+		$this->assertSame('team1', $this->formsService->getForm($form)['teamId']);
+		$this->assertArrayNotHasKey('teamId', $this->formsService->getPublicForm($form));
 	}
 
 	public static function dataGetPublicForm() {

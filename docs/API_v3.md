@@ -78,6 +78,7 @@ When a key concerns more than 100 questions, which only a reorder or a copy of m
 - Condensed forms in `GET /api/v3/forms` carry `favorite`, and `POST` and `DELETE /api/v3/forms/{formId}/favorite` mark a form as favorite of the current user or remove it (see [Favorite a form](#favorite-a-form)).
 - Condensed forms in `GET /api/v3/forms` carry `labels`, the ids of the current user's labels on the form; `/api/v3/labels` lists, creates, renames, orders, collapses and deletes the user's labels and orders and collapses the built-in navigation sections, and `PUT /api/v3/forms/{formId}/labels` sets the labels of a form (see [Label Endpoints](#label-endpoints)).
 - Deleting a form moves it to the trash unless an admin turned the trash off: `DELETE /api/v3/forms/{formId}` takes `permanent` to delete the form permanently, `GET /api/v3/forms?type=trashed` lists the forms in the current user's trash, and `POST /api/v3/forms/{formId}/restore` takes a form out of it. A form in the trash is not found by any other endpoint, except `GET /api/v3/forms/{formId}` for its owner and users who may edit it, and carries `deletedAt` (see [Delete a form](#delete-a-form) and [Trash](DataStructure.md#trash)). The capability `forms.trash` tells clients whether deleting moves forms to the trash (`enabled`), for how many days (`retentionDays`) and whether a form not in the trash may be deleted permanently right away (`permanentDelete`); a server without it deletes permanently.
+- Forms and condensed forms carry a read-only `teamId`, and shares a read-only `createdBy`, both `null` on personal forms (see [Data Structure](DataStructure.md)).
 - Forms carry a read-only `color`, set by the server from the header image or the title (see [Data Structure](DataStructure.md)). Condensed forms in `GET /api/v3/forms` also carry `lastUpdated`, `headerImage` and `color`.
 - `headerImage` of a form may name an image of the header image library with `library` instead of a share link with `url`, `GET /api/v3/header-images` lists the library, and admins add, replace, describe and delete images with `POST`, `PATCH` and `DELETE` (see [List the header image library](#list-the-header-image-library) and [Header image](DataStructure.md#header-image)).
 - Questions and options carry a read-only `correlationId`, a UUID that form copies keep (see [Data Structure](DataStructure.md)). Sending `correlationId` in an update of a question or an option is rejected with **Status-Code Forbidden**.
@@ -126,6 +127,7 @@ Returns condensed objects of all Forms beeing owned by the authenticated user.
       "permitAllUsers": false,
       "showToAllUsers": false
     },
+    "teamId": null,
     "expires": 0,
     "opens": 0,
     "permissions": [
@@ -154,6 +156,7 @@ Returns condensed objects of all Forms beeing owned by the authenticated user.
       "permitAllUsers": false,
       "showToAllUsers": false
     },
+    "teamId": null,
     "expires": 0,
     "opens": 0,
     "permissions": [
@@ -224,6 +227,7 @@ Returns the full-depth object of the requested form (without submissions).
   "title": "Form 1",
   "description": "Description Text",
   "ownerId": "jonas",
+  "teamId": null,
   "submissionMessage": "Thank **you** for submitting the form."
   "created": 1611240961,
   "access": {
@@ -1163,6 +1167,7 @@ Update a single or all properties of an option-object
   "shareType": 0,
   "shareWith": "user3",
   "permissions": ["submit"],
+  "createdBy": null,
   "readOnlyAnswers": null,
   "displayName": "User 3 Displayname"
 }

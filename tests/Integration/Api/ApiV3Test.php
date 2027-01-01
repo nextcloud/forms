@@ -324,6 +324,7 @@ class ApiV3Test extends IntegrationBase {
 						'ownerDisplayName' => 'Test Displayname',
 						'shareTypes' => [0, 3],
 						'access' => ['permitAllUsers' => false, 'showToAllUsers' => false],
+						'teamId' => null,
 						'expires' => 0,
 						'opens' => 0,
 						'state' => 0,
@@ -346,6 +347,7 @@ class ApiV3Test extends IntegrationBase {
 						'ownerDisplayName' => 'Test Displayname',
 						'shareTypes' => [0],
 						'access' => ['permitAllUsers' => true, 'showToAllUsers' => true],
+						'teamId' => null,
 						'expires' => 0,
 						'opens' => 0,
 						'state' => 0,
@@ -391,6 +393,7 @@ class ApiV3Test extends IntegrationBase {
 						'ownerId' => 'someUser',
 						'ownerDisplayName' => 'someUser',
 						'shareTypes' => [],
+						'teamId' => null,
 						'expires' => 0,
 						'opens' => 0,
 						'state' => 0,
@@ -436,6 +439,7 @@ class ApiV3Test extends IntegrationBase {
 					'title' => '',
 					'description' => '',
 					'ownerId' => 'test',
+					'teamId' => null,
 					// 'created' => time() can not be checked exactly
 					'access' => [
 						'permitAllUsers' => false,
@@ -512,6 +516,7 @@ class ApiV3Test extends IntegrationBase {
 					'title' => 'Title of a Form',
 					'description' => 'Just a simple form.',
 					'ownerId' => 'test',
+					'teamId' => null,
 					'created' => 12345,
 					'access' => [
 						'permitAllUsers' => false,
@@ -598,6 +603,7 @@ class ApiV3Test extends IntegrationBase {
 							'shareType' => 0,
 							'shareWith' => 'user1',
 							'permissions' => ['submit', 'results'],
+							'createdBy' => null,
 							'readOnlyAnswers' => null,
 							'displayName' => 'User No. 1'
 						],
@@ -605,6 +611,7 @@ class ApiV3Test extends IntegrationBase {
 							'shareType' => 3,
 							'shareWith' => 'shareHash',
 							'permissions' => ['submit'],
+							'createdBy' => null,
 							'readOnlyAnswers' => null,
 							'displayName' => ''
 						],
@@ -1674,6 +1681,7 @@ class ApiV3Test extends IntegrationBase {
 					'shareType' => 0,
 					'shareWith' => 'test',
 					'permissions' => ['submit'],
+					'createdBy' => null,
 					'readOnlyAnswers' => null,
 					'displayName' => 'Test Displayname'
 				]

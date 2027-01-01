@@ -21,6 +21,7 @@ This document describes the Object-Structure, that is used within the Forms App 
 | description                 | String                               | max. 8192 ch.                           | The Form description                                                                                                             |
 | ownerId                     | String                               |                                         | The nextcloud userId of the form owner                                                                                           |
 | ownerDisplayName            | String                               | condensed forms only                    | The display name of the form owner                                                                                               |
+| teamId                      | String / null                        | read-only                               | The single ID of the team that owns the form, `null` for a personal form                                                         |
 | submissionMessage           | String                               | max. 2048 ch.                           | Optional custom message, with Markdown support, to be shown to users when the form is submitted (default is used if set to null) |
 | confirmationEmailEnabled    | Boolean                              |                                         | If enabled, send a confirmation email to the respondent after submission                                                         |
 | confirmationEmailSubject    | String                               | max. 255 ch.                            | Optional confirmation email subject template (supports placeholders)                                                             |
@@ -60,6 +61,7 @@ This document describes the Object-Structure, that is used within the Forms App 
   "title": "Form 1",
   "description": "Description Text",
   "ownerId": "jonas",
+  "teamId": null,
   "confirmationEmailEnabled": false,
   "confirmationEmailSubject": null,
   "confirmationEmailBody": null,
@@ -179,6 +181,7 @@ A share-object describes a single share of the form.
 | shareType | NC-IShareType (Int) | `IShare::TYPE_USER = 0`, `IShare::TYPE_GROUP = 1`, `IShare::TYPE_LINK = 3` | Type of the share. Thus also describes how to interpret shareWith. |
 | shareWith | String | | User/Group/Hash - depending on the shareType |
 | displayName | String | | Display name of share-target. |
+| createdBy | String or null | read-only | The userId of the user who created the share on a form owned by a team, `null` for the owner of the form |
 | readOnlyAnswers | Object or null | only for `shareType: IShare::TYPE_LINK = 3` (link shares) | The answers respondents who use the link cannot change, by question id and in the format of a submission, see [Read-only answers](Prefilled_links.md#read-only-answers) |
 | invalidReadOnlyAnswers | Array of Integers | only with `readOnlyAnswers` in `GET /api/v3/forms/{formId}` | The ids of the questions whose read-only answer is not valid anymore. The link takes no submissions while there are any. |
 

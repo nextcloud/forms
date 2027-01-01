@@ -531,6 +531,26 @@ JSON
 		);
 	}
 
+	public function testExportLeavesTheTeamOut(): void {
+		$form = Form::fromParams(['id' => 1, 'ownerId' => 'someUser', 'teamId' => 'team1', 'accessEnum' => 0]);
+		$this->formMapper->method('findAllByOwnerId')->willReturn([$form]);
+		$this->formsService->method('getQuestions')->willReturn([]);
+		$this->submissionService->method('getSubmissions')->willReturn([]);
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('someUser');
+		$files = [];
+		$destination = $this->createMock(IExportDestination::class);
+		$destination->method('addFileContents')->willReturnCallback(function (string $path, string $content) use (&$files): void {
+			$files[$path] = json_decode($content, true);
+		});
+
+		$this->formsMigrator->export($user, $destination, $this->createMock(OutputInterface::class));
+
+		$exported = $files['forms/forms.json'][0];
+		$this->assertArrayHasKey('title', $exported);
+		$this->assertArrayNotHasKey('teamId', $exported);
+	}
+
 	public function testExportWrapsFailures(): void {
 		$user = $this->createMock(IUser::class);
 		$user->method('getUID')->willReturn('someUser');

@@ -89,7 +89,7 @@ class FormSerializerTest extends TestCase {
 	}
 
 	public function testSerializeLeavesOutWhatBelongsToTheStoredForm(): void {
-		$form = Form::fromParams(['id' => 7, 'hash' => 'abcdefg', 'ownerId' => 'someUser', 'title' => 'Survey', 'access' => ['permitAllUsers' => true, 'showToAllUsers' => false]]);
+		$form = Form::fromParams(['id' => 7, 'hash' => 'abcdefg', 'ownerId' => 'someUser', 'teamId' => 'team1', 'title' => 'Survey', 'access' => ['permitAllUsers' => true, 'showToAllUsers' => false]]);
 		$this->formsService->expects($this->once())->method('getQuestions')->with(7)->willReturn([
 			['id' => 14, 'correlationId' => self::q(14), 'formId' => 7, 'isRequired' => true, 'text' => 'Pet?', 'options' => [
 				['id' => 35, 'correlationId' => self::o(35), 'questionId' => 14, 'text' => 'Cat'],
@@ -103,7 +103,7 @@ class FormSerializerTest extends TestCase {
 
 		$formData = $this->formSerializer->serialize($form);
 
-		$this->assertSame([], array_intersect(['id', 'hash', 'ownerId'], array_keys($formData)));
+		$this->assertSame([], array_intersect(['id', 'hash', 'ownerId', 'teamId'], array_keys($formData)));
 		$this->assertSame('Survey', $formData['title']);
 		$this->assertSame(['permitAllUsers' => true, 'showToAllUsers' => false], $formData['access']);
 		$this->assertSame([

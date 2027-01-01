@@ -21,6 +21,8 @@ use OCP\AppFramework\Db\Entity;
  * @method void setShareType(integer $value)
  * @method string getShareWith()
  * @method void setShareWith(string $value)
+ * @method ?string getCreatedBy()
+ * @method void setCreatedBy(?string $value)
  * @method ?string getReadOnlyAnswersJson()
  * @method void setReadOnlyAnswersJson(?string $value)
  */
@@ -29,6 +31,7 @@ class Share extends Entity {
 	protected ?int $shareType = null;
 	protected ?string $shareWith = null;
 	protected ?string $permissionsJson = null;
+	protected ?string $createdBy = null;
 	protected ?string $readOnlyAnswersJson = null;
 
 	/**
@@ -39,6 +42,7 @@ class Share extends Entity {
 		$this->addType('shareType', 'integer');
 		$this->addType('shareWith', 'string');
 		$this->addType('permissionsJson', 'string');
+		$this->addType('createdBy', 'string');
 		$this->addType('readOnlyAnswersJson', 'string');
 	}
 
@@ -85,6 +89,7 @@ class Share extends Entity {
 	 *   shareType: int,
 	 *   shareWith: string,
 	 *   permissions: list<FormsPermission>,
+	 *   createdBy: ?string,
 	 *   readOnlyAnswers: array<array>|null,
 	 * }
 	 */
@@ -95,6 +100,7 @@ class Share extends Entity {
 			'shareType' => (int)$this->getShareType(),
 			'shareWith' => $this->getShareWith(),
 			'permissions' => $this->getPermissions(),
+			'createdBy' => $this->getCreatedBy(),
 			'readOnlyAnswers' => $this->getReadOnlyAnswers() ?: null,
 		];
 	}
