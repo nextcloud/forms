@@ -108,7 +108,8 @@ class HeaderImageService {
 		}
 		$copy = $preview ? $this->getUploadedFile($name, self::PREVIEW_FOLDER) : null;
 		$content = ($copy ?? $file)->getContent();
-		return ['content' => $content, 'mimeType' => $file->getMimeType(), 'etag' => md5($content)];
+		$copyInfo = $copy !== null ? @getimagesizefromstring($content) : false;
+		return ['content' => $content, 'mimeType' => $copyInfo !== false ? $copyInfo['mime'] : $file->getMimeType(), 'etag' => md5($content)];
 	}
 
 	/**
@@ -378,21 +379,41 @@ class HeaderImageService {
 		if (imagesx($image) <= $width) {
 			return $image;
 		}
-		$scaled = imagescale($image, $width);
-		return $scaled === false ? $image : $scaled;
+		return $this->resample($image, 0, 0, imagesx($image), imagesy($image), $width, max(1, intdiv(imagesy($image) * $width, imagesx($image))));
+	}
+
+	/**
+	 * @param \GdImage $image an image
+	 * @param int $x the left edge of the area to copy
+	 * @param int $y the top edge of the area to copy
+	 * @param int $sourceWidth the width of the area to copy
+	 * @param int $sourceHeight the height of the area to copy
+	 * @param int $width the width of the copy
+	 * @param int $height the height of the copy
+	 * @return \GdImage the area of the image in the new size, as transparent as in the image
+	 */
+	private function resample(\GdImage $image, int $x, int $y, int $sourceWidth, int $sourceHeight, int $width, int $height): \GdImage {
+		$copy = imagecreatetruecolor($width, $height);
+		if ($copy === false) {
+			return $image;
+		}
+		imagealphablending($copy, false);
+		imagesavealpha($copy, true);
+		imagecopyresampled($copy, $image, 0, 0, $x, $y, $width, $height, $sourceWidth, $sourceHeight);
+		return $copy;
 	}
 
 	/**
 	 * @param \GdImage $image an image
 	 * @param string $type the type to encode it in, one of {@see Constants::HEADER_IMAGE_UPLOAD_TYPES}
-	 * @return ?string the encoded image (a GIF without its animation), or null if this server cannot encode the type
+	 * @return ?string the encoded image, or null if this server cannot encode the type. A GIF becomes a PNG of its
+	 *                 first frame, which can be partly transparent
 	 */
 	private function encode(\GdImage $image, string $type): ?string {
 		ob_start();
 		$encoded = match ($type) {
-			'image/png' => imagealphablending($image, false) && imagesavealpha($image, true) && imagepng($image),
+			'image/png', 'image/gif' => imagealphablending($image, false) && imagesavealpha($image, true) && imagepng($image),
 			'image/jpeg' => imagejpeg($image, null, Constants::HEADER_IMAGE_UPLOAD_JPEG_QUALITY),
-			'image/gif' => imagegif($image),
 			'image/webp' => function_exists('imagewebp') && imagewebp($image),
 			default => false,
 		};

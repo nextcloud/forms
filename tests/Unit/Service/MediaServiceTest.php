@@ -314,6 +314,16 @@ class MediaServiceTest extends TestCase {
 		$this->assertSame('#0082c9', $this->mediaService->getDominantColorOf(ob_get_clean()));
 	}
 
+	public function testDominantColorOfAWidePaletteImageLeavesOutItsTransparentPixels(): void {
+		$image = imagecreate(400, 100);
+		imagecolortransparent($image, imagecolorallocate($image, 255, 255, 255));
+		imagefilledrectangle($image, 300, 0, 399, 99, imagecolorallocate($image, 0, 130, 201));
+		ob_start();
+		imagepng($image);
+
+		$this->assertSame('#0082c9', $this->mediaService->getDominantColorOf(ob_get_clean()));
+	}
+
 	public function testDominantColorOfContentThatIsNoImageIsNull(): void {
 		$this->assertNull($this->mediaService->getDominantColorOf('no image'));
 	}

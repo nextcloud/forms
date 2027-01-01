@@ -366,6 +366,34 @@ class HeaderImageServiceTest extends TestCase {
 		$this->assertSame(800, imagesx(imagecreatefromstring($this->previews['wave.webp'])));
 	}
 
+	public static function dataPaletteImage(): array {
+		return [
+			'PNG' => ['logo.png', 'imagepng'],
+			'GIF' => ['logo.gif', 'imagegif'],
+		];
+	}
+
+	/**
+	 * @dataProvider dataPaletteImage
+	 */
+	public function testThePreviewOfAPaletteImageKeepsItsTransparency(string $name, callable $encode): void {
+		$this->mockUploaded([]);
+		$image = imagecreate(1600, 200);
+		imagecolortransparent($image, imagecolorallocate($image, 255, 255, 255));
+		imagefilledrectangle($image, 600, 50, 1000, 150, imagecolorallocate($image, 0, 130, 201));
+		ob_start();
+		$encode($image);
+
+		$this->headerImageService->addImage($name, $this->writeTempFile(ob_get_clean()));
+
+		$preview = $this->headerImageService->getImage($name, true);
+		$this->assertSame('image/png', $preview['mimeType']);
+		$copy = imagecreatefromstring($preview['content']);
+		$this->assertSame([800, 100], [imagesx($copy), imagesy($copy)]);
+		$this->assertSame(127, imagecolorsforindex($copy, imagecolorat($copy, 0, 0))['alpha']);
+		$this->assertSame(['red' => 0, 'green' => 130, 'blue' => 201, 'alpha' => 0], imagecolorsforindex($copy, imagecolorat($copy, 400, 50)));
+	}
+
 	public static function dataAddImageRejects(): array {
 		return [
 			'svg' => ['logo.svg', '<svg xmlns="http://www.w3.org/2000/svg"/>', 'Upload a JPEG, PNG, GIF or WebP image whose file name ends in the extension of its type.'],

@@ -164,10 +164,13 @@ class MediaService {
 	 */
 	public function getDominantColorOf(string $content): ?string {
 		$image = @imagecreatefromstring($content);
-		if ($image !== false && imagesx($image) > 32) {
+		if ($image === false || !imagepalettetotruecolor($image)) {
+			return null;
+		}
+		if (imagesx($image) > 32) {
 			$image = imagescale($image, 32);
 		}
-		if ($image === false || !imagepalettetotruecolor($image)) {
+		if ($image === false) {
 			return null;
 		}
 		$counts = [];
