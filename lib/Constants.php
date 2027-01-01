@@ -129,7 +129,8 @@ class Constants {
 
 	/**
 	 * Header image library: the image types admins can upload with their file extensions, the limits for storing an
-	 * upload, the width of the smaller copy the picker shows, and the most characters of a file name and of a title
+	 * upload, the width of the smaller copy the picker shows, the size of the square cutout, and the most characters
+	 * of a file name and of a title
 	 */
 	public const HEADER_IMAGE_UPLOAD_TYPES = [
 		'image/jpeg' => ['jpg', 'jpeg'],
@@ -141,6 +142,7 @@ class Constants {
 	public const HEADER_IMAGE_UPLOAD_MAX_PIXELS = 25_000_000;
 	public const HEADER_IMAGE_UPLOAD_JPEG_QUALITY = 90;
 	public const HEADER_IMAGE_PREVIEW_WIDTH = 800;
+	public const HEADER_IMAGE_THUMBNAIL_SIZE = 256;
 	public const HEADER_IMAGE_NAME_MAX_LENGTH = 200;
 	public const HEADER_IMAGE_TITLE_MAX_LENGTH = 200;
 

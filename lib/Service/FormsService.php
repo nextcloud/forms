@@ -1032,6 +1032,27 @@ class FormsService {
 	}
 
 	/**
+	 * Get the own and shared forms of the current user that are not archived or in the trash, most recently updated first
+	 *
+	 * @param ?int $limit the maximum number of forms, null for all of them
+	 * @return array<int, Form> the forms by their id
+	 */
+	public function getActiveForms(?int $limit = null): array {
+		if ($this->currentUser === null) {
+			return [];
+		}
+
+		$forms = [];
+		foreach ([...$this->formMapper->findActiveByOwnerId($this->currentUser->getUID(), $limit), ...$this->getSharedForms($this->currentUser)] as $form) {
+			if (!$this->isFormArchived($form)) {
+				$forms[$form->getId()] = $form;
+			}
+		}
+		uasort($forms, fn (Form $a, Form $b): int => $b->getLastUpdated() <=> $a->getLastUpdated());
+		return array_slice($forms, 0, $limit, true);
+	}
+
+	/**
 	 * Filter the shared forms shown on the sidebar to the current user
 	 *
 	 * Expired forms are only shown if the user submitted to them or may see their results.

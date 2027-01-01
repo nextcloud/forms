@@ -17,6 +17,8 @@ use OCP\Files\IAppData;
 use OCP\Files\NotFoundException;
 use OCP\Files\SimpleFS\ISimpleFile;
 use OCP\Files\SimpleFS\ISimpleFolder;
+use OCP\ICache;
+use OCP\ICacheFactory;
 use OCP\IDBConnection;
 use OCP\IL10N;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -33,6 +35,8 @@ class HeaderImageServiceTest extends TestCase {
 	private array $previews = [];
 	/** @var array<string, mixed> */
 	private array $config = [];
+	/** @var array<string, string> */
+	private array $cached = [];
 	private ?string $tempFile = null;
 
 	public function setUp(): void {
@@ -49,7 +53,15 @@ class HeaderImageServiceTest extends TestCase {
 			return true;
 		});
 		$this->db = $this->createMock(IDBConnection::class);
-		$this->headerImageService = new HeaderImageService($l10n, $this->appData, $this->appConfig, $this->db);
+		$cache = $this->createMock(ICache::class);
+		$cache->method('get')->willReturnCallback(fn (string $key): ?string => $this->cached[$key] ?? null);
+		$cache->method('set')->willReturnCallback(function (string $key, string $value): bool {
+			$this->cached[$key] = $value;
+			return true;
+		});
+		$cacheFactory = $this->createMock(ICacheFactory::class);
+		$cacheFactory->method('createDistributed')->willReturn($cache);
+		$this->headerImageService = new HeaderImageService($l10n, $this->appData, $this->appConfig, $this->db, $cacheFactory);
 	}
 
 	public function tearDown(): void {
@@ -217,6 +229,63 @@ class HeaderImageServiceTest extends TestCase {
 		$this->assertSame('tiny', $this->headerImageService->getImage('small.png', true)['content']);
 	}
 
+	public function testGetThumbnailOfAShippedImageIsASquare(): void {
+		$thumbnail = $this->headerImageService->getThumbnail('nextcloud-party.webp');
+
+		$this->assertSame('image/webp', $thumbnail['mimeType']);
+		$this->assertSame(md5($thumbnail['content']), $thumbnail['etag']);
+		$this->assertSame([200, 200], array_slice(getimagesizefromstring($thumbnail['content']), 0, 2));
+	}
+
+	public static function dataThumbnailSize(): array {
+		return [
+			'wide' => [800, 400, 256],
+			'tall' => [100, 300, 100],
+		];
+	}
+
+	/**
+	 * @dataProvider dataThumbnailSize
+	 */
+	public function testGetThumbnailShowsTheCentreOfAnUploadedImage(int $width, int $height, int $size): void {
+		$image = imagecreatetruecolor($width, $height);
+		imagefilledrectangle($image, intdiv($width, 2) - 20, intdiv($height, 2) - 20, intdiv($width, 2) + 20, intdiv($height, 2) + 20, 0xff0000);
+		ob_start();
+		imagepng($image);
+		$this->mockUploaded(['team.png' => ob_get_clean()]);
+
+		$thumbnail = imagecreatefromstring($this->headerImageService->getThumbnail('team.png')['content']);
+
+		$this->assertSame([$size, $size], [imagesx($thumbnail), imagesy($thumbnail)]);
+		$this->assertSame(0xff0000, imagecolorat($thumbnail, intdiv($size, 2), intdiv($size, 2)) & 0xffffff);
+		$this->assertSame(0, imagecolorat($thumbnail, 0, 0) & 0xffffff);
+	}
+
+	public function testGetThumbnailIsCutOnceUntilTheImageIsReplaced(): void {
+		$png = function (int $size): string {
+			ob_start();
+			imagepng(imagecreatetruecolor($size, $size));
+			return ob_get_clean();
+		};
+		$this->mockUploaded(['team.png' => $png(20)]);
+
+		$thumbnail = $this->headerImageService->getThumbnail('team.png');
+		$this->assertSame([base64_encode($thumbnail['content'])], array_values($this->cached));
+		$this->cached = array_map(fn (): string => base64_encode('cached'), $this->cached);
+		$this->assertSame('cached', $this->headerImageService->getThumbnail('team.png')['content']);
+
+		$this->uploaded['team.png'] = $png(10);
+		$this->assertSame(10, getimagesizefromstring($this->headerImageService->getThumbnail('team.png')['content'])[0]);
+	}
+
+	public function testGetThumbnailOfAnUnreadableOrUnknownImage(): void {
+		$this->mockUploaded(['broken.png' => 'png']);
+
+		$this->assertSame('png', $this->headerImageService->getThumbnail('broken.png')['content']);
+		$this->assertSame([], $this->cached);
+		$this->assertNull($this->headerImageService->getThumbnail('unknown.png'));
+	}
+
 	public static function dataUnknownImage(): array {
 		return [
 			'too long' => [str_repeat('a', 5000)],
@@ -364,6 +433,54 @@ class HeaderImageServiceTest extends TestCase {
 		$this->assertSame($webp, $this->uploaded['wave.webp']);
 		$this->assertSame('image/webp', (new \finfo(FILEINFO_MIME_TYPE))->buffer($this->previews['wave.webp']));
 		$this->assertSame(800, imagesx(imagecreatefromstring($this->previews['wave.webp'])));
+	}
+
+	public static function dataPaletteImage(): array {
+		return [
+			'PNG' => ['logo.png', 'imagepng'],
+			'GIF' => ['logo.gif', 'imagegif'],
+		];
+	}
+
+	/**
+	 * @dataProvider dataPaletteImage
+	 */
+	public function testThePreviewOfAPaletteImageKeepsItsTransparency(string $name, callable $encode): void {
+		$this->mockUploaded([]);
+		$image = imagecreate(1600, 200);
+		imagecolortransparent($image, imagecolorallocate($image, 255, 255, 255));
+		imagefilledrectangle($image, 600, 50, 1000, 150, imagecolorallocate($image, 0, 130, 201));
+		ob_start();
+		$encode($image);
+
+		$this->headerImageService->addImage($name, $this->writeTempFile(ob_get_clean()));
+
+		$preview = $this->headerImageService->getImage($name, true);
+		$this->assertSame('image/png', $preview['mimeType']);
+		$copy = imagecreatefromstring($preview['content']);
+		$this->assertSame([800, 100], [imagesx($copy), imagesy($copy)]);
+		$this->assertSame(127, imagecolorsforindex($copy, imagecolorat($copy, 0, 0))['alpha']);
+		$this->assertSame(['red' => 0, 'green' => 130, 'blue' => 201, 'alpha' => 0], imagecolorsforindex($copy, imagecolorat($copy, 400, 50)));
+	}
+
+	/**
+	 * @dataProvider dataPaletteImage
+	 */
+	public function testTheThumbnailOfAPaletteImageKeepsItsTransparency(string $name, callable $encode): void {
+		$image = imagecreate(200, 100);
+		imagecolortransparent($image, imagecolorallocate($image, 255, 255, 255));
+		imagefilledrectangle($image, 80, 30, 120, 70, imagecolorallocate($image, 0, 130, 201));
+		ob_start();
+		$encode($image);
+		$this->mockUploaded([$name => ob_get_clean()]);
+
+		$thumbnail = $this->headerImageService->getThumbnail($name);
+		$this->assertSame('image/png', $thumbnail['mimeType']);
+		$this->assertSame('image/png', (new \finfo(FILEINFO_MIME_TYPE))->buffer($thumbnail['content']));
+		$thumbnail = imagecreatefromstring($thumbnail['content']);
+
+		$this->assertSame(127, imagecolorsforindex($thumbnail, imagecolorat($thumbnail, 0, 0))['alpha']);
+		$this->assertSame(['red' => 0, 'green' => 130, 'blue' => 201, 'alpha' => 0], imagecolorsforindex($thumbnail, imagecolorat($thumbnail, 50, 50)));
 	}
 
 	public static function dataAddImageRejects(): array {
