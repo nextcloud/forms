@@ -1898,29 +1898,53 @@ class FormsService {
 	 * @param Share $share the share that was removed or whose permissions were reduced
 	 */
 	public function unlinkFileOfRevokedShare(Form $form, Share $share): void {
-		$fileId = $form->getFileId();
-		if ($fileId === null) {
-			return;
-		}
-
-		$mount = current($this->userMountCache->getMountsForFileId($fileId));
-		$fileOwnerId = $mount === false
-			? null
-			: $this->rootFolder->getUserFolder($mount->getUser()->getUID())->getFirstNodeById($fileId)?->getOwner()?->getUID();
-		if ($fileOwnerId === null
-			|| $fileOwnerId === $form->getOwnerId()
-			|| $this->getSharesWithUser($form->getId(), $fileOwnerId, [$share]) === []) {
-			return;
-		}
-
-		foreach ($this->getSharesWithUser($form->getId(), $fileOwnerId) as $remainingShare) {
-			if (in_array(Constants::PERMISSION_RESULTS, $remainingShare->getPermissions(), true)) {
+		try {
+			$fileOwnerId = $this->getOwnerOfLinkedFile($form);
+			if ($fileOwnerId === null
+				|| $fileOwnerId === $form->getOwnerId()
+				|| $this->getSharesWithUser($form->getId(), $fileOwnerId, [$share]) === []) {
 				return;
 			}
+
+			foreach ($this->getSharesWithUser($form->getId(), $fileOwnerId) as $remainingShare) {
+				if (in_array(Constants::PERMISSION_RESULTS, $remainingShare->getPermissions(), true)) {
+					return;
+				}
+			}
+
+			$form->setFileId(null);
+			$form->setFileFormat(null);
+		} catch (\Throwable $e) {
+			$this->logger->error('Could not check the linked file of form {formId}', [
+				'formId' => $form->getId(),
+				'exception' => $e,
+			]);
+		}
+	}
+
+	/**
+	 * Get the user who stores the linked results file of a form
+	 *
+	 * A file in a folder without an owner, such as a team folder, counts as stored by the form owner if they can access it.
+	 * A file in the trash bin is still stored by its owner.
+	 *
+	 * @param Form $form
+	 * @return ?string null if no file is linked or if its owner is unknown
+	 */
+	private function getOwnerOfLinkedFile(Form $form): ?string {
+		$fileId = $form->getFileId();
+		if ($fileId === null) {
+			return null;
 		}
 
-		$form->setFileId(null);
-		$form->setFileFormat(null);
+		$file = $this->rootFolder->getUserFolder($form->getOwnerId())->getFirstNodeById($fileId);
+		$mounts = $file === null ? $this->userMountCache->getMountsForFileId($fileId) : [];
+		foreach ($mounts as $mount) {
+			$userId = $mount->getUser()->getUID();
+			$file ??= $this->rootFolder->getUserFolder($userId)->getFirstNodeById($fileId)
+				?? $this->rootFolder->getFirstNodeByIdInPath($fileId, '/' . $userId . '/files_trashbin');
+		}
+		return $file?->getOwner()?->getUID();
 	}
 
 	public function getFileName(Form $form, string $fileFormat): string {

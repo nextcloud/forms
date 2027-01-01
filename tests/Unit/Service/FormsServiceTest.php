@@ -3606,14 +3606,6 @@ class FormsServiceTest extends TestCase {
 		$fileOwner->method('getUID')->willReturn($fileOwnerId);
 		$node = $this->createMock(File::class);
 		$node->method('getOwner')->willReturn($fileOwner);
-		$mountUser = $this->createMock(IUser::class);
-		$mountUser->method('getUID')->willReturn('recipient');
-		$mount = $this->createMock(ICachedMountFileInfo::class);
-		$mount->method('getUser')->willReturn($mountUser);
-		$this->userMountCache->expects($this->once())
-			->method('getMountsForFileId')
-			->with(100)
-			->willReturn([$mount]);
 		$userFolder = $this->createUserFolderMock();
 		$userFolder->expects($this->once())
 			->method('getFirstNodeById')
@@ -3621,8 +3613,9 @@ class FormsServiceTest extends TestCase {
 			->willReturn($node);
 		$this->rootFolder->expects($this->once())
 			->method('getUserFolder')
-			->with('recipient')
+			->with('owner')
 			->willReturn($userFolder);
+		$this->userMountCache->expects($this->never())->method('getMountsForFileId');
 
 		$this->groupManager->method('isInGroup')
 			->willReturnCallback(fn (string $userId, string $groupId) => $userId === 'collaborator' && in_array($groupId, ['group1', 'group2'], true));
@@ -3646,6 +3639,65 @@ class FormsServiceTest extends TestCase {
 
 		$this->assertSame($unlinked ? null : 100, $form->getFileId());
 		$this->assertSame($unlinked ? null : 'csv', $form->getFileFormat());
+	}
+
+	public static function dataUnlinkFileOfRevokedShareNotAccessibleToFormOwner(): array {
+		return [
+			'found through the first mount' => [['collaborator'], false, true],
+			'found through another mount' => [['formerRecipient', 'collaborator'], false, true],
+			'found in the trash bin' => [['collaborator'], true, true],
+			'not found' => [['formerRecipient'], false, false],
+			'no mount' => [[], false, false],
+		];
+	}
+
+	#[DataProvider('dataUnlinkFileOfRevokedShareNotAccessibleToFormOwner')]
+	public function testUnlinkFileOfRevokedShareNotAccessibleToFormOwner(array $mountUserIds, bool $isInTrash, bool $unlinked): void {
+		$form = self::formOf(5, 'owner');
+		$form->setFileId(100);
+		$form->setFileFormat('csv');
+		$share = new Share();
+		$share->setFormId(5);
+		$share->setShareType(IShare::TYPE_USER);
+		$share->setShareWith('collaborator');
+
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('collaborator');
+		$node = $this->createMock(File::class);
+		$node->method('getOwner')->willReturn($user);
+		$mounts = [];
+		foreach ($mountUserIds as $mountUserId) {
+			$mountUser = $this->createMock(IUser::class);
+			$mountUser->method('getUID')->willReturn($mountUserId);
+			$mount = $this->createMock(ICachedMountFileInfo::class);
+			$mount->method('getUser')->willReturn($mountUser);
+			$mounts[] = $mount;
+		}
+		$this->userMountCache->method('getMountsForFileId')->with(100)->willReturn($mounts);
+		$emptyFolder = $this->createUserFolderMock();
+		$emptyFolder->method('getFirstNodeById')->willReturn(null);
+		$collaboratorFolder = $this->createUserFolderMock();
+		$collaboratorFolder->method('getFirstNodeById')->with(100)->willReturn($isInTrash ? null : $node);
+		$this->rootFolder->method('getUserFolder')
+			->willReturnCallback(fn (string $userId) => $userId === 'collaborator' ? $collaboratorFolder : $emptyFolder);
+		$this->rootFolder->method('getFirstNodeByIdInPath')
+			->willReturnCallback(fn (int $id, string $path) => $isInTrash && $path === '/collaborator/files_trashbin' ? $node : null);
+		$this->shareMapper->method('findByForm')->willReturn([]);
+
+		$this->formsService->unlinkFileOfRevokedShare($form, $share);
+
+		$this->assertSame($unlinked ? null : 100, $form->getFileId());
+	}
+
+	public function testUnlinkFileOfRevokedShareLogsErrors(): void {
+		$form = self::formOf(5, 'owner');
+		$form->setFileId(100);
+		$this->rootFolder->method('getUserFolder')->willThrowException(new \RuntimeException('not available'));
+		$this->logger->expects($this->once())->method('error');
+
+		$this->formsService->unlinkFileOfRevokedShare($form, new Share());
+
+		$this->assertSame(100, $form->getFileId());
 	}
 
 	public function testUnlinkFileOfRevokedShareWithoutLinkedFile(): void {
