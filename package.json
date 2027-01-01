@@ -52,6 +52,7 @@
     "vue-router": "^5.7.6"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@nextcloud/browserslist-config": "^3.1.2",
     "@nextcloud/e2e-test-server": "^0.7.0",
     "@nextcloud/eslint-config": "^9.1.0",
