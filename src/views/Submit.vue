@@ -1551,19 +1551,36 @@ export default defineComponent({
 		 * Focus the first question of the current page whose earlier answer the form no longer offers
 		 */
 		async function focusAnswerToChooseAgain(): Promise<void> {
+			const question = (pages.value[pageIndex.value] ?? []).find((question) =>
+				answersToChooseAgain.value.has(question.id),
+			)
+			if (question) {
+				await focusQuestion(question)
+			}
+		}
+
+		/**
+		 * Move the focus to the first field of a question on the current page, or to its heading if it has none
+		 *
+		 * @param question the question
+		 */
+		async function focusQuestion(question: SubmitQuestion): Promise<void> {
+			await nextTick()
 			const index = (pages.value[pageIndex.value] ?? [])
 				.filter((question) => !isEmptySection(question))
-				.findIndex((question) => answersToChooseAgain.value.has(question.id))
-			if (index === -1) {
-				return
+				.findIndex(({ id }) => id === question.id)
+			const item = formElement.value?.querySelectorAll(':scope > ul > li')[
+				index
+			]
+			const field = item?.querySelector<HTMLElement>(
+				':is(input, select, textarea, button):enabled',
+			)
+			const heading = item?.querySelector<HTMLElement>('h3, h4')
+			if (!field && heading) {
+				heading.tabIndex = -1
 			}
-			await nextTick()
-			formElement.value
-				?.querySelectorAll(':scope > ul > li')
-				[index]?.querySelector<HTMLElement>(
-					'input, select, textarea, button',
-				)
-				?.focus()
+			;(field ?? heading)?.focus({ preventScroll: true })
+			item?.scrollIntoView({ block: 'center' })
 		}
 
 		/**
@@ -1668,7 +1685,7 @@ export default defineComponent({
 		}
 
 		/**
-		 * Show the page of a question, unless it is shown already or the question is not on the path
+		 * Show the page of a question and focus the question, unless it is not on the path
 		 *
 		 * @param question the question
 		 */
@@ -1676,8 +1693,9 @@ export default defineComponent({
 			const page = pages.value.findIndex((questions) =>
 				questions.includes(question),
 			)
-			if (page !== -1 && page !== pageIndex.value) {
-				await goToPage(page)
+			if (page !== -1) {
+				currentPage.value = page
+				await focusQuestion(question)
 			}
 		}
 

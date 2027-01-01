@@ -544,6 +544,7 @@ test('An answer the link cannot fill in is not copied', async ({
 	await expect(
 		page.getByText('Correct or remove the answer to "Email"').last(),
 	).toBeVisible()
+	await expect(submitView.getQuestion('Email').getByRole('textbox')).toBeFocused()
 	await expect(copied).toHaveCount(0)
 
 	await submitView.fillText('Email', 'alice@example.org')
