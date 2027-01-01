@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+import type { Locator } from '@playwright/test'
+
 import { expect, mergeTests } from '@playwright/test'
 import { test as formTest } from '../support/fixtures/form.ts'
 import { test as appNavigationTest } from '../support/fixtures/navigation.ts'
@@ -222,4 +224,53 @@ test('The error of a question is part of the description of its fields', async (
 	await expect(
 		submitView.getQuestion('Your name').getByRole('textbox'),
 	).not.toHaveAccessibleDescription(error)
+})
+
+test('A required field looks like an optional one until its answer is missing', async ({
+	page,
+	submitView,
+}) => {
+	const form = await api(page.request, 'POST', '/forms')
+	for (const [type, text, isRequired] of [
+		['short', 'Your name', true],
+		['short', 'Your phone number', false],
+		['file', 'Your photo', false],
+	]) {
+		const question = await api(
+			page.request,
+			'POST',
+			`/forms/${form.id}/questions`,
+			{ type, text },
+		)
+		await api(
+			page.request,
+			'PATCH',
+			`/forms/${form.id}/questions/${question.id}`,
+			{ keyValuePairs: { isRequired } },
+		)
+	}
+	await page.goto(`apps/forms/${form.hash}/submit`)
+
+	const borderColor = (locator: Locator) =>
+		locator.evaluate((element) => getComputedStyle(element).borderTopColor)
+	const required = submitView.getQuestion('Your name').getByRole('textbox')
+	const optional = submitView.getQuestion('Your phone number').getByRole('textbox')
+	await expect(required).toBeVisible()
+	const border = await borderColor(optional)
+	expect(await borderColor(required)).toBe(border)
+	expect(
+		await borderColor(
+			submitView.getQuestion('Your photo').locator('.question__input-wrapper'),
+		),
+	).toBe(border)
+
+	await submitView.submitButton.click()
+	await expect(required).toHaveAttribute('aria-invalid', 'true')
+	await submitView.submitButton.hover()
+	expect(await borderColor(required)).not.toBe(border)
+
+	await required.fill('Ada')
+	await expect(required).not.toHaveAttribute('aria-invalid')
+	await required.blur()
+	await expect.poll(() => borderColor(required)).toBe(border)
 })

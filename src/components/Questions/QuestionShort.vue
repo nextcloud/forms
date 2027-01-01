@@ -429,16 +429,15 @@ export default defineComponent({
 		width: calc(100% - var(--default-clickable-area)) !important;
 		margin-inline-start: -12px;
 	}
+
+	&[aria-invalid='true'] {
+		border-color: var(--color-border-error, var(--color-error)) !important;
+	}
 }
 
 .validation-type-menu__toggle {
 	position: relative;
 	inset-inline-end: calc(4px + var(--default-clickable-area));
 	inset-block-start: 4px;
-}
-
-:deep(input:invalid) {
-	// nextcloud/server#36548
-	border-color: var(--color-error) !important;
 }
 </style>
