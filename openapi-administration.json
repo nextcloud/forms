@@ -125,7 +125,8 @@
                         "required": [
                             "version",
                             "apiVersions",
-                            "trash"
+                            "trash",
+                            "teamForms"
                         ],
                         "properties": {
                             "version": {
@@ -156,6 +157,9 @@
                                         "type": "boolean"
                                     }
                                 }
+                            },
+                            "teamForms": {
+                                "type": "boolean"
                             }
                         }
                     }

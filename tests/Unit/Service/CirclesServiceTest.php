@@ -9,12 +9,18 @@ declare(strict_types=1);
 namespace OCA\Forms\Tests\Unit\Service;
 
 use OCA\Circles\CirclesManager;
+use OCA\Circles\Db\CircleRequest;
 use OCA\Circles\Exceptions\CircleNotFoundException;
 use OCA\Circles\Model\Circle;
+use OCA\Circles\Model\FederatedUser;
 use OCA\Circles\Model\Member;
+use OCA\Circles\Service\FederatedUserService;
 use OCA\Forms\Service\CirclesService;
 use OCP\App\IAppManager;
+use OCP\Teams\ITeamFolderProvider;
+use OCP\Teams\ITeamManager;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Container\ContainerInterface;
 use Psr\Log\LoggerInterface;
@@ -35,6 +41,14 @@ class CirclesServiceTest extends TestCase {
 		$this->container = $this->createMock(ContainerInterface::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->appManager = $this->createMock(IAppManager::class);
+	}
+
+	private function provideCircles(CirclesManager $circlesManager, ?FederatedUserService $federatedUserService = null, ?CircleRequest $circleRequest = null): void {
+		$this->container->method('get')->willReturnMap([
+			[CirclesManager::class, $circlesManager],
+			[FederatedUserService::class, $federatedUserService ?? $this->createMock(FederatedUserService::class)],
+			[CircleRequest::class, $circleRequest ?? $this->createMock(CircleRequest::class)],
+		]);
 	}
 
 	public static function dataIsEnabled() {
@@ -93,12 +107,14 @@ class CirclesServiceTest extends TestCase {
 			->willReturn($enabled);
 
 		$circlesService = new CirclesService($this->appManager, $this->container, $this->logger);
-		$circlesManager = $this->createMock(CirclesManager::class);
-		$this->container->expects($enabled ? $this->once() : $this->never())
-			->method('get')
-			->with(CirclesManager::class)
-			->willReturn($circlesManager);
-		$e = $circlesManager->expects($enabled ? $this->once() : $this->never())
+		$circleRequest = $this->createMock(CircleRequest::class);
+		if ($enabled) {
+			$this->provideCircles($this->createMock(CirclesManager::class), null, $circleRequest);
+		} else {
+			$this->container->expects($this->never())
+				->method('get');
+		}
+		$e = $circleRequest->expects($enabled ? $this->once() : $this->never())
 			->method('getCircle')
 			->with('circle');
 		if ($throws) {
@@ -106,18 +122,8 @@ class CirclesServiceTest extends TestCase {
 		} else {
 			$e->willReturn($circle);
 		}
-		$openSessions = 0;
-		$circlesManager->method('startSuperSession')
-			->willReturnCallback(function () use (&$openSessions): void {
-				$openSessions++;
-			});
-		$circlesManager->method('stopSession')
-			->willReturnCallback(function () use (&$openSessions): void {
-				$openSessions--;
-			});
 
 		$this->assertEquals($circlesService->getCircle('circle'), $expected);
-		$this->assertSame(0, $openSessions);
 	}
 
 	public static function dataGetUserTeamIds(): array {
@@ -133,9 +139,7 @@ class CirclesServiceTest extends TestCase {
 			->with('circles')
 			->willReturn(true);
 		$circlesManager = $this->createMock(CirclesManager::class);
-		$this->container->method('get')
-			->with(CirclesManager::class)
-			->willReturn($circlesManager);
+		$this->provideCircles($circlesManager);
 		$openSessions = 0;
 		$circlesManager->expects($this->once())
 			->method('startSession')
@@ -173,9 +177,7 @@ class CirclesServiceTest extends TestCase {
 			->with('circles')
 			->willReturn(true);
 		$circlesManager = $this->createMock(CirclesManager::class);
-		$this->container->method('get')
-			->with(CirclesManager::class)
-			->willReturn($circlesManager);
+		$this->provideCircles($circlesManager);
 		$openSessions = 0;
 		$circlesManager->expects($this->never())
 			->method('startSuperSession');
@@ -229,9 +231,7 @@ class CirclesServiceTest extends TestCase {
 			->with('circles')
 			->willReturn($enabled);
 		$circlesManager = $this->createMock(CirclesManager::class);
-		$this->container->method('get')
-			->with(CirclesManager::class)
-			->willReturn($circlesManager);
+		$this->provideCircles($circlesManager);
 		$openSessions = 0;
 		$circlesManager->method('startSession')
 			->willReturnCallback(function () use (&$openSessions): void {
@@ -248,6 +248,7 @@ class CirclesServiceTest extends TestCase {
 			$member = $this->createMock(Member::class);
 			$member->method('getLevel')->willReturn($level ?? 0);
 			$circle = $this->createMock(Circle::class);
+			$circle->method('hasInitiator')->willReturn(true);
 			$circle->method('getInitiator')->willReturn($member);
 			$getCircle->willReturn($circle);
 		}
@@ -260,10 +261,11 @@ class CirclesServiceTest extends TestCase {
 	public function testCheckUserInCircleRetriesFailedLookups(): void {
 		$this->appManager->method('isEnabledForUser')->willReturn(true);
 		$circlesManager = $this->createMock(CirclesManager::class);
-		$this->container->method('get')->willReturn($circlesManager);
+		$this->provideCircles($circlesManager);
 		$member = $this->createMock(Member::class);
 		$member->method('getLevel')->willReturn(Member::LEVEL_MEMBER);
 		$circle = $this->createMock(Circle::class);
+		$circle->method('hasInitiator')->willReturn(true);
 		$circle->method('getInitiator')->willReturn($member);
 		$calls = 0;
 		$circlesManager->expects($this->exactly(2))
@@ -278,6 +280,166 @@ class CirclesServiceTest extends TestCase {
 		$circlesService = new CirclesService($this->appManager, $this->container, $this->logger);
 		$this->assertNull($circlesService->checkUserInCircle('team', 'user'));
 		$this->assertTrue($circlesService->checkUserInCircle('team', 'user'));
+	}
+
+	private function createServiceWithTeam(Circle|Throwable|null $team, bool $enabled = true): CirclesService {
+		$this->appManager->method('isEnabledForUser')->willReturn($enabled);
+		$circlesManager = $this->createMock(CirclesManager::class);
+		$circleRequest = $this->createMock(CircleRequest::class);
+		$this->provideCircles($circlesManager, null, $circleRequest);
+		foreach ([$circlesManager, $circleRequest] as $source) {
+			$getCircle = $source->method('getCircle')->with('team');
+			if ($team instanceof Throwable) {
+				$getCircle->willThrowException($team);
+			} elseif ($team !== null) {
+				$getCircle->willReturn($team);
+			}
+		}
+		return new CirclesService($this->appManager, $this->container, $this->logger);
+	}
+
+	private function createTeam(?int $initiatorLevel = null, int $config = 0, ?Member $owner = null): Circle {
+		$team = new Circle();
+		$team->setSingleId('team');
+		$team->setDisplayName('The team');
+		$team->setConfig($config);
+		$team->setOwner($owner);
+		if ($initiatorLevel !== null) {
+			$team->setInitiator((new Member())->setId('member')->setLevel($initiatorLevel));
+		}
+		return $team;
+	}
+
+	public static function dataGetUserLevel(): array {
+		return [
+			'owner' => [Member::LEVEL_OWNER, null, true, Member::LEVEL_OWNER],
+			'moderator' => [Member::LEVEL_MODERATOR, null, true, Member::LEVEL_MODERATOR],
+			'no member' => [null, null, true, 0],
+			'team not found' => [null, CircleNotFoundException::class, true, 0],
+			'lookup failed' => [null, \RuntimeException::class, true, null],
+			'app disabled' => [null, null, false, null],
+		];
+	}
+
+	#[DataProvider('dataGetUserLevel')]
+	public function testGetUserLevel(?int $level, ?string $exception, bool $enabled, ?int $expected): void {
+		$service = $this->createServiceWithTeam($exception === null ? $this->createTeam($level) : new $exception(), $enabled);
+		$this->assertSame($expected, $service->getUserLevel('team', 'user'));
+	}
+
+	public static function dataTeamExists(): array {
+		return [
+			'exists' => [null, true, true],
+			'destroyed' => [CircleNotFoundException::class, true, false],
+			'lookup failed' => [\RuntimeException::class, true, null],
+			'app disabled' => [null, false, null],
+		];
+	}
+
+	#[DataProvider('dataTeamExists')]
+	public function testTeamExists(?string $exception, bool $enabled, ?bool $expected): void {
+		$service = $this->createServiceWithTeam($exception === null ? $this->createTeam() : new $exception(), $enabled);
+		$this->assertSame($expected, $service->teamExists('team'));
+		$this->assertSame($expected === true ? 'The team' : null, $expected === null ? null : $service->getTeamName('team'));
+	}
+
+	public static function dataCanOwnForms(): array {
+		return [
+			'regular' => [0, true],
+			'visible and open' => [8 | 16, true],
+			'single' => [1, false],
+			'personal' => [2, false],
+			'system' => [4, false],
+			'without owner' => [512, false],
+			'hidden' => [1024, false],
+			'backend' => [2048, false],
+		];
+	}
+
+	#[DataProvider('dataCanOwnForms')]
+	public function testCanOwnForms(int $config, bool $expected): void {
+		$this->assertSame($expected, $this->createServiceWithTeam($this->createTeam(null, $config))->canOwnForms('team'));
+	}
+
+	public static function dataGetTeamOwnerId(): array {
+		return [
+			'local user' => [1, true, 'jane'],
+			'user of another server' => [1, false, null],
+			'group' => [2, true, null],
+		];
+	}
+
+	#[DataProvider('dataGetTeamOwnerId')]
+	public function testGetTeamOwnerId(int $type, bool $local, ?string $expected): void {
+		$owner = $this->createMock(Member::class);
+		$owner->method('getUserType')->willReturn($type);
+		$owner->method('isLocal')->willReturn($local);
+		$owner->method('getUserId')->willReturn('jane');
+		$this->assertSame($expected, $this->createServiceWithTeam($this->createTeam(null, 0, $owner))->getTeamOwnerId('team'));
+	}
+
+	#[TestWith([false])]
+	#[TestWith([true])]
+	public function testLookupsKeepTheSessionOfTheTeamsApp(bool $fails): void {
+		$this->appManager->method('isEnabledForUser')->willReturn(true);
+		$user = new FederatedUser();
+		$currentUser = $user;
+		$isSuperSession = true;
+		$federatedUserService = $this->createMock(FederatedUserService::class);
+		$federatedUserService->method('getCurrentUser')->willReturnCallback(static function () use (&$currentUser): ?FederatedUser {
+			return $currentUser;
+		});
+		$federatedUserService->method('setCurrentUser')->willReturnCallback(static function (FederatedUser $user) use (&$currentUser): void {
+			$currentUser = $user;
+		});
+		$federatedUserService->method('canBypassCurrentUserCondition')->willReturnCallback(static function () use (&$isSuperSession): bool {
+			return $isSuperSession;
+		});
+		$federatedUserService->method('bypassCurrentUserCondition')->willReturnCallback(static function (bool $bypass) use (&$isSuperSession): void {
+			$isSuperSession = $bypass;
+		});
+		$circlesManager = $this->createMock(CirclesManager::class);
+		$circlesManager->method('stopSession')->willReturnCallback(static function () use (&$currentUser, &$isSuperSession): void {
+			$currentUser = null;
+			$isSuperSession = false;
+		});
+		foreach (['getCircle' => $this->createTeam(Member::LEVEL_MEMBER), 'probeCircles' => []] as $method => $result) {
+			$circlesManager->method($method)->willReturnCallback(static fn (): mixed => $fails ? throw new \RuntimeException() : $result);
+		}
+		$this->provideCircles($circlesManager, $federatedUserService);
+		$service = new CirclesService($this->appManager, $this->container, $this->logger);
+
+		foreach (['getUserLevel' => ['team', 'user'], 'checkUserInCircle' => ['team', 'user'], 'getUserTeamIds' => ['user']] as $method => $arguments) {
+			$service->$method(...$arguments);
+			$this->assertSame($user, $currentUser, $method);
+			$this->assertTrue($isSuperSession, $method);
+		}
+	}
+
+	public function testIsWithoutTeamFolder(): void {
+		if (!interface_exists(ITeamFolderProvider::class)) {
+			$this->markTestSkipped('Team folders are available since Nextcloud 35');
+		}
+		$this->appManager->method('isEnabledForUser')->willReturn(true);
+		$this->appManager->method('getAppInstalledVersions')->willReturnOnConsecutiveCalls(['groupfolders' => '24.0.0'], []);
+		$provider = $this->createMock(ITeamFolderProvider::class);
+		$provider->method('getTeamFolder')->willReturnOnConsecutiveCalls(null, $this->throwException(new \RuntimeException()));
+		$teamManager = $this->createMock(ITeamManager::class);
+		$teamManager->method('getTeamFolderProvider')->willReturnOnConsecutiveCalls($provider, $provider, null, null);
+		$this->container->method('get')->with(ITeamManager::class)->willReturn($teamManager);
+		$service = new CirclesService($this->appManager, $this->container, $this->logger);
+
+		$this->assertTrue($service->isWithoutTeamFolder('team'));
+		$this->assertFalse($service->isWithoutTeamFolder('team'));
+		$this->assertFalse($service->isWithoutTeamFolder('team'));
+		$this->assertTrue($service->isWithoutTeamFolder('team'));
+	}
+
+	public function testGetTeamFolderWithoutTeamManagerSupport(): void {
+		$this->appManager->method('isEnabledForUser')->willReturn(true);
+		$this->container->method('get')->with(ITeamManager::class)->willThrowException(new \RuntimeException());
+		$service = new CirclesService($this->appManager, $this->container, $this->logger);
+		$this->assertNull($service->getTeamFolder('team'));
 	}
 
 	public function testGetCircleUsers_circlesDisabled() {

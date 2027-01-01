@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace OCA\Forms\Tests\Unit;
 
 use OCA\Forms\Capabilities;
+use OCA\Forms\Service\CirclesService;
 use OCA\Forms\Service\ConfigService;
 use OCP\App\IAppManager;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -32,6 +33,9 @@ class CapabilitiesTest extends TestCase {
 		$configService->method('getTrashRetentionDays')->willReturn($days);
 		$configService->method('getAllowPermanentDelete')->willReturn($permanentDelete);
 
+		$circlesService = $this->createMock(CirclesService::class);
+		$circlesService->method('areTeamFormsAvailable')->willReturn($enabled);
+
 		$this->assertSame([
 			'forms' => [
 				'version' => '6.0.0',
@@ -41,7 +45,8 @@ class CapabilitiesTest extends TestCase {
 					'retentionDays' => $days,
 					'permanentDelete' => $permanentDelete,
 				],
+				'teamForms' => $enabled,
 			],
-		], (new Capabilities($appManager, $configService))->getCapabilities());
+		], (new Capabilities($appManager, $configService, $circlesService))->getCapabilities());
 	}
 }
