@@ -6,7 +6,7 @@
 <template>
 	<div class="section submission" @copy="onCopy">
 		<div class="submission-head">
-			<h3 dir="auto">
+			<h3 :id="`response-${submission.id}`" dir="auto" tabindex="-1">
 				{{ submission.userDisplayName }}
 			</h3>
 			<NcActions class="submission-menu" forceMenu>
@@ -24,6 +24,7 @@
 				<NcActionButton
 					v-if="canDeleteSubmission"
 					class="action--error"
+					closeAfterClick
 					@click="onDelete">
 					<template #icon>
 						<NcIconSvgWrapper :svg="IconDelete" />

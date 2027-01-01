@@ -28,7 +28,7 @@
 
 		<!-- Showing submissions -->
 		<header>
-			<h2 dir="auto">
+			<h2 ref="title" dir="auto" tabindex="-1">
 				{{ formTitle }}
 			</h2>
 			<p>
@@ -263,7 +263,7 @@
 				:highlight="submissionSearch"
 				:canDeleteSubmission="canDeleteSubmission(submission.userId)"
 				:canEditSubmission="canEditSubmission(submission.userId)"
-				@delete="deleteSubmission(submission.id)" />
+				@delete="deleteSubmission(submission)" />
 
 			<PaginationToolbar
 				v-if="filteredSubmissionsCount > limit"
@@ -272,13 +272,6 @@
 				class="bottom-pagination"
 				:totalItemsCount="filteredSubmissionsCount" />
 		</section>
-
-		<!-- Confirmation dialog for deleting all submissions -->
-		<NcDialog
-			v-model:open="showConfirmDeleteDialog"
-			:name="t('forms', 'Delete responses')"
-			:message="t('forms', 'Are you sure you want to delete all responses?')"
-			:buttons="confirmDeleteButtons" />
 	</NcAppContent>
 </template>
 
@@ -299,6 +292,7 @@ import { getFilePickerBuilder, showError, showSuccess } from '@nextcloud/dialogs
 import { emit as emitEvent } from '@nextcloud/event-bus'
 import { FileType } from '@nextcloud/files'
 import { t } from '@nextcloud/l10n'
+import moment from '@nextcloud/moment'
 import { generateOcsUrl, generateUrl } from '@nextcloud/router'
 import { useIsSmallMobile } from '@nextcloud/vue'
 import debounce from 'debounce'
@@ -320,7 +314,6 @@ import PillMenu from '../components/PillMenu.vue'
 import ResultsSummaryList from '../components/Results/ResultsSummaryList.vue'
 import Submission from '../components/Results/Submission.vue'
 import TopBar from '../components/TopBar.vue'
-import IconCancel from '../../img/symbols/block.svg?raw'
 import IconChevronLeft from '../../img/symbols/chevron_left.svg?raw'
 import IconFileDelimited from '../../img/symbols/csv.svg?raw'
 import IconDelete from '../../img/symbols/delete.svg?raw'
@@ -338,6 +331,7 @@ import { useViewForm } from '../composables/useViewForm.ts'
 import answerTypes from '../models/AnswerTypes.ts'
 import { FormState, INPUT_DEBOUNCE_MS } from '../models/Constants.ts'
 import { PERMISSION_TYPES } from '../models/Permissions.ts'
+import confirmDestructive from '../utils/ConfirmDestructive.ts'
 import { formatDateAnswers, formatDateSummaries } from '../utils/DateAnswers.ts'
 import logger from '../utils/Logger.ts'
 import OcsResponse2Data from '../utils/OcsResponse2Data.ts'
@@ -467,8 +461,8 @@ export default defineComponent({
 		const loadingResults = ref(true)
 		const skipReloadOnOffsetChange = ref(false)
 		const picker = ref<PickerLike | null>(null)
-		const showConfirmDeleteDialog = ref(false)
 		const submissionSearch = ref('')
+		const title = ref<HTMLElement | null>(null)
 		const limit = ref(20)
 		const offset = ref(0)
 		const isMobile = useIsSmallMobile()
@@ -488,25 +482,6 @@ export default defineComponent({
 				variant: 'primary',
 				callback: () => {
 					void onLinkFile()
-				},
-			},
-		])
-
-		const confirmDeleteButtons = computed<DialogButton[]>(() => [
-			{
-				label: t('forms', 'Cancel'),
-				icon: IconCancel,
-				variant: 'tertiary',
-				callback: () => {
-					closeDeleteConfirmation()
-				},
-			},
-			{
-				label: t('forms', 'Delete responses'),
-				icon: IconDelete,
-				variant: 'error',
-				callback: () => {
-					void deleteAllSubmissionsConfirmed()
 				},
 			},
 		])
@@ -909,11 +884,31 @@ export default defineComponent({
 		}
 
 		/**
-		 * Delete the submission
+		 * Ask for confirmation and delete a submission, then move the focus to the submission that
+		 * follows it, or to the previous one, or to the title of the form if none is left
 		 *
-		 * @param id the id of the submission
+		 * @param submission the submission to delete
 		 */
-		async function deleteSubmission(id: number): Promise<void> {
+		async function deleteSubmission(submission: FormsSubmission): Promise<void> {
+			const confirmed = await confirmDestructive({
+				name: t('forms', 'Delete response'),
+				text: t(
+					'forms',
+					'The response "{name}" from {date} will be deleted permanently.',
+					{
+						name: submission.userDisplayName,
+						date: moment(submission.timestamp, 'X').format('LLLL'),
+					},
+					{ escape: false, sanitize: false },
+				),
+				labelConfirm: t('forms', 'Delete response'),
+				labelReject: t('forms', 'Cancel'),
+			})
+			if (!confirmed) {
+				return
+			}
+
+			const id = submission.id
 			loadingResults.value = true
 
 			try {
@@ -926,44 +921,61 @@ export default defineComponent({
 						},
 					),
 				)
-
-				showSuccess(t('forms', 'Response deleted'))
-				const index = submissions.value.findIndex(
-					(search: FormsSubmission) => search.id === id,
-				)
-				if (index >= 0) {
-					submissions.value.splice(index, 1)
-				}
-				emitEvent('forms:last-updated:set', props.form.id)
 			} catch (error) {
 				logger.error(`Error while deleting response ${id}`, { error })
 				showError(
 					t('forms', 'An error occurred while deleting this response'),
 				)
+				return
 			} finally {
 				loadingResults.value = false
 			}
+
+			showSuccess(t('forms', 'Response deleted'))
+			const index = submissions.value.findIndex((search) => search.id === id)
+			if (index >= 0) {
+				submissions.value.splice(index, 1)
+				filteredSubmissionsCount.value--
+			}
+			if (props.form.submissionCount) {
+				emit('update:form', {
+					...props.form,
+					submissionCount: props.form.submissionCount - 1,
+				})
+			}
+			emitEvent('forms:last-updated:set', props.form.id)
+			if (
+				offset.value + submissions.value.length
+				< filteredSubmissionsCount.value
+			) {
+				await loadFormResults()
+			} else if (!submissions.value.length && offset.value > 0) {
+				offset.value = Math.max(0, offset.value - limit.value)
+			}
+
+			await nextTick()
+			const neighbour =
+				submissions.value[index] ?? submissions.value[index - 1]
+			const heading = neighbour
+				? document.getElementById(`response-${neighbour.id}`)
+				: title.value
+			heading?.focus()
 		}
 
 		/**
-		 * Show confirmation dialog for deletion
+		 * Ask for confirmation and delete all submissions, then move the focus to the title of the form
 		 */
-		function deleteAllSubmissions(): void {
-			showConfirmDeleteDialog.value = true
-		}
+		async function deleteAllSubmissions(): Promise<void> {
+			const confirmed = await confirmDestructive({
+				name: t('forms', 'Delete responses'),
+				text: t('forms', 'Are you sure you want to delete all responses?'),
+				labelConfirm: t('forms', 'Delete responses'),
+				labelReject: t('forms', 'Cancel'),
+			})
+			if (!confirmed) {
+				return
+			}
 
-		/**
-		 * Close the confirmation dialog for deletion
-		 */
-		function closeDeleteConfirmation(): void {
-			showConfirmDeleteDialog.value = false
-		}
-
-		/**
-		 * Deletion confirmed, delete all submissions
-		 */
-		async function deleteAllSubmissionsConfirmed(): Promise<void> {
-			showConfirmDeleteDialog.value = false
 			loadingResults.value = true
 
 			try {
@@ -977,6 +989,7 @@ export default defineComponent({
 				const updatedForm = { ...props.form, submissionCount: 0 }
 				emit('update:form', updatedForm)
 				emitEvent('forms:last-updated:set', props.form.id)
+				title.value?.focus()
 			} catch (error) {
 				logger.error('Error while deleting responses', { error })
 				showError(t('forms', 'An error occurred while deleting responses'))
@@ -1132,12 +1145,11 @@ export default defineComponent({
 			onSpreadsheetTechnicalKeysChange,
 			loadingResults,
 			skipReloadOnOffsetChange,
-			showConfirmDeleteDialog,
 			submissionSearch,
+			title,
 			limit,
 			offset,
 			linkedFileNotAvailableButtons,
-			confirmDeleteButtons,
 			isSummaryView,
 			activeResponseView,
 			isFormArchived,
@@ -1161,8 +1173,6 @@ export default defineComponent({
 			canEditSubmission,
 			deleteSubmission,
 			deleteAllSubmissions,
-			closeDeleteConfirmation,
-			deleteAllSubmissionsConfirmed,
 			formatDateAnswers,
 			getPicker,
 			IconChevronLeft,
