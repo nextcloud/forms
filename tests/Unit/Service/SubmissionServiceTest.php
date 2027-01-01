@@ -1483,6 +1483,44 @@ file2.txt"
 		$this->assertStringContainsString('"1","\'=SUM(1+2)*cmd.txt"', $csv);
 	}
 
+	public static function dataExportDataNamesNewSpreadsheet(): array {
+		return [
+			'title' => ['xlsx', 'Park survey', 'Park survey', 'Park survey'],
+			'title, ods' => ['ods', 'Park survey', 'Park survey', 'Park survey'],
+			'no title' => ['xlsx', '', 'New form', 'New form'],
+			'characters a sheet name must not have' => ['xlsx', "'Yes/No: [really]?'", "'Yes/No: [really]?'", 'Yes No   really'],
+			'only such characters' => ['xlsx', '???', '???', 'Worksheet'],
+			'control characters' => ['xlsx', "Park\u{B}survey\u{1F}\u{FFFF}", 'Park survey', 'Park survey'],
+			'control characters, ods' => ['ods', "Park\u{B}survey\u{1F}\u{FFFF}", 'Park survey', 'Park survey'],
+			'too long' => ['xlsx', 'Survey about the new benches in the park', 'Survey about the new benches in the park', 'Survey about the new benches in'],
+			'emoji at the limit' => ['xlsx', str_repeat('a', 30) . '🌳', str_repeat('a', 30) . '🌳', str_repeat('a', 30)],
+		];
+	}
+
+	/**
+	 * @dataProvider dataExportDataNamesNewSpreadsheet
+	 */
+	public function testExportDataNamesNewSpreadsheet(string $fileFormat, string $formTitle, string $title, string $sheetTitle): void {
+		$exportFile = tempnam(sys_get_temp_dir(), 'forms-test') . '.' . $fileFormat;
+		$this->tempManager->expects($this->once())
+			->method('getTemporaryFile')
+			->willReturn($exportFile);
+
+		TestCase::invokePrivate($this->submissionService, 'exportData', [
+			[['id' => 'submission_id', 'title' => 'Submission ID']],
+			[[1]],
+			$fileFormat,
+			null,
+			$formTitle,
+		]);
+		$spreadsheet = IOFactory::load($exportFile);
+		unlink($exportFile);
+
+		$this->assertSame($title, $spreadsheet->getProperties()->getTitle());
+		$this->assertSame('Nextcloud Forms', $spreadsheet->getProperties()->getCreator());
+		$this->assertSame($sheetTitle, $spreadsheet->getSheet(0)->getTitle());
+	}
+
 	public function testGetSubmissionsDataUpdatesLinkedFile(): void {
 		$this->setUpCsvTest(
 			[['id' => 1, 'type' => 'short', 'text' => 'Question']],
@@ -1498,6 +1536,8 @@ file2.txt"
 		$form = $this->formMapper->findByHash('abcdefg');
 
 		$linked = new Spreadsheet();
+		$linked->getProperties()->setTitle('My title');
+		$linked->getSheet(0)->setTitle('My sheet');
 		$linked->getSheet(0)->fromArray([
 			['Submission ID', 'User ID', 'User display name', 'Timestamp', 'Question'],
 			['submission_id', 'user_id', 'user_display_name', 'timestamp', 'question-id-1'],
@@ -1516,10 +1556,13 @@ file2.txt"
 
 		$this->submissionService->getSubmissionsData($form, 'xlsx', $file);
 
-		$worksheet = IOFactory::load($exportFile)->getSheet(0);
+		$spreadsheet = IOFactory::load($exportFile);
+		$worksheet = $spreadsheet->getSheet(0);
 		unlink($linkedFile);
 		unlink($exportFile);
 
+		$this->assertSame('My title', $spreadsheet->getProperties()->getTitle());
+		$this->assertSame('My sheet', $worksheet->getTitle());
 		$this->assertSame('New answer', $worksheet->getCell([5, 3])->getValue());
 		$this->assertSame('stray', $worksheet->getCell([10, 50])->getValue());
 		$this->assertSame(50, $worksheet->getHighestRow());
