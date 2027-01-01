@@ -165,11 +165,11 @@
 				@paste="mediaAddress.onPaste"
 				@blur="mediaAddress.commit()"
 				@keydown.enter="mediaAddress.commit()" />
-			<NcTextField
+			<MediaDescription
 				v-if="mediaUrlInput"
-				:label="t('forms', 'Description for screen readers')"
-				:modelValue="media?.alt || ''"
-				@update:modelValue="onMediaAltChange" />
+				:alt="media?.alt"
+				isImage
+				@update:alt="onMediaAltChange" />
 			<NcNoteCard v-if="media?.editable" type="warning" showAlert>
 				{{
 					t(
@@ -210,6 +210,7 @@ import NcButton from '@nextcloud/vue/components/NcButton'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
+import MediaDescription from '../MediaDescription.vue'
 import IconPlus from '../../../img/symbols/add.svg?raw'
 import IconAddMedia from '../../../img/symbols/add_photo_alternate.svg?raw'
 import IconIdentifier from '../../../img/symbols/badge.svg?raw'
@@ -237,6 +238,7 @@ export default defineComponent({
 	name: 'AnswerInput',
 
 	components: {
+		MediaDescription,
 		NcIconSvgWrapper,
 		NcActions,
 		NcActionButton,
@@ -694,7 +696,7 @@ export default defineComponent({
 			mediaFailed.value = false
 			media.value =
 				url || media.value?.alt
-					? { url: url || null, alt: media.value?.alt ?? null, type: null }
+					? { url: url || null, alt: media.value?.alt || null, type: null }
 					: null
 			mediaPending.value = true
 			debounceSaveMedia()
@@ -734,10 +736,10 @@ export default defineComponent({
 		}
 
 		/**
-		 * @param value the new description of the image
+		 * @param value the new description of the image, empty if it is decorative
 		 */
-		function onMediaAltChange(value: string | number): void {
-			media.value = { ...media.value, alt: String(value) || null }
+		function onMediaAltChange(value: string | null): void {
+			media.value = { ...media.value, alt: value }
 			mediaPending.value = true
 			debounceSaveMedia()
 		}

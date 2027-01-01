@@ -95,15 +95,12 @@
 				@paste="address.onPaste"
 				@blur="address.commit()"
 				@keydown.enter="address.commit()" />
-			<NcTextField
+			<MediaDescription
 				v-if="urlInput"
-				:label="
-					showsFile
-						? t('forms', 'Description for screen readers')
-						: t('forms', 'Link text')
-				"
-				:modelValue="alt"
-				@update:modelValue="onAltChange" />
+				:label="showsFile ? undefined : t('forms', 'Link text')"
+				:alt="media?.alt"
+				:isImage="mediaType === 'image'"
+				@update:alt="onAltChange" />
 			<NcNoteCard v-if="editable" type="warning" showAlert>
 				{{
 					t(
@@ -141,6 +138,7 @@ import { computed, defineComponent, nextTick, onDeactivated, ref, watch } from '
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
+import MediaDescription from '../MediaDescription.vue'
 import { useMediaAddressInput } from '../../composables/useMediaAddressInput.ts'
 import { toMediaSrc } from '../../utils/MediaSrc.ts'
 
@@ -192,6 +190,7 @@ export default defineComponent({
 	name: 'QuestionMedia',
 
 	components: {
+		MediaDescription,
 		NcButton,
 		NcNoteCard,
 		NcTextField,
@@ -297,10 +296,10 @@ export default defineComponent({
 		}
 
 		/**
-		 * @param value the new description or link text
+		 * @param value the new description or link text, empty for a decorative image
 		 */
-		function onAltChange(value: string | number): void {
-			emit('update:media', { ...props.media, alt: String(value) || null })
+		function onAltChange(value: string | null): void {
+			emit('update:media', { ...props.media, alt: value })
 		}
 
 		expose({
