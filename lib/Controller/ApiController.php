@@ -342,6 +342,7 @@ class ApiController extends OCSController {
 	 * @throws OCSBadRequestException Duplicate key provided
 	 * @throws OCSBadRequestException Invalid header image, or its address is not the public share link of an image
 	 * @throws OCSBadRequestException Could not find new form owner
+	 * @throws OCSForbiddenException The form belongs to a team, so its owner cannot be changed
 	 * @throws OCSForbiddenException This form is archived and can not be modified
 	 * @throws OCSForbiddenException Empty keyValuePairs provided
 	 * @throws OCSForbiddenException Not allowed to update the given keys. OwnerId only allowed if no other key provided.
@@ -527,8 +528,9 @@ class ApiController extends OCSController {
 			'formId' => $formId,
 		]);
 
-		$form = $this->formsService->getFormIfAllowed($formId, 'all', $permanent);
-		if (!$permanent && $this->configService->getAllowTrash()) {
+		$toTrash = !$permanent && $this->configService->getAllowTrash();
+		$form = $this->formsService->getFormIfAllowed($formId, $toTrash ? Constants::FORM_ACTION_TRASH : 'all', $permanent);
+		if ($toTrash) {
 			$this->formsService->moveFormToTrash($form);
 			return new DataResponse($formId);
 		}
@@ -562,7 +564,7 @@ class ApiController extends OCSController {
 	#[BruteForceProtection(action: 'form')]
 	#[ApiRoute(verb: 'POST', url: '/api/v3/forms/{formId}/restore')]
 	public function restoreForm(int $formId): DataResponse {
-		$form = $this->formsService->getFormIfAllowed($formId, 'all', true);
+		$form = $this->formsService->getFormIfAllowed($formId, Constants::FORM_ACTION_TRASH, true);
 		if ($form->getDeletedAt() === null) {
 			throw new OCSBadRequestException('Form is not in the trash');
 		}
@@ -2928,7 +2930,7 @@ class ApiController extends OCSController {
 		if (isset($keyValuePairs['access'])) {
 			$showAll = $keyValuePairs['access']['showToAllUsers'] ?? false;
 			$permitAll = $keyValuePairs['access']['permitAllUsers'] ?? false;
-			if ($currentUserId !== $form->getOwnerId()) {
+			if (!$this->formsService->isFormOwner($form, $currentUserId)) {
 				$requested = clone $form;
 				$requested->setAccess(['permitAllUsers' => (bool)$permitAll, 'showToAllUsers' => (bool)$showAll]);
 				if ($requested->getAccessEnum() !== (int)$form->getAccessEnum()) {
@@ -2965,7 +2967,7 @@ class ApiController extends OCSController {
 			return;
 		}
 
-		$isOwner = $currentUserId === $form->getOwnerId();
+		$isOwner = $this->formsService->isFormOwner($form, $currentUserId);
 
 		// If the request contains 'state' it must be the only key
 		if (count($keyValuePairs) !== 1) {
@@ -3009,7 +3011,7 @@ class ApiController extends OCSController {
 	 * @return DataResponse<Http::STATUS_OK, int, array{}>
 	 */
 	private function handleFormLocking(Form $form, string $currentUserId): DataResponse {
-		if ($currentUserId !== $form->getOwnerId() || ($form->getLockedBy() !== null && $currentUserId !== $form->getLockedBy())) {
+		if (!$this->formsService->isFormOwner($form, $currentUserId)) {
 			$this->logger->debug('Only the form owner can lock the form permanently');
 			throw new OCSForbiddenException('Only the form owner can lock the form permanently');
 		}
@@ -3025,7 +3027,7 @@ class ApiController extends OCSController {
 			$this->logger->debug('Form is already locked completely.');
 			throw new OCSBadRequestException('Form is already locked completely.');
 		}
-		$form->setLockedBy($form->getOwnerId());
+		$form->setLockedBy($currentUserId);
 		$form->setLockedUntil(0);
 		$this->formMapper->update($form);
 		return new DataResponse($form->getId());
@@ -3035,7 +3037,7 @@ class ApiController extends OCSController {
 	 * @return DataResponse<Http::STATUS_OK, int, array{}>
 	 */
 	private function handleFormUnlocking(Form $form, string $currentUserId): DataResponse {
-		if ($currentUserId !== $form->getOwnerId() && ($currentUserId !== $form->getLockedBy() || $form->getLockedUntil() === 0)) {
+		if (!$this->formsService->isFormOwner($form, $currentUserId) && ($currentUserId !== $form->getLockedBy() || $form->getLockedUntil() === 0)) {
 			$this->logger->debug('Only the form owner or the user who obtained the lock can unlock the form');
 			throw new OCSForbiddenException('Only the form owner or the user who obtained the lock can unlock the form');
 		}
@@ -3049,9 +3051,13 @@ class ApiController extends OCSController {
 	 * @return DataResponse<Http::STATUS_OK, string, array{}>
 	 */
 	private function handleOwnerTransfer(Form $form, int $formId, string $currentUserId, array $keyValuePairs): DataResponse {
-		if ($currentUserId !== $form->getOwnerId()) {
+		if (!$this->formsService->isFormOwner($form, $currentUserId)) {
 			$this->logger->debug('Only the form owner can transfer ownership');
 			throw new OCSForbiddenException('Only the form owner can transfer ownership');
+		}
+		if ($form->getTeamId() !== null) {
+			$this->logger->debug('The owner of a form that belongs to a team cannot be changed');
+			throw new OCSForbiddenException('The owner of a form that belongs to a team cannot be changed');
 		}
 		$this->logger->debug('Updating owner: formId: {formId}, userId: {uid}', [
 			'formId' => $formId,

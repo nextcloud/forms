@@ -182,6 +182,7 @@ namespace OCA\Forms;
  *   shareWith: string,
  *   permissions: list<FormsPermission>,
  *   createdBy: ?string,
+ *   canEdit?: bool,
  *   readOnlyAnswers: array<string, mixed>|null,
  *   invalidReadOnlyAnswers?: list<int>,
  *   displayName: string

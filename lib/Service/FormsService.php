@@ -282,6 +282,20 @@ class FormsService {
 	}
 
 	/**
+	 * Load the shares of a form with whether the current user may change them
+	 *
+	 * @param list<Share> $shareEntities all shares of the form and of no other form
+	 * @return list<FormsShare>
+	 */
+	private function getSharesWithEditState(Form $form, array $shareEntities): array {
+		return array_map(
+			fn (array $share, Share $shareEntity): array => [...$share, 'canEdit' => $this->canEditShare($form, $shareEntity)],
+			$this->getShares($form->getId(), $shareEntities),
+			$shareEntities,
+		);
+	}
+
+	/**
 	 * Get a form data
 	 *
 	 * @param Form $form
@@ -296,7 +310,7 @@ class FormsService {
 		$result['questions'] = $this->canSeeQuestions($form, $permissions)
 			? $this->withMediaShownToUser($this->getQuestions($form->getId()), in_array(Constants::PERMISSION_EDIT, $permissions, true))
 			: [];
-		$result['shares'] = $withShares && in_array(Constants::PERMISSION_EDIT, $permissions, true) ? $this->getShares($form->getId(), $shares) : [];
+		$result['shares'] = $withShares && in_array(Constants::PERMISSION_EDIT, $permissions, true) ? $this->getSharesWithEditState($form, $shares) : [];
 
 		// Append permissions for current user.
 		$result['permissions'] = $permissions;
@@ -353,7 +367,7 @@ class FormsService {
 			$ownFormIds = [];
 			$sharedFormIds = [];
 			foreach ($forms as $form) {
-				if ($form->getOwnerId() === $this->currentUser->getUID()) {
+				if ($this->isFormOwner($form)) {
 					$ownFormIds[] = $form->getId();
 				} else {
 					$sharedFormIds[] = $form->getId();
@@ -392,7 +406,7 @@ class FormsService {
 				'deletedAt' => $form->getDeletedAt(),
 				'color' => $form->getColor(),
 			];
-			if ($ownerId === $this->currentUser?->getUID()) {
+			if ($this->isFormOwner($form)) {
 				$results[$key]['access'] = $form->getAccess();
 			}
 
@@ -497,9 +511,21 @@ class FormsService {
 					throw new NoSuchFormException('This form is not owned by the current user and user has no `edit` permission', Http::STATUS_FORBIDDEN);
 				}
 				break;
+			case Constants::FORM_ACTION_SHARE:
+				if (!$this->canShareForm($form)) {
+					$this->logger->debug('The current user is not allowed to share this form');
+					throw new NoSuchFormException('This form is not owned by the current user', Http::STATUS_FORBIDDEN);
+				}
+				break;
+			case Constants::FORM_ACTION_TRASH:
+				if (!$this->canTrashForm($form)) {
+					$this->logger->debug('The current user is not allowed to move this form to the trash or restore it');
+					throw new NoSuchFormException('This form is not owned by the current user', Http::STATUS_FORBIDDEN);
+				}
+				break;
 			default:
 				// By default we request full permissions
-				if ($form->getOwnerId() !== $this->currentUser->getUID()) {
+				if (!$this->isFormOwner($form)) {
 					$this->logger->debug('This form is not owned by the current user');
 					throw new NoSuchFormException('This form is not owned by the current user', Http::STATUS_FORBIDDEN);
 				}
@@ -643,6 +669,68 @@ class FormsService {
 	}
 
 	/**
+	 * Get the level of a user in the team that owns a form
+	 *
+	 * @return ?int 0 if the form is no team form or the user is no member of its team, null if the level could not be determined
+	 */
+	private function getTeamLevel(Form $form, string $userId): ?int {
+		$teamId = $form->getTeamId();
+		return $teamId === null ? 0 : $this->circlesService->getUserLevel($teamId, $userId);
+	}
+
+	/**
+	 * Whether a user has the rights of the owner of a form: its owner, or the owner and admins of the team that owns it.
+	 * While the role in the team cannot be determined, only the user stored as owner has them.
+	 *
+	 * @param ?string $userId the user to check, null for the current user
+	 */
+	public function isFormOwner(Form $form, ?string $userId = null): bool {
+		$userId ??= $this->currentUser?->getUID();
+		if ($userId === null) {
+			return false;
+		}
+		$teamLevel = $form->getTeamId() === null ? null : $this->getTeamLevel($form, $userId);
+		return $teamLevel === null ? $form->getOwnerId() === $userId : $teamLevel >= Constants::TEAM_LEVEL_ADMIN;
+	}
+
+	/**
+	 * Whether the current user may create shares of a form: its owner, or every member of the team that owns it
+	 */
+	public function canShareForm(Form $form): bool {
+		return $this->currentUser !== null
+			&& ($this->isFormOwner($form) || $this->getTeamLevel($form, $this->currentUser->getUID()) >= Constants::TEAM_LEVEL_MEMBER);
+	}
+
+	/**
+	 * Whether the current user may change or delete a share of a form: the owner of the form every share, and members of
+	 * the team that owns it the shares they created. Nobody may change the share that gives the team access to its form.
+	 */
+	public function canEditShare(Form $form, Share $share): bool {
+		if ($this->isOwningTeam($form, (int)$share->getShareType(), (string)$share->getShareWith())) {
+			return false;
+		}
+		return $this->isFormOwner($form)
+			|| ($share->getCreatedBy() !== null && $share->getCreatedBy() === $this->currentUser?->getUID() && $this->canShareForm($form));
+	}
+
+	/**
+	 * Whether a share target is the team that owns the form
+	 */
+	public function isOwningTeam(Form $form, int $shareType, string $shareWith): bool {
+		return $form->getTeamId() !== null && $shareType === IShare::TYPE_CIRCLE && $shareWith === $form->getTeamId();
+	}
+
+	/**
+	 * Whether the current user may move a form to the trash and restore it: its owner, or the member of the team that
+	 * owns it who brought the form into the team
+	 */
+	public function canTrashForm(Form $form): bool {
+		return $this->isFormOwner($form)
+			|| ($form->getCreatedBy() !== null && $form->getCreatedBy() === $this->currentUser?->getUID()
+				&& $this->getTeamLevel($form, $form->getCreatedBy()) >= Constants::TEAM_LEVEL_MEMBER);
+	}
+
+	/**
 	 * Get current users permissions on a form
 	 *
 	 * @param Form $form
@@ -655,11 +743,17 @@ class FormsService {
 		}
 
 		// Owner is allowed to do everything
-		if ($this->currentUser->getUID() === $form->getOwnerId()) {
+		if ($this->isFormOwner($form)) {
 			return Constants::PERMISSION_ALL;
 		}
 
 		$permissions = [];
+		$teamLevel = $this->getTeamLevel($form, $this->currentUser->getUID()) ?? 0;
+		if ($teamLevel >= Constants::TEAM_LEVEL_MODERATOR) {
+			$permissions = Constants::PERMISSION_ALL;
+		} elseif ($teamLevel >= Constants::TEAM_LEVEL_MEMBER) {
+			$permissions = Constants::PERMISSIONS_TEAM_MEMBER;
+		}
 		$shares = $this->getSharesWithUser($form->getId(), $this->currentUser->getUID(), $shares);
 		foreach ($shares as $share) {
 			$permissions = array_merge($permissions, $share->getPermissions());
@@ -766,7 +860,7 @@ class FormsService {
 		}
 
 		// Owner is always allowed to submit
-		if ($this->currentUser->getUID() === $form->getOwnerId()) {
+		if ($this->isFormOwner($form)) {
 			return true;
 		}
 
@@ -823,11 +917,15 @@ class FormsService {
 	 *               or on access for all users while the administrator does not allow it
 	 */
 	public function checkUserAccess(Form $form, string $userId, ?array $shares = null): ?bool {
-		if ($form->getOwnerId() === $userId) {
+		if ($this->isFormOwner($form, $userId)) {
 			return true;
 		}
 
-		$unknown = false;
+		$teamLevel = $this->getTeamLevel($form, $userId);
+		if ($teamLevel >= Constants::TEAM_LEVEL_MEMBER) {
+			return true;
+		}
+		$unknown = $teamLevel === null;
 		if ($form->getAccess()['permitAllUsers']) {
 			if ($this->configService->getAllowPermitAll()) {
 				return true;
@@ -855,7 +953,7 @@ class FormsService {
 		if ($this->currentUser === null) {
 			return false;
 		}
-		if ($form->getOwnerId() === $this->currentUser->getUID()) {
+		if ($this->isFormOwner($form)) {
 			return true;
 		}
 		foreach ($this->getSharedForms($this->currentUser) as $shared) {

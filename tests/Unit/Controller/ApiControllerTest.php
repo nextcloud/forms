@@ -86,6 +86,8 @@ use OCP\IUserManager;
 use OCP\IUserSession;
 use OCP\Log\Audit\CriticalActionPerformedEvent;
 use OCP\Security\ISecureRandom;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 use Test\TestCase;
@@ -124,6 +126,9 @@ class ApiControllerTest extends TestCase {
 	/** @var list<object> */
 	private array $dispatchedEvents = [];
 
+	/** @var list<string> users with the rights of the owner of every form */
+	private array $teamAdmins = [];
+
 	public function setUp(): void {
 		parent::setUp();
 
@@ -153,6 +158,8 @@ class ApiControllerTest extends TestCase {
 		$this->confirmationEmailService = $this->createMock(ConfirmationEmailService::class);
 		$this->configService = $this->createMock(ConfigService::class);
 		$this->formsService = $this->createMock(FormsService::class);
+		$this->formsService->method('isFormOwner')
+			->willReturnCallback(fn (Form $form, ?string $userId = null): bool => $form->getOwnerId() === ($userId ?? 'currentUser') || in_array($userId, $this->teamAdmins, true));
 		$this->formsService->method('withMediaShownToUser')->willReturnArgument(0);
 		$this->filePathHelper = $this->createMock(FilePathHelper::class);
 		$this->mediaService = $this->createMock(MediaService::class);
@@ -4394,6 +4401,60 @@ class ApiControllerTest extends TestCase {
 		$this->assertSame(array_unique($stored), $stored);
 	}
 
+	#[TestWith([-1, true])]
+	#[TestWith([60, false])]
+	public function testOwnerLocksAFormAfterTheLockOfAnotherUserExpired(int $lockedFor, bool $isLocked): void {
+		$form = Form::fromParams(['id' => 7, 'ownerId' => 'currentUser', 'accessEnum' => 0, 'lockedBy' => 'editor', 'lockedUntil' => time() + $lockedFor]);
+		$this->formsService->method('getFormIfAllowed')->willReturn($form);
+
+		if (!$isLocked) {
+			$this->expectException(OCSForbiddenException::class);
+		}
+		$this->apiController->updateForm(7, ['lockedUntil' => 0]);
+
+		$this->assertSame('currentUser', $form->getLockedBy());
+		$this->assertSame(0, $form->getLockedUntil());
+	}
+
+	public function testTeamAdminLocksInTheirOwnName(): void {
+		$this->teamAdmins = ['currentUser'];
+		$form = Form::fromParams(['id' => 7, 'ownerId' => 'teamOwner', 'teamId' => 'team1', 'accessEnum' => 0]);
+		$this->formsService->method('getFormIfAllowed')->willReturn($form);
+
+		$this->apiController->updateForm(7, ['lockedUntil' => 0]);
+
+		$this->assertSame('currentUser', $form->getLockedBy());
+		$this->assertSame(0, $form->getLockedUntil());
+	}
+
+	public function testTheOwnerOfATeamFormCannotBeChanged(): void {
+		$this->teamAdmins = ['currentUser'];
+		$this->formsService->method('getFormIfAllowed')
+			->willReturn(Form::fromParams(['id' => 7, 'ownerId' => 'teamOwner', 'teamId' => 'team1', 'accessEnum' => 0]));
+		$this->formsService->expects($this->never())->method('transferOwnership');
+
+		$this->expectException(OCSForbiddenException::class);
+		$this->apiController->updateForm(7, ['ownerId' => 'currentUser']);
+	}
+
+	public static function dataDeleteFormAsksForTheNeededRight(): array {
+		return [
+			'to the trash' => [true, false, Constants::FORM_ACTION_TRASH],
+			'permanently' => [true, true, 'all'],
+			'without the trash' => [false, false, 'all'],
+		];
+	}
+
+	#[DataProvider('dataDeleteFormAsksForTheNeededRight')]
+	public function testDeleteFormAsksForTheNeededRight(bool $trashEnabled, bool $permanent, string $right): void {
+		$this->configService->method('getAllowTrash')->willReturn($trashEnabled);
+		$this->configService->method('getAllowPermanentDelete')->willReturn(true);
+		$this->formsService->expects($this->once())->method('getFormIfAllowed')->with(7, $right, $permanent)
+			->willReturn(Form::fromParams(['id' => 7, 'ownerId' => 'currentUser', 'accessEnum' => 0]));
+
+		$this->apiController->deleteForm(7, $permanent);
+	}
+
 	public function testCloneFormIsAPersonalForm(): void {
 		$this->configService->method('canCreateForms')->willReturn(true);
 		$this->formsService->method('getFormIfAllowed')->with(7)->willReturn(
@@ -5238,7 +5299,7 @@ class ApiControllerTest extends TestCase {
 
 		$this->formsService->expects($this->once())
 			->method('getFormIfAllowed')
-			->with(1, 'all', false)
+			->with(1, Constants::FORM_ACTION_TRASH, false)
 			->willReturn($form);
 		$this->formsService->expects($this->once())
 			->method('moveFormToTrash')
@@ -5372,7 +5433,7 @@ class ApiControllerTest extends TestCase {
 
 		$this->formsService->expects($this->once())
 			->method('getFormIfAllowed')
-			->with(1, 'all', true)
+			->with(1, Constants::FORM_ACTION_TRASH, true)
 			->willReturn($form);
 		$this->formsService->expects($this->once())
 			->method('restoreForm')

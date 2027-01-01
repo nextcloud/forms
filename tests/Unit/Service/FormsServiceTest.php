@@ -322,7 +322,8 @@ class FormsServiceTest extends TestCase {
 						'permissions' => [Constants::PERMISSION_SUBMIT],
 						'createdBy' => null,
 						'readOnlyAnswers' => null,
-						'displayName' => 'Some User'
+						'displayName' => 'Some User',
+						'canEdit' => true,
 					]
 				],
 				'submissionMessage' => null,
@@ -768,6 +769,96 @@ class FormsServiceTest extends TestCase {
 		$this->submissionMapper->method('countSubmissionsByForms')->willReturn([]);
 
 		$this->assertSame(['submit'], $this->formsService->getPartialFormArrays([$form])[0]['permissions']);
+	}
+
+	/** @return array<string, array{?int, string, string, list<string>, bool, bool}> level in the team, stored owner, creator, permissions, whether the user has the rights of the owner and may share */
+	public static function dataTeamRoles(): array {
+		return [
+			'owner' => [9, 'currentUser', 'other', Constants::PERMISSION_ALL, true, true],
+			'admin' => [8, 'other', 'other', Constants::PERMISSION_ALL, true, true],
+			'moderator' => [4, 'other', 'other', Constants::PERMISSION_ALL, false, true],
+			'member' => [1, 'other', 'other', Constants::PERMISSIONS_TEAM_MEMBER, false, true],
+			'member who created the form' => [1, 'other', 'currentUser', Constants::PERMISSIONS_TEAM_MEMBER, false, true],
+			'no member' => [0, 'other', 'other', [], false, false],
+			'creator who left' => [0, 'other', 'currentUser', [], false, false],
+			'stored owner who left' => [0, 'currentUser', 'currentUser', [], false, false],
+			'unknown level' => [null, 'other', 'currentUser', [], false, false],
+			'stored owner with unknown level' => [null, 'currentUser', 'other', Constants::PERMISSION_ALL, true, true],
+		];
+	}
+
+	private function createTeamForm(string $ownerId, ?string $createdBy): Form {
+		return Form::fromParams(['id' => 42, 'ownerId' => $ownerId, 'teamId' => 'team1', 'createdBy' => $createdBy, 'accessEnum' => Constants::FORM_ACCESS_NOPUBLICSHARE]);
+	}
+
+	#[DataProvider('dataTeamRoles')]
+	public function testRolesOnATeamForm(?int $level, string $ownerId, string $createdBy, array $permissions, bool $isOwner, bool $canShare): void {
+		$this->circlesService->method('getUserLevel')->with('team1', 'currentUser')->willReturn($level);
+		$this->shareMapper->method('findByForm')->willReturn([]);
+		$form = $this->createTeamForm($ownerId, $createdBy);
+
+		$this->assertSame($permissions, $this->formsService->getPermissions($form));
+		$this->assertSame($isOwner, $this->formsService->isFormOwner($form));
+		$this->assertSame($canShare, $this->formsService->canShareForm($form));
+		$this->assertSame($isOwner || ($level >= 1 && $createdBy === 'currentUser'), $this->formsService->canTrashForm($form));
+		$expectedAccess = $isOwner || $level >= 1 ? true : ($level === null ? null : false);
+		$this->assertSame($expectedAccess, $this->formsService->checkUserAccess($form, 'currentUser'));
+
+		foreach (['currentUser' => $canShare, 'other' => $isOwner] as $creator => $canEdit) {
+			$share = Share::fromParams(['formId' => 42, 'shareType' => IShare::TYPE_USER, 'shareWith' => 'someone', 'createdBy' => $creator]);
+			$this->assertSame($canEdit, $this->formsService->canEditShare($form, $share), 'share of ' . $creator);
+		}
+		$orphan = Share::fromParams(['formId' => 42, 'shareType' => IShare::TYPE_USER, 'shareWith' => 'someone']);
+		$this->assertSame($isOwner, $this->formsService->canEditShare($form, $orphan));
+		$teamShare = Share::fromParams(['formId' => 42, 'shareType' => IShare::TYPE_CIRCLE, 'shareWith' => 'team1', 'createdBy' => 'currentUser']);
+		$this->assertFalse($this->formsService->canEditShare($form, $teamShare));
+	}
+
+	public function testAShareWithAnotherTeamOfATeamFormCanBeChanged(): void {
+		$this->circlesService->method('getUserLevel')->willReturn(9);
+		$share = Share::fromParams(['formId' => 42, 'shareType' => IShare::TYPE_CIRCLE, 'shareWith' => 'team2']);
+		$this->assertTrue($this->formsService->canEditShare($this->createTeamForm('other', null), $share));
+	}
+
+	public function testAnEditorOfATeamFormOutsideTheTeamCannotShareIt(): void {
+		$this->circlesService->method('getUserLevel')->willReturn(0);
+		$share = Share::fromParams(['formId' => 42, 'shareType' => IShare::TYPE_USER, 'shareWith' => 'currentUser', 'permissionsJson' => '["submit","edit"]']);
+		$this->shareMapper->method('findByForm')->willReturn([$share]);
+		$form = $this->createTeamForm('other', null);
+		$this->formMapper->method('findById')->willReturn($form);
+
+		$this->assertSame($form, $this->formsService->getFormIfAllowed(42, Constants::PERMISSION_EDIT));
+		$this->expectException(NoSuchFormException::class);
+		$this->formsService->getFormIfAllowed(42, Constants::FORM_ACTION_SHARE);
+	}
+
+	public static function dataFormActions(): array {
+		return [
+			[Constants::FORM_ACTION_SHARE, 1, 'other', true],
+			[Constants::FORM_ACTION_TRASH, 1, 'other', false],
+			[Constants::FORM_ACTION_TRASH, 1, 'currentUser', true],
+			['all', 1, 'currentUser', false],
+			['all', 4, 'other', false],
+			['all', 8, 'other', true],
+		];
+	}
+
+	#[DataProvider('dataFormActions')]
+	public function testGetFormIfAllowedChecksTheActionOnATeamForm(string $action, int $level, string $createdBy, bool $allowed): void {
+		$this->circlesService->method('getUserLevel')->willReturn($level);
+		$form = $this->createTeamForm('other', $createdBy);
+		$this->formMapper->method('findById')->willReturn($form);
+		if (!$allowed) {
+			$this->expectException(NoSuchFormException::class);
+		}
+		$this->assertSame($form, $this->formsService->getFormIfAllowed(42, $action));
+	}
+
+	public function testPersonalFormsDoNotAskForATeam(): void {
+		$this->circlesService->expects($this->never())->method('getUserLevel');
+		$form = Form::fromParams(['id' => 42, 'ownerId' => 'currentUser', 'accessEnum' => 0]);
+		$this->assertSame(Constants::PERMISSION_ALL, $this->formsService->getPermissions($form));
+		$this->assertTrue($this->formsService->canTrashForm($form));
 	}
 
 	public function testGetPublicFormLeavesTheTeamOut(): void {
