@@ -5,9 +5,12 @@
 
 <template>
 	<NcAppSidebar
+		ref="sidebar"
 		:open="sidebarOpened"
 		:active="active"
 		:name="sidebarTitle"
+		@closed="returnFocus"
+		@opened="sidebar?.focus()"
 		@update:active="onUpdateActive"
 		@update:open="$emit('update:sidebarOpened', $event)">
 		<NcAppSidebarTab
@@ -148,6 +151,37 @@ export default defineComponent({
 				savedValue: unknown
 			}
 		>()
+		const sidebar = ref<{
+			$el: HTMLElement
+			focus: () => void
+		} | null>(null)
+		let opener: HTMLElement | null = null
+
+		watch(
+			() => props.sidebarOpened,
+			(opened) => {
+				if (opened) {
+					opener = document.activeElement as HTMLElement | null
+				}
+			},
+		)
+
+		/**
+		 * Move the focus from the closed sidebar to the element that opened it, or to the button that opens the sidebar again if that element is gone
+		 */
+		const returnFocus = async (): Promise<void> => {
+			const focused = document.activeElement
+			if (focused !== document.body && !sidebar.value?.$el.contains(focused)) {
+				return
+			}
+			await nextTick()
+			if (opener !== document.body) {
+				opener?.focus()
+			}
+			if (document.activeElement !== opener || opener === document.body) {
+				sidebar.value?.focus()
+			}
+		}
 
 		const canEdit = computed<boolean>(() =>
 			props.form?.permissions?.includes(PERMISSION_TYPES.PERMISSION_EDIT),
@@ -428,6 +462,8 @@ export default defineComponent({
 			IconPersonAdd,
 			IconPersonAddFill,
 			commentsEl,
+			sidebar,
+			returnFocus,
 			canEdit,
 			sidebarForm,
 			sidebarAllowComments,
