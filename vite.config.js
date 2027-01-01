@@ -8,7 +8,7 @@ import { join, resolve } from 'path'
 import { build } from 'vite'
 
 /**
- * Builds the script of the link previews after the app, see vite.reference.config.js
+ * Builds the script of the link previews and the Smart Picker after the app, see vite.reference.config.js
  */
 function buildReference() {
 	let mode
@@ -19,7 +19,11 @@ function buildReference() {
 			mode = config.mode
 		},
 		buildStart() {
-			for (const file of ['reference.ts', 'views/FormReferenceWidget.vue']) {
+			for (const file of [
+				'reference.ts',
+				'views/FormPicker.vue',
+				'views/FormReferenceWidget.vue',
+			]) {
 				this.addWatchFile(resolve('src', file))
 			}
 		},

@@ -20,6 +20,7 @@ use OCA\Forms\Service\FormsService;
 use OCA\Forms\Service\HeaderImageService;
 use OCP\Accounts\IAccountManager;
 use OCP\AppFramework\Db\IMapperException;
+use OCP\Collaboration\Reference\ADiscoverableReferenceProvider;
 use OCP\Collaboration\Reference\IPublicReferenceProvider;
 use OCP\Collaboration\Reference\IReference;
 use OCP\Collaboration\Reference\Reference;
@@ -33,11 +34,12 @@ use OCP\IUserManager;
 
 /**
  * Previews of links to forms of this instance. An internal link shows the data and the actions the current user has
- * access to, a public or embedded link shows everyone what its page shows.
+ * access to, a public or embedded link shows everyone what its page shows. The Smart Picker offers the forms of the user
+ * with the element that src/reference.ts registers for the id of this provider.
  *
  * @psalm-type FormsReferenceLink = array{type: 'internal'|'s'|'embed', hash: string, view: string}
  */
-class FormReferenceProvider implements IPublicReferenceProvider {
+class FormReferenceProvider extends ADiscoverableReferenceProvider implements IPublicReferenceProvider {
 	public const RICH_OBJECT_TYPE = 'forms_form';
 
 	/** The number of different public links an address can fail to look up per period in seconds */
@@ -68,6 +70,26 @@ class FormReferenceProvider implements IPublicReferenceProvider {
 		private readonly ?string $userId,
 	) {
 		$this->failedLookups = $cacheFactory->createDistributed('forms_reference_failed_lookups');
+	}
+
+	#[\Override]
+	public function getId(): string {
+		return Application::APP_ID;
+	}
+
+	#[\Override]
+	public function getTitle(): string {
+		return $this->l10n->t('Forms');
+	}
+
+	#[\Override]
+	public function getOrder(): int {
+		return 10;
+	}
+
+	#[\Override]
+	public function getIconUrl(): string {
+		return $this->urlGenerator->getAbsoluteURL($this->urlGenerator->imagePath(Application::APP_ID, 'forms-dark.svg'));
 	}
 
 	#[\Override]
@@ -102,7 +124,7 @@ class FormReferenceProvider implements IPublicReferenceProvider {
 		$reference = new Reference($referenceText);
 		$reference->setTitle($card['title'] === '' ? $this->l10n->t('New form') : $card['title']);
 		$reference->setDescription($card['description']);
-		$reference->setImageUrl($this->urlGenerator->getAbsoluteURL($this->urlGenerator->imagePath(Application::APP_ID, 'forms-dark.svg')));
+		$reference->setImageUrl($this->getIconUrl());
 		$reference->setRichObject(self::RICH_OBJECT_TYPE, $card);
 		return $reference;
 	}
