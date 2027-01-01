@@ -60,6 +60,7 @@ use OCA\Forms\Service\MediaService;
 use OCA\Forms\Service\SubmissionService;
 use OCA\Forms\Service\TeamFormsService;
 use OCA\Forms\Service\TemplateService;
+use OCA\Forms\Service\UploadedFilesShareService;
 use OCA\Forms\Tests\Unit\AuditLog\AuditEvents;
 use OCA\Forms\Tests\Unit\CorrelationIdsTrait;
 use OCA\Forms\Tests\Unit\UserFolderMockTrait;
@@ -128,6 +129,7 @@ class ApiControllerTest extends TestCase {
 	private array $dispatchedEvents = [];
 
 	private TeamFormsService|MockObject $teamFormsService;
+	private UploadedFilesShareService|MockObject $uploadedFilesShareService;
 	private bool $hasStorage = true;
 	private bool $mediaAllowed = true;
 	/** @var list<string> users with the rights of the owner of every form */
@@ -166,6 +168,7 @@ class ApiControllerTest extends TestCase {
 			->willReturnCallback(fn (Form $form, ?string $userId = null): bool => $form->getOwnerId() === ($userId ?? 'currentUser') || in_array($userId, $this->teamAdmins, true));
 		$this->formsService->method('withMediaShownToUser')->willReturnArgument(0);
 		$this->teamFormsService = $this->createMock(TeamFormsService::class);
+		$this->uploadedFilesShareService = $this->createMock(UploadedFilesShareService::class);
 		$this->filePathHelper = $this->createMock(FilePathHelper::class);
 		$this->filePathHelper->method('getStorageFolder')
 			->willReturnCallback(fn (Form $form): Folder => $this->storage->getUserFolder($form->getOwnerId()));
@@ -227,6 +230,7 @@ class ApiControllerTest extends TestCase {
 			$this->formFileService,
 			$this->templateService,
 			$this->teamFormsService,
+			$this->uploadedFilesShareService,
 		);
 	}
 
@@ -4496,6 +4500,18 @@ class ApiControllerTest extends TestCase {
 		$this->apiController->uploadFiles(1, 10, '');
 	}
 
+	#[TestWith([true])]
+	#[TestWith([false])]
+	public function testTheFolderOfATeamFormIsSharedWithItsFirstFile(bool $isFirst): void {
+		$form = Form::fromParams(['id' => 1, 'ownerId' => 'currentUser', 'teamId' => 'team1']);
+		$folder = $this->createMock(Folder::class);
+		$this->filePathHelper->method('lacksTeamUploadFolder')->with($form)->willReturn($isFirst);
+		$this->filePathHelper->method('getUploadFolder')->with($form, 'Forms/1 - Form/2/3 - CV')->willReturn($folder);
+		$this->uploadedFilesShareService->expects($isFirst ? $this->once() : $this->never())->method('addAllForForm')->with($form);
+
+		$this->assertSame($folder, (new \ReflectionMethod($this->apiController, 'getAnswerFolder'))->invoke($this->apiController, $form, 'Forms/1 - Form/2/3 - CV'));
+	}
+
 	public static function dataTeamChanges(): array {
 		return [
 			'into a team' => [null, 'team1', 'moveToTeam'],
@@ -5947,6 +5963,20 @@ class ApiControllerTest extends TestCase {
 		$this->formMapper->expects($this->once())->method('update')->with($form);
 
 		$this->assertEquals(new DataResponse(1), $this->apiController->updateForm(1, ['lockedUntil' => null]));
+		$this->assertNull($form->getLockedBy());
+		$this->assertNull($form->getLockedUntil());
+	}
+
+	public function testTeamAdminRemovesThePermanentLockOfAFormerAdmin(): void {
+		$this->teamAdmins = ['currentUser'];
+		$form = $this->createUpdatableForm();
+		$form->setOwnerId('teamOwner');
+		$form->setTeamId('team1');
+		$form->setLockedBy('formerAdmin');
+		$form->setLockedUntil(0);
+
+		$this->apiController->updateForm(1, ['lockedUntil' => null]);
+
 		$this->assertNull($form->getLockedBy());
 		$this->assertNull($form->getLockedUntil());
 	}

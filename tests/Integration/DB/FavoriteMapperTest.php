@@ -69,6 +69,15 @@ class FavoriteMapperTest extends IntegrationBase {
 		return $values;
 	}
 
+	public function testFilterFormIds(): void {
+		[$first, $second] = [$this->testForms[0]['id'], $this->testForms[1]['id']];
+		$this->favoriteMapper->add('favorite_alice', $first);
+		$this->favoriteMapper->add('favorite_bob', $first);
+
+		$this->assertSame([$first], $this->favoriteMapper->filterFormIds([$first, $second]));
+		$this->assertSame([], $this->favoriteMapper->filterFormIds([]));
+	}
+
 	public function testAddTwiceKeepsOneFavorite(): void {
 		$formId = $this->testForms[0]['id'];
 		$this->favoriteMapper->add('favorite_alice', $formId);

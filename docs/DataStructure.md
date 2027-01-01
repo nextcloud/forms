@@ -98,7 +98,7 @@ This document describes the Object-Structure, that is used within the Forms App 
 
 #### Trash
 
-Deleting a form moves it to its owner's trash, unless an admin turned the trash off in the Forms admin settings (`allowTrash`). A form in the trash keeps its state, questions, shares and submissions, but it is not listed, not found by the API and its share links show "Form not found", except to its owner and users who may edit it, who get a notice instead. Only the owner can restore it, or delete it permanently. The owner can also delete a form permanently without moving it to the trash first, unless an admin turned that off (`allowPermanentDelete`, on by default and always on while the trash is off). A background job deletes it permanently `trashRetentionDays` days (default 30) after `deletedAt` (1 to 3650 days; a larger value counts as 3650, a smaller value or one that is not a number as 30); the setting is read on every run, so changing it also applies to forms already in the trash. A user data export (`user_migration`) carries the forms in the trash with their `deletedAt` in `forms/trash.json`, apart from the other forms in `forms/forms.json`; importing it puts them back into the trash with the time they had left. Versions before Forms 6.0 do not read that file and leave them out.
+Deleting a form moves it to its owner's trash, unless an admin turned the trash off in the Forms admin settings (`allowTrash`). A form in the trash keeps its state, questions, shares and submissions, but it is not listed, not found by the API and its share links show "Form not found", except to its owner and users who may edit it, who get a notice instead. Only the owner can restore it, or delete it permanently. For a team form, see [Team forms](#team-forms). The owner can also delete a form permanently without moving it to the trash first, unless an admin turned that off (`allowPermanentDelete`, on by default and always on while the trash is off). A background job deletes it permanently `trashRetentionDays` days (default 30) after `deletedAt` (1 to 3650 days; a larger value counts as 3650, a smaller value or one that is not a number as 30); the setting is read on every run, so changing it also applies to forms already in the trash. A user data export (`user_migration`) carries the forms in the trash with their `deletedAt` in `forms/trash.json`, apart from the other forms in `forms/forms.json`; importing it puts them back into the trash with the time they had left. Versions before Forms 6.0 do not read that file and leave them out.
 
 #### Form state
 
@@ -184,6 +184,8 @@ A share-object describes a single share of the form.
 | displayName | String | | Display name of share-target. |
 | createdBy | String or null | read-only | The userId of the user who created the share on a form owned by a team, `null` for the owner of the form |
 | canEdit | Boolean | read-only | If the current user may change or delete the share |
+| createdByFormerMember | Boolean | read-only | If the user who created the share is no member of the team that owns the form any more, or their account was deleted. Only sent to the owner and admins of that team |
+| creatorDisplayName | String or null | read-only | The display name of the user who created the share if `createdByFormerMember` is `true`, `null` if their account was deleted. Only sent to the owner and admins of the team that owns the form |
 | readOnlyAnswers | Object or null | only for `shareType: IShare::TYPE_LINK = 3` (link shares) | The answers respondents who use the link cannot change, by question id and in the format of a submission, see [Read-only answers](Prefilled_links.md#read-only-answers) |
 | invalidReadOnlyAnswers | Array of Integers | only with `readOnlyAnswers` in `GET /api/v3/forms/{formId}` | The ids of the questions whose read-only answer is not valid anymore. The link takes no submissions while there are any. |
 
@@ -201,10 +203,14 @@ A form with a `teamId` belongs to a team. What its members may do depends on the
 - The share with the team that owns the form is created with the form and cannot be changed or deleted.
 - A form can be moved from its owner to a team, between teams and out of a team with `teamId` (see [Update form properties](API_v3.md#update-form-properties)). Whoever creates, moves or copies a form into a team stays its creator while the form is in that team.
 - The member who brought the form into the team may move it to the trash and restore it. Only the owner and admins may delete it permanently.
+- Shares stay when the member who created them leaves the team or gets another role. The owner and admins see which shares were created by former members.
+- While the files of a form are being moved, the form is locked. Shares can still be deleted, permissions of shares removed, and the form moved to the trash and restored.
 - Users outside the team have the permissions of their shares. They cannot share the form, not even with the `edit` permission.
 - Uploaded files are stored in the `Forms` folder of the team folder, and the linked results file and the shared files used as header image or media have to be in the team folder as well.
 - Without a team folder, file questions cannot be added and no results file can be linked. A form that already has a file question takes no answers until the team has a team folder again.
 - The uploaded files of responses, questions and forms that are deleted while the team has no team folder stay in its former folder. They are there again if that folder becomes the folder of the team again, and have to be deleted by hand.
+- `ownerId` follows the owner of the team. If that is no user of the server, it is the user with the highest role in the team.
+- When the team is deleted, its forms are deleted permanently with their responses, also those in the trash. When the account of the user in `createdBy` is deleted, `createdBy` is `null` and only the owner and admins manage what that user created.
 - While the Teams app is disabled or does not answer, only the user in `ownerId` has the rights of the owner, and members have none beyond their other shares.
 
 ### Label

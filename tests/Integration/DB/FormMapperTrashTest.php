@@ -171,6 +171,26 @@ class FormMapperTrashTest extends IntegrationBase {
 		$this->assertSame([], $this->formMapper->findTrashedByOwnerId('trash_bob', 1001, ['trash_team']));
 	}
 
+	public function testChangesFormsOfATeam(): void {
+		foreach ([0, 1] as $index) {
+			$form = $this->formMapper->findById($this->testForms[$index]['id'], true);
+			$form->setTeamId('trash_team');
+			$form->setCreatedBy('trash_bob');
+			$this->formMapper->update($form);
+		}
+		$ids = [$this->testForms[0]['id'], $this->testForms[1]['id']];
+
+		$this->assertContains('trash_team', $this->formMapper->findOwningTeamIds());
+		$this->assertEqualsCanonicalizing($ids, $this->ids($this->formMapper->findByTeam('trash_team')));
+
+		$this->formMapper->updateOwnerOfTeam('trash_team', 'trash_bob');
+		$this->formMapper->clearCreator('trash_bob');
+
+		$this->assertSame([], $this->formMapper->findByTeam('trash_team', 'trash_bob'));
+		$form = $this->formMapper->findById($ids[0]);
+		$this->assertSame(['trash_bob', null], [$form->getOwnerId(), $form->getCreatedBy()]);
+	}
+
 	public function testFindSharedFormsHasTheTeamFormsOfTheTeamOwner(): void {
 		$form = $this->formMapper->findById($this->testForms[0]['id']);
 		$form->setOwnerId('trash_bob');

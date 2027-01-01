@@ -183,6 +183,8 @@ namespace OCA\Forms;
  *   permissions: list<FormsPermission>,
  *   createdBy: ?string,
  *   canEdit?: bool,
+ *   createdByFormerMember?: bool,
+ *   creatorDisplayName?: ?string,
  *   readOnlyAnswers: array<string, mixed>|null,
  *   invalidReadOnlyAnswers?: list<int>,
  *   displayName: string

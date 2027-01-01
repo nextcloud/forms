@@ -1400,6 +1400,13 @@
                     "canEdit": {
                         "type": "boolean"
                     },
+                    "createdByFormerMember": {
+                        "type": "boolean"
+                    },
+                    "creatorDisplayName": {
+                        "type": "string",
+                        "nullable": true
+                    },
                     "readOnlyAnswers": {
                         "type": "object",
                         "nullable": true,

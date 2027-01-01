@@ -116,9 +116,10 @@ class ShareApiControllerTest extends TestCase {
 			$this->filePathHelper,
 			$this->shareManager,
 			$this->shareMapper,
-			$this->createConfiguredMock(IUserSession::class, ['getUser' => $this->createMock(IUser::class)]),
+			$this->createConfiguredMock(IUserSession::class, ['getUser' => $this->createConfiguredMock(IUser::class, ['getUID' => 'currentUser'])]),
 			$this->userManager,
 			$this->logger,
+			$this->createMock(\OCP\BackgroundJob\IJobList::class),
 		);
 
 		$this->dispatchedEvents = [];
@@ -269,6 +270,40 @@ class ShareApiControllerTest extends TestCase {
 
 		$this->expectException(OCSForbiddenException::class);
 		$this->shareApiController->updateShare(5, 8, ['permissions' => [Constants::PERMISSION_SUBMIT, Constants::PERMISSION_RESULTS, Constants::PERMISSION_RESULTS_DELETE]]);
+	}
+
+	public static function dataChangesWhileFilesAreMoved(): array {
+		$results = [Constants::PERMISSION_SUBMIT, Constants::PERMISSION_RESULTS];
+		return [
+			'results removed' => [['permissions' => [Constants::PERMISSION_SUBMIT]], true, 1],
+			'results kept' => [['permissions' => $results], true, 0],
+			'permission added' => [['permissions' => [...$results, Constants::PERMISSION_EDIT]], false, 0],
+			'read-only answers' => [['readOnlyAnswers' => null], false, 0],
+			'permissions and read-only answers' => [['permissions' => [Constants::PERMISSION_SUBMIT], 'readOnlyAnswers' => null], false, 0],
+			'deletion' => [null, true, 1],
+		];
+	}
+
+	#[DataProvider('dataChangesWhileFilesAreMoved')]
+	public function testOnlyAccessIsRemovedWhileFilesAreMoved(?array $keyValuePairs, bool $isAllowed, int $removedFilesShares): void {
+		$form = Form::fromParams(['id' => 5, 'ownerId' => 'currentUser']);
+		$form->lockForMovingFiles();
+		$share = Share::fromParams(['id' => 8, 'formId' => 5, 'shareType' => IShare::TYPE_USER, 'shareWith' => 'user1']);
+		$share->setPermissions([Constants::PERMISSION_SUBMIT, Constants::PERMISSION_RESULTS, Constants::PERMISSION_RESULTS_DELETE]);
+		$this->formsService->method('getFormIfAllowed')->willReturn($form);
+		$this->formsService->method('obtainFormLock')->willThrowException(new OCSForbiddenException('locked'));
+		$this->formsService->expects($isAllowed ? $this->once() : $this->never())->method('obtainFormLockToRemoveAccess')->with($form);
+		$this->shareMapper->method('findById')->willReturn($share);
+		$this->shareMapper->method('update')->willReturnArgument(0);
+		$this->shareManager->expects($this->never())->method('newShare');
+		$this->rootFolder->expects($this->exactly($removedFilesShares))->method('getUserFolder')->with('currentUser');
+
+		if (!$isAllowed) {
+			$this->expectException(OCSForbiddenException::class);
+		}
+		$keyValuePairs === null
+			? $this->shareApiController->deleteShare(5, 8)
+			: $this->shareApiController->updateShare(5, 8, $keyValuePairs);
 	}
 
 	private function expectNoAuditLog(): void {

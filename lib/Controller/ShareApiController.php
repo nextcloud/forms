@@ -341,7 +341,11 @@ class ShareApiController extends OCSController {
 			}
 		}
 
-		$this->formsService->obtainFormLock($form);
+		if (array_keys($keyValuePairs) === ['permissions'] && array_diff($keyValuePairs['permissions'], $formShare->getPermissions()) === []) {
+			$this->formsService->obtainFormLockToRemoveAccess($form);
+		} else {
+			$this->formsService->obtainFormLock($form);
+		}
 
 		$previousReadOnlyAnswers = $formShare->getReadOnlyAnswers();
 		if (array_key_exists('permissions', $keyValuePairs)) {
@@ -355,7 +359,9 @@ class ShareApiController extends OCSController {
 		if (array_key_exists('permissions', $keyValuePairs)
 			&& in_array($formShare->getShareType(), [IShare::TYPE_USER, IShare::TYPE_GROUP, IShare::TYPE_USERGROUP, IShare::TYPE_CIRCLE], true)) {
 			if (in_array(Constants::PERMISSION_RESULTS, $keyValuePairs['permissions'], true)) {
-				$this->uploadedFilesShareService->addForCollaborator($form, $formShare);
+				if (!$form->isMovingFiles()) {
+					$this->uploadedFilesShareService->addForCollaborator($form, $formShare);
+				}
 			} else {
 				$this->uploadedFilesShareService->removeForCollaborator($form, $formShare);
 				$this->formsService->unlinkFileOfRevokedShare($form, $formShare);
@@ -418,7 +424,7 @@ class ShareApiController extends OCSController {
 		}
 		$this->checkShareIsEditable($form, $share);
 
-		$this->formsService->obtainFormLock($form);
+		$this->formsService->obtainFormLockToRemoveAccess($form);
 
 		// Revoke any linked Files share before deleting the Forms share
 		if (in_array(Constants::PERMISSION_RESULTS, $share->getPermissions(), true)) {

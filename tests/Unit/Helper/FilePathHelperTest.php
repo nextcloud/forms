@@ -75,6 +75,7 @@ class FilePathHelperTest extends TestCase {
 		$userFolder->method('get')->with('Marketing')->willReturn($teamFolder);
 		$teamFolder->method('get')->willReturnMap([[Constants::FILES_FOLDER, $formsFolder], ['Forms/42 - Form', $uploadFolder]]);
 		$teamFolder->method('getFirstNodeById')->willReturnMap([[7, $formsFolder], [8, null]]);
+		$teamFolder->method('nodeExists')->willReturnCallback(static fn (string $path): bool => $path === 'Forms/42 - Form');
 		$formsFolder->expects($this->never())->method('move');
 
 		$this->assertSame($teamFolder, $this->filePathHelper->getStorageFolder($form));
@@ -83,6 +84,9 @@ class FilePathHelperTest extends TestCase {
 		$this->assertSame($uploadFolder, $this->filePathHelper->getUploadFolder($form, 'Forms/42 - Form'));
 		$this->assertTrue($this->filePathHelper->isInStorage($form, 7));
 		$this->assertFalse($this->filePathHelper->isInStorage($form, 8));
+		$this->assertFalse($this->filePathHelper->lacksTeamUploadFolder($form));
+		$form->setTitle('Renamed');
+		$this->assertTrue($this->filePathHelper->lacksTeamUploadFolder($form));
 	}
 
 	public function testATeamFormWithoutTeamFolderHasNoStorage(): void {
@@ -94,6 +98,7 @@ class FilePathHelperTest extends TestCase {
 		$this->assertFalse($this->filePathHelper->isInStorage($form, 7));
 		$this->assertNull($this->filePathHelper->getFormsFolder($form));
 		$this->assertSame([], $this->filePathHelper->getAllFormFolders($form));
+		$this->assertFalse($this->filePathHelper->lacksTeamUploadFolder($form));
 		$this->expectException(NotFoundException::class);
 		$this->filePathHelper->getUploadFolder($form, 'Forms/42 - Form');
 	}
@@ -178,6 +183,21 @@ class FilePathHelperTest extends TestCase {
 		$mount->method('getMountType')->willReturn($type);
 		$mount->method('getMountPoint')->willReturn($mountPoint);
 		return $mount;
+	}
+
+	public function testTheTeamFolderIsFoundForTheNewOwnerOfTheTeam(): void {
+		$form = $this->createTeamForm();
+		$this->circlesService->method('getFormOwnerId')->with('team1')->willReturn('user2');
+		$oldHome = $this->createUserFolderMock();
+		$oldHome->method('get')->willThrowException(new NotFoundException());
+		$teamFolder = $this->createMock(Folder::class);
+		$teamFolder->method('getPath')->willReturn('/user2/files/Marketing');
+		$teamFolder->method('getMountPoint')->willReturn(self::createStubMount('group', '/user2/files/Marketing/'));
+		$newHome = $this->createUserFolderMock();
+		$newHome->method('get')->with('Marketing')->willReturn($teamFolder);
+		$this->rootFolder->method('getUserFolder')->willReturnMap([['user1', $oldHome], ['user2', $newHome]]);
+
+		$this->assertSame($teamFolder, $this->filePathHelper->getStorageFolder($form));
 	}
 
 	/** @return array<string, array{bool, ?string, class-string<\Throwable>}> whether the team is known to have no folder, the team, the exception */

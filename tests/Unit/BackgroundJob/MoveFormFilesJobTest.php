@@ -120,6 +120,7 @@ class MoveFormFilesJobTest extends TestCase {
 		$form = $this->createForm();
 		$this->teamFormsService->expects($isGivenUp ? $this->never() : $this->once())->method('moveFiles')->willThrowException(new \RuntimeException());
 		$this->teamFormsService->expects($isGivenUp ? $this->once() : $this->never())->method('unlinkMissingFile')->with($form);
+		$this->teamFormsService->expects($isGivenUp ? $this->once() : $this->never())->method('shareFiles')->with($form);
 
 		$this->job->run(['attempt' => $attempt, 'sourceOwnerId' => 'deleted', 'sourceTeamId' => $sourceTeamId] + self::ARGUMENT);
 		$this->assertSame($isGivenUp ? null : 0, $form->getLockedUntil());

@@ -39,6 +39,26 @@ abstract class UserFormMapper {
 
 	/**
 	 * @param list<int> $formIds
+	 * @return list<int> ids of those forms that any user has rows on
+	 */
+	public function filterFormIds(array $formIds): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->selectDistinct('form_id')
+			->from($this->table)
+			->where($qb->expr()->in('form_id', $qb->createParameter('formIds')));
+
+		$found = [];
+		foreach (array_chunk($formIds, 1000) as $chunk) {
+			$qb->setParameter('formIds', $chunk, IQueryBuilder::PARAM_INT_ARRAY);
+			$result = $qb->executeQuery();
+			array_push($found, ...array_map(intval(...), $result->fetchFirstColumn()));
+			$result->closeCursor();
+		}
+		return $found;
+	}
+
+	/**
+	 * @param list<int> $formIds
 	 */
 	public function deleteByUserAndForms(string $userId, array $formIds): void {
 		$qb = $this->db->getQueryBuilder();

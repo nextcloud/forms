@@ -189,9 +189,9 @@ class ShareMapper extends QBMapper {
 	}
 
 	/**
-	 * @param int $shareType IShare::TYPE_USER or IShare::TYPE_GROUP
-	 * @param string $shareWith ID of the user or group
-	 * @return list<int> ids of the forms shared with the user or group
+	 * @param int $shareType IShare::TYPE_USER, IShare::TYPE_GROUP or IShare::TYPE_CIRCLE
+	 * @param string $shareWith ID of the user, group or team
+	 * @return list<int> ids of the forms shared with the user, group or team
 	 */
 	public function findFormIdsByShareWith(int $shareType, string $shareWith): array {
 		$qb = $this->db->getQueryBuilder();
@@ -207,9 +207,9 @@ class ShareMapper extends QBMapper {
 	}
 
 	/**
-	 * @param int $shareType IShare::TYPE_USER or IShare::TYPE_GROUP
-	 * @param string $shareWith ID of the user or group
-	 * @return list<Share> the shares with the user or group on every form
+	 * @param int $shareType IShare::TYPE_USER, IShare::TYPE_GROUP or IShare::TYPE_CIRCLE
+	 * @param string $shareWith ID of the user, group or team
+	 * @return list<Share> the shares with the user, group or team on every form
 	 */
 	public function findByShareWith(int $shareType, string $shareWith): array {
 		$qb = $this->db->getQueryBuilder();
@@ -222,9 +222,21 @@ class ShareMapper extends QBMapper {
 	}
 
 	/**
-	 * Delete all Shares to one user or group, on every form.
-	 * @param int $shareType IShare::TYPE_USER or IShare::TYPE_GROUP
-	 * @param string $shareWith ID of the user or group
+	 * @return list<Share> the shares a user created on forms of teams
+	 */
+	public function findByCreator(string $userId): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')
+			->from($this->getTableName())
+			->where($qb->expr()->eq('created_by', $qb->createNamedParameter($userId)));
+
+		return $this->findEntities($qb);
+	}
+
+	/**
+	 * Delete all Shares to one user, group or team, on every form.
+	 * @param int $shareType IShare::TYPE_USER, IShare::TYPE_GROUP or IShare::TYPE_CIRCLE
+	 * @param string $shareWith ID of the user, group or team
 	 */
 	public function deleteByShareWith(int $shareType, string $shareWith): void {
 		$qb = $this->db->getQueryBuilder();

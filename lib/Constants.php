@@ -73,6 +73,7 @@ class Constants {
 	public const FORM_DELETE_CAUSE_USER = 'user';
 	public const FORM_DELETE_CAUSE_RETENTION = 'retention';
 	public const FORM_DELETE_CAUSE_OWNER_DELETED = 'owner_deleted';
+	public const FORM_DELETE_CAUSE_TEAM_DELETED = 'team_deleted';
 
 	/** User preference of whether forms lists show as a grid, '1', or as a list, '0' */
 	public const USER_CONFIG_GRID_VIEW = 'grid_view';

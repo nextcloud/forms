@@ -72,6 +72,7 @@ class MoveFormFilesJob extends QueuedJob {
 
 			if ($isSourceGone) {
 				$this->teamFormsService->unlinkMissingFile($form);
+				$this->teamFormsService->shareFiles($form);
 			} else {
 				$this->teamFormsService->moveFiles($form, $source);
 			}

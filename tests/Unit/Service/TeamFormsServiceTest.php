@@ -11,6 +11,7 @@ namespace OCA\Forms\Tests\Unit\Service;
 use OCA\Forms\AuditLog\AuditLogger;
 use OCA\Forms\AuditLog\Operation;
 use OCA\Forms\BackgroundJob\MoveFormFilesJob;
+use OCA\Forms\BackgroundJob\ReshareTeamFilesJob;
 use OCA\Forms\Constants;
 use OCA\Forms\Db\Form;
 use OCA\Forms\Db\FormMapper;
@@ -35,6 +36,7 @@ use OCP\AppFramework\OCS\OCSBadRequestException;
 use OCP\AppFramework\OCS\OCSException;
 use OCP\AppFramework\OCS\OCSForbiddenException;
 use OCP\AppFramework\Services\IAppConfig;
+use OCP\BackgroundJob\IJob;
 use OCP\BackgroundJob\IJobList;
 use OCP\Files\File;
 use OCP\Files\Folder;
@@ -68,6 +70,8 @@ class TeamFormsServiceTest extends TestCase {
 	private bool $available = true;
 	private bool $isUnchanged = true;
 	private bool $mayOwn = true;
+	private ?bool $exists = true;
+	private ?string $highestRanked = null;
 	/** @var array<string, array<string, ?int>> level by team and user */
 	private array $levels = ['team1' => ['member' => 1, 'other' => 1, 'unknown' => null], 'team2' => ['member' => 1]];
 	/** @var list<?string> teams without a team folder */
@@ -88,6 +92,8 @@ class TeamFormsServiceTest extends TestCase {
 		$this->circlesService->method('areTeamFormsAvailable')->willReturnCallback(fn (): bool => $this->available);
 		$this->circlesService->method('canOwnForms')->willReturnCallback(fn (): bool => $this->mayOwn);
 		$this->circlesService->method('getTeamOwnerId')->willReturnCallback(static fn (string $teamId): string => $teamId . 'Owner');
+		$this->circlesService->method('teamExists')->willReturnCallback(fn (): ?bool => $this->exists);
+		$this->circlesService->method('getHighestRankedUserId')->willReturnCallback(fn (): ?string => $this->highestRanked);
 		$this->circlesService->method('getUserLevel')
 			->willReturnCallback(fn (string $teamId, string $userId): ?int => array_key_exists($userId, $this->levels[$teamId]) ? $this->levels[$teamId][$userId] : 0);
 		$this->formsService = $this->createMock(FormsService::class);
@@ -246,6 +252,7 @@ class TeamFormsServiceTest extends TestCase {
 		});
 		$this->formsService->expects($this->once())->method('removeFormFavoritesAndLabelsWithoutAccess')->with($form);
 		$this->formsService->expects($this->once())->method('notifyNewShares')->with($form, $this->callback(static fn (Share $share): bool => $share->getShareWith() === 'team1'));
+		$this->uploadedFilesShareService->expects($this->never())->method('addAllForForm');
 
 		$this->service->moveToTeam($form, 'team1', 'member');
 
@@ -287,6 +294,15 @@ class TeamFormsServiceTest extends TestCase {
 		$this->assertSame([null, 'admin', null], [$form->getTeamId(), $form->getOwnerId(), $form->getCreatedBy()]);
 		$this->assertTrue($form->isMovingFiles());
 		$this->assertNull($otherShare->getCreatedBy());
+	}
+
+	public function testAFormWithoutFilesIsSharedByItsNewOwner(): void {
+		$form = self::createForm(['teamId' => 'team1', 'ownerId' => 'team1Owner']);
+		$this->jobList->expects($this->never())->method('add');
+		$this->formsService->expects($this->never())->method('notifyNewShares');
+		$this->uploadedFilesShareService->expects($this->once())->method('addAllForForm')->with($form);
+
+		$this->service->moveToUser($form, 'admin');
 	}
 
 	public static function dataUnavailableTeamFolder(): array {
@@ -528,7 +544,8 @@ class TeamFormsServiceTest extends TestCase {
 
 	#[DataProvider('dataLinkedFile')]
 	public function testMoveFiles(bool $isShared, bool $isMounted, string $method, ?int $deletedAt = null): void {
-		$form = self::createForm(['teamId' => 'team1', 'ownerId' => 'team1Owner', 'fileId' => 5, 'deletedAt' => $deletedAt]);
+		$form = self::createForm(['teamId' => 'team1', 'ownerId' => 'team1Owner', 'fileId' => 5]);
+		$this->formMapper->method('findById')->with(42, true)->willReturn(self::createForm(['deletedAt' => $deletedAt]));
 		$source = self::createForm();
 
 		$answer = $this->createFile('/member/files/Forms/42 - Form/7/1 - File/a.txt');
@@ -569,10 +586,8 @@ class TeamFormsServiceTest extends TestCase {
 		$this->filePathHelper->method('getUploadFolder')
 			->willReturnCallback(fn (Form $of, string $path): Folder => $path === 'Forms/42 - Form' ? $targetFolder : $this->createFolder('/team/' . $path));
 		$this->uploadedFileMapper->method('findByFormId')->willReturn([UploadedFile::fromParams(['fileId' => 9])]);
-		$share = self::createShare(1, IShare::TYPE_USER, 'someone');
-		$this->shareMapper->method('findByForm')->willReturn([$share]);
 		$this->uploadedFilesShareService->expects($this->once())->method('removeAllForForm')->with($source);
-		$this->uploadedFilesShareService->expects($deletedAt === null ? $this->once() : $this->never())->method('addForCollaborator')->with($form, $share);
+		$this->uploadedFilesShareService->expects($deletedAt === null ? $this->once() : $this->never())->method('addAllForForm')->with($form);
 
 		$this->service->moveFiles($form, $source);
 
@@ -617,13 +632,141 @@ class TeamFormsServiceTest extends TestCase {
 		$this->assertSame(5, $form->getFileId());
 	}
 
-	public function testMoveFilesFailsWhileTheTeamFolderIsNotAvailable(): void {
+	public function testMoveFilesOfADeletedTeamUnlinksTheFile(): void {
+		$this->exists = false;
+		$form = self::createForm(['fileId' => 5, 'fileFormat' => 'csv']);
+		$this->filePathHelper->expects($this->once())->method('getStorageFolder')->with($form)->willReturn($this->createMock(Folder::class));
+		$this->uploadedFilesShareService->expects($this->once())->method('addAllForForm')->with($form);
+
+		$this->service->moveFiles($form, self::createForm(['teamId' => 'team1']));
+
+		$this->assertNull($form->getFileId());
+		$this->assertNull($form->getFileFormat());
+	}
+
+	public static function dataNewOwner(): array {
+		return [
+			'user' => ['alice', null, 'alice'],
+			'no user of this server' => [null, 'bob', 'bob'],
+		];
+	}
+
+	#[DataProvider('dataNewOwner')]
+	public function testUpdateTeamOwner(?string $ownerId, ?string $highestRanked, string $expected): void {
+		$this->highestRanked = $highestRanked;
+		$form = self::createForm(['teamId' => 'team1', 'ownerId' => 'previous']);
+		$trashed = self::createForm(['id' => 43, 'teamId' => 'team1', 'ownerId' => 'previous', 'deletedAt' => 1000]);
+		$this->formMapper->method('findByTeam')->with('team1', $expected)->willReturn([$form, $trashed]);
+		$this->formMapper->expects($this->once())->method('updateOwnerOfTeam')->with('team1', $expected);
+		$this->jobList->expects($this->once())->method('add')->with(ReshareTeamFilesJob::class, ['teamId' => 'team1', 'previousOwnerIds' => ['previous'], 'attempt' => 1]);
+		$this->auditLogger->expects($this->exactly(2))->method('log')->with(Operation::FormOwnerTransferred);
+
+		$this->service->updateTeamOwner('team1', $ownerId);
+	}
+
+	public function testFormsKeepTheirOwnerWithoutANewOne(): void {
+		$this->formMapper->expects($this->never())->method('updateOwnerOfTeam');
+		$this->jobList->expects($this->never())->method('add');
+
+		$this->service->updateTeamOwner('team1', null);
+	}
+
+	public static function dataFinishMoves(): array {
+		return [
+			'team' => ['team1', null, true, false, [0], true],
+			'team whose members are gone' => ['team1', null, false, false, [0], false],
+			'move that fails' => ['team1', null, true, true, [0], false],
+			'team without moves' => ['team3', null, false, false, [], true],
+			'user' => [null, 'alice', false, false, [2], true],
+			'user who owns a team' => [null, 'team2Owner', false, false, [1], true],
+		];
+	}
+
+	#[DataProvider('dataFinishMoves')]
+	public function testFinishMoves(?string $teamId, ?string $userId, bool $exists, bool $fails, array $started, bool $isFinished): void {
+		$this->exists = $exists;
+		$sources = [['alice', 'team1'], ['alice', 'team2'], ['alice', null], ['bob', null]];
+		$current = 0;
+		$job = $this->createMock(IJob::class);
+		$job->method('getId')->willReturnCallback(static function () use (&$current): string {
+			return (string)$current;
+		});
+		$job->method('getArgument')->willReturnCallback(static function () use (&$current, $sources): array {
+			return ['formId' => $current, 'sourceOwnerId' => $sources[$current][0], 'sourceTeamId' => $sources[$current][1], 'attempt' => 1];
+		});
+		$startedIds = [];
+		$job->method('start')->willReturnCallback(static function () use (&$startedIds, &$current): void {
+			$startedIds[] = $current;
+		});
+		$load = static function (int $index) use (&$current, $job): IJob {
+			$current = $index;
+			return $job;
+		};
+		$this->jobList->method('getJobsIterator')->willReturnCallback(static function () use ($sources, $load, $fails, &$startedIds): \Generator {
+			foreach (array_keys($sources) as $index) {
+				if ($fails || !in_array($index, $startedIds, true)) {
+					yield $load($index);
+				}
+			}
+		});
+		$this->jobList->method('getById')->willReturnCallback(static fn (string $id): IJob => $load((int)$id));
+
+		$this->assertSame($isFinished, $this->service->finishMoves($teamId, $userId));
+		$this->assertSame($started, $startedIds);
+	}
+
+	public function testUpdateTeamOwnerWithoutACandidate(): void {
+		$this->formMapper->expects($this->never())->method('updateOwnerOfTeam');
+		$this->service->updateTeamOwner('team1', null);
+	}
+
+	public function testDeleteFormsOfTeamKeepsFormsThatWereMovedMeanwhile(): void {
+		$form = self::createForm(['id' => 45]);
+		$this->formMapper->method('findByTeam')->willReturn([self::createForm(), self::createForm(['id' => 43]), self::createForm(['id' => 44]), $form]);
+		$this->formMapper->method('findTeamIds')->willReturnCallback(static fn (array $ids): array => [[43 => 'team2'], [45 => 'team1']][(int)($ids === [45])]);
+		$this->formsService->expects($this->once())->method('deleteForm')->with($form);
+
+		$this->service->deleteFormsOfTeam('team1');
+	}
+
+	public function testDeleteFormsOfTeamContinuesAfterAFailure(): void {
+		$this->formMapper->method('findByTeam')->with('team1')->willReturn([self::createForm(), self::createForm(['id' => 43])]);
+		$this->formMapper->method('findTeamIds')->willReturn([42 => 'team1', 43 => 'team1']);
+		$this->formsService->expects($this->exactly(2))->method('deleteForm')
+			->with($this->anything(), Constants::FORM_DELETE_CAUSE_TEAM_DELETED)->willThrowException(new \RuntimeException());
+
+		$this->service->deleteFormsOfTeam('team1');
+	}
+
+	public static function dataReconcile(): array {
+		return [
+			'team exists' => [true, false, true],
+			'team is gone' => [false, true, false],
+			'not known' => [null, false, false],
+		];
+	}
+
+	#[DataProvider('dataReconcile')]
+	public function testReconcileTeam(?bool $exists, bool $isDeleted, bool $isUpdated): void {
+		$this->exists = $exists;
+		$this->formMapper->method('findByTeam')->willReturn([self::createForm(['teamId' => 'team1', 'ownerId' => 'previous'])]);
+		$this->formMapper->method('findTeamIds')->willReturn([42 => 'team1']);
+		$this->formsService->expects($isDeleted ? $this->once() : $this->never())->method('deleteForm');
+		$this->formMapper->expects($isUpdated ? $this->once() : $this->never())->method('updateOwnerOfTeam')->with('team1', 'team1Owner');
+
+		$this->service->reconcileTeam('team1');
+	}
+
+	#[TestWith([null])]
+	#[TestWith(['team2'])]
+	public function testMoveFilesFailsWhileTheTeamFolderIsNotAvailable(?string $sourceTeamId): void {
+		$this->exists = false;
 		$form = self::createForm(['teamId' => 'team1', 'fileId' => 5]);
 		$this->filePathHelper->method('getStorageFolder')
 			->willReturnCallback(fn (Form $of): Folder => $of !== $form ? $this->createMock(Folder::class) : throw new TeamFolderNotAvailableException());
 
 		try {
-			$this->service->moveFiles($form, self::createForm());
+			$this->service->moveFiles($form, self::createForm(['teamId' => $sourceTeamId]));
 			$this->fail('The move counts as done');
 		} catch (TeamFolderNotAvailableException) {
 			$this->assertSame(5, $form->getFileId());
@@ -682,6 +825,31 @@ class TeamFormsServiceTest extends TestCase {
 		$this->service->moveToTeam($form, 'team1', 'member');
 
 		$this->assertTrue($form->isMovingFiles());
+	}
+
+	public function testMoveFilesOfATeamWithoutItsFolderFails(): void {
+		$form = self::createForm(['fileId' => 5, 'fileFormat' => 'csv']);
+		$this->filePathHelper->method('getStorageFolder')
+			->willReturnCallback(fn (Form $of): Folder => $of === $form ? $this->createMock(Folder::class) : throw new NotFoundException());
+
+		try {
+			$this->service->moveFiles($form, self::createForm(['teamId' => 'team1']));
+			$this->fail('The files count as moved');
+		} catch (NotFoundException) {
+			$this->assertSame(5, $form->getFileId());
+		}
+	}
+
+	public function testQueueLostMoves(): void {
+		$queued = ['formId' => 1, 'sourceOwnerId' => 'alice', 'sourceTeamId' => null, 'attempt' => 1];
+		$lost = ['formId' => 2] + $queued;
+		$job = $this->createMock(MoveFormFilesJob::class);
+		$job->method('getArgument')->willReturn(['attempt' => 4] + $queued);
+		$this->jobList->method('getJobsIterator')->with(MoveFormFilesJob::class, null, 0)->willReturn([$job]);
+		$this->appConfig->method('getAllAppValues')->with('moveFiles_')->willReturn(['moveFiles_1' => $queued, 'moveFiles_2' => $lost]);
+		$this->jobList->expects($this->once())->method('add')->with(MoveFormFilesJob::class, $lost);
+
+		$this->service->queueLostMoves();
 	}
 
 	#[TestWith([30, false])]

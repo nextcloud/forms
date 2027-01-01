@@ -56,6 +56,9 @@ class UserDeletedListenerTest extends TestCase {
 		$this->formsService->expects($this->once())
 			->method('deleteSharesWith')
 			->with(IShare::TYPE_USER, 'someUser');
+		$this->formsService->expects($this->once())
+			->method('clearCreator')
+			->with('someUser');
 		$this->submissionMapper->expects($this->once())
 			->method('anonymizeByUser')
 			->with('someUser');

@@ -78,7 +78,7 @@ When a key concerns more than 100 questions, which only a reorder or a copy of m
 - Condensed forms in `GET /api/v3/forms` carry `favorite`, and `POST` and `DELETE /api/v3/forms/{formId}/favorite` mark a form as favorite of the current user or remove it (see [Favorite a form](#favorite-a-form)).
 - Condensed forms in `GET /api/v3/forms` carry `labels`, the ids of the current user's labels on the form; `/api/v3/labels` lists, creates, renames, orders, collapses and deletes the user's labels and orders and collapses the built-in navigation sections, and `PUT /api/v3/forms/{formId}/labels` sets the labels of a form (see [Label Endpoints](#label-endpoints)).
 - Deleting a form moves it to the trash unless an admin turned the trash off: `DELETE /api/v3/forms/{formId}` takes `permanent` to delete the form permanently, `GET /api/v3/forms?type=trashed` lists the forms in the current user's trash, and `POST /api/v3/forms/{formId}/restore` takes a form out of it. A form in the trash is not found by any other endpoint, except `GET /api/v3/forms/{formId}` for its owner and users who may edit it, and carries `deletedAt` (see [Delete a form](#delete-a-form) and [Trash](DataStructure.md#trash)). The capability `forms.trash` tells clients whether deleting moves forms to the trash (`enabled`), for how many days (`retentionDays`) and whether a form not in the trash may be deleted permanently right away (`permanentDelete`); a server without it deletes permanently.
-- Forms and condensed forms carry `teamId`, and shares a read-only `createdBy`, both `null` on personal forms, and `canEdit`. `POST /api/v3/forms` creates a form in a team with `teamId`, and `PATCH /api/v3/forms/{formId}` moves a form into or out of a team with it. What members of the team may do depends on their role (see [Team forms](DataStructure.md#team-forms)). The capability `forms.teamForms` tells clients whether teams can own forms on this server; it needs Nextcloud 36 with the Teams app.
+- Forms and condensed forms carry `teamId`, and shares a read-only `createdBy`, both `null` on personal forms, and `canEdit`. The owner and admins of the team also get `createdByFormerMember` and `creatorDisplayName` with the shares in `GET /api/v3/forms/{formId}` (see [Share](DataStructure.md#share)). `POST /api/v3/forms` creates a form in a team with `teamId`, and `PATCH /api/v3/forms/{formId}` moves a form into or out of a team with it. What members of the team may do depends on their role (see [Team forms](DataStructure.md#team-forms)). The capability `forms.teamForms` tells clients whether teams can own forms on this server; it needs Nextcloud 36 with the Teams app.
 - Forms carry a read-only `color`, set by the server from the header image or the title (see [Data Structure](DataStructure.md)). Condensed forms in `GET /api/v3/forms` also carry `lastUpdated`, `headerImage` and `color`.
 - `headerImage` of a form may name an image of the header image library with `library` instead of a share link with `url`, `GET /api/v3/header-images` lists the library, and admins add, replace, describe and delete images with `POST`, `PATCH` and `DELETE` (see [List the header image library](#list-the-header-image-library) and [Header image](DataStructure.md#header-image)).
 - Questions and options carry a read-only `correlationId`, a UUID that form copies keep (see [Data Structure](DataStructure.md)). Sending `correlationId` in an update of a question or an option is rejected with **Status-Code Forbidden**.
@@ -501,7 +501,7 @@ Update a single or multiple properties of a form-object. Concerns **only** the F
 
 ### Delete a form
 
-Moves the form to the trash, or deletes it permanently if an admin turned the trash off. Only the owner can delete a form, and not while another user holds its lock. Clients read the capability `forms.trash` to tell which one happens: `enabled` is `true` if forms go to the trash, `retentionDays` the number of days they stay there, and `permanentDelete` is `false` if an admin requires forms to go through the trash before they are deleted permanently. Servers before Forms 6.0 do not have it and always delete permanently.
+Moves the form to the trash, or deletes it permanently if an admin turned the trash off. Only the owner can delete a form, for a team form also those named in [Team forms](DataStructure.md#team-forms), and not while another user holds its lock. Clients read the capability `forms.trash` to tell which one happens: `enabled` is `true` if forms go to the trash, `retentionDays` the number of days they stay there, and `permanentDelete` is `false` if an admin requires forms to go through the trash before they are deleted permanently. Servers before Forms 6.0 do not have it and always delete permanently.
 
 - Endpoint: `/api/v3/forms/{formId}`
 - Method: `DELETE`
@@ -522,7 +522,7 @@ Moves the form to the trash, or deletes it permanently if an admin turned the tr
 
 ### Restore a form
 
-Takes a form out of the trash. Only the owner can restore a form, and not while another user holds its lock.
+Takes a form out of the trash. Only the owner can restore a form, for a team form also those named in [Team forms](DataStructure.md#team-forms), and not while another user holds its lock.
 
 - Endpoint: `/api/v3/forms/{formId}/restore`
 - Method: `POST`
@@ -1496,7 +1496,7 @@ Creates a csv file and stores it to the cloud, resp. Files-App.
 
 ### Delete Submissions
 
-Delete all Submissions to a form, or only those older than a given time, with their answers and uploaded files. The uploaded files go to the trash bin of the form owner; files moved out of the form's folder in `Forms` stay.
+Delete all Submissions to a form, or only those older than a given time, with their answers and uploaded files. The uploaded files go to the trash bin of the form owner, those of a team form are deleted from the team folder; files moved out of the form's folder in `Forms` stay.
 
 - Endpoint: `/api/v3/forms/{formId}/submissions`
 - Method: `DELETE`

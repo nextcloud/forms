@@ -41,6 +41,7 @@ use OCA\Forms\Service\MediaService;
 use OCA\Forms\Service\SubmissionService;
 use OCA\Forms\Service\TeamFormsService;
 use OCA\Forms\Service\TemplateService;
+use OCA\Forms\Service\UploadedFilesShareService;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\IMapperException;
 use OCP\AppFramework\Http;
@@ -128,6 +129,7 @@ class ApiController extends OCSController {
 		private readonly FormFileService $formFileService,
 		private readonly TemplateService $templateService,
 		private readonly TeamFormsService $teamFormsService,
+		private readonly UploadedFilesShareService $uploadedFilesShareService,
 	) {
 		parent::__construct($appName, $request);
 		$this->currentUser = $userSession->getUser();
@@ -2696,6 +2698,20 @@ class ApiController extends OCSController {
 	}
 
 	/**
+	 * Get the folder for the files of an answer, and share the folder of a team form with everyone who sees its results when the first file is stored
+	 *
+	 * @throws OCSBadRequestException if files cannot be stored there
+	 */
+	private function getAnswerFolder(Form $form, string $path): Folder {
+		$isFirst = $this->filePathHelper->lacksTeamUploadFolder($form);
+		$folder = $this->getUploadFolder($form, $path);
+		if ($isFirst) {
+			$this->uploadedFilesShareService->addAllForForm($form);
+		}
+		return $folder;
+	}
+
+	/**
 	 * The response headers reporting what the server changed beyond the request, readable by cross-origin clients as well:
 	 * `X-Forms-Adjusted` is a structured field dictionary (RFC 8941), here with `removed-jumps` listing the questions whose jumps were removed,
 	 * or with `removed-jumps` alone, a boolean, when they are more than 100
@@ -2806,7 +2822,7 @@ class ApiController extends OCSController {
 
 				$path = $this->formsService->getUploadedFilePath($form, $submissionId, $question['id'], $question['name'], $question['text']);
 
-				$folder = $this->getUploadFolder($form, $path);
+				$folder = $this->getAnswerFolder($form, $path);
 				$file = $this->filePathHelper->findUploadedFile($form, $uploadedFile->getFileId()) ?? throw new NotFoundException('The uploaded file does not exist any more');
 				$name = $folder->getNonExistingName($file->getName());
 				$file->move($folder->getPath() . '/' . $name);
