@@ -28,8 +28,9 @@
 				</a>
 				<div class="form-reference__details">
 					<NcUserBubble
+						v-if="reference.owner"
 						class="form-reference__owner"
-						:user="reference.owner.id"
+						:user="reference.owner.id ?? undefined"
 						:displayName="reference.owner.displayName" />
 					<span class="form-reference__status">{{ status }}</span>
 					<span v-if="reference.responseCount !== null">
@@ -122,6 +123,9 @@ export default defineComponent({
 		)
 		const isOpened = computed(() => props.reference.opens <= now.value)
 
+		/** Whether the preview is the one of a public link, which has no owner id */
+		const isPublic = computed(() => !props.reference.owner?.id)
+
 		/** The address to respond, null while the form or the viewer's earlier response does not allow it */
 		const submitLink = computed(() =>
 			isOpened.value && !isClosed.value ? props.reference.links.submit : null,
@@ -170,7 +174,10 @@ export default defineComponent({
 				toButton(t('forms', 'Fill in'), submitLink.value)
 				?? toButton(t('forms', 'View your response'), links.response)
 			const edit = toButton(t('forms', 'Edit'), links.edit)
-			const results = toButton(t('forms', 'Results'), links.results)
+			const results = toButton(
+				isPublic.value ? t('forms', 'See results') : t('forms', 'Results'),
+				links.results,
+			)
 
 			let shown = [respond, edit, results]
 			if (view === 'edit') {

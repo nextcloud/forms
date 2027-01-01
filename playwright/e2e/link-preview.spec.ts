@@ -212,6 +212,32 @@ test.describe('Link preview', () => {
 		await expect(later.getByRole('link', { name: 'Fill in' })).toHaveCount(0)
 	})
 
+	test('A public link has the same preview for its owner and for guests', async ({
+		page,
+		browser,
+		baseURL,
+	}) => {
+		const { id, link } = await createForm(page)
+		const share = await api(page.request, 'POST', `/forms/${id}/shares`, {
+			shareType: 3,
+			permissions: ['submit', 'results_summary'],
+		})
+		const publicLink = link.replace(/[^/]+$/, `s/${share.shareWith}`)
+		const guest = await browser.newPage({ storageState: undefined, baseURL })
+		const reference = await resolveReference(guest, publicLink, true)
+		expect(await resolveReference(page, publicLink)).toEqual(reference)
+		expect(await resolveReference(guest, link, true)).toBeNull()
+
+		await guest.goto(`apps/forms/s/${share.shareWith}`)
+		const card = await showReference(guest, reference!)
+		await expect(card.locator('.form-reference__buttons a')).toHaveText([
+			'Fill in',
+			'See results',
+		])
+		await expect(card.getByText(/^\d+ responses?$/)).toHaveCount(0)
+		await guest.close()
+	})
+
 	test('Other users only get a preview of a form shared with them', async ({
 		page,
 		browser,
