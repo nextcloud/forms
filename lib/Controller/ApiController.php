@@ -1261,11 +1261,7 @@ class ApiController extends OCSController {
 		$this->questionMapper->update($question);
 
 		if ($question->getType() === Constants::ANSWER_TYPE_FILE) {
-			$this->jobList->add(DeleteQuestionFoldersJob::class, [
-				'formId' => $form->getId(),
-				'questionId' => $question->getId(),
-				'ownerId' => $form->getOwnerId(),
-			]);
+			$this->jobList->scheduleAfter(DeleteQuestionFoldersJob::class, time() + Constants::DELETED_QUESTION_FILES_RETENTION, self::getDeleteFoldersArgument($form, $question));
 		}
 
 		// Update all question-order > deleted order.
@@ -1297,6 +1293,70 @@ class ApiController extends OCSController {
 		$this->formMapper->update($form);
 
 		return new DataResponse($questionId, Http::STATUS_OK, $headers);
+	}
+
+	/**
+	 * Restore a deleted question
+	 *
+	 * The question returns with its options and its answers. A technical name that another question uses by now is removed. Jumps that would go to the question itself, to an earlier question or into the middle of another section are removed, and the header `X-Forms-Adjusted` then holds `removed-jumps` with the ids of their questions
+	 *
+	 * @param int $formId the form id
+	 * @param int $questionId the question id
+	 * @param ?int $position (optional) 1-based position to insert the question, at the end if omitted
+	 * @return DataResponse<Http::STATUS_OK, FormsQuestion, array{X-Forms-Adjusted?: string, Access-Control-Expose-Headers?: string}>
+	 * @throws OCSBadRequestException Every question must be in a section
+	 * @throws OCSBadRequestException Question doesn\'t belong to given Form
+	 * @throws OCSBadRequestException Sections can not be restored
+	 * @throws OCSForbiddenException This form is archived and can not be modified
+	 * @throws OCSForbiddenException User has no permissions to get this form
+	 * @throws OCSNotFoundException Could not find deleted question
+	 * @throws OCSNotFoundException Could not find form
+	 *
+	 * 200: the restored question
+	 */
+	#[CORS()]
+	#[NoAdminRequired()]
+	#[BruteForceProtection(action: 'form')]
+	#[ApiRoute(verb: 'POST', url: '/api/v3/forms/{formId}/questions/{questionId}/restore')]
+	public function restoreQuestion(int $formId, int $questionId, ?int $position = null): DataResponse {
+		$form = $this->formsService->getFormIfAllowed($formId, Constants::PERMISSION_EDIT);
+		$this->formsService->obtainFormLock($form);
+
+		if ($this->formsService->isFormArchived($form)) {
+			$this->logger->debug('This form is archived and can not be modified');
+			throw new OCSForbiddenException('This form is archived and can not be modified');
+		}
+
+		try {
+			$question = $this->questionMapper->findById($questionId, true);
+		} catch (IMapperException) {
+			$this->logger->debug('Could not find deleted question');
+			throw new OCSNotFoundException('Could not find deleted question');
+		}
+
+		if ($question->getFormId() !== $formId) {
+			throw new OCSBadRequestException('Question doesn\'t belong to given Form');
+		}
+		if ($question->getType() === Constants::ANSWER_TYPE_SECTION) {
+			throw new OCSBadRequestException('Sections can not be restored');
+		}
+
+		$changed = $this->insertDeletedQuestion($question, $position);
+		if ($question->getType() === Constants::ANSWER_TYPE_FILE) {
+			$this->jobList->remove(DeleteQuestionFoldersJob::class, self::getDeleteFoldersArgument($form, $question));
+		}
+		$this->formMapper->update($form);
+
+		$response = $this->formsService->getQuestion($questionId);
+		if ($response === null) {
+			throw new OCSException('Failed to restore question');
+		}
+		[$response] = $this->mediaService->withEditableShares([$response]);
+		if (empty($response['extraSettings'])) {
+			$response['extraSettings'] = new \stdClass();
+		}
+
+		return new DataResponse($response, Http::STATUS_OK, self::getRemovedJumpsHeaders(array_map(static fn (Question $question): int => $question->getId(), $changed)));
 	}
 
 	/**
@@ -3563,6 +3623,47 @@ class ApiController extends OCSController {
 		if (FormsService::countQuestionsOutsideSections($after) > FormsService::countQuestionsOutsideSections($before)) {
 			throw new OCSBadRequestException('Every question must be in a section');
 		}
+	}
+
+	/**
+	 * Put a deleted question back into its form, without its technical name if another question uses it by now, and remove the jumps this makes disallowed
+	 *
+	 * @param Question $question the deleted question
+	 * @param ?int $position the 1-based position in the form, null for the end
+	 * @return list<Question> the questions whose jumps were removed
+	 * @throws OCSBadRequestException Every question must be in a section
+	 */
+	private function insertDeletedQuestion(Question $question, ?int $position): array {
+		$questions = $this->questionMapper->findByForm($question->getFormId());
+		self::checkInsertKeepsSections($questions, [$question->getType()], $position);
+		foreach ($questions as $other) {
+			if ((string)$question->getName() !== '' && $other->getName() === $question->getName()) {
+				$question->setName('');
+			}
+		}
+
+		$question->setOrder($this->shiftQuestionsForInsert($questions, $position ?? count($questions) + 1));
+		array_splice($questions, $question->getOrder() - 1, 0, [$question]);
+		$changed = JumpHelper::removeDisallowedJumps($questions);
+		foreach ([$question, ...$changed] as $changedQuestion) {
+			$this->questionMapper->update($changedQuestion);
+		}
+		return $changed;
+	}
+
+	/**
+	 * The argument of the job that deletes the files uploaded for a deleted question
+	 *
+	 * @param Form $form the form
+	 * @param Question $question the question
+	 * @return array{formId: int, questionId: int, ownerId: string}
+	 */
+	private static function getDeleteFoldersArgument(Form $form, Question $question): array {
+		return [
+			'formId' => $form->getId(),
+			'questionId' => $question->getId(),
+			'ownerId' => $form->getOwnerId(),
+		];
 	}
 
 	/**

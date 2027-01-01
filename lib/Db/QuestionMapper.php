@@ -123,9 +123,10 @@ class QuestionMapper extends QBMapper {
 	/**
 	 * Find Question by its ID, unless it is deleted
 	 * @param int|float $questionId The question ID (int but for 32bit systems PHP uses float)
-	 * @throws DoesNotExistException if the question does not exist or is deleted
+	 * @param bool $deleted whether to find a deleted question instead
+	 * @throws DoesNotExistException if the question does not exist or is deleted, or is not deleted if a deleted one is asked for
 	 */
-	public function findById(int|float $questionId): Question {
+	public function findById(int|float $questionId, bool $deleted = false): Question {
 		$qb = $this->db->getQueryBuilder();
 
 		$qb->select('*')
@@ -133,8 +134,9 @@ class QuestionMapper extends QBMapper {
 			->where(
 				$qb->expr()->eq('id', $qb->createNamedParameter($questionId, IQueryBuilder::PARAM_INT))
 			)
-			->andWhere(
-				$qb->expr()->neq('order', $qb->createNamedParameter(0, IQueryBuilder::PARAM_INT))
+			->andWhere($deleted
+				? $qb->expr()->eq('order', $qb->createNamedParameter(0, IQueryBuilder::PARAM_INT))
+				: $qb->expr()->neq('order', $qb->createNamedParameter(0, IQueryBuilder::PARAM_INT))
 			);
 
 		return $this->findEntity($qb);

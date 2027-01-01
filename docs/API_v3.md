@@ -37,7 +37,7 @@ Some requests succeed with their usual status, and their payload keeps its shape
 
 | Key | Value | Set by | Meaning |
 |-----|-------|--------|---------|
-| `removed-jumps` | Inner list of question ids, e.g. `(3 7)` | Updating, reordering and copying questions; inserting a section; deleting the first section of a form; deleting options; changing the bounds of a linear scale | Jumps to the question itself, to an earlier question or into the middle of another section, jumps of the deleted option or of options that are not options of the question, or jumps for values outside the scale, were removed from the `extraSettings` of these questions, see [Jumps](DataStructure.md#jumps) |
+| `removed-jumps` | Inner list of question ids, e.g. `(3 7)` | Updating, reordering, copying and restoring questions; inserting a section; deleting the first section of a form; deleting options; changing the bounds of a linear scale | Jumps to the question itself, to an earlier question or into the middle of another section, jumps of the deleted option or of options that are not options of the question, or jumps for values outside the scale, were removed from the `extraSettings` of these questions, see [Jumps](DataStructure.md#jumps) |
 | `media-type` | Inner list of question ids, e.g. `(4)` | Updating a question with `extraSettings.media`; updating an option with `media`; copying questions | The server set `extraSettings.media.type` of these questions, or `media.type` of the updated option of these questions, to another value than the request sent; for copies, the type detected again differs from the type of the copied question or option, see [Media](DataStructure.md#media) |
 | `removed-media` | Inner list of question ids, e.g. `(5)` | Copying questions | The media of these copies or of their options was not valid and was removed, see [Media](DataStructure.md#media) |
 
@@ -975,6 +975,30 @@ Reorders all Questions of a single form
 
 ```
 "data": 4
+```
+
+### Restore a deleted question
+
+Puts a deleted question back into its form, with its options and the answers it had.
+
+- Endpoint: `/api/v3/forms/{formId}/questions/{questionId}/restore`
+- Method: `POST`
+- Url-Parameters:
+  | Parameter | Type | Description |
+  |-----------|---------|-------------|
+  | _formId_ | Integer | ID of the form containing the question |
+  | _questionId_ | Integer | ID of the deleted question |
+- Parameters:
+  | Parameter | Type | Optional | Description |
+  |-----------|---------|----------|-------------|
+  | _position_ | Integer | yes | 1-based position to insert the question. When omitted it is appended at the end. |
+- Restrictions: Sections can not be restored. A position before the first section is rejected with **400 Bad Request** "Every question must be in a section" (see [Sections](DataStructure.md#sections)). A question that is not deleted gets a **Not Found** response.
+- Files uploaded as answers are deleted one day after the question; a question restored later returns without them.
+- Deleting the question that receives the confirmation email clears `confirmationEmailQuestionId` of the form; restoring does not set it again.
+- Response: the restored question. A technical name that another question uses by now is removed. Jumps that would go to the question itself, to an earlier question or into the middle of another section are removed, and the response header `X-Forms-Adjusted` then lists their questions, e.g. `X-Forms-Adjusted: removed-jumps=(3 7)` (see [Adjustments by the server](#adjustments-by-the-server)).
+
+```
+See section 'Create a new question'.
 ```
 
 ### Clone a question

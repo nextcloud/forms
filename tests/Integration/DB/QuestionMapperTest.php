@@ -97,6 +97,17 @@ class QuestionMapperTest extends IntegrationBase {
 		$this->questionMapper->findById($this->testForms[0]['questions'][1]['id']);
 	}
 
+	public function testFindByIdFindsDeletedQuestionWhenAskedFor(): void {
+		$question = $this->questionMapper->findById($this->testForms[0]['questions'][1]['id'], true);
+
+		$this->assertSame('Deleted question', $question->getText());
+	}
+
+	public function testFindByIdSkipsActiveQuestionWhenAskedForDeleted(): void {
+		$this->expectException(DoesNotExistException::class);
+		$this->questionMapper->findById($this->testForms[0]['questions'][0]['id'], true);
+	}
+
 	public function testFindByIdThrowsForUnknownQuestion(): void {
 		$this->expectException(DoesNotExistException::class);
 		$this->questionMapper->findById(2147483647);

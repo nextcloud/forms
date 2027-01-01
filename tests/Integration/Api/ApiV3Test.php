@@ -1329,6 +1329,21 @@ class ApiV3Test extends IntegrationBase {
 		$this->testGetFullForm($fullFormExpected);
 	}
 
+	public function testRestoreQuestion(): void {
+		$formUrl = "api/v3/forms/{$this->testForms[0]['id']}";
+		$questionId = $this->testForms[0]['questions'][1]['id'];
+		$before = $this->OcsResponse2Data($this->http->request('GET', $formUrl))['questions'];
+		$this->http->request('DELETE', "$formUrl/questions/$questionId");
+
+		$resp = $this->http->request('POST', "$formUrl/questions/$questionId/restore", ['json' => ['position' => 2]]);
+		$this->assertEquals(200, $resp->getStatusCode());
+		$this->assertEquals($before[1], $this->OcsResponse2Data($resp));
+		$this->assertEquals($before, $this->OcsResponse2Data($this->http->request('GET', $formUrl))['questions']);
+
+		$resp = $this->http->request('POST', "$formUrl/questions/$questionId/restore", ['http_errors' => false]);
+		$this->assertEquals(404, $resp->getStatusCode());
+	}
+
 	public function testDeleteFileQuestion() {
 		// Get the file question (index 2 in testForms[0])
 		$fileQuestionId = $this->testForms[0]['questions'][2]['id'];

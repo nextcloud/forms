@@ -183,6 +183,13 @@
 						<div id="section-sticky-menu" />
 					</div>
 				</div>
+				<DeletedQuestionNotice
+					v-for="{ question: deleted } in deletedQuestionsAfter(null)"
+					:key="deleted.id"
+					:ref="registerDeletedQuestionRef(deleted.id)"
+					:title="deleted.text"
+					:disabled="isChangingQuestions"
+					@undo="onUndoDelete(deleted.id)" />
 				<!-- Questions list -->
 				<Draggable
 					:modelValue="form.questions"
@@ -234,9 +241,23 @@
 								v-if="
 									index < form.questions.length - 1
 									|| sectionCount > 0
+									|| deletedQuestionsAfter(question.id).length > 0
 								"
 								#insert>
+								<DeletedQuestionNotice
+									v-for="{
+										question: deleted,
+									} in deletedQuestionsAfter(question.id)"
+									:key="deleted.id"
+									:ref="registerDeletedQuestionRef(deleted.id)"
+									:title="deleted.text"
+									:disabled="isChangingQuestions"
+									@undo="onUndoDelete(deleted.id)" />
 								<div
+									v-if="
+										index < form.questions.length - 1
+										|| sectionCount > 0
+									"
 									class="question-insert"
 									:class="[
 										{
@@ -391,6 +412,7 @@ import NcRichText from '@nextcloud/vue/components/NcRichText'
 import AddQuestionMenu from '../components/AddQuestionMenu.vue'
 import CopyQuestionsDialog from '../components/CopyQuestionsDialog.vue'
 import CopyToFormDialog from '../components/CopyToFormDialog.vue'
+import DeletedQuestionNotice from '../components/DeletedQuestionNotice.vue'
 import FormHeaderImage from '../components/FormHeaderImage.vue'
 import FormLoadingContent from '../components/FormLoadingContent.vue'
 import Question from '../components/Questions/Question.vue'
@@ -438,6 +460,12 @@ import {
 
 const formsAppName = 'forms'
 
+interface DeletedQuestion {
+	question: FormsQuestion
+	afterId: number | null
+	wasConfirmationEmail: boolean
+}
+
 interface QuestionRefInstance extends ComponentPublicInstance {
 	focus?: () => void
 }
@@ -451,6 +479,7 @@ export default defineComponent({
 		Draggable,
 		CopyQuestionsDialog,
 		CopyToFormDialog,
+		DeletedQuestionNotice,
 		NcIconSvgWrapper,
 		AddQuestionMenu,
 		FormHeaderImage,
@@ -657,6 +686,8 @@ export default defineComponent({
 		const isLoadingQuestions = ref<boolean>(false)
 		const changingFormIds = ref<number[]>([])
 		const deletingQuestionIds = new Set<number>()
+		const deletedQuestions = ref<DeletedQuestion[]>([])
+		const deletedQuestionRefs: Record<number, { focus: () => void }> = {}
 		const isChangingQuestions = computed<boolean>(() =>
 			changingFormIds.value.includes(props.form.id),
 		)
@@ -1884,11 +1915,95 @@ export default defineComponent({
 		}
 
 		/**
+		 * The deleted questions that can be restored after a question, in their order
+		 *
+		 * @param id the id of the question, null for those before the first question
+		 */
+		const deletedQuestionsAfter = (id: number | null): DeletedQuestion[] =>
+			deletedQuestions.value.filter(({ afterId }) =>
+				id === null
+					? !props.form.questions.some(
+							(question) => question.id === afterId,
+						)
+					: afterId === id,
+			)
+
+		/**
+		 * Keep the notice of a deleted question to focus it. A notice that moves to another question is added there before it is removed
+		 *
+		 * @param id the id of the deleted question
+		 */
+		const registerDeletedQuestionRef =
+			(id: number) =>
+			(el: unknown): void => {
+				if (el) {
+					deletedQuestionRefs[id] = el as { focus: () => void }
+				}
+			}
+
+		/**
+		 * Focus the undo button of a deleted question, if there is one
+		 *
+		 * @param id the id of the deleted question
+		 */
+		const focusUndoButton = (id: number): void => {
+			nextTick(() => deletedQuestionRefs[id]?.focus())
+		}
+
+		/**
+		 * Offer to restore deleted questions in their place. The questions deleted before that followed them now follow the question before them
+		 *
+		 * @param oldQuestions the questions before the deletion
+		 * @param deletedIds the ids of the deleted questions
+		 * @param undoable whether the deleted questions can be restored
+		 */
+		const keepDeletedQuestions = (
+			oldQuestions: FormsQuestion[],
+			deletedIds: Set<number>,
+			undoable: boolean,
+		): void => {
+			let previousId: number | null = null
+			for (const question of oldQuestions) {
+				if (!deletedIds.has(question.id)) {
+					previousId = question.id
+					continue
+				}
+				const following = deletedQuestions.value.filter(
+					({ afterId }) => afterId === question.id,
+				)
+				deletedQuestions.value = [
+					...deletedQuestions.value.filter(
+						({ afterId }) => afterId !== question.id,
+					),
+					...(undoable && question.type !== QUESTION_TYPE_SECTION
+						? [
+								{
+									question,
+									afterId: previousId,
+									wasConfirmationEmail:
+										props.form.confirmationEmailQuestionId
+										=== question.id,
+								},
+							]
+						: []),
+					...following.map((deleted) => ({
+						...deleted,
+						afterId: previousId,
+					})),
+				]
+			}
+		}
+
+		/**
 		 * Delete questions one after the other, one request each, and warn once about the jumps this changes; a failed request keeps the remaining questions. Deleting the first section moves the next section up to its place, as the server does
 		 *
 		 * @param questionIds the ids of the questions to delete
+		 * @param undoable whether to offer to restore the questions
 		 */
-		const deleteQuestions = async (questionIds: number[]): Promise<void> => {
+		const deleteQuestions = async (
+			questionIds: number[],
+			undoable = false,
+		): Promise<void> => {
 			const ids = questionIds.filter((id) => !deletingQuestionIds.has(id))
 			if (ids.length === 0) {
 				return
@@ -1900,6 +2015,8 @@ export default defineComponent({
 			startChangingQuestions(formId)
 
 			const deleted = new Set<number>()
+			const oldFocus = document.activeElement as HTMLElement | null
+			let focusUndo = false
 			try {
 				for (const questionId of ids) {
 					await queueQuestionRequest(
@@ -1925,6 +2042,16 @@ export default defineComponent({
 			} finally {
 				if (props.form.id === formId && deleted.size > 0) {
 					let questions = props.form.questions
+					const hadFocus =
+						[document.body, oldFocus].includes(
+							document.activeElement as HTMLElement | null,
+						)
+						|| ids.some((id) =>
+							questionRefsMap.value[id]?.$el?.contains(
+								document.activeElement,
+							),
+						)
+					keepDeletedQuestions(questions, deleted, undoable)
 					let moved = false
 					for (const id of deleted) {
 						const position = questions.findIndex(
@@ -1946,10 +2073,117 @@ export default defineComponent({
 					warnAboutJumpChanges(oldQuestions, questions)
 					emit('update:form', { ...props.form, questions })
 					emitEvent('forms:last-updated:set', props.form.id)
+					focusUndo = undoable && hadFocus
 				}
 				isLoadingQuestions.value = false
 				endChangingQuestions(formId)
 				ids.forEach((id) => deletingQuestionIds.delete(id))
+				if (focusUndo) {
+					focusUndoButton(ids[0])
+				}
+			}
+		}
+
+		/**
+		 * Restore a deleted question in the place where it was
+		 *
+		 * @param questionId the id of the deleted question
+		 */
+		const onUndoDelete = async (questionId: number): Promise<void> => {
+			const deleted = deletedQuestions.value.find(
+				({ question }) => question.id === questionId,
+			)
+			if (!deleted || isChangingQuestions.value) {
+				return
+			}
+			const formId = props.form.id
+			isLoadingQuestions.value = true
+			startChangingQuestions(formId)
+
+			try {
+				const response = await queueQuestionRequest(
+					[questionId, ...props.form.questions.map(({ id }) => id)],
+					() => {
+						const index = props.form.questions.findIndex(
+							({ id }) => id === deleted.afterId,
+						)
+						return axios.post(
+							generateOcsUrl(
+								'apps/forms/api/v3/forms/{id}/questions/{questionId}/restore',
+								{ id: formId, questionId },
+							),
+							{
+								position:
+									index === -1 && sectionCount.value > 0
+										? 2
+										: index + 2,
+							},
+						)
+					},
+				)
+				if (props.form.id !== formId) {
+					return
+				}
+
+				const position = deletedQuestions.value.findIndex(
+					({ question }) => question.id === questionId,
+				)
+				deletedQuestions.value = deletedQuestions.value
+					.map((other, index) =>
+						index > position && other.afterId === deleted.afterId
+							? { ...other, afterId: questionId }
+							: other,
+					)
+					.filter(({ question }) => question.id !== questionId)
+				insertQuestion(OcsResponse2Data<FormsQuestion>(response), {
+					answers: [],
+				})
+				await nextTick()
+
+				if (response.headers['x-forms-adjusted']) {
+					emit('update:form', {
+						...props.form,
+						questions: withoutDisallowedJumps(props.form.questions),
+					})
+					showWarning(
+						t(
+							'forms',
+							'Some jumps no longer fit the order of the questions and were removed. Please review the jumps.',
+						),
+					)
+				}
+				if (
+					deleted.wasConfirmationEmail
+					&& (props.form.confirmationEmailQuestionId ?? questionId)
+						=== questionId
+				) {
+					await axios.patch(
+						generateOcsUrl('apps/forms/api/v3/forms/{id}', {
+							id: formId,
+						}),
+						{
+							keyValuePairs: {
+								confirmationEmailQuestionId: questionId,
+							},
+						},
+					)
+					emit('update:form', {
+						...props.form,
+						confirmationEmailQuestionId: questionId,
+					})
+				}
+			} catch (error) {
+				logger.error('Error while restoring question', {
+					error,
+					questionId,
+				})
+				showError(
+					t('forms', 'There was an error while restoring the question'),
+				)
+			} finally {
+				isLoadingQuestions.value = false
+				endChangingQuestions(formId)
+				focusUndoButton(questionId)
 			}
 		}
 
@@ -1963,7 +2197,7 @@ export default defineComponent({
 				({ id }) => id === questionId,
 			)
 			if (props.form.questions[position]?.type !== QUESTION_TYPE_SECTION) {
-				await deleteQuestions([questionId])
+				await deleteQuestions([questionId], true)
 				return
 			}
 			const end = props.form.questions.findIndex(
@@ -1975,6 +2209,16 @@ export default defineComponent({
 				end === -1 ? undefined : end,
 			)
 			if (sectionQuestions.length === 0) {
+				const confirmed = await confirmDestructive({
+					name: t('forms', 'Delete section'),
+					text: t('forms', 'Delete this section? This cannot be undone.'),
+					labelConfirm: t('forms', 'Delete section'),
+					labelReject: t('forms', 'Cancel'),
+				})
+				if (!confirmed) {
+					questionRefsMap.value[questionId]?.focus?.()
+					return
+				}
 				await deleteQuestions([questionId])
 				return
 			}
@@ -2093,6 +2337,7 @@ export default defineComponent({
 			() => props.hash,
 			() => {
 				headerImageRejected.value = false
+				deletedQuestions.value = []
 				showCopyDialog.value = false
 				copyToFormQuestionId.value = null
 				copySectionIndex.value = null
@@ -2188,6 +2433,9 @@ export default defineComponent({
 			reorderSectionsFrom,
 			sections,
 			onDelete,
+			deletedQuestionsAfter,
+			registerDeletedQuestionRef,
+			onUndoDelete,
 			showCopyDialog,
 			copyToFormQuestionId,
 			runCopyToFormRequest,
@@ -2495,6 +2743,14 @@ export default defineComponent({
 	border-block-end: 2px solid var(--color-border-dark);
 	border-end-start-radius: var(--border-radius-large);
 	border-end-end-radius: var(--border-radius-large);
+}
+
+.deleted-question {
+	margin-inline: 44px 46px;
+}
+
+.question > .deleted-question {
+	margin-inline-start: -12px;
 }
 
 .question-insert {

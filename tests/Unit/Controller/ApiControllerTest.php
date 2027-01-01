@@ -31,6 +31,7 @@ namespace OCA\Forms\Tests\Unit\Controller;
 
 use OCA\Forms\AuditLog\AuditLogger;
 use OCA\Forms\AuditLog\Operation;
+use OCA\Forms\BackgroundJob\DeleteQuestionFoldersJob;
 use OCA\Forms\BackgroundJob\SyncSubmissionsWithLinkedFileJob;
 use OCA\Forms\Constants;
 use OCA\Forms\Controller\ApiController;
@@ -68,6 +69,7 @@ use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\DataDownloadResponse;
 use OCP\AppFramework\Http\DataResponse;
 use OCP\AppFramework\OCS\OCSBadRequestException;
+use OCP\AppFramework\OCS\OCSException;
 use OCP\AppFramework\OCS\OCSForbiddenException;
 use OCP\AppFramework\OCS\OCSNotFoundException;
 use OCP\BackgroundJob\IJobList;
@@ -4023,6 +4025,126 @@ class ApiControllerTest extends TestCase {
 
 		$this->assertEquals(new DataResponse(7), $this->apiController->deleteQuestion(1, 7));
 		$this->assertNull($form->getConfirmationEmailQuestionId());
+	}
+
+	/**
+	 * A question with the given properties for the tests of restoring
+	 */
+	private static function restorableQuestion(int $id, int $order, string $type = Constants::ANSWER_TYPE_SHORT, int $formId = 1): Question {
+		$question = new Question();
+		$question->setId($id);
+		$question->setCorrelationId(self::q($id));
+		$question->setFormId($formId);
+		$question->setOrder($order);
+		$question->setType($type);
+		$question->setName('');
+		$question->setExtraSettings([]);
+		return $question;
+	}
+
+	private function prepareRestore(Question $deleted, array $questions, bool $archived = false, ?array $restored = ['id' => 7, 'extraSettings' => ['next' => 'submit']]): void {
+		$form = new Form();
+		$form->setId(1);
+		$form->setOwnerId('currentUser');
+		$this->formsService->method('getFormIfAllowed')->with(1, Constants::PERMISSION_EDIT)->willReturn($form);
+		$this->formsService->method('isFormArchived')->with($form)->willReturn($archived);
+		$this->formsService->method('getQuestion')->with($deleted->getId())->willReturn($restored);
+		$this->questionMapper->method('findById')->with($deleted->getId(), true)->willReturn($deleted);
+		$this->questionMapper->method('findByForm')->with(1)->willReturn($questions);
+	}
+
+	public function testRestoreQuestionPutsItBackInPlace(): void {
+		$deleted = self::restorableQuestion(7, 0, Constants::ANSWER_TYPE_FILE);
+		$deleted->setName('same');
+		$first = self::restorableQuestion(5, 1);
+		$first->setExtraSettings(['next' => self::q(7)]);
+		$last = self::restorableQuestion(6, 2);
+		$last->setName('same');
+		$last->setExtraSettings(['next' => self::q(7)]);
+		$this->prepareRestore($deleted, [$first, $last]);
+		$this->jobList->expects($this->once())->method('remove')
+			->with(DeleteQuestionFoldersJob::class, ['formId' => 1, 'questionId' => 7, 'ownerId' => 'currentUser']);
+		$this->formMapper->expects($this->once())->method('update');
+
+		$response = $this->apiController->restoreQuestion(1, 7, 2);
+
+		$this->assertSame([1, 2, 3], [$first->getOrder(), $deleted->getOrder(), $last->getOrder()]);
+		$this->assertSame('', $deleted->getName());
+		$this->assertSame(['next' => self::q(7)], $first->getExtraSettings());
+		$this->assertSame([], $last->getExtraSettings());
+		$this->assertSame('removed-jumps=(6)', $response->getHeaders()['X-Forms-Adjusted']);
+		$this->assertSame(7, $response->getData()['id']);
+	}
+
+	public function testRestoreQuestionAppendsWithoutPosition(): void {
+		$deleted = self::restorableQuestion(7, 0);
+		$this->prepareRestore($deleted, [self::restorableQuestion(5, 1)]);
+		$this->jobList->expects($this->never())->method('remove');
+
+		$this->apiController->restoreQuestion(1, 7);
+
+		$this->assertSame(2, $deleted->getOrder());
+	}
+
+	public function testRestoreQuestionReturnsEmptyExtraSettingsAsObject(): void {
+		$this->prepareRestore(self::restorableQuestion(7, 0), [], restored: ['id' => 7, 'extraSettings' => []]);
+
+		$response = $this->apiController->restoreQuestion(1, 7);
+
+		$this->assertEquals(new \stdClass(), $response->getData()['extraSettings']);
+	}
+
+	public function testRestoreQuestionFailsWhenItCannotBeRead(): void {
+		$this->prepareRestore(self::restorableQuestion(7, 0), [], restored: null);
+
+		$this->expectException(OCSException::class);
+		$this->expectExceptionMessage('Failed to restore question');
+		$this->apiController->restoreQuestion(1, 7);
+	}
+
+	public static function dataRestoreQuestionRejected(): array {
+		return [
+			'other form' => [self::restorableQuestion(7, 0, formId: 2), [], false, OCSBadRequestException::class],
+			'section' => [self::restorableQuestion(7, 0, Constants::ANSWER_TYPE_SECTION), [], false, OCSBadRequestException::class],
+			'before the first section' => [self::restorableQuestion(7, 0), [self::restorableQuestion(5, 1, Constants::ANSWER_TYPE_SECTION)], false, OCSBadRequestException::class],
+			'archived form' => [self::restorableQuestion(7, 0), [], true, OCSForbiddenException::class],
+		];
+	}
+
+	/**
+	 * @dataProvider dataRestoreQuestionRejected
+	 */
+	public function testRestoreQuestionRejected(Question $deleted, array $questions, bool $archived, string $exception): void {
+		$this->prepareRestore($deleted, $questions, $archived);
+		$this->questionMapper->expects($this->never())->method('update');
+
+		$this->expectException($exception);
+		$this->apiController->restoreQuestion(1, 7, 1);
+	}
+
+	public function testRestoreQuestionRejectsQuestionThatIsNotDeleted(): void {
+		$this->formsService->method('getFormIfAllowed')->willReturn(new Form());
+		$this->formsService->method('isFormArchived')->willReturn(false);
+		$this->questionMapper->method('findById')->with(7, true)->willThrowException(new DoesNotExistException(''));
+
+		$this->expectException(OCSNotFoundException::class);
+		$this->apiController->restoreQuestion(1, 7);
+	}
+
+	public function testDeleteQuestionKeepsUploadedFilesForADay(): void {
+		$question = self::restorableQuestion(7, 1, Constants::ANSWER_TYPE_FILE);
+		$form = new Form();
+		$form->setId(1);
+		$form->setOwnerId('currentUser');
+		$this->formsService->method('getFormIfAllowed')->willReturn($form);
+		$this->formsService->method('isFormArchived')->willReturn(false);
+		$this->questionMapper->method('findById')->willReturn($question);
+		$this->questionMapper->method('findByForm')->willReturn([]);
+		$this->jobList->expects($this->never())->method('add');
+		$this->jobList->expects($this->once())->method('scheduleAfter')
+			->with(DeleteQuestionFoldersJob::class, $this->greaterThanOrEqual(time() + 24 * 60 * 60), ['formId' => 1, 'questionId' => 7, 'ownerId' => 'currentUser']);
+
+		$this->apiController->deleteQuestion(1, 7);
 	}
 
 	public function testDeleteQuestionRejectsDeletedQuestion(): void {
