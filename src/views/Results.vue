@@ -170,7 +170,7 @@
 							<template #icon>
 								<NcIconSvgWrapper :svg="IconFileExcelOutline" />
 							</template>
-							XSLX
+							XLSX
 						</NcActionButton>
 					</template>
 				</NcActions>

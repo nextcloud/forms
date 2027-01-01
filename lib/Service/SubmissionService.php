@@ -715,14 +715,42 @@ class SubmissionService {
 			$data[] = $row;
 		}
 
-		return $this->exportData($header, $data, $fileFormat, $file);
+		return $this->exportData($header, $data, $fileFormat, $file, $form->getTitle());
+	}
+
+	/**
+	 * Name a new spreadsheet and its first sheet after the form; characters that XML cannot hold or
+	 * a sheet name must not have are replaced, and the sheet name is cut at 31 UTF-16 code units, the
+	 * limit of spreadsheet applications
+	 *
+	 * @param string $title The title of the form, empty if it has none
+	 */
+	private function setDocumentTitle(Spreadsheet $spreadsheet, string $title): void {
+		$title = trim(preg_replace('/[\p{Cc}\x{FFFE}\x{FFFF}]+/u', ' ', $title) ?? '');
+		$title = $title !== '' ? $title : $this->l10n->t('New form');
+		$spreadsheet->getProperties()
+			->setTitle($title)
+			->setCreator('Nextcloud Forms')
+			->setLastModifiedBy('Nextcloud Forms');
+
+		$sheetTitle = preg_replace('/[\\\\\/*?:\[\]]+/u', ' ', $title) ?? '';
+		$sheetTitle = mb_convert_encoding(
+			mb_strcut(mb_convert_encoding(trim($sheetTitle, " '"), 'UTF-16BE', 'UTF-8'), 0, 2 * Worksheet::SHEET_TITLE_MAXIMUM_LENGTH, 'UTF-16BE'),
+			'UTF-8',
+			'UTF-16BE',
+		);
+		$sheetTitle = trim($sheetTitle, " '");
+		if ($sheetTitle !== '') {
+			$spreadsheet->getSheet(0)->setTitle($sheetTitle);
+		}
 	}
 
 	/**
 	 * @param array<int, array{id: string, title: string}> $header
 	 * @param list<non-empty-list<array{columns?: list<mixed|string>, label?: string, typedValue?: float|int, numberFormat?: int|null, stringValue?: string, url?: string}|mixed|null|string>> $data
+	 * @param string $title The title of a new spreadsheet, an existing file keeps its own
 	 */
-	private function exportData(array $header, array $data, string $fileFormat, ?File $file = null): string {
+	private function exportData(array $header, array $data, string $fileFormat, ?File $file = null, string $title = ''): string {
 		$content = null;
 		if ($file) {
 			try {
@@ -739,6 +767,7 @@ class SubmissionService {
 			$spreadsheet = IOFactory::load($existentFile);
 		} else {
 			$spreadsheet = new Spreadsheet();
+			$this->setDocumentTitle($spreadsheet, $title);
 		}
 
 		$activeWorksheet = $spreadsheet->getSheet(0);
