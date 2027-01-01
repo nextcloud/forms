@@ -112,7 +112,7 @@
 import type {
 	RestrictionKind,
 	RestrictionSettings,
-} from '../../composables/useRestrictions.ts'
+} from '../../utils/Restrictions.ts'
 
 import { t } from '@nextcloud/l10n'
 import debounce from 'debounce'
@@ -130,13 +130,11 @@ import {
 	QUESTION_PROPS,
 	useQuestion,
 } from '../../composables/useQuestion.ts'
-import {
-	NO_RESTRICTIONS,
-	useRestrictions,
-} from '../../composables/useRestrictions.ts'
+import { useRestrictions } from '../../composables/useRestrictions.ts'
 import { INPUT_DEBOUNCE_MS } from '../../models/Constants.ts'
 import validationTypes from '../../models/ValidationTypes.ts'
 import { splitRegex, validateExpression } from '../../utils/RegularExpression.ts'
+import { NO_RESTRICTIONS } from '../../utils/Restrictions.ts'
 
 type QuestionShortExtraSettings = RestrictionSettings & {
 	validationRegex?: string

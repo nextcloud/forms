@@ -172,7 +172,7 @@ import type {
 	NumberRestriction,
 	RestrictionKind,
 	RestrictionSettings,
-} from '../../composables/useRestrictions.ts'
+} from '../../utils/Restrictions.ts'
 
 import { n, t } from '@nextcloud/l10n'
 import { computed, defineComponent, nextTick, ref, watch } from 'vue'
@@ -186,7 +186,7 @@ import {
 	numberRestriction,
 	numberRestrictionSettings,
 	restrictionsConflict,
-} from '../../composables/useRestrictions.ts'
+} from '../../utils/Restrictions.ts'
 
 type LengthCondition = 'atLeast' | 'atMost' | 'between'
 

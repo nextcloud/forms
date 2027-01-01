@@ -66,7 +66,7 @@
 </template>
 
 <script lang="ts">
-import type { RestrictionSettings } from '../../composables/useRestrictions.ts'
+import type { RestrictionSettings } from '../../utils/Restrictions.ts'
 
 import { t } from '@nextcloud/l10n'
 import debounce from 'debounce'

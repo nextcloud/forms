@@ -3,15 +3,14 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import type { RestrictionSettings } from '../composables/useRestrictions.ts'
 import type {
 	DatePollVote,
 	FormsOption,
 	FormsQuestion,
 	GridQuestionValues,
 } from '../types/Entities.d.ts'
+import type { RestrictionSettings } from './Restrictions.ts'
 
-import { meetsRestrictions } from '../composables/useRestrictions.ts'
 import {
 	GridCellType,
 	OptionType,
@@ -19,6 +18,7 @@ import {
 } from '../models/Constants.ts'
 import validationTypes from '../models/ValidationTypes.ts'
 import { splitRegex, validateExpression } from './RegularExpression.ts'
+import { meetsRestrictions } from './Restrictions.ts'
 import { getPages, QUESTION_TYPE_SECTION } from './Sections.ts'
 import { technicalNameError } from './TechnicalName.ts'
 

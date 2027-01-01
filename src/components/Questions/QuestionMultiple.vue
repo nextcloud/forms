@@ -285,8 +285,8 @@
 </template>
 
 <script lang="ts">
-import type { RestrictionSettings } from '../../composables/useRestrictions.ts'
 import type { FormsOption } from '../../types/Entities.d.ts'
+import type { RestrictionSettings } from '../../utils/Restrictions.ts'
 
 import { showError } from '@nextcloud/dialogs'
 import { n, t } from '@nextcloud/l10n'
