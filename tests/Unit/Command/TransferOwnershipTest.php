@@ -45,6 +45,15 @@ class TransferOwnershipTest extends TestCase {
 		$this->assertSame(0, $this->tester->execute(['form-id' => '7', 'new-owner' => 'newOwner']));
 	}
 
+	public function testFormOfATeam(): void {
+		$this->formMapper->method('findById')->willReturn(Form::fromParams(['id' => 7, 'ownerId' => 'teamOwner', 'teamId' => 'team1']));
+		$this->userManager->method('get')->willReturn($this->createMock(IUser::class));
+		$this->formsService->expects($this->never())->method('transferOwnership');
+
+		$this->assertSame(1, $this->tester->execute(['form-id' => '7', 'new-owner' => 'newOwner']));
+		$this->assertStringContainsString('belongs to a team', $this->tester->getDisplay());
+	}
+
 	public function testFormNotFound(): void {
 		$this->formMapper->method('findById')->willThrowException(new DoesNotExistException(''));
 		$this->formsService->expects($this->never())->method('transferOwnership');

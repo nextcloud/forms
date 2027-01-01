@@ -157,7 +157,7 @@ class ShareMapper extends QBMapper {
 	public function findAllForShareReview(): array {
 		$qb = $this->db->getQueryBuilder();
 
-		$qb->select('s.id', 's.form_id', 's.share_type', 's.share_with', 's.permissions_json')
+		$qb->select('s.id', 's.form_id', 's.share_type', 's.share_with', 's.permissions_json', 's.created_by')
 			->selectAlias('f.title', 'form_title')
 			->selectAlias('f.owner_id', 'form_owner')
 			->selectAlias('f.created', 'form_created')

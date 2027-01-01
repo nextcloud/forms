@@ -10,6 +10,7 @@ namespace OCA\Forms\Analytics;
 /** @psalm-suppress UndefinedClass */
 use OCA\Analytics\Datasource\IDatasource;
 use OCA\Forms\Db\FormMapper;
+use OCA\Forms\Service\CirclesService;
 use OCA\Forms\Service\FormsService;
 use OCA\Forms\Service\SubmissionService;
 use OCP\IL10N;
@@ -23,6 +24,7 @@ class AnalyticsDatasource implements IDatasource {
 		private readonly FormMapper $formMapper,
 		private readonly FormsService $formsService,
 		private readonly SubmissionService $submissionService,
+		private readonly CirclesService $circlesService,
 	) {
 	}
 
@@ -69,7 +71,7 @@ class AnalyticsDatasource implements IDatasource {
 		$questionString = '';
 		$template = [];
 
-		$forms = $this->formMapper->findAllByOwnerId($this->userId);
+		$forms = $this->userId === null ? [] : $this->formMapper->findAllByOwnerId($this->userId, null, false, $this->circlesService->getUserTeamIds($this->userId));
 		foreach ($forms as $form) {
 			$formsString = $formsString . $form->getId() . '-' . $form->getTitle() . '/';
 			/* Questions are not yet required

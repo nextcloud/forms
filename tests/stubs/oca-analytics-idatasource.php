@@ -10,9 +10,9 @@
 namespace OCA\Analytics\Datasource {
 	use OCP\EventDispatcher\Event;
 
-	interface DatasourceEvent extends Event {
-		public function registerDatasource(string $datasource): void;
-		public function getDataSources(): array;
+	abstract class DatasourceEvent extends Event {
+		abstract public function registerDatasource(string $datasource): void;
+		abstract public function getDataSources(): array;
 	}
 	interface IDatasource {
 		public function getName(): string;

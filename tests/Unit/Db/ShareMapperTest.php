@@ -56,7 +56,7 @@ class ShareMapperTest extends TestCase {
 
 		$this->qb->expects($this->once())
 			->method('select')
-			->with('s.id', 's.form_id', 's.share_type', 's.share_with', 's.permissions_json');
+			->with('s.id', 's.form_id', 's.share_type', 's.share_with', 's.permissions_json', 's.created_by');
 		$this->qb->expects($this->once())
 			->method('from')
 			->with('forms_v2_shares', 's');

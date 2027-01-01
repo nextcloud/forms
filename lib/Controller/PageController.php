@@ -412,6 +412,21 @@ class PageController extends Controller {
 	}
 
 	/**
+	 * @return ?string the name of the team that owns a form, or else of its owner, null if the owner keeps their name private or does not exist
+	 */
+	private function getPublicOwnerName(Form $form): ?string {
+		if ($form->getTeamId() !== null) {
+			return $this->circlesService->getTeamName($form->getTeamId());
+		}
+		$owner = $this->userManager->get($form->getOwnerId());
+		if (!$owner instanceof IUser) {
+			return null;
+		}
+		$name = $this->accountManager->getAccount($owner)->getProperty(IAccountManager::PROPERTY_DISPLAYNAME);
+		return $name->getScope() === IAccountManager::SCOPE_PRIVATE ? null : $name->getValue();
+	}
+
+	/**
 	 * Helper function to create a template response from a form
 	 * @param string $template
 	 * @param Form $form Necessary to set header on public forms, not necessary for 'notfound'-template
@@ -432,15 +447,9 @@ class PageController extends Controller {
 			if ($form !== null) {
 				$response->setHeaderTitle($this->l10n->t('Forms') . ' · ' . $form->getTitle());
 
-				// Get owner and check display name privacy settings
-				$owner = $this->userManager->get($form->getOwnerId());
-				if ($owner instanceof IUser) {
-					$ownerAccount = $this->accountManager->getAccount($owner);
-
-					$ownerName = $ownerAccount->getProperty(IAccountManager::PROPERTY_DISPLAYNAME);
-					if ($ownerName->getScope() !== IAccountManager::SCOPE_PRIVATE) {
-						$response->setHeaderDetails($this->l10n->t('Shared by %s', [$ownerName->getValue()]));
-					}
+				$ownerName = $this->getPublicOwnerName($form);
+				if ($ownerName !== null) {
+					$response->setHeaderDetails($this->l10n->t('Shared by %s', [$ownerName]));
 				}
 			}
 			return $response;

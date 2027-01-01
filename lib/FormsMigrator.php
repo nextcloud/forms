@@ -59,7 +59,7 @@ class FormsMigrator implements IMigrator {
 	}
 
 	/**
-	 * Export user data: the forms in forms.json, the forms in the trash with their `deletedAt` in trash.json
+	 * Export user data: the personal forms in forms.json, those in the trash with their `deletedAt` in trash.json. Forms of teams are left out.
 	 *
 	 * @throws UserMigrationException
 	 */
@@ -68,7 +68,10 @@ class FormsMigrator implements IMigrator {
 		$output->writeln('Exporting forms information in ' . FormsMigrator::PATH_MYAPP_FILE . '…');
 
 		try {
-			$forms = $this->formMapper->findAllByOwnerId($user->getUID(), null, true);
+			$forms = array_filter(
+				$this->formMapper->findAllByOwnerId($user->getUID(), null, true),
+				static fn (Form $form): bool => $form->getTeamId() === null,
+			);
 			$exportDestination->addFileContents(FormsMigrator::PATH_MYAPP_FILE, json_encode($this->exportForms(
 				array_filter($forms, fn (Form $form): bool => $form->getDeletedAt() === null),
 			)));

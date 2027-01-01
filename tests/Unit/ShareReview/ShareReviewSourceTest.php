@@ -110,6 +110,15 @@ final class ShareReviewSourceTest extends TestCase {
 		$this->assertSame([], $this->source->getShares());
 	}
 
+	public function testInitiatorIsTheCreatorOfAShareOfATeamForm(): void {
+		$this->shareMapper->method('findAllForShareReview')->willReturn([
+			$this->makeShareRow(['created_by' => 'carol']),
+			$this->makeShareRow(['created_by' => null]),
+		]);
+
+		$this->assertSame(['carol', 'alice'], array_map(static fn (ShareReviewEntry $entry): string => $entry->initiator, $this->source->getShares()));
+	}
+
 	public function testGetSharesUserShare(): void {
 		$this->shareMapper->method('findAllForShareReview')->willReturn([$this->makeShareRow()]);
 

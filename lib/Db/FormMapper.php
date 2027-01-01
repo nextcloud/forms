@@ -149,7 +149,7 @@ class FormMapper extends QBMapper {
 	 */
 	public function findForListing(?string $ownerId, ?string $title, bool $includeTrashed, int $afterId, int $limit, ?array $states = null): array {
 		$qb = $this->db->getQueryBuilder();
-		$qb->select('id', 'title', 'owner_id', 'state', 'opens', 'expires', 'max_submissions', 'access_enum', 'last_updated', 'deleted_at')
+		$qb->select('id', 'title', 'owner_id', 'team_id', 'state', 'opens', 'expires', 'max_submissions', 'access_enum', 'last_updated', 'deleted_at')
 			->from($this->getTableName())
 			->where($qb->expr()->gt('id', $qb->createNamedParameter($afterId, IQueryBuilder::PARAM_INT)))
 			->orderBy('id', 'ASC')

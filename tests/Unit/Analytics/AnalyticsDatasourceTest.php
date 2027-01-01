@@ -10,7 +10,9 @@ namespace OCA\Forms\Tests\Unit\Analytics;
 
 use OCA\Analytics\Datasource\IDatasource;
 use OCA\Forms\Analytics\AnalyticsDatasource;
+use OCA\Forms\Db\Form;
 use OCA\Forms\Db\FormMapper;
+use OCA\Forms\Service\CirclesService;
 use OCA\Forms\Service\FormsService;
 use OCA\Forms\Service\SubmissionService;
 use OCP\IL10N;
@@ -28,22 +30,24 @@ class AnalyticsDatasourceTest extends TestCase {
 	public function setUp(): void {
 		parent::setUp();
 
-		if (!\class_exists(IDatasource::class)) {
-			$this->markTestSkipped('The analytics app is not installed!');
-			return;
+		if (!interface_exists(IDatasource::class)) {
+			require_once __DIR__ . '/../../stubs/oca-analytics-idatasource.php';
 		}
 
 		$this->l10n = $this->createMock(IL10N::class);
 		$this->formMapper = $this->createMock(FormMapper::class);
 		$this->formsService = $this->createMock(FormsService::class);
 		$this->submissionService = $this->createMock(SubmissionService::class);
+		$circlesService = $this->createMock(CirclesService::class);
+		$circlesService->method('getUserTeamIds')->with('someUser')->willReturn(['team1']);
 
 		$this->analyticsDatasource = new AnalyticsDatasource(
-			null,
+			'someUser',
 			$this->l10n,
 			$this->formMapper,
 			$this->formsService,
 			$this->submissionService,
+			$circlesService,
 		);
 	}
 
@@ -61,12 +65,10 @@ class AnalyticsDatasourceTest extends TestCase {
 
 	public function testGetTemplate() {
 		// Mock form object
-		$form = $this->createMock(\OCA\Forms\Db\Form::class);
-		$form->method('getId')->willReturn(1);
-		$form->method('getTitle')->willReturn('Sample Form');
+		$form = Form::fromParams(['id' => 1, 'title' => 'Sample Form']);
 
 		// Mock findAllByOwnerId to return an array of forms
-		$this->formMapper->method('findAllByOwnerId')->willReturn([$form]);
+		$this->formMapper->method('findAllByOwnerId')->with('someUser', null, false, ['team1'])->willReturn([$form]);
 
 		// Mock translation method
 		$this->l10n->method('t')->will($this->returnArgument(0));
