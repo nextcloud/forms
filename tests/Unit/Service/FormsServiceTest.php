@@ -161,7 +161,7 @@ class FormsServiceTest extends TestCase {
 		$this->filenameValidator = $this->createMock(IFilenameValidator::class);
 		$this->filenameValidator->method('sanitizeFilename')
 			->willReturnCallback(static fn (string $fileName, string $replacement): string => str_replace(['/', '\\', "\n"], $replacement, trim($fileName)));
-		$this->filePathHelper = new FilePathHelper($this->rootFolder, $this->filenameValidator, $this->circlesService);
+		$this->filePathHelper = new FilePathHelper($this->rootFolder, $this->filenameValidator, $this->circlesService, $this->createMock(\OCP\BackgroundJob\IJobList::class));
 
 		$this->l10n = $this->createMock(IL10N::class);
 		$this->l10n->expects($this->any())
@@ -4335,6 +4335,25 @@ class FormsServiceTest extends TestCase {
 
 		$this->expectException(OCSForbiddenException::class);
 		$this->formsService->obtainFormLock($form);
+	}
+
+	public function testAFormWhoseFilesAreMovedIsLockedForEveryone(): void {
+		$form = Form::fromParams(['id' => 7, 'ownerId' => 'currentUser']);
+		$form->lockForMovingFiles();
+
+		$this->expectException(OCSForbiddenException::class);
+		$this->expectExceptionMessage('The files of the form are being moved');
+		$this->formsService->checkFormLock($form);
+	}
+
+	public function testTransferOwnershipIsRefusedWhileFilesAreMoved(): void {
+		$form = Form::fromParams(['id' => 7, 'ownerId' => 'currentUser']);
+		$form->lockForMovingFiles();
+		$this->formMapper->expects($this->never())->method('update');
+
+		$this->expectException(OCSForbiddenException::class);
+		$this->expectExceptionMessage('The files of the form are being moved');
+		$this->formsService->transferOwnership($form, $this->createMock(IUser::class));
 	}
 
 	public function testMoveFormToTrash(): void {

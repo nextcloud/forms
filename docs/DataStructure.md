@@ -21,7 +21,7 @@ This document describes the Object-Structure, that is used within the Forms App 
 | description                 | String                               | max. 8192 ch.                           | The Form description                                                                                                             |
 | ownerId                     | String                               |                                         | The nextcloud userId of the form owner                                                                                           |
 | ownerDisplayName            | String                               | condensed forms only                    | The display name of the form owner                                                                                               |
-| teamId                      | String / null                        | read-only                               | The single ID of the team that owns the form, `null` for a personal form                                                         |
+| teamId                      | String / null                        | changed as the only key                 | The single ID of the team that owns the form, `null` for a personal form                                                         |
 | hasTeamFolder | Boolean or null | read-only | If files can be stored in the folder of the team, `null` on personal forms. Not part of partial forms and public forms |
 | submissionMessage           | String                               | max. 2048 ch.                           | Optional custom message, with Markdown support, to be shown to users when the form is submitted (default is used if set to null) |
 | confirmationEmailEnabled    | Boolean                              |                                         | If enabled, send a confirmation email to the respondent after submission                                                         |
@@ -34,8 +34,8 @@ This document describes the Object-Structure, that is used within the Forms App 
 | opens                       | unix-timestamp                       |                                         | From when the form accepts responses. Timestamp `0` indicates _immediately_                                                      |
 | isAnonymous                 | Boolean                              |                                         | If Answers will be stored anonymously                                                                                            |
 | state                       | Integer                              | [Form state](#form-state)               | The state of the form                                                                                                            |
-| lockedBy                    | String                               |                                         | The user ID for who has exclusive edit access at the moment                                                                      |
-| lockedUntil                 | unix timestamp                       |                                         | When the form lock will expire                                                                                                   |
+| lockedBy                    | String                               |                                         | The user ID for who has exclusive edit access at the moment, `null` with `lockedUntil` `0` while the files of the form are moved |
+| lockedUntil                 | unix timestamp                       |                                         | When the form lock will expire, `0` for a lock that does not expire                                                              |
 | favorite                    | Boolean                              | condensed forms only                    | If the current user marked the form as favorite                                                                                  |
 | labels                      | Array of Integer                     | condensed forms only                    | IDs of the current user's [labels](#label) on the form                                                                           |
 | submitMultiple              | Boolean                              |                                         | If users are allowed to submit multiple times to the form                                                                        |
@@ -198,7 +198,8 @@ A form with a `teamId` belongs to a team. What its members may do depends on the
 | Member | Edit the form, see and export its results, see all shares, create shares, and change or delete the shares they created |
 
 - Members can only grant permissions they have themselves.
-- The share with the team that owns the form cannot be changed or deleted.
+- The share with the team that owns the form is created with the form and cannot be changed or deleted.
+- A form can be moved from its owner to a team, between teams and out of a team with `teamId` (see [Update form properties](API_v3.md#update-form-properties)). Whoever creates, moves or copies a form into a team stays its creator while the form is in that team.
 - The member who brought the form into the team may move it to the trash and restore it. Only the owner and admins may delete it permanently.
 - Users outside the team have the permissions of their shares. They cannot share the form, not even with the `edit` permission.
 - Uploaded files are stored in the `Forms` folder of the team folder, and the linked results file and the shared files used as header image or media have to be in the team folder as well.

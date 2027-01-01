@@ -9,6 +9,8 @@ declare(strict_types=1);
 namespace OCA\Forms\Tests\Unit\Service;
 
 use OCA\Forms\Db\Form;
+use OCA\Forms\Db\Option;
+use OCA\Forms\Db\Question;
 use OCA\Forms\Helper\FilePathHelper;
 use OCA\Forms\Service\HeaderImageService;
 use OCA\Forms\Service\MediaService;
@@ -104,6 +106,21 @@ class MediaServiceTest extends TestCase {
 		$this->assertSame($expected, $service->isAllowedOnForm($form, $url));
 		$this->assertTrue($service->isAllowedOnForm($form, $url, $url), 'a stored address stays allowed');
 		$this->assertTrue($service->isAllowedOnForm($form, null));
+	}
+
+	public function testFindNamesWithForeignMedia(): void {
+		$service = $this->getMockBuilder(MediaService::class)->disableOriginalConstructor()->onlyMethods(['isAllowedOnForm'])->getMock();
+		$service->method('isAllowedOnForm')->willReturnCallback(static fn (Form $form, ?string $url): bool => $url !== 'foreign');
+		$questions = [
+			Question::fromParams(['id' => 1, 'text' => 'Colour', 'extraSettings' => ['media' => ['url' => 'foreign']]]),
+			Question::fromParams(['id' => 2, 'text' => 'Size', 'extraSettings' => []]),
+		];
+		$options = [
+			Option::fromParams(['id' => 3, 'questionId' => 1, 'text' => 'Red', 'media' => ['url' => 'own']]),
+			Option::fromParams(['id' => 4, 'questionId' => 2, 'text' => 'Large', 'media' => ['url' => 'foreign']]),
+		];
+
+		$this->assertSame(['Colour', 'Size: Large'], $service->findNamesWithForeignMedia(new Form(), $questions, $options));
 	}
 
 	/**

@@ -10,6 +10,7 @@ namespace OCA\Forms\BackgroundJob;
 use OCA\Forms\Constants;
 use OCA\Forms\Db\FormMapper;
 use OCA\Forms\Db\UploadedFileMapper;
+use OCA\Forms\Exception\TeamFolderNotAvailableException;
 use OCA\Forms\Helper\FilePathHelper;
 use OCA\Forms\Service\CirclesService;
 use OCP\AppFramework\Db\DoesNotExistException;
@@ -68,15 +69,18 @@ class CleanupUploadedFilesJob extends TimedJob {
 				continue;
 			}
 
-			if (!$this->filePathHelper->hasStorage($form)) {
+			$node = null;
+			try {
+				$node = $this->filePathHelper->findUploadedFile($form, $uploadedFile->getFileId());
+				$storageFolder = $this->filePathHelper->getStorageFolder($form);
+				$foldersToCleanup[$storageFolder->getPath()] = $storageFolder;
+			} catch (TeamFolderNotAvailableException) {
 				$this->logger->notice('The team folder of form {formId} is not available, its uploaded files are deleted later.', [
 					'formId' => $form->getId(),
 				]);
 				continue;
+			} catch (NotFoundException) {
 			}
-			$storageFolder = $this->filePathHelper->getStorageFolder($form);
-			$foldersToCleanup[$storageFolder->getPath()] = $storageFolder;
-			$node = $storageFolder->getFirstNodeById($uploadedFile->getFileId());
 
 			if ($node !== null) {
 				if (!$this->delete($node)) {

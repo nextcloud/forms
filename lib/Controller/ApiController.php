@@ -39,6 +39,7 @@ use OCA\Forms\Service\FormFileService;
 use OCA\Forms\Service\FormsService;
 use OCA\Forms\Service\MediaService;
 use OCA\Forms\Service\SubmissionService;
+use OCA\Forms\Service\TeamFormsService;
 use OCA\Forms\Service\TemplateService;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\IMapperException;
@@ -126,6 +127,7 @@ class ApiController extends OCSController {
 		private readonly FavoriteMapper $favoriteMapper,
 		private readonly FormFileService $formFileService,
 		private readonly TemplateService $templateService,
+		private readonly TeamFormsService $teamFormsService,
 	) {
 		parent::__construct($appName, $request);
 		$this->currentUser = $userSession->getUser();
@@ -185,8 +187,11 @@ class ApiController extends OCSController {
 	 * Return a copy of the form if the parameter $fromId is set
 	 *
 	 * @param ?int $fromId (optional) Id of the form that should be cloned
+	 * @param ?string $teamId (optional) Id of the team that shall own the form, a copy of a team form belongs to the current user without it
 	 * @return DataResponse<Http::STATUS_CREATED, FormsForm, array{}>
 	 * @throws OCSForbiddenException The user is not allowed to create forms
+	 * @throws OCSForbiddenException Teams cannot own forms on this server, the user is no member of the team, the form to clone is locked, or the team needs a team folder for the form
+	 * @throws OCSBadRequestException The team cannot own forms, or media of the form is not in the team folder
 	 *
 	 * 201: the created form
 	 */
@@ -194,7 +199,7 @@ class ApiController extends OCSController {
 	#[NoAdminRequired()]
 	#[BruteForceProtection(action: 'form')]
 	#[ApiRoute(verb: 'POST', url: '/api/v3/forms')]
-	public function newForm(?int $fromId = null): DataResponse {
+	public function newForm(?int $fromId = null, ?string $teamId = null): DataResponse {
 		// Check if user is allowed
 		if (!$this->configService->canCreateForms()) {
 			$this->logger->debug('This user is not allowed to create Forms.');
@@ -219,13 +224,12 @@ class ApiController extends OCSController {
 			$form->setOpens(0);
 			$form->setIsAnonymous(false);
 			$this->formColorService->updateColor($form);
+			if ($teamId !== null) {
+				$this->teamFormsService->assignToTeam($form, $teamId, $this->currentUser->getUID());
+			}
 
-			$this->formMapper->insert($form);
-			$this->auditLogger->log(Operation::FormCreated, 'Form %s was created by "%s"', [
-				'formId' => $form->getId(),
-				'ownerId' => $form->getOwnerId(),
-				'sourceFormId' => null,
-			]);
+			$teamId === null ? $this->formMapper->insert($form) : $this->teamFormsService->insertForm($form);
+			$this->logFormCreated($form, 'Form %s was created by "%s"');
 		} else {
 			$oldForm = $this->formsService->getFormIfAllowed($fromId, Constants::PERMISSION_EDIT);
 
@@ -258,8 +262,11 @@ class ApiController extends OCSController {
 			$formData['isAnonymous'] = false;
 
 			$form = Form::fromParams($formData);
+			if ($teamId !== null) {
+				$this->teamFormsService->assignToTeam($form, $teamId, $this->currentUser->getUID(), $oldForm);
+			}
 			$this->formColorService->updateColor($form);
-			$this->formMapper->insert($form);
+			$teamId === null ? $this->formMapper->insert($form) : $this->teamFormsService->insertForm($form);
 
 			// Get Questions, set new formId, reinsert
 			$questions = $this->questionMapper->findByForm($oldForm->getId());
@@ -300,11 +307,7 @@ class ApiController extends OCSController {
 			}
 
 			$this->formMapper->update($form);
-			$this->auditLogger->log(Operation::FormCreated, 'Form %s was created by "%s" as a copy of form %s', [
-				'formId' => $form->getId(),
-				'ownerId' => $form->getOwnerId(),
-				'sourceFormId' => $oldForm->getId(),
-			]);
+			$this->logFormCreated($form, 'Form %s was created by "%s" as a copy of form %s', $oldForm->getId());
 		}
 
 		return new DataResponse($this->formsService->getForm($form), Http::STATUS_CREATED);
@@ -337,13 +340,16 @@ class ApiController extends OCSController {
 	 *
 	 * @param int $formId FormId of form to update
 	 * @param array<string, mixed> $keyValuePairs Array of key=>value pairs to update.
+	 * @param bool $acceptFileLoss Whether a form is also moved out of a team if it loses its files, as the team has no team folder any more
 	 * @return DataResponse<Http::STATUS_OK, int|string, array{}>
 	 * @throws OCSBadRequestException Invalid state
 	 * @throws OCSBadRequestException Invalid opening or expiration date, or opening date not before expiration date
 	 * @throws OCSBadRequestException Duplicate key provided
 	 * @throws OCSBadRequestException Invalid header image, or its address is not the public share link of an image
 	 * @throws OCSBadRequestException Could not find new form owner
+	 * @throws OCSBadRequestException The team cannot own forms, or media of the form is not in the team folder
 	 * @throws OCSForbiddenException The form belongs to a team, so its owner cannot be changed
+	 * @throws OCSForbiddenException Teams cannot own forms on this server, the user is no member of the team, the form is locked, or the team cannot store the files of the form
 	 * @throws OCSForbiddenException This form is archived and can not be modified
 	 * @throws OCSForbiddenException Empty keyValuePairs provided
 	 * @throws OCSForbiddenException Not allowed to update the given keys. OwnerId only allowed if no other key provided.
@@ -356,7 +362,7 @@ class ApiController extends OCSController {
 	#[NoAdminRequired()]
 	#[BruteForceProtection(action: 'form')]
 	#[ApiRoute(verb: 'PATCH', url: '/api/v3/forms/{formId}')]
-	public function updateForm(int $formId, array $keyValuePairs): DataResponse {
+	public function updateForm(int $formId, array $keyValuePairs, bool $acceptFileLoss = false): DataResponse {
 		$this->logger->debug('Updating form: formId: {formId}, values: {keyValuePairs}', [
 			'formId' => $formId,
 			'keyValuePairs' => $keyValuePairs
@@ -381,6 +387,10 @@ class ApiController extends OCSController {
 		}
 		if ($this->isUnlockingRequest($keyValuePairs)) {
 			return $this->handleFormUnlocking($form, $currentUserId);
+		}
+
+		if ($this->isTeamChangeRequest($keyValuePairs)) {
+			return $this->handleTeamChange($form, $currentUserId, $keyValuePairs['teamId'], $acceptFileLoss);
 		}
 
 		// Lock form temporary
@@ -445,6 +455,11 @@ class ApiController extends OCSController {
 		$previousState = $form->getState();
 		$previousSettings = $this->getResponseSettings($form);
 
+		if (isset($keyValuePairs['path'], $keyValuePairs['fileFormat'])) {
+			$this->checkLinkedFileOfTeam($form, $currentUserId, $keyValuePairs['path'], $keyValuePairs['fileFormat']);
+			$this->formMapper->update($form);
+		}
+
 		if (array_key_exists('fileTechnicalKeys', $keyValuePairs)) {
 			if (!is_bool($keyValuePairs['fileTechnicalKeys'])) {
 				throw new OCSBadRequestException('fileTechnicalKeys must be a boolean');
@@ -459,7 +474,6 @@ class ApiController extends OCSController {
 		// Process file linking
 		$fileLinked = false;
 		if (isset($keyValuePairs['path']) && isset($keyValuePairs['fileFormat'])) {
-			$this->checkLinkedFileOfTeam($form, $currentUserId, $keyValuePairs['path'], $keyValuePairs['fileFormat']);
 			$file = $this->submissionService->writeFileToCloud($form, $keyValuePairs['path'], $keyValuePairs['fileFormat'], null, (bool)$form->getFileTechnicalKeys());
 			$form->setFileId($file->getId());
 			$form->setFileFormat($keyValuePairs['fileFormat']);
@@ -2796,7 +2810,7 @@ class ApiController extends OCSController {
 				$path = $this->formsService->getUploadedFilePath($form, $submissionId, $question['id'], $question['name'], $question['text']);
 
 				$folder = $this->getUploadFolder($form, $path);
-				$file = $this->filePathHelper->getStorageFolder($form)->getById($uploadedFile->getFileId())[0];
+				$file = $this->filePathHelper->findUploadedFile($form, $uploadedFile->getFileId()) ?? throw new NotFoundException('The uploaded file does not exist any more');
 				$name = $folder->getNonExistingName($file->getName());
 				$file->move($folder->getPath() . '/' . $name);
 
@@ -2865,7 +2879,7 @@ class ApiController extends OCSController {
 	 */
 	private function checkForbiddenKeys(array $keyValuePairs): void {
 		$forbiddenKeys = [
-			'id', 'hash', 'ownerId', 'created', 'lastUpdated', 'lockedBy', 'lockedUntil', 'accessEnum'
+			'id', 'hash', 'ownerId', 'teamId', 'created', 'lastUpdated', 'lockedBy', 'lockedUntil', 'accessEnum'
 		];
 		foreach ($forbiddenKeys as $key) {
 			if (array_key_exists($key, $keyValuePairs)) {
@@ -3009,7 +3023,7 @@ class ApiController extends OCSController {
 	 * Checks a change of the form state and rejects changes to archived forms
 	 *
 	 * Only the owner can archive a form or change the state of an archived form.
-	 * Other than that, an archived form only accepts an owner transfer, a lock change
+	 * Other than that, an archived form only accepts an owner transfer, a move into or out of a team, a lock change
 	 * and linking or unlinking its results file.
 	 *
 	 * @throws OCSBadRequestException if the state is not a valid form state
@@ -3019,7 +3033,7 @@ class ApiController extends OCSController {
 		$isArchived = $this->formsService->isFormArchived($form);
 
 		if (!array_key_exists('state', $keyValuePairs)) {
-			if ($isArchived && array_diff(array_keys($keyValuePairs), ['ownerId', 'lockedUntil', 'path', 'fileId', 'fileFormat', 'fileTechnicalKeys']) !== []) {
+			if ($isArchived && array_diff(array_keys($keyValuePairs), ['ownerId', 'teamId', 'lockedUntil', 'path', 'fileId', 'fileFormat', 'fileTechnicalKeys']) !== []) {
 				$this->logger->debug('This form is archived and can not be modified');
 				throw new OCSForbiddenException('This form is archived and can not be modified');
 			}
@@ -3062,6 +3076,48 @@ class ApiController extends OCSController {
 			&& is_null($keyValuePairs['lockedUntil']);
 	}
 
+	private function isTeamChangeRequest(array $keyValuePairs): bool {
+		return count($keyValuePairs) === 1 && array_key_exists('teamId', $keyValuePairs);
+	}
+
+	/**
+	 * Move a form into a team, or out of its team to the current user
+	 *
+	 * @param mixed $teamId id of the team, null for the current user
+	 * @param bool $acceptFileLoss whether the form is also moved if it loses its files
+	 * @return DataResponse<Http::STATUS_OK, int, array{}>
+	 */
+	private function handleTeamChange(Form $form, string $currentUserId, mixed $teamId, bool $acceptFileLoss): DataResponse {
+		if (!$this->formsService->isFormOwner($form, $currentUserId)) {
+			$this->logger->debug('Only the form owner can move the form to or from a team');
+			throw new OCSForbiddenException('Only the form owner can move the form to or from a team');
+		}
+		if ($teamId !== null && !is_string($teamId)) {
+			throw new OCSBadRequestException('Invalid teamId');
+		}
+		if ($teamId === $form->getTeamId()) {
+			return new DataResponse($form->getId());
+		}
+		if ($teamId === null) {
+			$this->teamFormsService->moveToUser($form, $currentUserId, $acceptFileLoss);
+		} else {
+			$this->teamFormsService->moveToTeam($form, $teamId, $currentUserId, $acceptFileLoss);
+		}
+		return new DataResponse($form->getId());
+	}
+
+	/**
+	 * @param ?int $sourceFormId id of the form it is a copy of
+	 */
+	private function logFormCreated(Form $form, string $message, ?int $sourceFormId = null): void {
+		$this->auditLogger->log(Operation::FormCreated, $message, [
+			'formId' => $form->getId(),
+			$form->getTeamId() === null ? 'ownerId' : 'createdBy' => $this->currentUser->getUID(),
+			'sourceFormId' => $sourceFormId,
+			'teamId' => $form->getTeamId(),
+		]);
+	}
+
 	private function isOwnerTransferRequest(array $keyValuePairs): bool {
 		return count($keyValuePairs) === 1 && array_key_exists('ownerId', $keyValuePairs);
 	}
@@ -3096,6 +3152,10 @@ class ApiController extends OCSController {
 	 * @return DataResponse<Http::STATUS_OK, int, array{}>
 	 */
 	private function handleFormUnlocking(Form $form, string $currentUserId): DataResponse {
+		if ($form->isMovingFiles()) {
+			$this->logger->debug('The files of the form are being moved');
+			throw new OCSForbiddenException('The files of the form are being moved');
+		}
 		if (!$this->formsService->isFormOwner($form, $currentUserId) && ($currentUserId !== $form->getLockedBy() || $form->getLockedUntil() === 0)) {
 			$this->logger->debug('Only the form owner or the user who obtained the lock can unlock the form');
 			throw new OCSForbiddenException('Only the form owner or the user who obtained the lock can unlock the form');

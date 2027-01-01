@@ -58,6 +58,7 @@ use OCA\Forms\Service\FormFileService;
 use OCA\Forms\Service\FormsService;
 use OCA\Forms\Service\MediaService;
 use OCA\Forms\Service\SubmissionService;
+use OCA\Forms\Service\TeamFormsService;
 use OCA\Forms\Service\TemplateService;
 use OCA\Forms\Tests\Unit\AuditLog\AuditEvents;
 use OCA\Forms\Tests\Unit\CorrelationIdsTrait;
@@ -126,6 +127,7 @@ class ApiControllerTest extends TestCase {
 	/** @var list<object> */
 	private array $dispatchedEvents = [];
 
+	private TeamFormsService|MockObject $teamFormsService;
 	private bool $hasStorage = true;
 	private bool $mediaAllowed = true;
 	/** @var list<string> users with the rights of the owner of every form */
@@ -163,6 +165,7 @@ class ApiControllerTest extends TestCase {
 		$this->formsService->method('isFormOwner')
 			->willReturnCallback(fn (Form $form, ?string $userId = null): bool => $form->getOwnerId() === ($userId ?? 'currentUser') || in_array($userId, $this->teamAdmins, true));
 		$this->formsService->method('withMediaShownToUser')->willReturnArgument(0);
+		$this->teamFormsService = $this->createMock(TeamFormsService::class);
 		$this->filePathHelper = $this->createMock(FilePathHelper::class);
 		$this->filePathHelper->method('getStorageFolder')
 			->willReturnCallback(fn (Form $form): Folder => $this->storage->getUserFolder($form->getOwnerId()));
@@ -223,6 +226,7 @@ class ApiControllerTest extends TestCase {
 			$this->favoriteMapper,
 			$this->formFileService,
 			$this->templateService,
+			$this->teamFormsService,
 		);
 	}
 
@@ -1427,8 +1431,6 @@ class ApiControllerTest extends TestCase {
 			->method('add')
 			->with(SyncSubmissionsWithLinkedFileJob::class, ['form_id' => 1]);
 
-		$userFolder = $this->createUserFolderMock();
-
 		$file = $this->createMock(File::class);
 
 		$uploadedFile = new UploadedFile();
@@ -1438,16 +1440,13 @@ class ApiControllerTest extends TestCase {
 			->with(100, 1, 4, 'valid-upload-token')
 			->willReturn($uploadedFile);
 
-		$userFolder->expects($this->once())
-			->method('getById')
-			->willReturn([$file]);
+		$this->filePathHelper->expects($this->once())
+			->method('findUploadedFile')
+			->with($form, 100)
+			->willReturn($file);
+		$file->expects($this->once())->method('move');
 
 		$folder = $this->createMock(Folder::class);
-
-		$this->storage->expects($this->once())
-			->method('getUserFolder')
-			->with('admin')
-			->willReturn($userFolder);
 
 		$this->filePathHelper->expects($this->once())
 			->method('getUploadFolder')
@@ -4497,6 +4496,102 @@ class ApiControllerTest extends TestCase {
 		$this->apiController->uploadFiles(1, 10, '');
 	}
 
+	public static function dataTeamChanges(): array {
+		return [
+			'into a team' => [null, 'team1', 'moveToTeam'],
+			'to another team' => ['team1', 'team2', 'moveToTeam'],
+			'out of the team' => ['team1', null, 'moveToUser'],
+			'same team' => ['team1', 'team1', null],
+			'personal form stays personal' => [null, null, null],
+		];
+	}
+
+	#[DataProvider('dataTeamChanges')]
+	public function testUpdateFormMovesAFormBetweenTeams(?string $teamId, ?string $newTeamId, ?string $method): void {
+		$this->teamAdmins = ['currentUser'];
+		$form = Form::fromParams(['id' => 7, 'ownerId' => 'teamOwner', 'teamId' => $teamId, 'accessEnum' => 0, 'state' => Constants::FORM_STATE_ARCHIVED]);
+		$this->formsService->method('getFormIfAllowed')->willReturn($form);
+		$this->formsService->method('isFormArchived')->willReturn(true);
+		$this->formsService->expects($this->never())->method('obtainFormLock');
+		foreach (['moveToTeam' => [$form, $newTeamId, 'currentUser', true], 'moveToUser' => [$form, 'currentUser', true]] as $name => $arguments) {
+			$this->teamFormsService->expects($name === $method ? $this->once() : $this->never())->method($name)->with(...$arguments);
+		}
+
+		$this->assertSame(7, $this->apiController->updateForm(7, ['teamId' => $newTeamId], true)->getData());
+	}
+
+	public static function dataRefusedTeamChanges(): array {
+		return [
+			'member who is no admin' => [[], ['teamId' => 'team2'], OCSForbiddenException::class],
+			'with another key' => [['currentUser'], ['teamId' => 'team2', 'title' => 'New'], OCSForbiddenException::class],
+			'no id' => [['currentUser'], ['teamId' => 5], OCSBadRequestException::class],
+		];
+	}
+
+	#[DataProvider('dataRefusedTeamChanges')]
+	public function testUpdateFormRefusesATeamChange(array $admins, array $keyValuePairs, string $exception): void {
+		$this->teamAdmins = $admins;
+		$this->editTeamForm();
+		$this->teamFormsService->expects($this->never())->method('moveToTeam');
+
+		$this->expectException($exception);
+		$this->apiController->updateForm(7, $keyValuePairs);
+	}
+
+	public function testNewFormForATeam(): void {
+		$this->configService->method('canCreateForms')->willReturn(true);
+		$this->teamFormsService->expects($this->once())->method('assignToTeam')->with($this->isInstanceOf(Form::class), 'team1', 'currentUser')
+			->willReturnCallback(static function (Form $form): void {
+				$form->setTeamId('team1');
+				$form->setOwnerId('teamOwner');
+			});
+		$this->formMapper->expects($this->never())->method('insert');
+		$this->teamFormsService->expects($this->once())->method('insertForm')->willReturnCallback(static function (Form $form): void {
+			$form->setId(7);
+		});
+
+		$this->apiController->newForm(teamId: 'team1');
+		$this->assertAuditLogged([[Operation::FormCreated, 'Form %s was created by "%s"', ['formId' => 7, 'createdBy' => 'currentUser', 'teamId' => 'team1']]]);
+	}
+
+	public function testCloneFormForATeam(): void {
+		$this->configService->method('canCreateForms')->willReturn(true);
+		$oldForm = Form::fromParams(['id' => 7, 'title' => 'Old form', 'ownerId' => 'currentUser', 'accessEnum' => 0]);
+		$this->formsService->method('getFormIfAllowed')->with(7)->willReturn($oldForm);
+		$this->formsService->method('generateFormHash')->willReturn('new hash');
+		$this->teamFormsService->expects($this->once())->method('assignToTeam')
+			->with($this->logicalNot($this->identicalTo($oldForm)), 'team1', 'currentUser', $this->identicalTo($oldForm))
+			->willReturnCallback(static function (Form $form): void {
+				$form->setTeamId('team1');
+			});
+		$this->formMapper->expects($this->never())->method('insert');
+		$this->teamFormsService->expects($this->once())->method('insertForm')->willReturnCallback(function (Form $form): void {
+			$this->assertSame('team1', $form->getTeamId());
+			$form->setId(14);
+		});
+
+		$this->apiController->newForm(7, 'team1');
+	}
+
+	public function testCloneFormForATeamStoresNothingIfItIsRefused(): void {
+		$this->configService->method('canCreateForms')->willReturn(true);
+		$this->formsService->method('getFormIfAllowed')->willReturn(Form::fromParams(['id' => 7, 'title' => 'Old form', 'ownerId' => 'currentUser', 'accessEnum' => 0]));
+		$this->formsService->method('generateFormHash')->willReturn('new hash');
+		$this->teamFormsService->method('assignToTeam')->willThrowException(new OCSForbiddenException());
+		$this->teamFormsService->expects($this->never())->method('insertForm');
+
+		$this->expectException(OCSForbiddenException::class);
+		$this->apiController->newForm(7, 'team1');
+	}
+
+	public function testNewFormForATeamNeedsTheRightToCreateForms(): void {
+		$this->configService->method('canCreateForms')->willReturn(false);
+		$this->teamFormsService->expects($this->never())->method('assignToTeam');
+
+		$this->expectException(OCSForbiddenException::class);
+		$this->apiController->newForm(teamId: 'team1');
+	}
+
 	private function editTeamForm(): Form {
 		$form = Form::fromParams(['id' => 7, 'ownerId' => 'teamOwner', 'teamId' => 'team1', 'accessEnum' => 0, 'state' => 0]);
 		$this->formsService->method('getFormIfAllowed')->willReturn($form);
@@ -4605,6 +4700,7 @@ class ApiControllerTest extends TestCase {
 		$this->filePathHelper->method('isInStorage')->with($form, 70)->willReturn($inFolder);
 		$file = $this->createMock(File::class);
 		$file->method('getId')->willReturn(71);
+		$this->formMapper->expects($inFolder ? $this->exactly(2) : $this->never())->method('update')->with($form);
 		$this->submissionService->expects($inFolder ? $this->once() : $this->never())->method('writeFileToCloud')->willReturn($file);
 		if (!$inFolder) {
 			$this->expectException(OCSForbiddenException::class);
@@ -5857,6 +5953,16 @@ class ApiControllerTest extends TestCase {
 		$this->assertEquals(new DataResponse(1), $this->apiController->updateForm(1, ['lockedUntil' => null]));
 		$this->assertNull($form->getLockedBy());
 		$this->assertNull($form->getLockedUntil());
+	}
+
+	public function testNobodyUnlocksAFormWhoseFilesAreMoved(): void {
+		$form = $this->createUpdatableForm();
+		$form->setOwnerId('currentUser');
+		$form->lockForMovingFiles();
+		$this->formMapper->expects($this->never())->method('update');
+
+		$this->expectException(OCSForbiddenException::class);
+		$this->apiController->updateForm(1, ['lockedUntil' => null]);
 	}
 
 	public static function dataUpdateFormDoesNotUnlockForm(): array {

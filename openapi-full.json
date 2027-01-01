@@ -1738,6 +1738,12 @@
                                         "nullable": true,
                                         "default": null,
                                         "description": "(optional) Id of the form that should be cloned"
+                                    },
+                                    "teamId": {
+                                        "type": "string",
+                                        "nullable": true,
+                                        "default": null,
+                                        "description": "(optional) Id of the team that shall own the form, a copy of a team form belongs to the current user without it"
                                     }
                                 }
                             }
@@ -1788,7 +1794,35 @@
                         }
                     },
                     "403": {
-                        "description": "The user is not allowed to create forms",
+                        "description": "Teams cannot own forms on this server, the user is no member of the team, the form to clone is locked, or the team needs a team folder for the form",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {}
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The team cannot own forms, or media of the form is not in the team folder",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -2026,6 +2060,11 @@
                                         "additionalProperties": {
                                             "type": "object"
                                         }
+                                    },
+                                    "acceptFileLoss": {
+                                        "type": "boolean",
+                                        "default": false,
+                                        "description": "Whether a form is also moved out of a team if it loses its files, as the team has no team folder any more"
                                     }
                                 }
                             }
@@ -2094,7 +2133,7 @@
                         }
                     },
                     "400": {
-                        "description": "Could not find new form owner",
+                        "description": "The team cannot own forms, or media of the form is not in the team folder",
                         "content": {
                             "application/json": {
                                 "schema": {

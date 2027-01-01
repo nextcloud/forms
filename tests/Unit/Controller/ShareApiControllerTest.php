@@ -110,7 +110,7 @@ class ShareApiControllerTest extends TestCase {
 		$this->filenameValidator = $this->createMock(IFilenameValidator::class);
 		$this->filenameValidator->method('sanitizeFilename')
 			->willReturnCallback(static fn (string $fileName, string $replacement): string => str_replace(['/', '\\'], $replacement, trim($fileName)));
-		$this->filePathHelper = new FilePathHelper($this->rootFolder, $this->filenameValidator, $this->circlesService);
+		$this->filePathHelper = new FilePathHelper($this->rootFolder, $this->filenameValidator, $this->circlesService, $this->createMock(\OCP\BackgroundJob\IJobList::class));
 		$this->shareManager = $this->createMock(IManager::class);
 		$this->uploadedFilesShareService = new UploadedFilesShareService(
 			$this->filePathHelper,

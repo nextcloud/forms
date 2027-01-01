@@ -61,7 +61,7 @@ class SyncSubmissionsWithLinkedFileJobTest extends TestCase {
 		$this->job = new SyncSubmissionsWithLinkedFileJob(
 			$this->timeFactory,
 			$this->formMapper,
-			new FilePathHelper($this->rootFolder, $this->createMock(\OCP\Files\IFilenameValidator::class), $this->circlesService),
+			new FilePathHelper($this->rootFolder, $this->createMock(\OCP\Files\IFilenameValidator::class), $this->circlesService, $this->createMock(\OCP\BackgroundJob\IJobList::class)),
 			$this->circlesService,
 			$this->submissionService,
 			$this->logger,

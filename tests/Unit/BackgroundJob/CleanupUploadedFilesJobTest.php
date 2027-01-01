@@ -45,7 +45,7 @@ class CleanupUploadedFilesJobTest extends TestCase {
 		$time = $this->createMock(ITimeFactory::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->cleanupUploadedFilesJob = new CleanupUploadedFilesJob(
-			new FilePathHelper($this->rootFolder, $this->createMock(\OCP\Files\IFilenameValidator::class), $this->circlesService),
+			new FilePathHelper($this->rootFolder, $this->createMock(\OCP\Files\IFilenameValidator::class), $this->circlesService, $this->createMock(\OCP\BackgroundJob\IJobList::class)),
 			$this->circlesService,
 			$this->formMapper,
 			$this->uploadedFileMapper,
@@ -78,6 +78,16 @@ class CleanupUploadedFilesJobTest extends TestCase {
 			->method('getUserFolder')
 			->willReturn($userFolder);
 		$this->circlesService->expects($this->once())->method('clearCache');
+
+		$this->cleanupUploadedFilesJob->run([]);
+	}
+
+	public function testForgetsTheFilesOfAFormWithoutStorage(): void {
+		$this->formMapper->method('findById')->willReturn(Form::fromParams(['id' => 1, 'ownerId' => 'deletedUser']));
+		$uploadedFile = UploadedFile::fromParams(['formId' => 1, 'fileId' => 127]);
+		$this->uploadedFileMapper->method('findUploadedEarlierThan')->willReturn([$uploadedFile]);
+		$this->rootFolder->method('getUserFolder')->willThrowException(new \Exception('no user'));
+		$this->uploadedFileMapper->expects($this->once())->method('delete')->with($uploadedFile);
 
 		$this->cleanupUploadedFilesJob->run([]);
 	}

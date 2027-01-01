@@ -56,6 +56,7 @@ class UploadedFilesShareServiceTest extends TestCase {
 			$this->rootFolder,
 			$fileNameValidator,
 			$this->createMock(\OCA\Forms\Service\CirclesService::class),
+			$this->createMock(\OCP\BackgroundJob\IJobList::class),
 		);
 
 		$this->service = new UploadedFilesShareService(

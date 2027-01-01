@@ -20,6 +20,7 @@ use OCA\Forms\Db\QuestionMapper;
 use OCA\Forms\Db\Submission;
 use OCA\Forms\Db\SubmissionMapper;
 use OCA\Forms\Db\UploadedFileMapper;
+use OCA\Forms\Exception\TeamFolderNotAvailableException;
 use OCA\Forms\Helper\AnswerKeys;
 use OCA\Forms\Helper\FilePathHelper;
 use OCA\Forms\Helper\JumpHelper;
@@ -1165,7 +1166,12 @@ class SubmissionService {
 						throw new \InvalidArgumentException(sprintf('File "%s" for question "%s" not exists anymore. Please delete and re-upload the file.', $answer['fileName'] ?? $answer['uploadedFileId'], $question['text']));
 					}
 
-					if (!$this->filePathHelper->isInStorage($form, $uploadedFile->getFileId())) {
+					try {
+						$file = $this->filePathHelper->findUploadedFile($form, $uploadedFile->getFileId());
+					} catch (TeamFolderNotAvailableException) {
+						throw new \InvalidArgumentException('The files of this form are not available at the moment. Please try again later.');
+					}
+					if ($file === null) {
 						throw new \InvalidArgumentException(sprintf('File "%s" for question "%s" not exists anymore. Please delete and re-upload the file.', $answer['fileName'] ?? $answer['uploadedFileId'], $question['text']));
 					}
 				}

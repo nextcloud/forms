@@ -20,6 +20,7 @@ enum Operation: string {
 	case FormTrashed = 'forms.form.trashed';
 	case FormRestored = 'forms.form.restored';
 	case FormOwnerTransferred = 'forms.form.owner_transferred';
+	case FormTeamChanged = 'forms.form.team_changed';
 	case FormAccessUpdated = 'forms.form_access.updated';
 	case FormStateChanged = 'forms.form_state.changed';
 	case FormSettingsUpdated = 'forms.form_settings.updated';
@@ -49,13 +50,14 @@ enum Operation: string {
 			self::FormTrashed => 'A form was moved to the trash, from which it is deleted permanently after the configured number of days',
 			self::FormRestored => 'A form was restored from the trash',
 			self::FormOwnerTransferred => 'The ownership of a form was transferred to another user',
+			self::FormTeamChanged => 'A form was moved from a user to a team, from a team to a user or to another team',
 			self::FormAccessUpdated => 'A form was opened to or closed for all users of the instance',
 			self::FormStateChanged => 'A form was closed, archived or reopened',
 			self::FormSettingsUpdated => 'The response settings of a form (anonymity, multiple or editable submissions, expiration, submission limit) were changed',
 			self::ResultsFileLinked => 'The results of a form were linked to a spreadsheet file, which is then kept in sync with the submissions',
 			self::ShareCreated => 'A form was shared with a user, group or team or by public link, with its permissions',
-			self::ShareUpdated => 'The permissions, the custom public link token or the read-only answers of a form share were changed',
-			self::ShareDeleted => 'A form share was deleted, by someone managing the form, through the share review, or together with its form or the user or group it was for',
+			self::ShareUpdated => 'The permissions, the custom public link token, the read-only answers or the creator of a form share were changed',
+			self::ShareDeleted => 'A form share was deleted, by someone managing the form, through the share review, together with its form or the user, group or team it was for, or as the form was moved',
 			self::ShareRefused => 'A user who may share a form tried to change a share they may not change, or to grant a permission they do not have',
 			self::ResultsDownloaded => 'All submissions of a form were downloaded as a CSV, ODS or XLSX file',
 			self::ResultsExported => 'All submissions of a form were exported to a file in the cloud',

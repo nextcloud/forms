@@ -20,6 +20,7 @@ use OCA\Forms\Listener\UserPreferenceListener;
 use OCA\Forms\Listener\UserRemovedFromGroupListener;
 use OCA\Forms\Middleware\ThrottleFormAccessMiddleware;
 use OCA\Forms\Search\SearchProvider;
+use OCA\Forms\SetupChecks\FormFilesMoved;
 use OCA\Forms\ShareReview\ShareReviewListener;
 use OCP\AppFramework\App;
 use OCP\AppFramework\Bootstrap\IBootContext;
@@ -53,6 +54,7 @@ class Application extends App implements IBootstrap {
 		include_once __DIR__ . '/../../vendor/autoload.php';
 
 		$context->registerCapability(Capabilities::class);
+		$context->registerSetupCheck(FormFilesMoved::class);
 		$context->registerEventListener(UserDeletedEvent::class, UserDeletedListener::class);
 		$context->registerEventListener(GroupDeletedEvent::class, GroupDeletedListener::class);
 		$context->registerEventListener(UserRemovedEvent::class, UserRemovedFromGroupListener::class);
