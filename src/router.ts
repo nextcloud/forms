@@ -20,6 +20,11 @@ const routes = [
 		components: { default: EmptyContent },
 	},
 	{
+		path: '/responses',
+		name: 'responses',
+		components: { default: EmptyContent },
+	},
+	{
 		path: '/archived',
 		name: 'archived',
 		components: { default: EmptyContent },

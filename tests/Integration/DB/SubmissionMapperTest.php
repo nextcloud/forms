@@ -229,6 +229,23 @@ class SubmissionMapperTest extends IntegrationBase {
 		$this->assertSame($submissionIds, $pagedIds);
 	}
 
+	public function testFindNewestByForms(): void {
+		$submission = new Submission();
+		$submission->setFormId($this->testForms[1]['id']);
+		$submission->setUserId('user3');
+		$submission->setTimestamp(100001);
+		$this->submissionMapper->insert($submission);
+		$userIds = fn (array $formIds, int $limit): array => array_map(
+			fn (Submission $submission): string => $submission->getUserId(),
+			$this->submissionMapper->findNewestByForms($formIds, $limit),
+		);
+
+		$this->assertSame(['user2', 'user3', 'user1'], $userIds([$this->testForms[0]['id'], $this->testForms[1]['id']], 3));
+		$this->assertSame(['user3'], $userIds([$this->testForms[1]['id']], 3));
+		$this->assertSame(['user2'], $userIds([...range(1000001, 1000150), $this->testForms[0]['id']], 1));
+		$this->assertSame([], $userIds([], 3));
+	}
+
 	public function testCountSubmissionsUpTo(): void {
 		$formId = $this->testForms[0]['id'];
 		$submissionIds = array_map(fn ($submission) => $submission->getId(), $this->submissionMapper->findByForm($formId));

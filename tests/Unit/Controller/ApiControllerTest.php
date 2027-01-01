@@ -268,6 +268,14 @@ class ApiControllerTest extends TestCase {
 		throw $this->createMock($class);
 	}
 
+	public function testGetRecentSubmissions(): void {
+		$this->submissionService->method('getRecentSubmissions')->willReturnCallback(fn (int $limit): array => [['id' => $limit]]);
+
+		foreach ([50 => 50, 0 => 1, -5 => 1, 5000 => 100] as $limit => $capped) {
+			$this->assertEquals(new DataResponse([['id' => $capped]]), $this->apiController->getRecentSubmissions($limit));
+		}
+	}
+
 	public function testGetSubmissions_invalidForm() {
 		// Simulate the service throwing the correct exception type
 		$this->formsService->expects($this->once())

@@ -1338,6 +1338,75 @@
                     "section"
                 ]
             },
+            "RecentSubmission": {
+                "type": "object",
+                "required": [
+                    "id",
+                    "formId",
+                    "userId",
+                    "timestamp",
+                    "userDisplayName",
+                    "isAnonymous",
+                    "form"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "formId": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "userId": {
+                        "type": "string"
+                    },
+                    "timestamp": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "userDisplayName": {
+                        "type": "string"
+                    },
+                    "isAnonymous": {
+                        "type": "boolean"
+                    },
+                    "form": {
+                        "type": "object",
+                        "required": [
+                            "id",
+                            "hash",
+                            "title",
+                            "headerImage",
+                            "color"
+                        ],
+                        "properties": {
+                            "id": {
+                                "type": "integer",
+                                "format": "int64"
+                            },
+                            "hash": {
+                                "type": "string"
+                            },
+                            "title": {
+                                "type": "string"
+                            },
+                            "headerImage": {
+                                "nullable": true,
+                                "allOf": [
+                                    {
+                                        "$ref": "#/components/schemas/HeaderImage"
+                                    }
+                                ]
+                            },
+                            "color": {
+                                "type": "string",
+                                "nullable": true
+                            }
+                        }
+                    }
+                }
+            },
             "Share": {
                 "type": "object",
                 "required": [
@@ -5971,6 +6040,106 @@
                 }
             }
         },
+        "/ocs/v2.php/apps/forms/api/v3/submissions": {
+            "get": {
+                "operationId": "api-get-recent-submissions",
+                "summary": "Get the newest submissions to all forms whose responses the current user may see, newest first",
+                "description": "Contains the own forms and the forms shared with the `results` permission, without archived forms and forms in the trash.\nThis endpoint allows CORS requests",
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "basic_auth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "limit",
+                        "in": "query",
+                        "description": "(optional) The maximum number of submissions to retrieve, from 1 to 100, other values are capped. Defaults to `25`",
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "default": 25
+                        }
+                    },
+                    {
+                        "name": "OCS-APIRequest",
+                        "in": "header",
+                        "description": "Required to be true for the API request to pass",
+                        "required": true,
+                        "schema": {
+                            "type": "boolean",
+                            "default": true
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "the newest submissions, without their answers",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/RecentSubmission"
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Current user is not logged in",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {}
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/ocs/v2.php/apps/forms/api/v3/forms/{formId}/submissions": {
             "get": {
                 "operationId": "api-get-submissions",
@@ -6008,7 +6177,7 @@
                     {
                         "name": "limit",
                         "in": "query",
-                        "description": "(optional) The maximum number of submissions to retrieve. Defaults to `null`",
+                        "description": "(optional) The maximum number of submissions to retrieve, from 1 to 1000, other values are capped. Defaults to `null`",
                         "schema": {
                             "type": "integer",
                             "format": "int64",
@@ -6951,7 +7120,7 @@
                     {
                         "name": "limit",
                         "in": "query",
-                        "description": "The maximum number of submissions to retrieve, from 1 to 1000. Defaults to `20`",
+                        "description": "The maximum number of submissions to retrieve, from 1 to 1000, other values are capped. Defaults to `20`",
                         "schema": {
                             "type": "integer",
                             "format": "int64",

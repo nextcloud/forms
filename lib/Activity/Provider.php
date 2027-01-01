@@ -9,6 +9,7 @@ namespace OCA\Forms\Activity;
 
 use Exception;
 use OCA\Forms\Db\FormMapper;
+use OCA\Forms\Db\Submission;
 use OCA\Forms\Service\CirclesService;
 use OCP\Activity\Exceptions\UnknownActivityException;
 use OCP\Activity\IEvent;
@@ -142,7 +143,7 @@ class Provider implements IProvider {
 	 */
 	public function getRichUser(IL10N $l10n, string $userId): array {
 		// Special handling for anonyomous users
-		if (str_starts_with($userId, 'anon-user-')) {
+		if (Submission::isAnonymousUserId($userId)) {
 			return [
 				'type' => 'highlight',
 				'id' => $userId,

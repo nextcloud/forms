@@ -123,6 +123,55 @@ class SubmissionServiceTest extends TestCase {
 		);
 	}
 
+	public function testGetRecentSubmissions(): void {
+		$form = new Form();
+		$form->setId(3);
+		$form->setHash('hash');
+		$form->setTitle('Survey');
+		$form->setColor('#aa0000');
+		$submissions = [];
+		foreach ([12 => 'dana', 11 => 'anon-user-abc', 10 => 'deleted'] as $id => $userId) {
+			$submission = new Submission();
+			$submission->setId($id);
+			$submission->setFormId(3);
+			$submission->setUserId($userId);
+			$submission->setTimestamp($id * 100);
+			$submissions[] = $submission;
+		}
+		$this->formsService->method('getFormsWithResultsPermission')->willReturn([3 => $form, 5 => new Form()]);
+		$this->submissionMapper->expects($this->once())->method('findNewestByForms')->with([3, 5], 7)->willReturn($submissions);
+		$this->userManager->method('getDisplayName')->willReturnMap([['dana', 'Dana Fischer'], ['deleted', null]]);
+
+		$recent = $this->submissionService->getRecentSubmissions(7);
+
+		$this->assertSame([
+			'id' => 12,
+			'formId' => 3,
+			'userId' => 'dana',
+			'timestamp' => 1200,
+			'userDisplayName' => 'Dana Fischer',
+			'isAnonymous' => false,
+			'form' => ['id' => 3, 'hash' => 'hash', 'title' => 'Survey', 'headerImage' => null, 'color' => '#aa0000'],
+		], $recent[0]);
+		$this->assertSame(['Dana Fischer', 'Anonymous', 'deleted'], array_column($recent, 'userDisplayName'));
+		$this->assertSame([false, true, false], array_column($recent, 'isAnonymous'));
+	}
+
+	public function testGetRecentSubmissionsOfAFormWhoseEmptyTitleIsStoredAsNull(): void {
+		$form = new Form();
+		$form->setId(3);
+		$form->setHash('hash');
+		$submission = new Submission();
+		$submission->setId(1);
+		$submission->setFormId(3);
+		$submission->setUserId('dana');
+		$submission->setTimestamp(100);
+		$this->formsService->method('getFormsWithResultsPermission')->willReturn([3 => $form]);
+		$this->submissionMapper->method('findNewestByForms')->willReturn([$submission]);
+
+		$this->assertSame('', $this->submissionService->getRecentSubmissions(1)[0]['form']['title']);
+	}
+
 	public function testGetSummary(): void {
 		$questions = [];
 		foreach ([

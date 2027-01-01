@@ -56,35 +56,49 @@
 				@showAll="$emit('newForm')" />
 		</section>
 
-		<FormsList
-			:name="t('forms', 'Recent forms')"
-			:forms="forms"
-			:columns="[
-				{ key: 'sharing', name: t('forms', 'Sharing') },
-				{ key: 'responses', name: t('forms', 'Responses') },
-				{ key: 'date', name: t('forms', 'Modified') },
-			]"
-			:emptyName="t('forms', 'No recent forms')"
-			:emptyIcon="FormsIcon">
-			<template #default="{ form }">
-				<AppNavigationForm
-					:form="form"
-					:grid="gridView"
-					showDetails
-					thumbnail
-					sharingColumn
-					:readOnly="!ownFormIds.has(form.id)"
-					:sharedIndicator="gridView && !ownFormIds.has(form.id)"
-					:unlisted="unlistedFormIds.has(form.id)"
-					forceDisplayActions
-					@archiveToggled="$emit('archiveToggled', $event)"
-					@openSharing="$emit('openSharing', $event)"
-					@clone="$emit('clone', $event)"
-					@delete="
-						(id, permanent, item) => $emit('delete', id, permanent, item)
-					" />
-			</template>
-		</FormsList>
+		<div class="forms-overview__recent">
+			<div class="forms-overview__switch">
+				<PillMenu
+					:active="lists[showResponses ? 1 : 0]"
+					:groupLabel="t('forms', 'Overview')"
+					:options="lists"
+					@update:active="$router.push({ name: String($event.id) })" />
+				<GridViewToggle v-if="!showResponses" />
+			</div>
+			<RecentResponsesList v-if="showResponses" :forms="activeForms" />
+			<FormsList
+				v-else
+				hideTitle
+				:name="t('forms', 'Recent forms')"
+				:forms="forms"
+				:columns="[
+					{ key: 'sharing', name: t('forms', 'Sharing') },
+					{ key: 'responses', name: t('forms', 'Responses') },
+					{ key: 'date', name: t('forms', 'Modified') },
+				]"
+				:emptyName="t('forms', 'No recent forms')"
+				:emptyIcon="FormsIcon">
+				<template #default="{ form }">
+					<AppNavigationForm
+						:form="form"
+						:grid="gridView"
+						showDetails
+						thumbnail
+						sharingColumn
+						:readOnly="!ownFormIds.has(form.id)"
+						:sharedIndicator="gridView && !ownFormIds.has(form.id)"
+						:unlisted="unlistedFormIds.has(form.id)"
+						forceDisplayActions
+						@archiveToggled="$emit('archiveToggled', $event)"
+						@openSharing="$emit('openSharing', $event)"
+						@clone="$emit('clone', $event)"
+						@delete="
+							(id, permanent, item) =>
+								$emit('delete', id, permanent, item)
+						" />
+				</template>
+			</FormsList>
+		</div>
 	</div>
 </template>
 
@@ -95,11 +109,15 @@ import type { FormsForm, FormsTemplate } from '../types/Entities.d.ts'
 import { t } from '@nextcloud/l10n'
 import { useIsSmallMobile } from '@nextcloud/vue'
 import { computed, defineComponent, ref, useId, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import AppNavigationForm from './AppNavigationForm.vue'
 import FormsList from './FormsList.vue'
+import GridViewToggle from './GridViewToggle.vue'
+import PillMenu from './PillMenu.vue'
+import RecentResponsesList from './RecentResponsesList.vue'
 import TemplateCards from './TemplateCards.vue'
 import FormsIcon from '../../img/forms-dark.svg?raw'
 import FormsAddIcon from '../../img/forms_add.svg?raw'
@@ -113,7 +131,7 @@ import {
 } from '../composables/useHideTemplates.ts'
 
 /**
- * The start page of the app: cards to create a new form and the recent forms
+ * The start page of the app: cards to create a new form and the recent forms or responses
  */
 export default defineComponent({
 	name: 'FormsOverview',
@@ -121,9 +139,12 @@ export default defineComponent({
 	components: {
 		AppNavigationForm,
 		FormsList,
+		GridViewToggle,
 		NcButton,
 		NcIconSvgWrapper,
 		NcLoadingIcon,
+		PillMenu,
+		RecentResponsesList,
 		TemplateCards,
 	},
 
@@ -131,6 +152,12 @@ export default defineComponent({
 		/** The recent forms, own and shared ones */
 		forms: {
 			type: Array as PropType<FormsForm[]>,
+			required: true,
+		},
+
+		/** All forms the user has access to that are not archived or in the trash, by their id */
+		activeForms: {
+			type: Object as PropType<Map<number, FormsForm>>,
 			required: true,
 		},
 
@@ -199,7 +226,15 @@ export default defineComponent({
 			},
 		)
 
+		const route = useRoute()
+
 		return {
+			lists: [
+				{ id: 'root', title: t('forms', 'Recent forms') },
+				{ id: 'responses', title: t('forms', 'Recent responses') },
+			],
+
+			showResponses: computed(() => route.name === 'responses'),
 			templatesHeadingId: useId(),
 			gridView,
 			hideTemplates,
@@ -253,20 +288,49 @@ export default defineComponent({
 		margin-inline-start: auto;
 	}
 
-	&__heading,
-	.forms-list :deep(.forms-list__heading) {
+	&__heading {
 		margin-block: 0;
 		margin-inline-start: 0;
 		font-size: 18px;
 		line-height: var(--default-clickable-area);
 	}
 
-	> :first-child .forms-overview__heading,
-	> .forms-list:first-child :deep(.forms-list__heading) {
+	> :first-child .forms-overview__heading {
 		margin-inline-start: calc(
 			var(--default-clickable-area) +
 				var(--app-navigation-padding) - var(--default-grid-baseline) * 4
 		);
+	}
+
+	&__recent {
+		display: flex;
+		flex: 1;
+		flex-direction: column;
+		min-height: 0;
+	}
+
+	&__switch {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--default-grid-baseline);
+	}
+
+	> :first-child .forms-overview__switch {
+		margin-inline-start: calc(
+			var(--default-clickable-area) +
+				var(--app-navigation-padding) - var(--default-grid-baseline) * 3
+		);
+	}
+
+	.pill-menu {
+		@media (max-width: 768px) {
+			flex: 1;
+		}
+
+		@media (min-width: 769px) {
+			white-space: nowrap;
+		}
 	}
 
 	.forms-list {

@@ -14,6 +14,7 @@ const headerImageVersions = reactive<Record<string, string>>(
 )
 
 const HEADER_IMAGE_PREVIEW_WIDTH = 800
+export const HEADER_IMAGE_THUMBNAIL_SIZE = 256
 
 /**
  * Get the token of a public share link of this instance, or of its download address; the
@@ -66,8 +67,8 @@ export function toMediaSrc(
 }
 
 /**
- * Get the address that serves a header image: the library image of its file name, or its smaller copy for a preview
- * that small, or the image of its share link
+ * Get the address that serves a header image: the library image of its file name, or its smaller copy or square
+ * cutout, which only users can load, for a preview that small, or the image of its share link
  *
  * @param headerImage the header image of a form
  * @param previewSize the largest width and height of the preview
@@ -78,16 +79,12 @@ export function toHeaderImageSrc(
 	previewSize = { x: 1600, y: 1600 },
 ): string {
 	if (headerImage?.library) {
+		if (previewSize.x <= HEADER_IMAGE_THUMBNAIL_SIZE) {
+			return toLibraryImageSrc(headerImage.library, '/thumbnail')
+		}
 		return previewSize.x <= HEADER_IMAGE_PREVIEW_WIDTH
 			? toHeaderImagePreviewSrc(headerImage.library)
-			: withHeaderImageVersion(
-					generateUrl(
-						'/apps/forms/header-images/{name}',
-						{ name: headerImage.library },
-						{ noRewrite: true },
-					),
-					headerImage.library,
-				)
+			: toLibraryImageSrc(headerImage.library)
 	}
 	return headerImage?.url ? toMediaSrc(headerImage.url, 'image', previewSize) : ''
 }
@@ -99,14 +96,25 @@ export function toHeaderImageSrc(
  * @return the address of the copy
  */
 export function toHeaderImagePreviewSrc(name: string): string {
-	return withHeaderImageVersion(
-		generateUrl(
-			'/apps/forms/header-images/{name}/preview',
-			{ name },
-			{ noRewrite: true },
-		),
-		name,
+	return toLibraryImageSrc(name, '/preview')
+}
+
+/**
+ * @param name the file name of a library image
+ * @param variant the path of its smaller copy or its square cutout, none for the image itself
+ * @return the address with the version of the image, if it has one
+ */
+function toLibraryImageSrc(
+	name: string,
+	variant: '' | '/preview' | '/thumbnail' = '',
+): string {
+	const src = generateUrl(
+		`/apps/forms/header-images/{name}${variant}`,
+		{ name },
+		{ noRewrite: true },
 	)
+	const version = headerImageVersions[name]
+	return version ? `${src}?v=${encodeURIComponent(version)}` : src
 }
 
 /**
@@ -124,14 +132,4 @@ export function isShippedHeaderImage(name: string): boolean {
  */
 export function renewHeaderImageVersion(name: string): void {
 	headerImageVersions[name] = Date.now().toString(36)
-}
-
-/**
- * @param src the address of a library image or of its smaller copy
- * @param name the file name of the library image
- * @return the address with the version of the image, if it has one
- */
-function withHeaderImageVersion(src: string, name: string): string {
-	const version = headerImageVersions[name]
-	return version ? `${src}?v=${encodeURIComponent(version)}` : src
 }

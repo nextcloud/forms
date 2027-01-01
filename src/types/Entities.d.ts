@@ -42,6 +42,16 @@ export interface FormsSubmission {
 	userDisplayName: string
 }
 
+export interface FormsRecentSubmission {
+	id: number
+	formId: number
+	userId: string
+	timestamp: number
+	userDisplayName: string
+	isAnonymous: boolean
+	form: Pick<FormsForm, 'id' | 'hash' | 'title' | 'headerImage' | 'color'>
+}
+
 export type DatePollVote = 'yes' | 'no' | 'maybe'
 
 export interface DatePollCount {

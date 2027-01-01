@@ -1035,6 +1035,7 @@ class FormsServiceTest extends TestCase {
 		$this->assertFalse($result[0]['favorite']);
 		$this->assertSame([], $result[0]['labels']);
 		$this->assertSame([], $formsService->getActiveForms());
+		$this->assertSame([], $formsService->getFormsWithResultsPermission());
 	}
 
 	public function testGetActiveForms(): void {
@@ -1516,6 +1517,50 @@ class FormsServiceTest extends TestCase {
 		$this->shareMapper->expects($this->never())->method('findByForms');
 
 		$this->assertSame([$form], $this->formsService->getSharedForms($user));
+	}
+
+	public function testGetFormsWithResultsPermission(): void {
+		$form = function (int $id, string $ownerId, int $state = Constants::FORM_STATE_ACTIVE, bool $permitAllUsers = false): Form {
+			$form = new Form();
+			$form->setId($id);
+			$form->setOwnerId($ownerId);
+			$form->setState($state);
+			$form->setExpires(0);
+			$form->setAccess(['permitAllUsers' => $permitAllUsers, 'showToAllUsers' => $permitAllUsers]);
+			return $form;
+		};
+		$share = function (int $formId, string $shareWith, array $permissions): Share {
+			$share = new Share();
+			$share->setFormId($formId);
+			$share->setShareType(IShare::TYPE_USER);
+			$share->setShareWith($shareWith);
+			$share->setPermissions($permissions);
+			return $share;
+		};
+		$this->configService->method('getAllowPermitAll')->willReturn(true);
+		$this->groupManager->method('getUserGroupIds')->willReturn([]);
+		$this->circlesService->method('getUserTeamIds')->willReturn([]);
+		$this->formMapper->method('findActiveByOwnerId')->with('currentUser')->willReturn([
+			$form(1, 'currentUser'),
+			$form(3, 'currentUser', Constants::FORM_STATE_CLOSED),
+		]);
+		$this->formMapper->method('findSharedForms')->willReturn([
+			$form(4, 'otherUser'),
+			$form(5, 'otherUser'),
+			$form(6, 'otherUser'),
+			$form(7, 'otherUser', permitAllUsers: true),
+		]);
+		$this->shareMapper->expects($this->once())->method('findByForms')->with([4, 5, 6, 7])->willReturn([
+			4 => [$share(4, 'currentUser', [Constants::PERMISSION_SUBMIT, Constants::PERMISSION_RESULTS])],
+			5 => [$share(5, 'currentUser', [Constants::PERMISSION_SUBMIT])],
+			6 => [
+				$share(6, 'currentUser', [Constants::PERMISSION_SUBMIT]),
+				$share(6, 'thirdUser', [Constants::PERMISSION_SUBMIT, Constants::PERMISSION_RESULTS]),
+			],
+		]);
+		$this->submissionMapper->method('countSubmissions')->willReturn(1);
+
+		$this->assertSame([1, 3, 4], array_keys($this->formsService->getFormsWithResultsPermission()));
 	}
 
 	public function testHasUserAccess_DirectShare() {

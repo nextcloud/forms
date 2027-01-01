@@ -87,6 +87,7 @@ use Psr\Log\LoggerInterface;
  * @psalm-import-type FormsSubmission from ResponseDefinitions
  * @psalm-import-type FormsSubmissions from ResponseDefinitions
  * @psalm-import-type FormsPublicSubmissions from ResponseDefinitions
+ * @psalm-import-type FormsRecentSubmission from ResponseDefinitions
  * @psalm-import-type FormsSummary from ResponseDefinitions
  * @psalm-import-type FormsTemplate from ResponseDefinitions
  * @psalm-import-type FormsUploadedFile from ResponseDefinitions
@@ -1826,11 +1827,29 @@ class ApiController extends OCSController {
 	// Submissions
 
 	/**
+	 * Get the newest submissions to all forms whose responses the current user may see, newest first
+	 *
+	 * Contains the own forms and the forms shared with the `results` permission, without archived forms and forms in
+	 * the trash.
+	 *
+	 * @param int<min, max> $limit (optional) The maximum number of submissions to retrieve, from 1 to 100, other values are capped. Defaults to `25`
+	 * @return DataResponse<Http::STATUS_OK, list<FormsRecentSubmission>, array{}>
+	 *
+	 * 200: the newest submissions, without their answers
+	 */
+	#[CORS()]
+	#[NoAdminRequired()]
+	#[ApiRoute(verb: 'GET', url: '/api/v3/submissions')]
+	public function getRecentSubmissions(int $limit = 25): DataResponse {
+		return new DataResponse($this->submissionService->getRecentSubmissions(max(1, min($limit, 100))));
+	}
+
+	/**
 	 * Get all the submissions of a given form
 	 *
 	 * @param int $formId of the form
 	 * @param ?string $query (optional) A search query to filter submissions
-	 * @param ?int $limit (optional) The maximum number of submissions to retrieve. Defaults to `null`
+	 * @param int<min, max>|null $limit (optional) The maximum number of submissions to retrieve, from 1 to 1000, other values are capped. Defaults to `null`
 	 * @param int $offset (optional) The offset for pagination. Defaults to `0`
 	 * @param ?string $fileFormat (optional) The file format that should be used for the download. Defaults to `null`
 	 *                            Possible values:
@@ -2013,7 +2032,7 @@ class ApiController extends OCSController {
 	 *
 	 * @param int $formId of the form
 	 * @param string $shareHash the token of the public link share
-	 * @param int $limit The maximum number of submissions to retrieve, from 1 to 1000. Defaults to `20`
+	 * @param int<min, max> $limit The maximum number of submissions to retrieve, from 1 to 1000, other values are capped. Defaults to `20`
 	 * @param int $offset The offset for pagination. Defaults to `0`
 	 * @return DataResponse<Http::STATUS_OK, FormsPublicSubmissions, array{}>|DataResponse<Http::STATUS_NOT_FOUND, list<empty>, array{}>
 	 * @throws OCSForbiddenException This form is not yet taking answers
@@ -2219,7 +2238,7 @@ class ApiController extends OCSController {
 
 		// If not logged in, anonymous, or embedded use anonID
 		if (!$this->currentUser || $form->getIsAnonymous()) {
-			$anonID = 'anon-user-' . hash('md5', strval(time() + random_int(0, mt_getrandmax())));
+			$anonID = Submission::ANONYMOUS_USER_PREFIX . hash('md5', strval(time() + random_int(0, mt_getrandmax())));
 			$submission->setUserId($anonID);
 		} else {
 			$submission->setUserId($this->currentUser->getUID());
@@ -3062,7 +3081,7 @@ class ApiController extends OCSController {
 	 * response"
 	 */
 	private function getSubmissionDisplayName(string $userId, bool $isPublic = false): string {
-		if (str_starts_with($userId, 'anon-user-')) {
+		if (Submission::isAnonymousUserId($userId)) {
 			// TRANSLATORS On Results when listing the single Responses to the form, this text is shown as heading of the Response.
 			return $this->l10n->t('Anonymous response');
 		}

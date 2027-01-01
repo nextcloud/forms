@@ -43,6 +43,7 @@
 				<NcAppNavigationItem
 					:name="t('forms', 'Overview')"
 					:to="{ name: 'root' }"
+					:active="$route.name === 'responses'"
 					@click="mobileCloseNavigation">
 					<template #icon>
 						<NcIconSvgWrapper :svg="IconHome" />
@@ -230,9 +231,7 @@
 		<!-- Overview, no forms & loading emptycontents -->
 		<NcAppContent
 			v-else-if="loading || !routeHash || !routeAllowed"
-			:pageHeading="
-				loading || loadingError ? undefined : t('forms', 'Overview')
-			">
+			:pageHeading="loading || loadingError ? undefined : overviewHeading">
 			<NcEmptyContent
 				v-if="loading"
 				class="forms-emptycontent"
@@ -294,6 +293,7 @@
 
 			<FormsOverview
 				v-else
+				:activeForms="activeFormsById"
 				:canCreateForms="canCreateForms"
 				:forms="recentForms"
 				:loadingTemplates="loadingTemplates"
@@ -524,6 +524,11 @@ export default defineComponent({
 					return t('forms', 'Deleted forms')
 			}
 		})
+		const overviewHeading = computed(() =>
+			route.name === 'responses'
+				? t('forms', 'Recent responses')
+				: t('forms', 'Overview'),
+		)
 		const showTrashEntry = computed(
 			() => trashEnabled.value || trashedForms.value.length > 0,
 		)
@@ -687,6 +692,10 @@ export default defineComponent({
 			listedForms.value
 				.filter((form) => form.state !== FormState.FormArchived)
 				.sort((a, b) => b.lastUpdated - a.lastUpdated),
+		)
+
+		const activeFormsById = computed(
+			() => new Map(activeForms.value.map((form) => [form.id, form])),
 		)
 
 		const recentForms = computed(() =>
@@ -1233,9 +1242,9 @@ export default defineComponent({
 		}
 
 		/**
-		 * Move the focus to the link of the form next to a form that is removed from its list, or
-		 * to the heading of the list or the navigation filter if it was the last one, once the
-		 * focus got lost with it.
+		 * Move the focus to the link of the form next to a form that is removed from its list, once the
+		 * focus got lost with it. If it was the last one, the focus moves to the selected list of the
+		 * overview, the heading of another list or the navigation filter.
 		 *
 		 * @param item The entry of the removed form.
 		 */
@@ -1244,9 +1253,13 @@ export default defineComponent({
 				item?.nextElementSibling,
 				item?.previousElementSibling,
 			]
-			const heading = item
-				?.closest('.forms-list')
-				?.querySelector<HTMLElement>('.forms-list__heading')
+			const fallback =
+				item
+					?.closest('.forms-overview__recent')
+					?.querySelector<HTMLElement>('input:checked')
+				?? item
+					?.closest('.forms-list')
+					?.querySelector<HTMLElement>('.forms-list__heading')
 			await nextTick()
 			if (document.activeElement !== document.body) {
 				return
@@ -1256,8 +1269,8 @@ export default defineComponent({
 				?.querySelector<HTMLElement>('a')
 			if (link) {
 				link.focus()
-			} else if (heading?.isConnected) {
-				heading.focus()
+			} else if (fallback?.isConnected) {
+				fallback.focus()
 			} else {
 				focusFilter()
 			}
@@ -1521,7 +1534,7 @@ export default defineComponent({
 		watch(
 			() => route.name,
 			(newRouteName: string | symbol | null | undefined) => {
-				if (newRouteName === 'root') {
+				if (newRouteName === 'root' || newRouteName === 'responses') {
 					deletedFormHash.value = null
 				}
 			},
@@ -1561,6 +1574,7 @@ export default defineComponent({
 				&& !hideTemplates.value
 				&& !loadingError.value
 				&& (route.name === 'root'
+					|| route.name === 'responses'
 					|| (Boolean(routeHash.value)
 						&& !loading.value
 						&& !routeAllowed.value)),
@@ -1627,6 +1641,7 @@ export default defineComponent({
 		})
 
 		return {
+			activeFormsById,
 			t,
 			importing,
 			loadingTemplates,
@@ -1687,6 +1702,7 @@ export default defineComponent({
 			showTrashEntry,
 			formsList,
 			formsListHeading,
+			overviewHeading,
 			isOwnSelectedForm,
 			trashedFormDescription,
 			onImportForm,

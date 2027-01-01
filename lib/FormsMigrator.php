@@ -106,7 +106,7 @@ class FormsMigrator implements IMigrator {
 			// Mark userIds with instance.
 			foreach ($formData['submissions'] as $sKey => $submission) {
 				// Anonymous submission or already migrated, just keep it.
-				if (str_starts_with($submission['userId'], 'anon-user-')
+				if (Submission::isAnonymousUserId($submission['userId'])
 					|| str_starts_with($submission['userId'], 'unknown~')) {
 					continue;
 				}

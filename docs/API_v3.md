@@ -70,6 +70,7 @@ When a key concerns more than 100 questions, which only a reorder or a copy of m
 - `GET /api/v3/forms/{formId}/export` exports a form to a [form file](DataStructure.md#form-file), and `POST /api/v3/forms/import` creates a form from one.
 - `GET /api/v3/templates` lists the form templates of the user, `POST /api/v3/templates/{templateId}/forms` creates a form from one, and `POST /api/v3/forms/{formId}/template` saves a form as one.
 - `GET /api/v3/forms/{formId}` lists the shares of the form only for users who may edit it. Other users get an empty `shares` list.
+- `GET /api/v3/submissions` returns the newest submissions to all forms whose responses the user may see (see [Get the newest Submissions of all forms](#get-the-newest-submissions-of-all-forms)).
 - `GET /api/v3/forms/{formId}/submissions` takes the optional parameters `before` and `after` to get only the submissions of a time range, and `DELETE /api/v3/forms/{formId}/submissions` takes `before` to delete only the submissions older than a given time.
 - Questions can jump to a later question or to the end of the form with the extra settings `goTo` (per answer, on dropdown, radio and linear scale questions) or `next` (after the question, on the other types with jumps), never both (see [Jumps](DataStructure.md#jumps)). Jumps to questions of other forms are rejected, jumps for options that are not options of the question are removed, deleting an option removes its jumps, and narrowing a linear scale removes the jumps of the values that are gone. Submissions and submission updates ignore answers to the questions the jumps skip and do not require them, the path ends at an unanswered question with a jump per answer past the following question, and an answer "Other" needs a text where the question has a jump for "Other". Updating, reordering and copying questions removes jumps to the question itself, to an earlier question or into the middle of another section; the response header `X-Forms-Adjusted` then lists the questions concerned under `removed-jumps` (see [Adjustments by the server](#adjustments-by-the-server)). Copying or importing a form drops such jumps as well, without the header, as these create a new form.
 - Link shares may have the permission `results_summary`: anyone with the link can see the summary of the responses at `/apps/forms/s/{shareHash}/summary` and through `GET /api/v3/forms/{formId}/summary/{shareHash}` (see [Get the public summary of Form Submissions](#get-the-public-summary-of-form-submissions)). Together with `results_summary`, the permission `results_responses` also shows the answers to the other questions and every response, through `GET /api/v3/forms/{formId}/responses/{shareHash}` (see [Get the public Form Submissions](#get-the-public-form-submissions)).
@@ -1224,6 +1225,38 @@ Generates a new random token that can be used as a custom share link token. This
 
 ## Submission Endpoints
 
+### Get the newest Submissions of all forms
+
+Get the newest submissions to all forms whose responses the current user may see: the own forms and the forms shared with the `results` permission, without archived forms and forms in the trash. Forms of which the user may only see the own submissions are left out.
+
+- Endpoint: `/api/v3/submissions`
+- Method: `GET`
+- Parameters:
+  | Parameter | Type | Description |
+  |-----------|---------|-------------|
+  | _limit_ | Integer | How many submissions to get, from 1 to 100, `25` by default, other values are capped |
+- Response: An array of the submissions, sorted as newest first, without their answers. A submission's `timestamp` is the time it was submitted or last edited. Anonymous submissions have `isAnonymous` set and the short, translated `userDisplayName` "Anonymous", instead of "Anonymous response" as in [Get Form Submissions](#get-form-submissions).
+
+```
+"data": [
+  {
+    "id": 6,
+    "formId": 3,
+    "userId": "jonas",
+    "timestamp": 1611274453,
+    "userDisplayName": "jonas",
+    "isAnonymous": false,
+    "form": {
+      "id": 3,
+      "hash": "em4djk8B9BpXnkYG",
+      "title": "Form 1",
+      "headerImage": null,
+      "color": null
+    }
+  }
+]
+```
+
 ### Get Form Submissions
 
 Get all Submissions to a Form
@@ -1238,7 +1271,7 @@ Get all Submissions to a Form
   | Parameter | Type | Description |
   |------------------|----------|-------------|
   | _query_ | String | Phrase for full text search |
-  | _limit_ | Integer | How many items to get |
+  | _limit_ | Integer | How many items to get, from 1 to 1000, other values are capped |
   | _offset_ | Integer | How many items to skip for a pagination |
   | _before_ | Integer | Optional Unix timestamp, only submissions older than it. A submission's `timestamp` is the time it was submitted or last edited |
   | _after_ | Integer | Optional Unix timestamp, only submissions at or after it |
@@ -1415,7 +1448,7 @@ Get the submissions to a form through a public link share with the `results_resp
 - Parameters:
   | Parameter | Type | Description |
   |-----------|---------|-------------|
-  | _limit_ | Integer | How many items to get, from 1 to 1000, default 20 |
+  | _limit_ | Integer | How many items to get, from 1 to 1000, default 20, other values are capped |
   | _offset_ | Integer | How many items to skip for a pagination |
 - Response: As [Get Form Submissions](#get-form-submissions), newest first, with the display name of the respondent as `userDisplayName` ("Anonymous response" for anonymous submissions and those of deleted users), but without `userId` and without answers to `file` questions. `filteredSubmissionsCount` is the number of all submissions. **404 Not Found** (throttled) if the form has no link share with this token that has the `results_responses` permission, **403 Forbidden** if the form is not yet open.
 
