@@ -10,6 +10,7 @@ namespace OCA\Forms\Tests\Unit\Service;
 
 use OCA\Circles\CirclesManager;
 use OCA\Circles\Db\CircleRequest;
+use OCA\Circles\Events\ChangingCircleOwnerEvent;
 use OCA\Circles\Exceptions\CircleNotFoundException;
 use OCA\Circles\Model\Circle;
 use OCA\Circles\Model\FederatedUser;
@@ -19,6 +20,7 @@ use OCA\Forms\Service\CirclesService;
 use OCP\App\IAppManager;
 use OCP\Teams\ITeamFolderProvider;
 use OCP\Teams\ITeamManager;
+use OCP\Teams\ITeamOwnedResourceProvider;
 use OCP\Teams\TeamFolder;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -326,6 +328,16 @@ class CirclesServiceTest extends TestCase {
 	public function testGetUserLevel(?int $level, ?string $exception, bool $enabled, ?int $expected): void {
 		$service = $this->createServiceWithTeam($exception === null ? $this->createTeam($level) : new $exception(), $enabled);
 		$this->assertSame($expected, $service->getUserLevel('team', 'user'));
+	}
+
+	#[TestWith([false])]
+	#[TestWith([true])]
+	public function testTeamFormsNeedTheTeamsApp(bool $isEnabled): void {
+		$this->appManager->method('isEnabledForUser')->with('circles')->willReturn($isEnabled);
+		$service = new CirclesService($this->appManager, $this->container, $this->logger);
+
+		$isSupported = interface_exists(ITeamOwnedResourceProvider::class) && class_exists(ChangingCircleOwnerEvent::class);
+		$this->assertSame($isEnabled && $isSupported, $service->areTeamFormsAvailable());
 	}
 
 	public function testGetTeamsForForms(): void {

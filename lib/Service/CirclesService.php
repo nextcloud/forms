@@ -11,12 +11,14 @@ namespace OCA\Forms\Service;
 
 use OCA\Circles\CirclesManager;
 use OCA\Circles\Db\CircleRequest;
+use OCA\Circles\Events\ChangingCircleOwnerEvent;
 use OCA\Circles\Exceptions\CircleNotFoundException;
 use OCA\Circles\Model\Circle;
 use OCA\Circles\Model\Member;
 use OCA\Circles\Service\FederatedUserService;
 use OCP\App\IAppManager;
 use OCP\Teams\ITeamManager;
+use OCP\Teams\ITeamOwnedResourceProvider;
 use OCP\Teams\TeamFolder;
 use Psr\Container\ContainerInterface;
 use Psr\Log\LoggerInterface;
@@ -56,10 +58,12 @@ class CirclesService {
 	}
 
 	/**
-	 * Whether teams can own forms on this server
+	 * Whether teams can own forms on this server, which needs Nextcloud 36 with the Teams app
 	 */
 	public function areTeamFormsAvailable(): bool {
-		return false;
+		return $this->circlesEnabled
+			&& interface_exists(ITeamOwnedResourceProvider::class)
+			&& class_exists(ChangingCircleOwnerEvent::class);
 	}
 
 	/**
