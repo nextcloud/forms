@@ -341,11 +341,20 @@ import type { PropType } from 'vue'
 import type { FormsForm, FormsQuestion } from '../../types/Entities.d.ts'
 
 import { getCurrentUser } from '@nextcloud/auth'
+import { subscribe, unsubscribe } from '@nextcloud/event-bus'
 import { loadState } from '@nextcloud/initial-state'
 import { t } from '@nextcloud/l10n'
 import moment from '@nextcloud/moment'
 import { vOnClickOutside as ClickOutside } from '@vueuse/components'
-import { computed, defineComponent, nextTick, ref, watch } from 'vue'
+import {
+	computed,
+	defineComponent,
+	nextTick,
+	onBeforeUnmount,
+	onMounted,
+	ref,
+	watch,
+} from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcDateTimePicker from '@nextcloud/vue/components/NcDateTimePicker'
@@ -756,39 +765,49 @@ export default defineComponent({
 			},
 			{ immediate: true },
 		)
-		watch(
-			confirmationEmailQuestions,
-			() => {
-				const selectedRecipientId = props.form.confirmationEmailQuestionId
-				const hasValidSelectedRecipient =
-					selectedRecipientId !== null
-					&& confirmationEmailQuestions.value.some(
-						(question) => question.id === selectedRecipientId,
-					)
 
-				if (selectedRecipientId !== null && !hasValidSelectedRecipient) {
-					if (emailQuestionCount.value === 1) {
-						saveConfirmationEmailQuestionId(
-							confirmationEmailQuestions.value[0].id,
-						)
-					} else {
-						saveConfirmationEmailQuestionId(null)
-					}
-					return
-				}
+		/**
+		 * Choose the recipient of the confirmation email again after a change of the form was saved,
+		 * if the chosen question is no email question any more or if there is only one to choose.
+		 * Nothing is chosen while the form is locked or archived.
+		 *
+		 * @param formId the id of the saved form
+		 */
+		const onFormSaved = async (formId: unknown): Promise<void> => {
+			await nextTick()
+			if (formId !== props.form.id || props.locked || formArchived.value) {
+				return
+			}
+			const selectedRecipientId = props.form.confirmationEmailQuestionId
+			const hasValidSelectedRecipient =
+				selectedRecipientId !== null
+				&& confirmationEmailQuestions.value.some(
+					(question) => question.id === selectedRecipientId,
+				)
 
-				if (
-					props.form.confirmationEmailEnabled
-					&& emailQuestionCount.value === 1
-					&& props.form.confirmationEmailQuestionId === null
-				) {
+			if (selectedRecipientId !== null && !hasValidSelectedRecipient) {
+				if (emailQuestionCount.value === 1) {
 					saveConfirmationEmailQuestionId(
 						confirmationEmailQuestions.value[0].id,
 					)
+				} else {
+					saveConfirmationEmailQuestionId(null)
 				}
-			},
-			{ deep: true },
-		)
+				return
+			}
+
+			if (
+				props.form.confirmationEmailEnabled
+				&& emailQuestionCount.value === 1
+				&& props.form.confirmationEmailQuestionId === null
+			) {
+				saveConfirmationEmailQuestionId(
+					confirmationEmailQuestions.value[0].id,
+				)
+			}
+		}
+		onMounted(() => subscribe('forms:last-updated:set', onFormSaved))
+		onBeforeUnmount(() => unsubscribe('forms:last-updated:set', onFormSaved))
 
 		/**
 		 * Save Form-Properties

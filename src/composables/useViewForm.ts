@@ -20,6 +20,12 @@ import { LARGE_FORM_NOTE_MS, LARGE_FORM_QUESTIONS } from '../models/Constants.ts
 import CancelableRequest from '../utils/CancelableRequest.ts'
 import logger from '../utils/Logger.ts'
 import OcsResponse2Data from '../utils/OcsResponse2Data.ts'
+import { queueQuestionRequest } from './useQuestion.ts'
+
+/**
+ * Queues the changes of the recipient of the confirmation email, no question has this id
+ */
+const RECIPIENT_QUEUE_ID = 0
 
 export interface ViewFormLike {
 	id: number
@@ -45,7 +51,7 @@ export interface UseViewFormResult {
 	onShareForm: () => void
 	fetchFullForm: (id: number) => Promise<void>
 	saveFormProperty: (key: string) => Promise<void>
-	saveFormPropertyValue: (key: string, value: unknown) => Promise<void>
+	saveFormPropertyValue: (key: string, value: unknown) => Promise<boolean>
 	focusTitle: () => void
 }
 
@@ -131,26 +137,40 @@ export function useViewForm(options: UseViewFormOptions): UseViewFormResult {
 		}
 	}
 
+	/**
+	 * Save a property of the form, and tell the user if that fails. Changes of the recipient of the confirmation
+	 * email are saved one after another, each once the open changes of its question are saved.
+	 *
+	 * @param key the name of the property
+	 * @param value its new value
+	 * @return whether it was saved
+	 */
 	const saveFormPropertyValue = async (
 		key: string,
 		value: unknown,
-	): Promise<void> => {
+	): Promise<boolean> => {
 		const form = getForm()
 		try {
-			await axios.patch(
-				generateOcsUrl('apps/forms/api/v3/forms/{id}', {
-					id: form.id,
-				}),
-				{
-					keyValuePairs: {
-						[key]: value,
+			const save = () =>
+				axios.patch(
+					generateOcsUrl('apps/forms/api/v3/forms/{id}', {
+						id: form.id,
+					}),
+					{
+						keyValuePairs: {
+							[key]: value,
+						},
 					},
-				},
-			)
+				)
+			await (key === 'confirmationEmailQuestionId'
+				? queueQuestionRequest([RECIPIENT_QUEUE_ID, Number(value)], save)
+				: save())
 			emitEvent('forms:last-updated:set', form.id)
+			return true
 		} catch (error) {
 			logger.error('Error saving form property', { error })
 			showError(t('forms', 'Error while saving form'))
+			return false
 		}
 	}
 
