@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+import type { Page } from '@playwright/test'
+
 import { expect, mergeTests } from '@playwright/test'
 import { test as formTest } from '../support/fixtures/form.ts'
 import { test as appNavigationTest } from '../support/fixtures/navigation.ts'
@@ -95,6 +97,203 @@ test.describe('Form settings', () => {
 		await saved
 		await expect(limit).toHaveValue('1000')
 		await expect(limit).not.toHaveAttribute('aria-invalid')
+	})
+
+	/**
+	 * Hold back changes of the settings of forms until they are refused
+	 *
+	 * @param page the page
+	 * @return the keys of the changes, and a function that refuses the open ones
+	 */
+	async function holdChanges(
+		page: Page,
+	): Promise<{ changes: string[]; refuse: () => void }> {
+		const changes: string[] = []
+		const open: (() => void)[] = []
+		await page.route(/\/api\/v3\/forms\/\d+$/, async (route) => {
+			if (route.request().method() !== 'PATCH') {
+				return route.fallback()
+			}
+			const answered = new Promise<void>((resolve) => open.push(resolve))
+			changes.push(
+				...Object.keys(route.request().postDataJSON().keyValuePairs),
+			)
+			await answered
+			await route.fulfill({ status: 403 })
+		})
+		return {
+			changes,
+			refuse: () => open.splice(0).forEach((answer) => answer()),
+		}
+	}
+
+	test('A refused setting is set back', async ({ page }) => {
+		const { changes, refuse } = await holdChanges(page)
+		const limit = page.getByRole('switch', { name: 'Limit number of responses' })
+		await limit.click({ force: true })
+		await expect(limit).toBeChecked()
+		await expect.poll(() => changes).toEqual(['maxSubmissions'])
+		refuse()
+		await expect(limit).not.toBeChecked()
+
+		await limit.click({ force: true })
+		await expect(limit).toBeChecked()
+		await limit.click({ force: true })
+		await expect.poll(() => changes).toHaveLength(3)
+		refuse()
+		await page.waitForTimeout(600)
+		await expect(limit).not.toBeChecked()
+
+		const message = page.getByRole('switch', {
+			name: 'Custom submission message',
+		})
+		await message.click({ force: true })
+		await expect(message).toBeChecked()
+		await expect.poll(() => changes).toHaveLength(4)
+		refuse()
+		await expect(message).not.toBeChecked()
+
+		await page.getByRole('tab', { name: /Sharing/ }).click()
+		const permitAll = page.getByRole('switch', {
+			name: 'All logged in accounts',
+		})
+		await permitAll.click({ force: true })
+		await expect(permitAll).toBeChecked()
+		await expect.poll(() => changes).toHaveLength(5)
+		refuse()
+		await expect(permitAll).not.toBeChecked()
+	})
+
+	test('A refused text stays in its field', async ({ page }) => {
+		const enabled = waitForApiResponse(page, 'PATCH')
+		await page
+			.getByRole('switch', { name: 'Custom submission message' })
+			.click({ force: true })
+		await enabled
+		const { changes, refuse } = await holdChanges(page)
+		const message = page.getByRole('textbox', {
+			name: 'Custom submission message',
+		})
+		await message.fill('Thank you')
+		await message.blur()
+		await expect.poll(() => changes).toEqual(['submissionMessage'])
+		refuse()
+
+		await expect(page.getByText('Error while saving form')).toBeVisible()
+		await expect(page.getByText('Thank you')).toBeVisible()
+
+		const messageSwitch = page.getByRole('switch', {
+			name: 'Custom submission message',
+		})
+		await messageSwitch.click({ force: true })
+		await expect.poll(() => changes).toHaveLength(2)
+		refuse()
+		await expect(messageSwitch).toBeChecked()
+		await expect(page.getByText('Thank you')).toHaveCount(0)
+	})
+
+	test('A refused setting is set back to what an earlier change saved', async ({
+		page,
+	}) => {
+		const answered: boolean[] = []
+		let release = () => {}
+		const released = new Promise<void>((resolve) => (release = resolve))
+		await page.route(/\/api\/v3\/forms\/\d+$/, async (route) => {
+			if (route.request().method() !== 'PATCH') {
+				return route.fallback()
+			}
+			const isFirst =
+				route.request().postDataJSON().keyValuePairs.maxSubmissions !== null
+			if (isFirst) {
+				await released
+				await route.continue()
+			} else {
+				await route.fulfill({ status: 500 })
+			}
+			answered.push(isFirst)
+		})
+
+		const limit = page.getByRole('switch', { name: 'Limit number of responses' })
+		await limit.click({ force: true })
+		await expect(limit).toBeChecked()
+		await limit.click({ force: true })
+		await expect(limit).not.toBeChecked()
+		await expect.poll(() => answered).toEqual([false])
+		release()
+
+		await expect(limit).toBeChecked()
+		expect(answered).toEqual([false, true])
+	})
+
+	test('A refused recipient of the confirmation email is not sent again', async ({
+		page,
+		form,
+	}) => {
+		const hash = page.url().match(/apps\/forms\/([^/]+)/)?.[1]
+		const forms = await api(page.request, 'GET', '/forms')
+		const { id } = forms.find((listed: { hash: string }) => listed.hash === hash)
+		const [question] = (await api(page.request, 'GET', `/forms/${id}`)).questions
+		await api(page.request, 'PATCH', `/forms/${id}/questions/${question.id}`, {
+			keyValuePairs: { extraSettings: { validationType: 'email' } },
+		})
+		await api(page.request, 'PATCH', `/forms/${id}`, {
+			keyValuePairs: { confirmationEmailQuestionId: question.id },
+		})
+		await page.reload()
+		await page.getByRole('button', { name: /Share/ }).click()
+		await expect(page.getByRole('textbox', { name: /title of/i })).toBeVisible()
+		const { changes, refuse } = await holdChanges(page)
+
+		const [emailQuestion] = await form.getQuestions()
+		await emailQuestion.delete()
+
+		await expect.poll(() => changes).toEqual(['confirmationEmailQuestionId'])
+		refuse()
+		await page.waitForTimeout(1500)
+		expect(changes).toHaveLength(1)
+	})
+
+	test('A new email question receives the confirmation email', async ({
+		page,
+		form,
+	}) => {
+		await page.route(/\/api\/v3\/forms\/\d+$/, async (route) => {
+			if (route.request().method() !== 'GET') {
+				return route.fallback()
+			}
+			const response = await route.fetch()
+			const json = await response.json()
+			json.ocs.data.confirmationEmailEnabled = true
+			await route.fulfill({ response, json })
+		})
+		await page.reload()
+		await expect(page.getByRole('textbox', { name: /title of/i })).toBeVisible()
+
+		const saved = page.waitForResponse(
+			(response) =>
+				response.request().method() === 'PATCH'
+				&& /\/api\/v3\/forms\/\d+$/.test(response.url()),
+		)
+		let release = () => {}
+		const released = new Promise<void>((resolve) => (release = resolve))
+		await page.route(/\/questions\/\d+$/, async (route) => {
+			await released
+			await route.continue()
+		})
+		const [question] = await form.getQuestions()
+		const titleSent = page.waitForRequest(/\/questions\/\d+$/)
+		await question.titleInput.fill('Your email address')
+		await titleSent
+		await question.section.getByRole('button', { name: /Input types/ }).click()
+		await page.getByRole('menuitemradio', { name: 'Email address' }).click()
+
+		await page.waitForTimeout(600)
+		release()
+		const response = await saved
+		expect(response.status()).toBe(200)
+		expect(Object.keys(response.request().postDataJSON().keyValuePairs)).toEqual(
+			['confirmationEmailQuestionId'],
+		)
 	})
 
 	test('Closing a form blocks submissions', async ({ page, topBar }) => {

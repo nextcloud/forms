@@ -138,6 +138,16 @@ export default defineComponent({
 		const commentsView = ref<CommentsViewLike | null>(null)
 		const localShares = ref<FormsShare[]>([...props.form.shares])
 		const localFormOverrides = ref<Record<string, unknown>>({})
+		const pendingChanges = new Map<
+			string,
+			{
+				open: number
+				last: symbol
+				isRefused: boolean
+				showsUnsavedText: boolean
+				savedValue: unknown
+			}
+		>()
 
 		const canEdit = computed<boolean>(() =>
 			props.form?.permissions?.includes(PERMISSION_TYPES.PERMISSION_EDIT),
@@ -227,15 +237,15 @@ export default defineComponent({
 		}
 
 		/**
-		 * Save Form-Properties
+		 * Show a value of a property of the form
 		 *
-		 * @param property The Name of the Property to update
-		 * @param newVal The new Property value
+		 * @param property The name of the property
+		 * @param value The value
 		 */
-		const onPropertyChange = (property: string, newVal: unknown): void => {
+		const showProperty = (property: string, value: unknown): void => {
 			localFormOverrides.value = {
 				...localFormOverrides.value,
-				[property]: newVal,
+				[property]: value,
 			}
 
 			emit('update:form', {
@@ -243,8 +253,54 @@ export default defineComponent({
 				...localFormOverrides.value,
 				shares: localShares.value,
 			})
+		}
 
-			void viewForm.saveFormPropertyValue(property, newVal)
+		/**
+		 * Save Form-Properties. When the last change of a property could not be saved, its last saved value is shown
+		 * again once all open changes are answered. A typed text stays for another try.
+		 *
+		 * @param property The Name of the Property to update
+		 * @param newVal The new Property value
+		 */
+		const onPropertyChange = async (
+			property: string,
+			newVal: unknown,
+		): Promise<void> => {
+			const id = Symbol(property)
+			const pending = pendingChanges.get(property) ?? {
+				open: 0,
+				last: id,
+				isRefused: false,
+				showsUnsavedText: false,
+				savedValue: sidebarForm.value[property as keyof FormsForm],
+			}
+			pending.open++
+			pending.last = id
+			pendingChanges.set(property, pending)
+			showProperty(property, newVal)
+
+			const isSaved = await viewForm.saveFormPropertyValue(property, newVal)
+			if (pendingChanges.get(property) !== pending) {
+				return
+			}
+			if (isSaved) {
+				pending.savedValue = newVal
+			}
+			if (pending.last === id) {
+				const isTypedText = typeof newVal === 'string' && newVal !== ''
+				pending.isRefused = !isSaved && !isTypedText
+				pending.showsUnsavedText = !isSaved && isTypedText
+			}
+			pending.open--
+			if (pending.open > 0) {
+				return
+			}
+			if (!pending.showsUnsavedText) {
+				pendingChanges.delete(property)
+			}
+			if (pending.isRefused) {
+				showProperty(property, pending.savedValue)
+			}
 		}
 
 		/**
@@ -314,6 +370,7 @@ export default defineComponent({
 			(newId) => {
 				localShares.value = [...props.form.shares]
 				localFormOverrides.value = {}
+				pendingChanges.clear()
 
 				// Only update comments when the Comments tab is active
 				if (props.active !== 'forms-comments') {
