@@ -1169,7 +1169,38 @@ class FormsService {
 	}
 
 	/**
-	 * Get all forms shared to the user
+	 * Get the forms a user has the rights of the owner of: their own ones, and those of the teams they own or administrate
+	 *
+	 * @param ?string $queryTerm only return forms with this text in the title or description
+	 * @return list<Form>
+	 */
+	public function getOwnedForms(IUser $user, ?string $queryTerm = null): array {
+		$userId = $user->getUID();
+		$teamIds = array_filter(
+			$this->circlesService->getUserTeamIds($userId),
+			fn (string $teamId): bool => $this->circlesService->getUserLevel($teamId, $userId) >= Constants::TEAM_LEVEL_ADMIN,
+		);
+		$forms = $this->formMapper->findAllByOwnerId($userId, $queryTerm, false, array_values($teamIds));
+		return array_values(array_filter($forms, fn (Form $form): bool => $this->isFormOwner($form, $userId)));
+	}
+
+	/**
+	 * Get the forms in the trash that the current user may restore, most recently trashed first
+	 *
+	 * @return list<Form>
+	 */
+	public function getTrashedForms(): array {
+		$userId = $this->currentUser->getUID();
+		$forms = $this->formMapper->findTrashedByOwnerId(
+			$userId,
+			time() - $this->configService->getTrashRetentionDays() * 86400,
+			$this->circlesService->getUserTeamIds($userId),
+		);
+		return array_values(array_filter($forms, $this->canTrashForm(...)));
+	}
+
+	/**
+	 * Get all forms shared to the user, without those they have the rights of the owner of
 	 * @param IUser $user User to query shared forms for
 	 * @param bool $filterShown Set to false to also include forms shared but not visible on sidebar
 	 */
@@ -1182,6 +1213,7 @@ class FormsService {
 			$teams,
 			$filterShown,
 		);
+		$forms = array_filter($forms, fn (Form $form): bool => !$this->isFormOwner($form, $user->getUID()));
 
 		return $this->filterShownSharedForms($forms);
 	}
@@ -2041,7 +2073,7 @@ class FormsService {
 		$teams = $this->circlesService->getUserTeamIds($this->currentUser->getUID());
 
 		try {
-			$ownedForms = $this->formMapper->findAllByOwnerId($this->currentUser->getUID(), $query->getTerm());
+			$ownedForms = $this->getOwnedForms($this->currentUser, $query->getTerm());
 			$sharedForms = $this->formMapper->findSharedForms(
 				$this->currentUser->getUID(),
 				$groups,
@@ -2049,7 +2081,7 @@ class FormsService {
 				true,
 				$query->getTerm()
 			);
-			$formsList = array_merge($ownedForms, $sharedForms);
+			$formsList = array_merge($ownedForms, array_filter($sharedForms, fn (Form $form): bool => !$this->isFormOwner($form)));
 		} catch (DoesNotExistException) {
 			// silent catch
 		}

@@ -14,6 +14,7 @@ use OCA\Forms\Service\UploadedFilesShareService;
 use OCP\AppFramework\Db\Entity;
 use OCP\AppFramework\Db\QBMapper;
 use OCP\Comments\ICommentsManager;
+use OCP\DB\QueryBuilder\ICompositeExpression;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IDBConnection;
 use OCP\Share\IShare;
@@ -172,7 +173,7 @@ class FormMapper extends QBMapper {
 	}
 
 	/**
-	 * Get forms shared with the user, without the forms in the trash
+	 * Get forms shared with the user, without the forms in the trash. Forms of teams are included whatever the role of the user in the team.
 	 * @param string $userId The user ID
 	 * @param string[] $groups IDs of groups the user is memeber of
 	 * @param string[] $teams IDs of teams the user is memeber of
@@ -230,7 +231,10 @@ class FormMapper extends QBMapper {
 			->from($this->getTableName(), 'forms')
 			->leftJoin('forms', $this->shareMapper->getTableName(), 'shares', $qbShares->expr()->eq('forms.id', 'shares.form_id'))
 			->where($memberOrPublic)
-			->andWhere($qbShares->expr()->neq('forms.owner_id', $qbShares->createNamedParameter($userId, IQueryBuilder::PARAM_STR, ':owner_id')));
+			->andWhere($qbShares->expr()->orX(
+				$qbShares->expr()->neq('forms.owner_id', $qbShares->createNamedParameter($userId, IQueryBuilder::PARAM_STR, ':owner_id')),
+				$qbShares->expr()->isNotNull('forms.team_id'),
+			));
 
 		// Select the whole forms for the DISTINCT shared forms IDs
 		$qbForms->select('*')
@@ -264,16 +268,15 @@ class FormMapper extends QBMapper {
 	/**
 	 * @param string $queryTerm optional: The search query for universal search
 	 * @param bool $includeTrashed whether the forms in the trash are returned too
+	 * @param list<string> $teamIds teams whose forms are returned too
 	 * @return Form[]
 	 */
-	public function findAllByOwnerId(string $ownerId, ?string $queryTerm = null, bool $includeTrashed = false): array {
+	public function findAllByOwnerId(string $ownerId, ?string $queryTerm = null, bool $includeTrashed = false, array $teamIds = []): array {
 		$qb = $this->db->getQueryBuilder();
 
 		$qb->select('*')
 			->from($this->getTableName())
-			->where(
-				$qb->expr()->eq('owner_id', $qb->createNamedParameter($ownerId))
-			)
+			->where($this->ownedBy($qb, $ownerId, $teamIds))
 			//Last updated forms first, then newest forms first
 			->addOrderBy('last_updated', 'DESC')
 			->addOrderBy('created', 'DESC');
@@ -299,19 +302,31 @@ class FormMapper extends QBMapper {
 	 * Get the forms of an owner that are in the trash, most recently trashed first
 	 *
 	 * @param int $notBefore Unix timestamp; forms moved to the trash earlier are due for permanent deletion and left out
+	 * @param list<string> $teamIds teams whose forms are returned too
 	 * @return Form[]
 	 */
-	public function findTrashedByOwnerId(string $ownerId, int $notBefore): array {
+	public function findTrashedByOwnerId(string $ownerId, int $notBefore, array $teamIds = []): array {
 		$qb = $this->db->getQueryBuilder();
 
 		$qb->select('*')
 			->from($this->getTableName())
-			->where($qb->expr()->eq('owner_id', $qb->createNamedParameter($ownerId)))
+			->where($this->ownedBy($qb, $ownerId, $teamIds))
 			->andWhere($qb->expr()->gte('deleted_at', $qb->createNamedParameter($notBefore, IQueryBuilder::PARAM_INT)))
 			->addOrderBy('deleted_at', 'DESC')
 			->addOrderBy('id', 'DESC');
 
 		return $this->findEntities($qb);
+	}
+
+	/**
+	 * @param list<string> $teamIds
+	 */
+	private function ownedBy(IQueryBuilder $qb, string $ownerId, array $teamIds): ICompositeExpression {
+		$ownedBy = $qb->expr()->orX($qb->expr()->eq('owner_id', $qb->createNamedParameter($ownerId)));
+		if ($teamIds !== []) {
+			$ownedBy->add($qb->expr()->in('team_id', $qb->createNamedParameter($teamIds, IQueryBuilder::PARAM_STR_ARRAY)));
+		}
+		return $ownedBy;
 	}
 
 	/**
