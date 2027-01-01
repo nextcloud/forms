@@ -83,6 +83,9 @@
 		</template>
 
 		<div class="question__content">
+			<p v-if="readOnly" class="hidden-visually" aria-live="polite">
+				{{ statusMessage }}
+			</p>
 			<ul>
 				<NcListItem
 					v-for="uploadedFile of uploadedFiles"
@@ -163,7 +166,7 @@ import axios from '@nextcloud/axios'
 import { showError } from '@nextcloud/dialogs'
 import { formatFileSize } from '@nextcloud/files'
 import { loadState } from '@nextcloud/initial-state'
-import { n, t } from '@nextcloud/l10n'
+import { getLanguage, n, t } from '@nextcloud/l10n'
 import { generateOcsUrl } from '@nextcloud/router'
 import { computed, defineComponent, onMounted, ref } from 'vue'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
@@ -187,6 +190,7 @@ import {
 	useQuestion,
 } from '../../composables/useQuestion.ts'
 import fileTypes from '../../models/FileTypes.ts'
+import { formatList } from '../../utils/Jumps.ts'
 import logger from '../../utils/Logger.ts'
 import OcsResponse2Data from '../../utils/OcsResponse2Data.ts'
 
@@ -261,6 +265,8 @@ export default defineComponent({
 		const availableUnits = computed<FileSizeUnit[]>(() => {
 			return Object.keys(FILE_SIZE_UNITS) as FileSizeUnit[]
 		})
+
+		const statusMessage = ref('')
 
 		const uploadedFiles = computed<UploadedFileValue[]>(() => {
 			return values.value
@@ -383,11 +389,13 @@ export default defineComponent({
 			let response
 			try {
 				fileLoading.value = true
+				statusMessage.value = t('forms', 'Uploading …')
 				response = await axios.post(url, formData, {
 					headers: { 'Content-Type': 'multipart/form-data' },
 				})
 			} catch (error) {
 				logger.error('Error while submitting the form', { error })
+				statusMessage.value = ''
 				const errorResponse = (
 					error as {
 						response?: {
@@ -424,10 +432,19 @@ export default defineComponent({
 				currentInput.value = ''
 			}
 
-			emit('update:values', [
-				...values.value,
-				...(OcsResponse2Data(response) as UploadedFileValue[]),
-			])
+			const files = OcsResponse2Data(response) as UploadedFileValue[]
+			emit('update:values', [...values.value, ...files])
+			statusMessage.value = t(
+				'forms',
+				'{files} uploaded',
+				{
+					files: formatList(
+						files.map(({ fileName }) => fileName),
+						getLanguage(),
+					),
+				},
+				{ escape: false, sanitize: false },
+			)
 		}
 
 		const onMaxAllowedFilesCountInput = (
@@ -506,7 +523,16 @@ export default defineComponent({
 				(value) => value.uploadedFileId !== uploadedFileId,
 			)
 
+			const deleted = values.value.find(
+				(value) => value.uploadedFileId === uploadedFileId,
+			)
 			emit('update:values', remainingValues)
+			statusMessage.value = t(
+				'forms',
+				'{file} deleted',
+				{ file: deleted?.fileName ?? '' },
+				{ escape: false, sanitize: false },
+			)
 		}
 
 		const validate = async (): Promise<boolean> => {
@@ -548,6 +574,7 @@ export default defineComponent({
 			maxFileSizeValue,
 			allowedFileTypesDialogOpened,
 			availableUnits,
+			statusMessage,
 			uploadedFiles,
 			maxAllowedFilesCount,
 			uploadButtonLabel,
