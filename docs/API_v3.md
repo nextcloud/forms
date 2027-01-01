@@ -1622,7 +1622,7 @@ Update an existing submission (only allowed when `allowEditSubmissions` is set o
     - The form must have `allowEditSubmissions` enabled.
     - Only the user who created the submission may update it.
     - Answers are validated the same way as on submit.
-    - The answers replace all stored answers of the submission; answers to questions the [jumps](DataStructure.md#jumps) skip are not stored.
+    - The answers replace all stored answers of the submission, except those to deleted questions; answers to questions the [jumps](DataStructure.md#jumps) skip are not stored.
 - Response: **Status-Code OK**, as well as the id of the updated submission.
 
 ```

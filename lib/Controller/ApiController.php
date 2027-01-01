@@ -2348,8 +2348,8 @@ class ApiController extends OCSController {
 		$submission->setTimestamp(time());
 		$this->submissionMapper->update($submission);
 
-		// Delete current answers
-		$this->answerMapper->deleteBySubmission($submissionId);
+		// Delete current answers, those to deleted questions are kept
+		$this->answerMapper->deleteBySubmission($submissionId, array_column($questions, 'id'));
 
 		try {
 			// Process Answers
