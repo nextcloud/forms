@@ -325,3 +325,33 @@ for (const outcome of ['failure', 'success'] as const) {
 		await expect(page.getByRole('link', { name: /Pending form/ })).toHaveCount(0)
 	})
 }
+
+test('The title of a public page names the form or says why it is not shown', async ({
+	page,
+	browser,
+}) => {
+	const form = await api(page.request, 'POST', '/forms')
+	const url = `/forms/${form.id}`
+	await api(page.request, 'PATCH', url, {
+		keyValuePairs: { title: 'Summer party' },
+	})
+	const share = await api(page.request, 'POST', `${url}/shares`, {
+		shareType: 3,
+		shareWith: '',
+	})
+
+	await page.goto(`apps/forms/${form.hash}/submit`)
+	await expect(page).toHaveTitle(/^Summer party - Forms/)
+
+	const context = await browser.newContext({
+		storageState: { cookies: [], origins: [] },
+	})
+	const guest = await context.newPage()
+	await guest.goto(`apps/forms/s/${share.shareWith}`)
+	await expect(guest).toHaveTitle(/^Summer party - Forms/)
+
+	await api(page.request, 'PATCH', url, { keyValuePairs: { expires: 1 } })
+	await guest.reload()
+	await expect(guest).toHaveTitle(/^Form expired - Forms/)
+	await context.close()
+})

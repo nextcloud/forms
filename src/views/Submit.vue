@@ -6,7 +6,8 @@
 <template>
 	<NcAppContent
 		:class="{ 'app-content--public': publicView && !summaryUrl }"
-		:pageHeading="t('forms', 'Submit form')">
+		:pageHeading="t('forms', 'Submit form')"
+		:pageTitle="`${formTitle} - ${t('forms', 'Forms')}`">
 		<TopBar
 			v-if="!publicView"
 			:archived="isArchived"
@@ -470,7 +471,6 @@ import {
 	isEmptySection,
 	QUESTION_TYPE_SECTION,
 } from '../utils/Sections.ts'
-import SetWindowTitle from '../utils/SetWindowTitle.ts'
 import {
 	getShuffleSeed,
 	removeShuffleSeed,
@@ -2044,7 +2044,6 @@ export default defineComponent({
 					return
 				}
 				initAnswers()
-				SetWindowTitle(viewForm.formTitle.value)
 			},
 		)
 
@@ -2127,8 +2126,6 @@ export default defineComponent({
 			} else {
 				initAnswers()
 			}
-
-			SetWindowTitle(viewForm.formTitle.value)
 		})
 
 		// Non reactive properties
