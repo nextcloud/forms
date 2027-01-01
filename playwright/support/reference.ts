@@ -12,14 +12,16 @@ type Reference = { richObjectType: string; richObject: Record<string, unknown> }
  *
  * @param page the current page
  * @param link the link to a form
+ * @param isGuest whether to use the endpoint for pages without account
  * @return the preview data, null if the link has no preview for the user
  */
 export async function resolveReference(
 	page: Page,
 	link: string,
+	isGuest = false,
 ): Promise<Reference | null> {
 	const response = await page.request.get(
-		`../ocs/v2.php/references/resolve?reference=${encodeURIComponent(link)}`,
+		`../ocs/v2.php/references/${isGuest ? 'resolvePublic' : 'resolve'}?reference=${encodeURIComponent(link)}${isGuest ? '&sharingToken=none' : ''}`,
 		{ headers: { 'OCS-APIRequest': 'true', Accept: 'application/json' } },
 	)
 	return (await response.json()).ocs.data.references[link]

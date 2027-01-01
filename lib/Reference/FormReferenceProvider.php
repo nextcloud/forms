@@ -13,28 +13,42 @@ use OCA\Forms\AppInfo\Application;
 use OCA\Forms\Constants;
 use OCA\Forms\Db\Form;
 use OCA\Forms\Db\FormMapper;
+use OCA\Forms\Db\Share;
 use OCA\Forms\Db\ShareMapper;
 use OCA\Forms\Db\SubmissionMapper;
 use OCA\Forms\Service\FormsService;
 use OCA\Forms\Service\HeaderImageService;
+use OCP\Accounts\IAccountManager;
 use OCP\AppFramework\Db\IMapperException;
+use OCP\Collaboration\Reference\IPublicReferenceProvider;
 use OCP\Collaboration\Reference\IReference;
-use OCP\Collaboration\Reference\IReferenceProvider;
 use OCP\Collaboration\Reference\Reference;
+use OCP\ICache;
+use OCP\ICacheFactory;
 use OCP\IL10N;
+use OCP\IMemcache;
+use OCP\IRequest;
 use OCP\IURLGenerator;
 use OCP\IUserManager;
 
 /**
- * Previews of links to forms of this instance, with the data and the actions the current user has access to
+ * Previews of links to forms of this instance. An internal link shows the data and the actions the current user has
+ * access to, a public or embedded link shows everyone what its page shows.
  *
- * @psalm-type FormsReferenceLink = array{hash: string, view: string}
+ * @psalm-type FormsReferenceLink = array{type: 'internal'|'s'|'embed', hash: string, view: string}
  */
-class FormReferenceProvider implements IReferenceProvider {
+class FormReferenceProvider implements IPublicReferenceProvider {
 	public const RICH_OBJECT_TYPE = 'forms_form';
+
+	/** The number of different public links an address can fail to look up per period in seconds */
+	public const MAX_FAILED_LOOKUPS = 100;
+	private const FAILED_LOOKUPS_PERIOD = 1800;
+	private const IPV4_MAPPED_PREFIX = "\0\0\0\0\0\0\0\0\0\0\xff\xff";
 
 	/** @var array<string, ?array<string, mixed>> */
 	private array $cards = [];
+
+	private readonly ICache $failedLookups;
 
 	/**
 	 * @psalm-suppress PossiblyUnusedMethod
@@ -47,9 +61,13 @@ class FormReferenceProvider implements IReferenceProvider {
 		private readonly HeaderImageService $headerImageService,
 		private readonly IURLGenerator $urlGenerator,
 		private readonly IUserManager $userManager,
+		private readonly IAccountManager $accountManager,
+		private readonly IRequest $request,
+		ICacheFactory $cacheFactory,
 		private readonly IL10N $l10n,
 		private readonly ?string $userId,
 	) {
+		$this->failedLookups = $cacheFactory->createDistributed('forms_reference_failed_lookups');
 	}
 
 	#[\Override]
@@ -62,7 +80,21 @@ class FormReferenceProvider implements IReferenceProvider {
 	 */
 	#[\Override]
 	public function resolveReference(string $referenceText): ?IReference {
-		$card = $this->getCard($referenceText);
+		return $this->createReference($referenceText, $this->getCard($referenceText));
+	}
+
+	/**
+	 * @return ?IReference null for an internal link and for a public link that does not show its page
+	 */
+	#[\Override]
+	public function resolveReferencePublic(string $referenceText, string $sharingToken): ?IReference {
+		return $this->createReference($referenceText, $this->isPublicLink($referenceText) ? $this->getCard($referenceText) : null);
+	}
+
+	/**
+	 * @param ?array<string, mixed> $card
+	 */
+	private function createReference(string $referenceText, ?array $card): ?IReference {
 		if ($card === null) {
 			return null;
 		}
@@ -89,19 +121,32 @@ class FormReferenceProvider implements IReferenceProvider {
 		return $this->l10n->getLanguageCode() . '#' . md5(json_encode($this->getCard($referenceId), JSON_THROW_ON_ERROR));
 	}
 
+	#[\Override]
+	public function getCacheKeyPublic(string $referenceId, string $sharingToken): ?string {
+		return $this->isPublicLink($referenceId) ? $this->getCacheKey($referenceId) : '';
+	}
+
 	/**
-	 * @return ?FormsReferenceLink the hash of the form and the linked view, or null for any other address
+	 * @return ?FormsReferenceLink the hash of the form or its public share and the linked view, or null for any other address
 	 */
 	private function parseLink(string $link): ?array {
 		$bases = array_map(
 			fn (string $path): string => preg_quote($this->urlGenerator->getAbsoluteURL($path . '/apps/' . Application::APP_ID), '~'),
 			['', '/index.php'],
 		);
-		$pattern = '~^(?:' . implode('|', $bases) . ')/([a-zA-Z0-9]{16,})(?:/(edit|submit(?:/\d+)?|results(?:/(?:summary|responses))?))?/?(?:[?#]\S*)?$~D';
-		if (preg_match($pattern, $link, $matches) !== 1) {
-			return null;
+		$base = '~^(?:' . implode('|', $bases) . ')';
+		$end = '/?(?:[?#]\S*)?$~D';
+		if (preg_match($base . '/([a-zA-Z0-9]{16,})(?:/(edit|submit(?:/\d+)?|results(?:/(?:summary|responses))?))?' . $end, $link, $matches) === 1) {
+			return ['type' => 'internal', 'hash' => $matches[1], 'view' => $matches[2] ?? ''];
 		}
-		return ['hash' => $matches[1], 'view' => $matches[2] ?? ''];
+		if (preg_match($base . '/(s|embed)/(' . Constants::PUBLIC_SHARE_HASH_REQUIREMENT . ')(?:/(summary))?' . $end, $link, $matches) === 1) {
+			return ['type' => $matches[1] === 'embed' ? 'embed' : 's', 'hash' => $matches[2], 'view' => $matches[3] ?? ''];
+		}
+		return null;
+	}
+
+	private function isPublicLink(string $link): bool {
+		return in_array($this->parseLink($link)['type'] ?? null, ['s', 'embed'], true);
 	}
 
 	/**
@@ -110,7 +155,11 @@ class FormReferenceProvider implements IReferenceProvider {
 	private function getCard(string $referenceText): ?array {
 		if (!array_key_exists($referenceText, $this->cards)) {
 			$link = $this->parseLink($referenceText);
-			$this->cards[$referenceText] = $link === null ? null : $this->createCard($referenceText, $link);
+			$this->cards[$referenceText] = match ($link['type'] ?? null) {
+				null => null,
+				'internal' => $this->createCard($referenceText, $link),
+				default => $this->createPublicCard($referenceText, $link),
+			};
 		}
 		return $this->cards[$referenceText];
 	}
@@ -174,6 +223,107 @@ class FormReferenceProvider implements IReferenceProvider {
 	}
 
 	/**
+	 * @param FormsReferenceLink $link
+	 * @return ?array<string, mixed>
+	 */
+	private function createPublicCard(string $referenceText, array $link): ?array {
+		$share = $this->findPublicShare($link);
+		if ($share === null) {
+			return null;
+		}
+		try {
+			$form = $this->formMapper->findById($share->getFormId());
+		} catch (IMapperException) {
+			return null;
+		}
+
+		$isSummary = $link['view'] === 'summary';
+		$isEmbedded = $link['type'] === 'embed';
+		$showsSummary = in_array(Constants::PERMISSION_RESULTS_SUMMARY, $share->getPermissions(), true);
+		$hasOpened = $this->formsService->hasFormOpened($form);
+		$showsContent = $hasOpened && ($showsSummary || !$this->formsService->hasFormExpired($form));
+		$isLimitReached = $showsContent
+			&& $form->getMaxSubmissions() !== null
+			&& $this->formsService->hasReachedMaxSubmissions($form, $this->submissionMapper->countSubmissions($form->getId()));
+		$formRoute = $isEmbedded ? 'forms.page.embeddedFormView' : 'forms.page.publicLinkView';
+		$summaryRoute = $isEmbedded ? 'forms.page.embeddedSummaryView' : 'forms.page.publicSummaryView';
+		$ownerName = $this->getPublicOwnerName($form);
+
+		return [
+			...$this->getFormData(
+				$form,
+				$referenceText,
+				showsContent: $showsContent,
+				showsExpiration: $showsContent && $form->getShowExpiration(),
+			),
+			'isArchived' => false,
+			'owner' => $ownerName === null ? null : ['id' => null, 'displayName' => $ownerName],
+			'isLimitReached' => $isLimitReached,
+			'hasResponded' => false,
+			'responseCount' => null,
+			'view' => $isSummary ? 'results' : '',
+			'links' => [
+				'submit' => $isLimitReached ? null : ($isSummary ? $this->getPublicUrl($formRoute, $link['hash']) : $referenceText),
+				'response' => null,
+				'edit' => null,
+				'results' => $showsSummary && $hasOpened ? ($isSummary ? $referenceText : $this->getPublicUrl($summaryRoute, $link['hash'])) : null,
+			],
+		];
+	}
+
+	/**
+	 * With a memory cache, failed lookups are counted for the requesting address, and no lookup runs once it has reached
+	 * the maximum
+	 *
+	 * @param FormsReferenceLink $link
+	 * @return ?Share null if the share does not exist or does not allow the linked page
+	 */
+	private function findPublicShare(array $link): ?Share {
+		$network = $this->getRemoteNetwork();
+		if ((int)$this->failedLookups->get($network) >= self::MAX_FAILED_LOOKUPS) {
+			return null;
+		}
+		$permissions = [
+			...($link['view'] === 'summary' ? [Constants::PERMISSION_RESULTS_SUMMARY] : []),
+			...($link['type'] === 'embed' ? [Constants::PERMISSION_EMBED] : []),
+		];
+		try {
+			$share = $this->formsService->getPublicShare($link['hash']);
+			if (array_diff($permissions, $share->getPermissions()) === []) {
+				return $share;
+			}
+		} catch (IMapperException) {
+		}
+		if ($this->failedLookups instanceof IMemcache
+			&& $this->failedLookups->add($network . '#' . $link['hash'], 1, self::FAILED_LOOKUPS_PERIOD)) {
+			$this->failedLookups->add($network, 0, self::FAILED_LOOKUPS_PERIOD);
+			$this->failedLookups->inc($network);
+		}
+		return null;
+	}
+
+	/**
+	 * @return string the requesting IPv4 address or the /56 network of an IPv6 address, as hexadecimal digits
+	 */
+	private function getRemoteNetwork(): string {
+		$address = explode('%', $this->request->getRemoteAddress())[0];
+		$binary = $address === '' ? '' : (string)inet_pton($address);
+		return bin2hex(str_starts_with($binary, self::IPV4_MAPPED_PREFIX) ? substr($binary, -4) : substr($binary, 0, 7));
+	}
+
+	/**
+	 * @return ?string the display name of the owner, or null if they do not show it to the public
+	 */
+	private function getPublicOwnerName(Form $form): ?string {
+		$owner = $this->userManager->get($form->getOwnerId());
+		if ($owner === null) {
+			return null;
+		}
+		$displayName = $this->accountManager->getAccount($owner)->getProperty(IAccountManager::PROPERTY_DISPLAYNAME);
+		return $displayName->getScope() === IAccountManager::SCOPE_PRIVATE ? null : $displayName->getValue();
+	}
+
+	/**
 	 * The data of a form that does not depend on the actions of the viewer
 	 *
 	 * @param bool $showsContent whether the viewer sees the description and the header image
@@ -194,6 +344,10 @@ class FormReferenceProvider implements IReferenceProvider {
 			'headerImage' => $headerImage,
 			'headerImageVersion' => isset($headerImage['library']) ? ($this->headerImageService->getVersions(true)[$headerImage['library']] ?? null) : null,
 		];
+	}
+
+	private function getPublicUrl(string $route, string $hash): string {
+		return $this->urlGenerator->linkToRouteAbsolute($route, ['hash' => $hash]);
 	}
 
 	private function getViewUrl(Form $form, string $view): string {

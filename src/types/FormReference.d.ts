@@ -21,7 +21,7 @@ export interface FormReference {
 	description: string
 	headerImage: FormsHeaderImage | null
 	headerImageVersion: string | null
-	owner: { id: string; displayName: string }
+	owner: { id: string | null; displayName: string } | null
 	responseCount: number | null
 	view: '' | 'submit' | 'edit' | 'results'
 	links: {
