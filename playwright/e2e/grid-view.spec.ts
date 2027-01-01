@@ -42,3 +42,26 @@ test('The archived forms switch to a grid that stays after reloading', async ({
 		page.getByRole('button', { name: 'Switch to grid view' }),
 	).toBeVisible()
 })
+
+test('Switching the view twice in a row keeps the last choice', async ({ page }) => {
+	await api(page.request, 'POST', '/forms')
+	await page.goto('apps/forms', { waitUntil: 'networkidle' })
+	const stored: string[] = []
+	await page.route(/config\/users\/forms\/grid_view/, async (route) => {
+		const { configValue } = route.request().postDataJSON()
+		if (configValue === '1') {
+			await new Promise((resolve) => setTimeout(resolve, 500))
+		}
+		const response = await route.fetch()
+		stored.push(configValue)
+		await route.fulfill({ response })
+	})
+
+	await page.getByRole('button', { name: 'Switch to grid view' }).click()
+	await page.getByRole('button', { name: 'Switch to list view' }).click()
+	await expect.poll(() => stored).toEqual(['1', '0'])
+	await page.reload()
+	await expect(
+		page.getByRole('button', { name: 'Switch to grid view' }),
+	).toBeVisible()
+})
