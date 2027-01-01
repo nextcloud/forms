@@ -504,6 +504,15 @@ class FormReferenceProviderTest extends TestCase {
 		$this->assertSame('', $provider->getCacheKeyPublic(self::LINK, 'room'));
 	}
 
+	public function testSmartPickerEntry(): void {
+		$this->assertSame([
+			'id' => 'forms',
+			'title' => 'Forms',
+			'icon_url' => 'https://cloud.example/apps/forms/img/forms-dark.svg',
+			'order' => 10,
+		], $this->createProvider()->jsonSerialize());
+	}
+
 	public static function dataTitle(): array {
 		return [['', 'New form'], ['0', '0'], ['Team offsite', 'Team offsite']];
 	}

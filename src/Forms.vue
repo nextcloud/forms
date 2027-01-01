@@ -424,6 +424,7 @@ import {
 import { FormState } from './models/Constants.ts'
 import { PERMISSION_TYPES } from './models/Permissions.ts'
 import confirmDestructive from './utils/ConfirmDestructive.ts'
+import { foldText } from './utils/FoldText.ts'
 import { importForm } from './utils/FormFile.ts'
 import {
 	chooseTemplate,
@@ -651,18 +652,6 @@ export default defineComponent({
 				formLoadingError.value
 				?? (listFailed.value && !hasForms.value ? 'list' : null),
 		)
-
-		/**
-		 * Fold a text to lower case without diacritics for comparison.
-		 *
-		 * @param text The text to fold.
-		 * @return The folded text.
-		 */
-		const foldText = (text: string): string =>
-			text
-				.normalize('NFD')
-				.replace(/\p{Diacritic}/gu, '')
-				.toLowerCase()
 
 		const filterQuery = computed(() => foldText(filterText.value.trim()))
 
