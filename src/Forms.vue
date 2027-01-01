@@ -467,6 +467,7 @@ import {
 	createFormFromTemplate,
 	loadTemplates,
 } from './utils/FormTemplates.ts'
+import { getRefusal } from './utils/getRefusal.ts'
 import logger from './utils/Logger.ts'
 import OcsResponse2Data from './utils/OcsResponse2Data.ts'
 
@@ -1519,7 +1520,9 @@ export default defineComponent({
 				void focusMovedForm(id)
 			} catch (error) {
 				logger.error(`Unable to restore form ${id}`, { error })
-				showError(t('forms', 'Unable to restore the form'))
+				showError(
+					getRefusal(error) ?? t('forms', 'Unable to restore the form'),
+				)
 			}
 		}
 
@@ -1570,7 +1573,10 @@ export default defineComponent({
 				)
 			} catch (error) {
 				logger.error(`Unable to delete form ${id} permanently`, { error })
-				showError(t('forms', 'Unable to delete the form permanently'))
+				showError(
+					getRefusal(error)
+						?? t('forms', 'Unable to delete the form permanently'),
+				)
 			}
 		}
 

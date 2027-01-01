@@ -488,7 +488,7 @@ export default defineComponent({
 				} catch (error) {
 					logger.error('Could not copy questions', { error })
 					showError(
-						getRefusal(error, [400])
+						getRefusal(error, [400, 403])
 							?? t('forms', 'Could not copy the questions'),
 					)
 					const rejected =

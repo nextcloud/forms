@@ -17,6 +17,7 @@ import { routeLocationKey, routerKey } from 'vue-router'
 import { FormState } from '../models/Constants.ts'
 import { PERMISSION_TYPES } from '../models/Permissions.ts'
 import { hasValues, toTextValues } from '../utils/Answers.ts'
+import { getRefusal } from '../utils/getRefusal.ts'
 import logger from '../utils/Logger.ts'
 import OcsResponse2Data from '../utils/OcsResponse2Data.ts'
 import {
@@ -368,12 +369,13 @@ export function usePrefilledLink(options: PrefilledLinkOptions) {
 		} catch (error) {
 			logger.error('Error while saving read-only answers', { error })
 			showError(
-				isAxiosError(error) && error.response?.status === 400
-					? t(
-							'forms',
-							'The read-only answers could not be saved. Check that they are complete and valid.',
-						)
-					: t('forms', 'The read-only answers could not be saved'),
+				getRefusal(error)
+					?? (isAxiosError(error) && error.response?.status === 400
+						? t(
+								'forms',
+								'The read-only answers could not be saved. Check that they are complete and valid.',
+							)
+						: t('forms', 'The read-only answers could not be saved')),
 			)
 			isSavingReadOnly.value = false
 			return

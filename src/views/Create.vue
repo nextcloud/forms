@@ -1929,7 +1929,11 @@ export default defineComponent({
 			} catch (error) {
 				logger.error('Error while adding new question', { error })
 				showError(
-					t('forms', 'There was an error while adding the new question'),
+					getRefusal(error)
+						?? t(
+							'forms',
+							'There was an error while adding the new question',
+						),
 				)
 			} finally {
 				isLoadingQuestions.value = false
@@ -1974,7 +1978,11 @@ export default defineComponent({
 			} catch (error) {
 				logger.error('Error while removing questions', { error, ids })
 				showError(
-					t('forms', 'There was an error while removing the question'),
+					getRefusal(error)
+						?? t(
+							'forms',
+							'There was an error while removing the question',
+						),
 				)
 			} finally {
 				if (props.form.id === formId && deleted.size > 0) {

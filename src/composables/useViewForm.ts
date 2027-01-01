@@ -18,6 +18,7 @@ import { generateOcsUrl } from '@nextcloud/router'
 import { computed, nextTick, ref } from 'vue'
 import { LARGE_FORM_NOTE_MS, LARGE_FORM_QUESTIONS } from '../models/Constants.ts'
 import CancelableRequest from '../utils/CancelableRequest.ts'
+import { getRefusal } from '../utils/getRefusal.ts'
 import logger from '../utils/Logger.ts'
 import OcsResponse2Data from '../utils/OcsResponse2Data.ts'
 
@@ -150,7 +151,7 @@ export function useViewForm(options: UseViewFormOptions): UseViewFormResult {
 			emitEvent('forms:last-updated:set', form.id)
 		} catch (error) {
 			logger.error('Error saving form property', { error })
-			showError(t('forms', 'Error while saving form'))
+			showError(getRefusal(error) ?? t('forms', 'Error while saving form'))
 		}
 	}
 

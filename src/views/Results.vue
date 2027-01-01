@@ -341,6 +341,7 @@ import answerTypes from '../models/AnswerTypes.ts'
 import { FormState, INPUT_DEBOUNCE_MS } from '../models/Constants.ts'
 import { PERMISSION_TYPES } from '../models/Permissions.ts'
 import { formatDateAnswers, formatDateSummaries } from '../utils/DateAnswers.ts'
+import { getRefusal } from '../utils/getRefusal.ts'
 import logger from '../utils/Logger.ts'
 import OcsResponse2Data from '../utils/OcsResponse2Data.ts'
 import SetWindowTitle from '../utils/SetWindowTitle.ts'
@@ -644,17 +645,23 @@ export default defineComponent({
 		 * Unlink the results file
 		 */
 		async function onUnlinkFile(): Promise<void> {
-			await axios.patch(
-				generateOcsUrl('apps/forms/api/v3/forms/{formId}', {
-					formId: props.form.id,
-				}),
-				{
-					keyValuePairs: {
-						fileId: null,
-						fileFormat: null,
+			try {
+				await axios.patch(
+					generateOcsUrl('apps/forms/api/v3/forms/{formId}', {
+						formId: props.form.id,
+					}),
+					{
+						keyValuePairs: {
+							fileId: null,
+							fileFormat: null,
+						},
 					},
-				},
-			)
+				)
+			} catch (error) {
+				logger.error('Error while unlinking the spreadsheet', { error })
+				showError(getRefusal(error) ?? t('forms', 'Error while saving form'))
+				return
+			}
 
 			const updatedForm = {
 				...props.form,

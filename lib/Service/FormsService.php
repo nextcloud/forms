@@ -530,7 +530,7 @@ class FormsService {
 			case Constants::PERMISSION_RESULTS:
 				if (!$this->canSeeResults($form)) {
 					$this->logger->debug('The current user has no permission to get the results for this form');
-					throw new NoSuchFormException('The current user has no permission to get the results for this form', Http::STATUS_FORBIDDEN);
+					throw new NoSuchFormException($this->l10n->t('The current user has no permission to get the results for this form'), Http::STATUS_FORBIDDEN);
 				}
 				break;
 			case Constants::PERMISSION_RESULTS_DELETE:
@@ -542,26 +542,26 @@ class FormsService {
 			case Constants::PERMISSION_EDIT:
 				if (!$this->canEditForm($form)) {
 					$this->logger->debug('This form is not owned by the current user and user has no `edit` permission');
-					throw new NoSuchFormException('This form is not owned by the current user and user has no `edit` permission', Http::STATUS_FORBIDDEN);
+					throw new NoSuchFormException($this->l10n->t('You are not allowed to edit this form'), Http::STATUS_FORBIDDEN);
 				}
 				break;
 			case Constants::FORM_ACTION_SHARE:
 				if (!$this->canShareForm($form)) {
 					$this->logger->debug('The current user is not allowed to share this form');
-					throw new NoSuchFormException('This form is not owned by the current user', Http::STATUS_FORBIDDEN);
+					throw new NoSuchFormException($this->l10n->t('This form is not owned by the current user'), Http::STATUS_FORBIDDEN);
 				}
 				break;
 			case Constants::FORM_ACTION_TRASH:
 				if (!$this->canTrashForm($form)) {
 					$this->logger->debug('The current user is not allowed to move this form to the trash or restore it');
-					throw new NoSuchFormException('This form is not owned by the current user', Http::STATUS_FORBIDDEN);
+					throw new NoSuchFormException($this->l10n->t('This form is not owned by the current user'), Http::STATUS_FORBIDDEN);
 				}
 				break;
 			default:
 				// By default we request full permissions
 				if (!$this->isFormOwner($form)) {
 					$this->logger->debug('This form is not owned by the current user');
-					throw new NoSuchFormException('This form is not owned by the current user', Http::STATUS_FORBIDDEN);
+					throw new NoSuchFormException($this->l10n->t('This form is not owned by the current user'), Http::STATUS_FORBIDDEN);
 				}
 				break;
 		}
