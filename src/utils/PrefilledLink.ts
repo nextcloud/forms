@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+import type { RestrictionSettings } from '../composables/useRestrictions.ts'
 import type {
 	DatePollVote,
 	FormsOption,
@@ -10,6 +11,7 @@ import type {
 	GridQuestionValues,
 } from '../types/Entities.d.ts'
 
+import { meetsRestrictions } from '../composables/useRestrictions.ts'
 import {
 	GridCellType,
 	OptionType,
@@ -17,6 +19,7 @@ import {
 } from '../models/Constants.ts'
 import validationTypes from '../models/ValidationTypes.ts'
 import { splitRegex, validateExpression } from './RegularExpression.ts'
+import { getPages, QUESTION_TYPE_SECTION } from './Sections.ts'
 import { technicalNameError } from './TechnicalName.ts'
 
 type AnswerValue = string[] | GridQuestionValues | Record<string, DatePollVote>
@@ -43,8 +46,34 @@ const NUMBER = /^-?(\d+|\d*\.\d+)(e[+-]?\d+)?$/i
  *
  * @param question the question
  */
-export function isPrefillable(question: FormsQuestion): boolean {
+export function isPrefillable(question: Pick<FormsQuestion, 'type'>): boolean {
 	return !TYPES_WITHOUT_PREFILL.includes(question.type)
+}
+
+/**
+ * Whether the form hides a question from respondents and takes its answer from the link; question types a link cannot pre-fill are never hidden
+ *
+ * @param question the question
+ */
+export function isHidden(question: FormsQuestion): boolean {
+	return isPrefillable(question) && question.extraSettings?.hidden === true
+}
+
+/**
+ * The questions without the hidden ones, and without the sections that only have hidden ones
+ *
+ * @param questions the questions and sections in their order
+ */
+export function withoutHiddenQuestions<T extends FormsQuestion>(
+	questions: T[],
+): T[] {
+	return getPages(questions).flatMap((page) => {
+		const shown = page.filter((question) => !isHidden(question))
+		return shown.length === page.length
+			|| shown.some((question) => question.type !== QUESTION_TYPE_SECTION)
+			? shown
+			: []
+	})
 }
 
 /**
@@ -302,6 +331,66 @@ export function getPrefilledAnswers(
 		}
 	}
 	return answers
+}
+
+/**
+ * Whether a link has parameters for any of the questions, also if their values are invalid
+ *
+ * @param questions the questions of the form
+ * @param params the parameters of the link
+ */
+export function hasPrefillParams(
+	questions: FormsQuestion[],
+	params: URLSearchParams,
+): boolean {
+	const questionKeys = new Set(questions.flatMap(getKeys))
+	return [...params.keys()].some(
+		(key) => questionKeys.has(key) || questionKeys.has(key.split('.')[0]),
+	)
+}
+
+/**
+ * Whether an answer from a link meets the limits of its question on the text, the number of checked options and the ranking
+ *
+ * @param question the question
+ * @param answer the answer
+ * @param maxLength the length limit of a text whose question has none of its own
+ */
+export function isWithinLimits(
+	question: FormsQuestion,
+	answer: AnswerValue,
+	maxLength: number,
+): boolean {
+	if (!Array.isArray(answer)) {
+		return true
+	}
+	const settings: RestrictionSettings = {
+		lengthMax: maxLength,
+		...question.extraSettings,
+	}
+	if (question.type === 'short' || question.type === 'long') {
+		return answer.every((text) => meetsRestrictions(settings, String(text)))
+	}
+	if (question.type === 'ranking') {
+		return answer.length === (question.options ?? []).length
+	}
+	const { lengthMin, lengthMax } = settings
+	const { optionsLimitMin, optionsLimitMax } = question.extraSettings ?? {}
+	const isOtherWithinLimits = answer
+		.map(String)
+		.filter((value) => value.startsWith(QUESTION_EXTRASETTINGS_OTHER_PREFIX))
+		.every((value) =>
+			meetsRestrictions(
+				{ lengthMin, lengthMax },
+				value.slice(QUESTION_EXTRASETTINGS_OTHER_PREFIX.length),
+			),
+		)
+	return (
+		isOtherWithinLimits
+		&& (question.type !== 'multiple'
+			|| ((!optionsLimitMin || answer.length >= Number(optionsLimitMin))
+				&& (!optionsLimitMax || answer.length <= Number(optionsLimitMax))))
+	)
 }
 
 /**

@@ -5,7 +5,7 @@
 
 # Pre-filled links
 
-A link to a form can carry answers in its fragment, the part after the `#`. The form opens with these answers filled in, and people can still change them before submitting.
+A link to a form can carry answers in its fragment, the part after the `#`. The form opens with these answers filled in, and people can still change them before submitting, except those of [hidden questions](#hidden-questions).
 
 ## Getting a pre-filled link
 
@@ -59,11 +59,33 @@ Building a link works like filling in the form: one section at a time, and jumps
 
 - _Copy pre-filled link_ is available in every section and copies the answers of all sections on the current path.
 - After changing an answer that leads to another path, the answers that are no longer on the path are left out of the link. They are back after changing the answer again.
-- While a question whose answers jump past the next question has no answer, the rest of its section is hidden, and the form continues with the section set to follow, else with the next one. To pre-fill questions on another path, answer the question first.
+- While a question whose answers jump past the next question has no answer, the rest of its section is hidden, and the form continues with the section set to follow, else with the next one. To pre-fill questions on another path, answer the question first. An optional [hidden question](#hidden-questions) without an answer leads to the next question instead, as it does for respondents.
 
 A pre-filled link always opens the first section. People go through the form as usual, and may choose another path than the one in the link.
 
 A link written by hand can have answers for several paths, also without an answer to the question that decides about the path. The answers show up on the path a person takes, and only the answers on this path are submitted.
+
+## Hidden questions
+
+With _Hidden_ in the menu of a question, the form does not show it to respondents. The answer of the link is submitted with the others, for example the number of a course or the name of a campaign, and jumps follow it. This way one link can be used with a different value each time:
+
+```
+https://example.org/apps/forms/s/Xk3mPq9TzRw7LbNc4HsY2dFj#course_id=4711
+https://example.org/apps/forms/s/Xk3mPq9TzRw7LbNc4HsY2dFj#course_id=4712
+```
+
+The setting is available for all questions a link can pre-fill. When building a link, hidden questions are shown and can be answered like any other. In the results, their answers look like any other answer.
+
+- The answer always comes from the link, also when a person already started a draft. _Clear form_ keeps it.
+- If the question is required and the link has no valid answer for it, the form shows a message instead of the questions. This also happens with a link without answers, such as the one from _Copy to clipboard_, and with an internal link opened before logging in. _Copy pre-filled link_ copies such a link as well, so that the answer can be added to it later, and says which answer is missing. If the question is not required, the response is saved without the answer, and the form continues with the next question.
+- An answer that breaks a limit of the question, for example on its length or the number of checked options, counts as missing.
+- When a response is edited that lacks the answer to a required hidden question, or has an answer the question no longer accepts, the form shows this question.
+- On a form with anonymous responses, a note says that the link adds information the form does not show.
+- Put a hidden question into the first section, before any jump. Answers to questions a jump skips are not saved, hidden or not.
+- If a person takes a path with a required hidden question that was not on the path of the link, and the link has no answer for it, they get a message when submitting.
+- A section with only hidden questions is skipped.
+
+Hidden does not mean secret or protected: whoever has the link can read and change the answer there. With a dropdown or radio buttons instead of a text question, only existing options are accepted. Use share links to people or groups and the account of the respondent for anything you have to rely on.
 
 ## Internal links need a logged-in person
 
@@ -74,8 +96,8 @@ Share links and embeddable links do not need a login and are not affected.
 ## Good to know
 
 - Unknown questions and values that do not fit the question are ignored. Texts and numbers outside the limits of a question, for example on the length or the range, are filled in, so people can correct them.
-- Answers a person already started to give in the browser take precedence over the link.
+- Answers a person already started to give in the browser take precedence over the link, except for hidden questions.
 - Changing the text of a question or an option does not break a link. Changing a technical name breaks the links that use it.
 - Browsers do not send the fragment to the server, so the values do not show up in the logs of Nextcloud, the web server or a proxy. They are still readable for everyone who has the link and stay in the browser history. Do not put confidential data into a link, and do not rely on the values, for example to identify a person.
 - Mail programs and browsers may limit the length of a link.
-- After changing the values of a link that is already open, reload the page.
+- Opening another link to the same form in the same tab loads the form again with the answers of the new link.

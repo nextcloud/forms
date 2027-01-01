@@ -904,6 +904,9 @@
                             }
                         }
                     },
+                    "hidden": {
+                        "type": "boolean"
+                    },
                     "lengthMax": {
                         "type": "integer",
                         "format": "int64"

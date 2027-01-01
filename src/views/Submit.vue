@@ -184,6 +184,21 @@
 				</template>
 			</NcEmptyContent>
 
+			<NcEmptyContent
+				v-else-if="needsPersonalLink"
+				class="forms-emptycontent"
+				:name="t('forms', 'This form needs a personal link')"
+				:description="
+					t(
+						'forms',
+						'The link you used does not have all the information the form needs. Open the link you received again, or ask the person who sent it to you for a new one.',
+					)
+				">
+				<template #icon>
+					<NcIconSvgWrapper :svg="IconLinkSvg" :size="64" />
+				</template>
+			</NcEmptyContent>
+
 			<!-- Questions list -->
 			<form
 				v-else
@@ -391,7 +406,7 @@ import type {
 
 import { getCurrentUser } from '@nextcloud/auth'
 import axios from '@nextcloud/axios'
-import { showError } from '@nextcloud/dialogs'
+import { showError, showWarning } from '@nextcloud/dialogs'
 import { emit as emitEvent } from '@nextcloud/event-bus'
 import { loadState } from '@nextcloud/initial-state'
 import { getLanguage, n, t } from '@nextcloud/l10n'
@@ -439,6 +454,7 @@ import IconArrowForward from '../../img/symbols/arrow_forward.svg?raw'
 import IconCancel from '../../img/symbols/block.svg?raw'
 import IconCheck from '../../img/symbols/check.svg?raw'
 import IconCopyAll from '../../img/symbols/copy_all.svg?raw'
+import IconLink from '../../img/symbols/link.svg?raw'
 import IconRefresh from '../../img/symbols/refresh.svg?raw'
 import IconSchedule from '../../img/symbols/schedule.svg?raw'
 import IconSend from '../../img/symbols/send.svg?raw'
@@ -459,8 +475,12 @@ import OcsResponse2Data from '../utils/OcsResponse2Data.ts'
 import {
 	getPrefilledAnswers,
 	getPrefillParams,
+	hasPrefillParams,
+	isHidden,
 	isPrefillable,
 	isPrefillableAnswer,
+	isWithinLimits,
+	withoutHiddenQuestions,
 } from '../utils/PrefilledLink.ts'
 import { relativeDate } from '../utils/RelativeDate.ts'
 import {
@@ -672,6 +692,19 @@ export default defineComponent({
 		const showConfirmLeaveDialog = ref(false)
 		const showClearFormDialog = ref(false)
 		const showClearFormDueToChangeDialog = ref(false)
+		const maxStringLengths = loadState(
+			formsAppName,
+			'maxStringLengths',
+		) as Record<string, number>
+
+		/**
+		 * Whether the form was opened without the answer of a required hidden question
+		 */
+		const needsPersonalLink = ref(false)
+		/**
+		 * The hidden questions shown while editing a response, as it lacks their required answer
+		 */
+		const hiddenIdsToAnswer = ref<Set<number>>(new Set())
 		const removedAnswerQuestionIds = ref<number[]>([])
 		const hasAnswersToDeletedQuestions = ref(false)
 		const answersToChooseAgain = ref<Set<number>>(new Set())
@@ -715,7 +748,18 @@ export default defineComponent({
 		}
 
 		const validQuestions = computed<SubmitQuestion[]>(() => {
-			return orderedQuestions.value.filter((question: FormsQuestion) => {
+			const questions = orderedQuestions.value.map((question) =>
+				hiddenIdsToAnswer.value.has(question.id)
+					? {
+							...question,
+							extraSettings: {
+								...question.extraSettings,
+								hidden: false,
+							},
+						}
+					: question,
+			)
+			return questions.filter((question: FormsQuestion) => {
 				// All questions must have a valid title, sections may go without
 				if (
 					question.type !== QUESTION_TYPE_SECTION
@@ -757,6 +801,9 @@ export default defineComponent({
 				getVisibleQuestions(
 					(props.form.questions ?? []).map((question: FormsQuestion) =>
 						validQuestionsIds.value.has(question.id)
+						&& (!isHidden(question)
+							|| hasValues(answers.value[question.id])
+							|| (isPrefillMode.value && question.isRequired))
 							? question
 							: {
 									...question,
@@ -772,9 +819,12 @@ export default defineComponent({
 		})
 
 		const shownQuestions = computed<SubmitQuestion[]>(() => {
-			return validQuestions.value.filter((question) =>
+			const questions = validQuestions.value.filter((question) =>
 				visibleQuestionIds.value.has(question.id),
 			)
+			return isPrefillMode.value
+				? questions
+				: withoutHiddenQuestions(questions)
 		})
 
 		const questionIdsInSection = computed(() =>
@@ -806,9 +856,11 @@ export default defineComponent({
 		const showProgress = computed<boolean>(
 			() =>
 				!!props.form.showProgressBar
-				&& getPages(validQuestions.value).filter(
-					(page) => !page.every(isEmptySection),
-				).length > 1,
+				&& getPages(
+					isPrefillMode.value
+						? validQuestions.value
+						: withoutHiddenQuestions(validQuestions.value),
+				).filter((page) => !page.every(isEmptySection)).length > 1,
 		)
 		const progressLabelId = `form-progress-${useId()}`
 
@@ -907,10 +959,11 @@ export default defineComponent({
 				shownQuestions.value.some((question) =>
 					answersToChooseAgain.value.has(question.id),
 				)
-				|| props.form.questions.some(
-					(question: FormsQuestion) =>
+				|| validQuestions.value.some(
+					(question) =>
 						Boolean(question.isRequired)
-						&& question.type !== QUESTION_TYPE_SECTION,
+						&& question.type !== QUESTION_TYPE_SECTION
+						&& !isHidden(question),
 				)
 			)
 		})
@@ -952,10 +1005,34 @@ export default defineComponent({
 			)
 		})
 
+		const submissionId = computed<number | null>(() => {
+			const rawSubmissionId = route?.params?.submissionId
+			const routeSubmissionId = Array.isArray(rawSubmissionId)
+				? rawSubmissionId[0]
+				: rawSubmissionId
+			return routeSubmissionId ? parseInt(String(routeSubmissionId), 10) : null
+		})
+
+		const sendsHiddenAnswers = computed<boolean>(() =>
+			validQuestions.value.some(
+				(question) =>
+					isHidden(question)
+					&& hasValues(submittedAnswers.value[question.id]),
+			),
+		)
+
 		const infoMessage = computed<string>(() => {
 			let message = ''
 			if (props.form.isAnonymous) {
 				message += t('forms', 'Responses are anonymous.')
+				if (sendsHiddenAnswers.value && !submissionId.value) {
+					message +=
+						' '
+						+ t(
+							'forms',
+							'The link you used adds information that this form does not show.',
+						)
+				}
 			}
 			if (!props.form.isAnonymous && props.isLoggedIn) {
 				message += t('forms', 'Responses are connected to your account.')
@@ -1065,15 +1142,10 @@ export default defineComponent({
 		})
 
 		const hasAnswers = computed<boolean>(() => {
-			return Object.keys(answers.value).length > 0
-		})
-
-		const submissionId = computed<number | null>(() => {
-			const rawSubmissionId = route?.params?.submissionId
-			const routeSubmissionId = Array.isArray(rawSubmissionId)
-				? rawSubmissionId[0]
-				: rawSubmissionId
-			return routeSubmissionId ? parseInt(String(routeSubmissionId), 10) : null
+			return (
+				Object.keys(answers.value).length
+				> Object.keys(getHiddenAnswers()).length
+			)
 		})
 
 		/**
@@ -1103,13 +1175,14 @@ export default defineComponent({
 		}
 
 		/**
-		 * Whether the stored draft has an answer the form still offers
+		 * Whether the stored draft has an answer the form still offers, not counting hidden questions
 		 */
 		function hasDraft(): boolean {
 			const draft = getFormValuesFromLocalStorage() ?? {}
 			return validQuestions.value.some(
 				(question) =>
 					question.id in draft
+					&& !isHidden(question)
 					&& hasValues(
 						withOfferedValues(question, draft[question.id].value),
 					),
@@ -1284,6 +1357,9 @@ export default defineComponent({
 					})
 					continue
 				}
+				if (isHidden(question)) {
+					continue
+				}
 
 				const value = ['QuestionMultiple', 'QuestionRanking'].includes(
 					answer.type,
@@ -1296,7 +1372,65 @@ export default defineComponent({
 		}
 
 		/**
-		 * Initialize answers from the draft of the respondent, or from the fragment of a pre-filled link while there is none
+		 * The answers of the hidden questions, none while building a pre-filled link
+		 */
+		function getHiddenAnswers(): AnswersMap {
+			if (isPrefillMode.value) {
+				return {}
+			}
+			return Object.fromEntries(
+				validQuestions.value
+					.filter(
+						(question) =>
+							isHidden(question)
+							&& answers.value[question.id] !== undefined,
+					)
+					.map((question) => [question.id, answers.value[question.id]]),
+			)
+		}
+
+		/**
+		 * The first required hidden question on the path without an answer
+		 */
+		function findUnansweredHidden(): SubmitQuestion | undefined {
+			return validQuestions.value.find(
+				(question) =>
+					visibleQuestionIds.value.has(question.id)
+					&& question.isRequired
+					&& isHidden(question)
+					&& !hasValues(answers.value[question.id]),
+			)
+		}
+
+		/**
+		 * Whether a question has an answer that a link can pre-fill and that is within its limits
+		 *
+		 * @param question the question
+		 */
+		function hasValidAnswer(question: SubmitQuestion): boolean {
+			const answer = answers.value[question.id]
+			return (
+				answer !== undefined
+				&& hasValues(answer)
+				&& isPrefillableAnswer(question, answer)
+				&& isWithinLimits(question, answer, maxStringLengths.answerText)
+			)
+		}
+
+		/**
+		 * Whether the respondent has to give the answer to a hidden question of an earlier response: a required one is missing, or the question no longer accepts or offers it
+		 *
+		 * @param question the hidden question
+		 */
+		function needsNewAnswer(question: SubmitQuestion): boolean {
+			return hasValues(answers.value[question.id])
+				? !hasValidAnswer(question)
+				: !!question.isRequired
+						|| removedAnswerQuestionIds.value.includes(question.id)
+		}
+
+		/**
+		 * Initialize answers from the draft of the respondent, or from the fragment of a pre-filled link while there is none; the answers of hidden questions always come from the link
 		 */
 		function initAnswers(): void {
 			if (isPrefillMode.value) {
@@ -1305,23 +1439,35 @@ export default defineComponent({
 			if (props.isLoggedIn) {
 				initFromLocalStorage()
 			}
-			if (hasDraft()) {
-				return
-			}
+			const isDraftStarted = hasDraft()
 
 			const prefilled = getPrefilledAnswers(
 				validQuestions.value,
 				new URLSearchParams(window.location.hash.slice(1)),
 			)
 			for (const question of validQuestions.value) {
+				if (isHidden(question)) {
+					delete answers.value[question.id]
+				} else if (isDraftStarted) {
+					continue
+				}
 				const offered = withOfferedValues(
 					question,
 					prefilled[question.id] ?? [],
 				)
-				if (hasValues(offered)) {
+				if (
+					hasValues(offered)
+					&& (!isHidden(question)
+						|| isWithinLimits(
+							question,
+							offered,
+							maxStringLengths.answerText,
+						))
+				) {
 					answers.value[question.id] = offered
 				}
 			}
+			needsPersonalLink.value = !!findUnansweredHidden()
 		}
 
 		/**
@@ -1346,7 +1492,7 @@ export default defineComponent({
 		}
 
 		/**
-		 * Replace the stored draft with all current answers
+		 * Replace the stored draft with all current answers, except those of hidden questions
 		 */
 		function saveAllAnswersToLocalStorage(): void {
 			if (!draftStorageKey.value) {
@@ -1355,7 +1501,7 @@ export default defineComponent({
 			const state: StoredAnswersMap = {}
 			for (const question of validQuestions.value) {
 				const value = answers.value[question.id]
-				if (value === undefined || !hasValues(value)) {
+				if (value === undefined || !hasValues(value) || isHidden(question)) {
 					continue
 				}
 				state[`${question.id}`] = {
@@ -1524,6 +1670,14 @@ export default defineComponent({
 						)
 						.map((question) => question.id),
 				)
+				hiddenIdsToAnswer.value = new Set(
+					validQuestions.value
+						.filter(
+							(question) =>
+								isHidden(question) && needsNewAnswer(question),
+						)
+						.map((question) => question.id),
+				)
 			} catch (error) {
 				logger.error('Error while loading response', { error })
 				showError(
@@ -1551,19 +1705,35 @@ export default defineComponent({
 		 * Focus the first question of the current page whose earlier answer the form no longer offers
 		 */
 		async function focusAnswerToChooseAgain(): Promise<void> {
+			const question = (pages.value[pageIndex.value] ?? []).find((question) =>
+				answersToChooseAgain.value.has(question.id),
+			)
+			if (question) {
+				await focusQuestion(question)
+			}
+		}
+
+		/**
+		 * Move the focus to the first field of a question on the current page, or to its heading if it has none
+		 *
+		 * @param question the question
+		 */
+		async function focusQuestion(question: SubmitQuestion): Promise<void> {
+			await nextTick()
 			const index = (pages.value[pageIndex.value] ?? [])
 				.filter((question) => !isEmptySection(question))
-				.findIndex((question) => answersToChooseAgain.value.has(question.id))
-			if (index === -1) {
-				return
+				.findIndex(({ id }) => id === question.id)
+			const item =
+				formElement.value?.querySelectorAll(':scope > ul > li')[index]
+			const field = item?.querySelector<HTMLElement>(
+				':is(input, select, textarea, button):enabled',
+			)
+			const heading = item?.querySelector<HTMLElement>('h3, h4')
+			if (!field && heading) {
+				heading.tabIndex = -1
 			}
-			await nextTick()
-			formElement.value
-				?.querySelectorAll(':scope > ul > li')
-				[index]?.querySelector<HTMLElement>(
-					'input, select, textarea, button',
-				)
-				?.focus()
+			;(field ?? heading)?.focus({ preventScroll: true })
+			item?.scrollIntoView({ block: 'center' })
 		}
 
 		/**
@@ -1668,7 +1838,7 @@ export default defineComponent({
 		}
 
 		/**
-		 * Show the page of a question, unless it is shown already or the question is not on the path
+		 * Show the page of a question and focus the question, unless it is not on the path
 		 *
 		 * @param question the question
 		 */
@@ -1676,8 +1846,9 @@ export default defineComponent({
 			const page = pages.value.findIndex((questions) =>
 				questions.includes(question),
 			)
-			if (page !== -1 && page !== pageIndex.value) {
-				await goToPage(page)
+			if (page !== -1) {
+				currentPage.value = page
+				await focusQuestion(question)
 			}
 		}
 
@@ -1735,7 +1906,8 @@ export default defineComponent({
 				isActive.value
 				&& !isPrefillMode.value
 				&& !submitForm.value
-				&& Object.keys(answers.value).length !== 0
+				&& !needsPersonalLink.value
+				&& hasAnswers.value
 			) {
 				// Cancel the window unload event
 				e.preventDefault()
@@ -1751,7 +1923,7 @@ export default defineComponent({
 		 * - The form is active.
 		 * - The view does not build a pre-filled link.
 		 * - The form is not currently submitted.
-		 * - There are answers provided in the form.
+		 * - There are answers provided in the form other than those of hidden questions.
 		 *
 		 * If the conditions are met, a confirmation dialog is shown and a promise is returned.
 		 * The promise resolves with the value passed to the confirm button callback.
@@ -1764,7 +1936,8 @@ export default defineComponent({
 				isActive.value
 				&& !isPrefillMode.value
 				&& !submitForm.value
-				&& Object.keys(answers.value).length !== 0
+				&& !needsPersonalLink.value
+				&& hasAnswers.value
 			) {
 				showConfirmLeaveDialog.value = true
 				return new Promise((resolve) => {
@@ -1796,7 +1969,9 @@ export default defineComponent({
 				return (
 					Array.isArray(answer)
 					&& hasValues(answer)
-					&& !isPrefillableAnswer(question, answer)
+					&& !(isHidden(question)
+						? hasValidAnswer(question)
+						: isPrefillableAnswer(question, answer))
 				)
 			})
 			if (invalid) {
@@ -1820,7 +1995,18 @@ export default defineComponent({
 				props.form.questions,
 				submittedAnswers.value,
 			).toString()
+			const unanswered = findUnansweredHidden()
 			await copyLink(event, link.href)
+			if (unanswered) {
+				showWarning(
+					t(
+						'forms',
+						'The link has no answer to "{question}". People cannot open the form until you add one to the link.',
+						{ question: unanswered.text },
+						{ escape: false, sanitize: false },
+					),
+				)
+			}
 		}
 
 		/**
@@ -1842,6 +2028,16 @@ export default defineComponent({
 
 				if (!isLastPage.value) {
 					await goToPage(pageIndex.value + 1)
+					return
+				}
+
+				if (findUnansweredHidden()) {
+					showError(
+						t(
+							'forms',
+							'The link you used does not have all the information the form needs for your answers.',
+						),
+					)
 					return
 				}
 
@@ -1981,11 +2177,17 @@ export default defineComponent({
 		}
 
 		/**
-		 *
+		 * Clear the answers the respondent can change and the draft
 		 */
 		function onResetSubmission(): void {
+			const hiddenAnswers = getHiddenAnswers()
+			const hiddenIds = hiddenIdsToAnswer.value
+			const isLinkIncomplete = needsPersonalLink.value
 			deleteFormFieldFromLocalStorage()
 			resetData()
+			answers.value = hiddenAnswers
+			hiddenIdsToAnswer.value = hiddenIds
+			needsPersonalLink.value = isLinkIncomplete
 		}
 
 		/**
@@ -2002,6 +2204,8 @@ export default defineComponent({
 			removedAnswerQuestionIds.value = []
 			hasAnswersToDeletedQuestions.value = false
 			answersToChooseAgain.value = new Set()
+			needsPersonalLink.value = false
+			hiddenIdsToAnswer.value = new Set()
 			success.value = false
 			submitForm.value = false
 		}
@@ -2072,7 +2276,10 @@ export default defineComponent({
 
 		// Navigation guards only work inside the routed Forms app, not the public submit entry.
 		if (!props.publicView) {
-			onBeforeRouteUpdate(async () => {
+			onBeforeRouteUpdate(async (to, from) => {
+				if (to.fullPath.split('#')[0] === from.fullPath.split('#')[0]) {
+					return
+				}
 				// This navigation guard is called when the route parameters changed (e.g. form hash)
 				// continue with the navigation if there are no changes or the user confirms to leave the form
 				if (await confirmLeaveForm()) {
@@ -2095,12 +2302,31 @@ export default defineComponent({
 			})
 		}
 
+		/**
+		 * Load the page again for another pre-filled link to this form opened in the same tab
+		 */
+		function onHashChange(): void {
+			if (
+				!isPrefillMode.value
+				&& !submissionId.value
+				&& !loading.value
+				&& hasPrefillParams(
+					props.form.questions,
+					new URLSearchParams(window.location.hash.slice(1)),
+				)
+			) {
+				window.location.reload()
+			}
+		}
+
 		onMounted((): void => {
 			window.addEventListener('beforeunload', beforeWindowUnload)
+			window.addEventListener('hashchange', onHashChange)
 		})
 
 		onUnmounted((): void => {
 			window.removeEventListener('beforeunload', beforeWindowUnload)
+			window.removeEventListener('hashchange', onHashChange)
 			clearPathAnnouncement()
 		})
 
@@ -2156,6 +2382,7 @@ export default defineComponent({
 			isPrefillMode,
 			prefillShareId,
 			hasQuestionsWithoutPrefill,
+			needsPersonalLink,
 			isArchived,
 			isClosed,
 			isExpired,
@@ -2190,15 +2417,13 @@ export default defineComponent({
 			IconArrowForwardSvg: IconArrowForward,
 			IconCheckSvg: IconCheck,
 			IconCopyAllSvg: IconCopyAll,
+			IconLinkSvg: IconLink,
 			IconScheduleSvg: IconSchedule,
 			IconRefreshSvg: IconRefresh,
 			IconSendSvg: IconSend,
 			t,
 
-			maxStringLengths: loadState(formsAppName, 'maxStringLengths') as Record<
-				string,
-				number
-			>,
+			maxStringLengths,
 		}
 	},
 })

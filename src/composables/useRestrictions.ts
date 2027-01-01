@@ -265,14 +265,17 @@ function lengthRestriction(min?: number, max?: number): Restriction | null {
  * @param settings the extra settings of the question
  */
 function numberRangeRestriction(settings: RestrictionSettings): Restriction | null {
+	const restriction = numberRestriction(settings)
+	if (restriction === 'any') {
+		return null
+	}
 	const { numberMin, numberMax } = settings
 	const format = new Intl.NumberFormat(getCanonicalLocale(), {
 		maximumFractionDigits: 20,
 	}).format
 	const min = numberMin === undefined ? '' : format(numberMin)
 	const max = numberMax === undefined ? '' : format(numberMax)
-	const hints: Record<NumberRestriction, string | null> = {
-		any: null,
+	const hints: Record<Exclude<NumberRestriction, 'any'>, string> = {
 		between: t('forms', 'Enter a number from {min} to {max}', { min, max }),
 		notBetween: t('forms', 'Enter a number below {min} or above {max}', {
 			min,
@@ -287,12 +290,8 @@ function numberRangeRestriction(settings: RestrictionSettings): Restriction | nu
 		equal: t('forms', 'Enter the number {number}', { number: min }),
 		notEqual: t('forms', 'Enter any number except {number}', { number: min }),
 	}
-	const hint = hints[numberRestriction(settings)]
-	if (!hint) {
-		return null
-	}
 	return {
-		hint,
+		hint: hints[restriction],
 		isValid: (answer) => {
 			const number = Number(answer)
 			if (answer.trim() === '' || isNaN(number)) {
@@ -348,6 +347,36 @@ function containsRestriction(
 }
 
 /**
+ * The restrictions of a text answer
+ *
+ * @param settings the extra settings of the question
+ */
+function getRestrictions(settings: RestrictionSettings): Restriction[] {
+	return [
+		lengthRestriction(settings.lengthMin, settings.lengthMax),
+		numberRangeRestriction(settings),
+		wholeNumberRestriction(settings.numberInteger),
+		containsRestriction(settings.textContains, true),
+		containsRestriction(settings.textNotContains, false),
+	].filter((restriction): restriction is Restriction => restriction !== null)
+}
+
+/**
+ * Whether a text answer meets all restrictions of its question
+ *
+ * @param settings the extra settings of the question
+ * @param answer the answer
+ */
+export function meetsRestrictions(
+	settings: RestrictionSettings,
+	answer: string,
+): boolean {
+	return getRestrictions(settings).every((restriction) =>
+		restriction.isValid(answer),
+	)
+}
+
+/**
  * Length limits, number range and required texts of a text answer: the hint
  * and counter shown to respondents, the check of an answer and the editor
  * handlers of the limits
@@ -361,18 +390,7 @@ export function useRestrictions(
 	value: Ref<string>,
 	answerLengthMax: number,
 ) {
-	const restrictions = computed(() =>
-		[
-			lengthRestriction(
-				extraSettings.value.lengthMin,
-				extraSettings.value.lengthMax,
-			),
-			numberRangeRestriction(extraSettings.value),
-			wholeNumberRestriction(extraSettings.value.numberInteger),
-			containsRestriction(extraSettings.value.textContains, true),
-			containsRestriction(extraSettings.value.textNotContains, false),
-		].filter((restriction): restriction is Restriction => restriction !== null),
-	)
+	const restrictions = computed(() => getRestrictions(extraSettings.value))
 
 	const restrictionHint = computed(
 		() =>
