@@ -849,12 +849,15 @@ class FormsService {
 
 	/**
 	 * Make another user the owner of a form and remove its lock
+	 *
+	 * A results file stored by the previous owner is unlinked unless a share gives them the results permission.
 	 */
 	public function transferOwnership(Form $form, IUser $newOwner): void {
 		$previousOwnerId = $form->getOwnerId();
 		$form->setOwnerId($newOwner->getUID());
 		$form->setLockedBy(null);
 		$form->setLockedUntil(null);
+		$this->unlinkFileOfPreviousOwner($form, $previousOwnerId);
 		$this->formMapper->update($form);
 		$this->auditLogger->log(Operation::FormOwnerTransferred, 'Ownership of form %s was transferred from "%s" to "%s"', [
 			'formId' => $form->getId(),
@@ -1907,6 +1910,26 @@ class FormsService {
 			}
 
 			$this->unlinkFileWithoutResultsPermission($form, $fileOwnerId);
+		} catch (\Throwable $e) {
+			$this->logger->error('Could not check the linked file of form {formId}', [
+				'formId' => $form->getId(),
+				'exception' => $e,
+			]);
+		}
+	}
+
+	/**
+	 * Unlink the results file if it is stored by the previous owner of the form
+	 * and no share gives them the results permission.
+	 *
+	 * @param Form $form the form with its new owner, modified in place; the caller persists it
+	 * @param string $previousOwnerId the user who owned the form before
+	 */
+	private function unlinkFileOfPreviousOwner(Form $form, string $previousOwnerId): void {
+		try {
+			if ($previousOwnerId !== $form->getOwnerId() && $previousOwnerId === $this->getOwnerOfLinkedFile($form)) {
+				$this->unlinkFileWithoutResultsPermission($form, $previousOwnerId);
+			}
 		} catch (\Throwable $e) {
 			$this->logger->error('Could not check the linked file of form {formId}', [
 				'formId' => $form->getId(),

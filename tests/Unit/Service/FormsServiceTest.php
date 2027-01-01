@@ -4238,6 +4238,60 @@ class FormsServiceTest extends TestCase {
 		$this->assertNull($form->getLockedUntil());
 	}
 
+	public static function dataTransferOwnershipWithLinkedFile(): array {
+		return [
+			'file of the previous owner' => ['oldOwner', 'oldOwner', [], true],
+			'previous owner keeps the results permission' => ['oldOwner', 'oldOwner', [Constants::PERMISSION_RESULTS], false],
+			'previous owner keeps another permission' => ['oldOwner', 'oldOwner', [Constants::PERMISSION_EDIT], true],
+			'file of the new owner' => ['oldOwner', 'newOwner', [], false],
+			'file of another user' => ['oldOwner', 'other', [], false],
+			'owner stays the same' => ['newOwner', 'newOwner', [], false],
+		];
+	}
+
+	#[DataProvider('dataTransferOwnershipWithLinkedFile')]
+	public function testTransferOwnershipWithLinkedFile(string $previousOwnerId, string $fileOwnerId, array $permissions, bool $unlinked): void {
+		$form = self::formOf(7, $previousOwnerId);
+		$form->setFileId(100);
+		$form->setFileFormat('csv');
+		$newOwner = $this->createMock(IUser::class);
+		$newOwner->method('getUID')->willReturn('newOwner');
+		$fileOwner = $this->createMock(IUser::class);
+		$fileOwner->method('getUID')->willReturn($fileOwnerId);
+		$node = $this->createMock(File::class);
+		$node->method('getOwner')->willReturn($fileOwner);
+		$userFolder = $this->createUserFolderMock();
+		$userFolder->method('getFirstNodeById')->with(100)->willReturn($node);
+		$this->rootFolder->method('getUserFolder')->with('newOwner')->willReturn($userFolder);
+		$share = new Share();
+		$share->setFormId(7);
+		$share->setShareType(IShare::TYPE_USER);
+		$share->setShareWith('oldOwner');
+		$share->setPermissions($permissions);
+		$this->shareMapper->method('findByForm')->willReturn($permissions === [] ? [] : [$share]);
+		$this->formMapper->expects($this->once())
+			->method('update')
+			->with($this->callback(fn (Form $updated): bool => $updated->getFileId() === ($unlinked ? null : 100)));
+
+		$this->formsService->transferOwnership($form, $newOwner);
+
+		$this->assertSame($unlinked ? null : 'csv', $form->getFileFormat());
+	}
+
+	public function testTransferOwnershipLogsErrorsOfLinkedFile(): void {
+		$form = self::formOf(7, 'oldOwner');
+		$form->setFileId(100);
+		$newOwner = $this->createMock(IUser::class);
+		$newOwner->method('getUID')->willReturn('newOwner');
+		$this->rootFolder->method('getUserFolder')->willThrowException(new \RuntimeException('not available'));
+		$this->logger->expects($this->once())->method('error');
+		$this->formMapper->expects($this->once())->method('update')->with($form);
+
+		$this->formsService->transferOwnership($form, $newOwner);
+
+		$this->assertSame('newOwner', $form->getOwnerId());
+	}
+
 	public function testDeleteForm(): void {
 		$form = Form::fromParams(['id' => 7, 'ownerId' => 'owner']);
 
