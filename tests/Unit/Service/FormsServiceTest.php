@@ -3641,6 +3641,143 @@ class FormsServiceTest extends TestCase {
 		$this->assertSame($unlinked ? null : 'csv', $form->getFileFormat());
 	}
 
+	public static function dataUnlinkFilesOfFormerMember(): array {
+		$results = [Constants::PERMISSION_SUBMIT, Constants::PERMISSION_RESULTS];
+		return [
+			'user left the group' => ['collaborator', 'collaborator', $results, [], true],
+			'another user left the group' => ['other', 'collaborator', $results, [], false],
+			'file owned by form owner' => ['owner', 'owner', $results, [], false],
+			'group share without results permission' => ['collaborator', 'collaborator', [Constants::PERMISSION_EDIT], [], false],
+			'results permission through another share' => ['collaborator', 'collaborator', $results, $results, false],
+			'other share without results permission' => ['collaborator', 'collaborator', $results, [Constants::PERMISSION_EDIT], true],
+		];
+	}
+
+	#[DataProvider('dataUnlinkFilesOfFormerMember')]
+	public function testUnlinkFilesOfFormerMember(string $userId, string $fileOwnerId, array $groupPermissions, array $userPermissions, bool $unlinked): void {
+		$form = self::formOf(5, 'owner');
+		$form->setFileId(100);
+		$form->setFileFormat('csv');
+		$this->formMapper->method('findById')->with(5, true)->willReturn($form);
+
+		$fileOwner = $this->createMock(IUser::class);
+		$fileOwner->method('getUID')->willReturn($fileOwnerId);
+		$node = $this->createMock(File::class);
+		$node->method('getOwner')->willReturn($fileOwner);
+		$userFolder = $this->createUserFolderMock();
+		$userFolder->method('getFirstNodeById')->with(100)->willReturn($node);
+		$this->rootFolder->method('getUserFolder')->with('owner')->willReturn($userFolder);
+		$this->groupManager->method('isInGroup')
+			->willReturnCallback(fn (string $user, string $group) => $user === 'collaborator' && $group === 'group1');
+
+		$groupShare = new Share();
+		$groupShare->setId(1);
+		$groupShare->setFormId(5);
+		$groupShare->setShareType(IShare::TYPE_GROUP);
+		$groupShare->setShareWith('group1');
+		$groupShare->setPermissions($groupPermissions);
+		$secondGroupShare = clone $groupShare;
+		$secondGroupShare->setId(3);
+		$userShare = new Share();
+		$userShare->setId(2);
+		$userShare->setFormId(5);
+		$userShare->setShareType(IShare::TYPE_USER);
+		$userShare->setShareWith('collaborator');
+		$userShare->setPermissions($userPermissions);
+		$this->shareMapper->method('findWithLinkedFile')->with(IShare::TYPE_GROUP, 'group1')->willReturn([$groupShare]);
+		$this->shareMapper->method('findByForm')->willReturn($userPermissions === [] ? [$groupShare, $secondGroupShare] : [$groupShare, $secondGroupShare, $userShare]);
+
+		$this->formMapper->expects($unlinked ? $this->once() : $this->never())->method('update')->with($form);
+
+		$this->formsService->unlinkFilesOfFormerMember(IShare::TYPE_GROUP, ['group1'], $userId);
+
+		$this->assertSame($unlinked ? null : 100, $form->getFileId());
+		$this->assertSame($unlinked ? null : 'csv', $form->getFileFormat());
+	}
+
+	public static function dataUnlinkFilesOfFormerTeamMember(): array {
+		return [
+			'user left all teams' => [['team1', 'team2'], true],
+			'user is still in another team' => [['team1'], false],
+		];
+	}
+
+	#[DataProvider('dataUnlinkFilesOfFormerTeamMember')]
+	public function testUnlinkFilesOfFormerTeamMember(array $teamIds, bool $unlinked): void {
+		$form = self::formOf(5, 'owner');
+		$form->setFileId(100);
+		$this->formMapper->method('findById')->willReturn($form);
+		$fileOwner = $this->createMock(IUser::class);
+		$fileOwner->method('getUID')->willReturn('former');
+		$node = $this->createMock(File::class);
+		$node->method('getOwner')->willReturn($fileOwner);
+		$userFolder = $this->createUserFolderMock();
+		$userFolder->method('getFirstNodeById')->willReturn($node);
+		$this->rootFolder->method('getUserFolder')->willReturn($userFolder);
+
+		$shares = [];
+		foreach (['team1', 'team2'] as $teamId) {
+			$share = new Share();
+			$share->setFormId(5);
+			$share->setShareType(IShare::TYPE_CIRCLE);
+			$share->setShareWith($teamId);
+			$share->setPermissions([Constants::PERMISSION_RESULTS]);
+			$shares[$teamId] = $share;
+		}
+		$this->circlesService->method('checkUserInCircle')->willReturn(true);
+		$this->shareMapper->method('findWithLinkedFile')
+			->willReturnCallback(fn (int $type, string $teamId) => $type === IShare::TYPE_CIRCLE ? [$shares[$teamId]] : []);
+		$this->shareMapper->method('findByForm')->willReturn(array_values($shares));
+		$this->formMapper->expects($unlinked ? $this->once() : $this->never())->method('update');
+
+		$this->formsService->unlinkFilesOfFormerMember(IShare::TYPE_CIRCLE, $teamIds, 'former');
+
+		$this->assertSame($unlinked ? null : 100, $form->getFileId());
+	}
+
+	public function testUnlinkFilesOfFormerMemberLogsErrors(): void {
+		$share = new Share();
+		$share->setFormId(5);
+		$share->setPermissions([Constants::PERMISSION_RESULTS]);
+		$this->shareMapper->method('findWithLinkedFile')->willReturn([$share]);
+		$this->formMapper->method('findById')->willThrowException(new \RuntimeException('failed'));
+		$this->logger->expects($this->once())->method('error');
+
+		$this->formsService->unlinkFilesOfFormerMember(IShare::TYPE_GROUP, ['group1'], 'former');
+	}
+
+	public function testGetGroupMembersWithLinkedFile(): void {
+		$shares = [];
+		$nodes = [];
+		foreach ([1 => 'member', 2 => 'member', 3 => 'other', 4 => null] as $formId => $fileOwnerId) {
+			$share = new Share();
+			$share->setFormId($formId);
+			$shares[] = $share;
+			$fileOwner = $this->createMock(IUser::class);
+			$fileOwner->method('getUID')->willReturn($fileOwnerId ?? '');
+			$nodes[$formId] = $this->createMock(File::class);
+			$nodes[$formId]->method('getOwner')->willReturn($fileOwnerId === null ? null : $fileOwner);
+		}
+		$failingShare = new Share();
+		$failingShare->setFormId(5);
+		$this->shareMapper->method('findWithLinkedFile')->with(IShare::TYPE_GROUP, 'group1')->willReturn([$failingShare, ...$shares]);
+		$this->formMapper->method('findById')->willReturnCallback(function (int $formId): Form {
+			if ($formId === 5) {
+				throw new \RuntimeException('failed');
+			}
+			$form = self::formOf($formId, 'owner');
+			$form->setFileId($formId);
+			return $form;
+		});
+		$userFolder = $this->createUserFolderMock();
+		$userFolder->method('getFirstNodeById')->willReturnCallback(fn (int $fileId) => $nodes[$fileId]);
+		$this->rootFolder->method('getUserFolder')->willReturn($userFolder);
+		$this->groupManager->method('isInGroup')->willReturnCallback(fn (string $userId) => $userId === 'member');
+		$this->logger->expects($this->once())->method('error');
+
+		$this->assertSame(['member'], $this->formsService->getGroupMembersWithLinkedFile('group1'));
+	}
+
 	public static function dataUnlinkFileOfRevokedShareNotAccessibleToFormOwner(): array {
 		return [
 			'found through the first mount' => [['collaborator'], false, true],

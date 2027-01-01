@@ -104,6 +104,7 @@ class ShareReviewSource implements IShareReviewSource {
 				$this->uploadedFilesShareService->removeForCollaborator($form, $share);
 			}
 			$this->shareMapper->delete($share);
+			$this->formsService->unlinkFileOfRevokedShare($form, $share);
 			// Bump the form's last_updated timestamp, matching the regular deletion flow
 			$this->formMapper->update($form);
 		} catch (\Exception $e) {
