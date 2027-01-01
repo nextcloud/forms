@@ -15,16 +15,19 @@ use OCA\Forms\FormsMigrator;
 use OCA\Forms\Listener\AnalyticsDatasourceListener;
 use OCA\Forms\Listener\CommentsEntityListener;
 use OCA\Forms\Listener\GroupDeletedListener;
+use OCA\Forms\Listener\RenderReferenceListener;
 use OCA\Forms\Listener\UserDeletedListener;
 use OCA\Forms\Listener\UserPreferenceListener;
 use OCA\Forms\Listener\UserRemovedFromGroupListener;
 use OCA\Forms\Middleware\ThrottleFormAccessMiddleware;
+use OCA\Forms\Reference\FormReferenceProvider;
 use OCA\Forms\Search\SearchProvider;
 use OCA\Forms\ShareReview\ShareReviewListener;
 use OCP\AppFramework\App;
 use OCP\AppFramework\Bootstrap\IBootContext;
 use OCP\AppFramework\Bootstrap\IBootstrap;
 use OCP\AppFramework\Bootstrap\IRegistrationContext;
+use OCP\Collaboration\Reference\RenderReferenceEvent;
 use OCP\Comments\CommentsEntityEvent;
 use OCP\Config\BeforePreferenceSetEvent;
 use OCP\Group\Events\GroupDeletedEvent;
@@ -60,8 +63,10 @@ class Application extends App implements IBootstrap {
 		$context->registerEventListener(CommentsEntityEvent::class, CommentsEntityListener::class);
 		$context->registerEventListener(RegisterShareReviewSourceEvent::class, ShareReviewListener::class);
 		$context->registerEventListener(BeforePreferenceSetEvent::class, UserPreferenceListener::class);
+		$context->registerEventListener(RenderReferenceEvent::class, RenderReferenceListener::class);
 		$context->registerMiddleware(ThrottleFormAccessMiddleware::class);
 		$context->registerSearchProvider(SearchProvider::class);
+		$context->registerReferenceProvider(FormReferenceProvider::class);
 		$context->registerUserMigrator(FormsMigrator::class);
 	}
 

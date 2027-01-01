@@ -734,9 +734,10 @@ class FormsService {
 	 *
 	 * @param Form $form
 	 * @param ?list<Share> $shares all shares of this form and of no other form if already loaded, null to load them
+	 * @param ?bool $hasSubmitted whether the current user has submitted the form if already known, null to look it up
 	 * @return boolean
 	 */
-	public function canSubmit(Form $form, ?array $shares = null): bool {
+	public function canSubmit(Form $form, ?array $shares = null, ?bool $hasSubmitted = null): bool {
 		// We cannot control how many time users can submit if public link available
 		if ($this->hasPublicLink($form, $shares)) {
 			return true;
@@ -754,7 +755,7 @@ class FormsService {
 		// Refuse access, if submitMultiple is not set and user already has taken part.
 		if (
 			!$form->getSubmitMultiple()
-			&& $this->submissionMapper->hasFormSubmissionsByUser($form, $this->currentUser->getUID())
+			&& ($hasSubmitted ?? $this->submissionMapper->hasFormSubmissionsByUser($form, $this->currentUser->getUID()))
 		) {
 			return false;
 		}

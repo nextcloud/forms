@@ -123,7 +123,17 @@ export function isShippedHeaderImage(name: string): boolean {
  * @param name the file name of the library image
  */
 export function renewHeaderImageVersion(name: string): void {
-	headerImageVersions[name] = Date.now().toString(36)
+	setHeaderImageVersion(name, Date.now().toString(36))
+}
+
+/**
+ * Set the version of a library image, for pages that do not provide the versions as initial state
+ *
+ * @param name the file name of the library image
+ * @param version the version of its file
+ */
+export function setHeaderImageVersion(name: string, version: string): void {
+	headerImageVersions[name] = version
 }
 
 /**

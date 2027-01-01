@@ -124,6 +124,7 @@ Built with **Vue 3**, **Vue Router** and **Vite**, without a store library. Entr
 - **`submit`** — the public link-share and embedded submission page (`src/FormsSubmit.vue`).
 - **`settings`** — admin settings (`src/FormsSettings.vue`).
 - **`emptyContent`** — empty state page.
+- **`reference`** — the link previews on pages of other apps (`src/reference.ts`), built with `vite.reference.config.js`.
 
 Server data arrives via `@nextcloud/initial-state` keys provided in `PageController`; API responses are unwrapped with `src/utils/OcsResponse2Data.ts`. Entity types are hand-written in `src/types/Entities.d.ts`. Question components live in `src/components/Questions/`, shared question behaviour in `src/composables/`, results rendering in `src/components/Results/`.
 
