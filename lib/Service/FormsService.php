@@ -1987,6 +1987,7 @@ class FormsService {
 
 		$form->setFileId(null);
 		$form->setFileFormat(null);
+		$form->setFileTechnicalKeys(false);
 		return true;
 	}
 

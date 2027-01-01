@@ -3595,6 +3595,7 @@ class FormsServiceTest extends TestCase {
 		$form->setOwnerId('owner');
 		$form->setFileId(100);
 		$form->setFileFormat('csv');
+		$form->setFileTechnicalKeys(true);
 
 		$share = new Share();
 		$share->setFormId(5);
@@ -3639,6 +3640,7 @@ class FormsServiceTest extends TestCase {
 
 		$this->assertSame($unlinked ? null : 100, $form->getFileId());
 		$this->assertSame($unlinked ? null : 'csv', $form->getFileFormat());
+		$this->assertSame(!$unlinked, $form->getFileTechnicalKeys());
 	}
 
 	public static function dataUnlinkFilesOfFormerMember(): array {
