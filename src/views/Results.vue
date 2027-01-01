@@ -689,6 +689,20 @@ export default defineComponent({
 		}
 
 		/**
+		 * Load another page of submissions and move the focus to its first submission
+		 */
+		async function showPage(): Promise<void> {
+			const previous = submissions.value
+			await loadFormResults()
+			if (submissions.value !== previous && submissions.value.length) {
+				await nextTick()
+				document
+					.getElementById(`response-${submissions.value[0].id}`)
+					?.focus()
+			}
+		}
+
+		/**
 		 * Download the results file
 		 *
 		 * @param nextFileFormat the file format
@@ -1104,7 +1118,7 @@ export default defineComponent({
 
 		watch(offset, () => {
 			if (!skipReloadOnOffsetChange.value) {
-				void loadFormResults()
+				void showPage()
 			}
 		})
 

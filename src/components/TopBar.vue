@@ -17,7 +17,8 @@
 			:groupLabel="t('forms', 'View mode')"
 			@update:active="onChangeView" />
 		<NcButton
-			v-if="canShare && !sidebarOpened"
+			v-if="canShare"
+			v-show="!sidebarOpened"
 			:aria-label="isMobile ? t('forms', 'Share form') : null"
 			variant="tertiary"
 			@click="onShareForm">
