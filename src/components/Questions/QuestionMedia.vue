@@ -47,12 +47,21 @@
 			</div>
 			<video
 				v-else-if="mediaType === 'video' && !mediaFailed"
+				:key="captionsSrc"
 				:src="mediaSrc"
 				:aria-label="alt || undefined"
 				class="question-media__video"
 				controls
 				preload="none"
-				@error="mediaFailed = true" />
+				@error.self="mediaFailed = true">
+				<track
+					v-if="captionsSrc"
+					default
+					kind="captions"
+					:label="t('forms', 'Captions')"
+					:src="captionsSrc"
+					@error="captionsFailed = true" />
+			</video>
 			<audio
 				v-else-if="mediaType === 'audio' && !mediaFailed"
 				:src="mediaSrc"
@@ -104,6 +113,27 @@
 				"
 				:modelValue="alt"
 				@update:modelValue="onAltChange" />
+			<NcTextField
+				v-if="showsFile && mediaType === 'video'"
+				:label="t('forms', 'Address of the captions')"
+				:error="captionsFailed"
+				:helperText="
+					captionsFailed
+						? t(
+								'forms',
+								'The captions cannot be shown. Enter the public share link of a WebVTT file (.vtt) on this instance.',
+							)
+						: t(
+								'forms',
+								'Public share link of a WebVTT file (.vtt) on this instance',
+							)
+				"
+				placeholder="https://"
+				:modelValue="captionsInput"
+				@update:modelValue="onCaptionsInput"
+				@paste="captionsAddress.onPaste"
+				@blur="captionsAddress.commit()"
+				@keydown.enter="captionsAddress.commit()" />
 			<NcNoteCard v-if="editable" type="warning" showAlert>
 				{{
 					t(
@@ -124,7 +154,7 @@
 				{{
 					t(
 						'forms',
-						'Add a transcript of the video to the description, so that everyone can follow it.',
+						'The video needs captions for people who cannot hear it. If it shows something important that is not spoken, use a version with audio description.',
 					)
 				}}
 			</NcNoteCard>
@@ -142,7 +172,7 @@ import NcButton from '@nextcloud/vue/components/NcButton'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import { useMediaAddressInput } from '../../composables/useMediaAddressInput.ts'
-import { toMediaSrc } from '../../utils/MediaSrc.ts'
+import { getShareToken, toMediaSrc } from '../../utils/MediaSrc.ts'
 
 /**
  * Get the privacy-friendly player of a YouTube or Vimeo video address
@@ -248,6 +278,22 @@ export default defineComponent({
 		const urlField = ref<{ focus: () => void } | null>(null)
 		const urlInput = ref(url.value)
 		const mediaFailed = ref(false)
+		const captions = computed<string>(() => props.media?.captions || '')
+		const captionsSrc = computed(() =>
+			getShareToken(captions.value)
+				? toMediaSrc(captions.value, mediaType.value)
+				: '',
+		)
+		const captionsInput = ref(captions.value)
+		const captionsFailed = ref(false)
+		watch(
+			captions,
+			() => {
+				captionsInput.value = captions.value
+				captionsFailed.value = !!captions.value && !captionsSrc.value
+			},
+			{ immediate: true },
+		)
 		watch(url, () => {
 			urlInput.value = url.value
 			playerLoaded.value = false
@@ -289,6 +335,28 @@ export default defineComponent({
 		const address = useMediaAddressInput(commitUrl)
 
 		/**
+		 * Save the entered address of the captions once it differs from the saved one
+		 */
+		function commitCaptions(): void {
+			if (captionsInput.value !== captions.value) {
+				emit('update:media', {
+					...props.media,
+					captions: captionsInput.value || null,
+				})
+			}
+		}
+
+		const captionsAddress = useMediaAddressInput(commitCaptions)
+
+		/**
+		 * @param value the new address of the captions
+		 */
+		function onCaptionsInput(value: string | number): void {
+			captionsInput.value = String(value)
+			captionsAddress.onInput(captionsInput.value)
+		}
+
+		/**
 		 * @param value the new address
 		 */
 		function onUrlInput(value: string | number): void {
@@ -313,12 +381,17 @@ export default defineComponent({
 		return {
 			address,
 			alt,
+			captionsAddress,
+			captionsFailed,
+			captionsInput,
+			captionsSrc,
 			editable,
 			mediaType,
 			link,
 			mediaFailed,
 			mediaSrc,
 			onAltChange,
+			onCaptionsInput,
 			onUrlInput,
 			player,
 			playerFrame,
@@ -354,6 +427,15 @@ export default defineComponent({
 		aspect-ratio: 16 / 9;
 		border-radius: var(--border-radius-large);
 		background-color: var(--color-background-dark);
+
+		// Browsers leave out captions that do not fit above the controls
+		&:has(track) {
+			min-height: 200px;
+		}
+
+		&::cue {
+			font-size: max(1em, 14px);
+		}
 	}
 
 	&__audio {

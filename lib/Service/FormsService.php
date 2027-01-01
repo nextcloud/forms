@@ -239,8 +239,8 @@ class FormsService {
 
 	/**
 	 * Prepare the media of questions to be shown to the current user: detect their type again, see
-	 * {@see withCurrentMediaTypes()}, and remove the media of options that respondents are not shown, as only
-	 * images are shown with options, unless the user can edit the form
+	 * {@see withCurrentMediaTypes()}, and unless the user can edit the form remove the media of options that
+	 * respondents are not shown, as only images are shown with options, and captions that cannot be loaded
 	 *
 	 * @param list<FormsQuestion> $questions
 	 * @param bool $canEdit whether the current user can edit the form of the questions
@@ -251,7 +251,11 @@ class FormsService {
 		if ($canEdit) {
 			return $questions;
 		}
-		return array_map(static function (array $question): array {
+		return array_map(function (array $question): array {
+			$captions = is_array($question['extraSettings'] ?? null) ? $question['extraSettings']['media']['captions'] ?? null : null;
+			if ($captions !== null && !$this->mediaService->isCaptionsFile($captions)) {
+				$question['extraSettings']['media']['captions'] = null;
+			}
 			foreach ($question['options'] as $index => $option) {
 				if (($option['media']['type'] ?? null) !== Constants::MEDIA_TYPE_IMAGE) {
 					$question['options'][$index]['media'] = null;
@@ -1703,8 +1707,10 @@ class FormsService {
 				return false;
 			}
 		}
-		if (isset($media['url']) && !in_array(parse_url($media['url'], PHP_URL_SCHEME), ['http', 'https'], true)) {
-			return false;
+		foreach (['url', 'captions'] as $key) {
+			if (isset($media[$key]) && !in_array(parse_url($media[$key], PHP_URL_SCHEME), ['http', 'https'], true)) {
+				return false;
+			}
 		}
 		return !isset($media['type']) || in_array($media['type'], Constants::MEDIA_TYPES, true);
 	}

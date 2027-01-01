@@ -66,6 +66,7 @@ When a key concerns more than 100 questions, which only a reorder or a copy of m
 
 ### Other API changes
 
+- `media` of a question takes `captions`, the share link of a WebVTT file with the captions of a shared video (see [Media](DataStructure.md#media)).
 - `POST /api/v3/forms/{formId}/questions/copy` copies questions of forms the user can edit into a form, and cloning a question with `fromId` accepts a question of another form the user can edit (see [Copy questions](#copy-questions)).
 - `GET /api/v3/forms/{formId}/export` exports a form to a [form file](DataStructure.md#form-file), and `POST /api/v3/forms/import` creates a form from one.
 - `GET /api/v3/templates` lists the form templates of the user, `POST /api/v3/templates/{templateId}/forms` creates a form from one, and `POST /api/v3/forms/{formId}/template` saves a form as one.

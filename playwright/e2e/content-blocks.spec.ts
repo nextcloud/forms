@@ -239,7 +239,7 @@ test.describe('Content blocks', () => {
 		await expect(block.section.locator('video')).toBeVisible()
 		await expect(
 			block.section.getByText(
-				'Add a transcript of the video to the description',
+				'The video needs captions for people who cannot hear it.',
 			),
 		).toBeVisible()
 		await block.fillMediaField(

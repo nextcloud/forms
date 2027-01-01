@@ -211,7 +211,11 @@
 			"properties": {
 				"url": { "type": ["string", "null"] },
 				"alt": { "type": ["string", "null"] },
-				"type": { "type": ["string", "null"] }
+				"type": { "type": ["string", "null"] },
+				"captions": {
+					"description": "Address of a WebVTT file with the captions of a shared video",
+					"type": ["string", "null"]
+				}
 			}
 		}
 	}

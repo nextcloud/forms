@@ -112,6 +112,7 @@ export interface FormsMedia {
 	alt?: string | null
 	type?: 'image' | 'video' | 'audio' | null
 	editable?: boolean | null
+	captions?: string | null
 }
 
 /** A later question by correlation ID, or the end of the form as `'submit'` */
