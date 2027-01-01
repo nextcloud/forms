@@ -67,14 +67,12 @@
 							{{ t('forms', 'Create spreadsheet') }}
 						</NcActionButton>
 						<template v-if="canEditForm && form.fileId">
-							<NcActionButton
-								:href="fileUrl"
-								type="tertiary-no-background">
+							<NcActionLink :href="fileUrl">
 								<template #icon>
 									<NcIconSvgWrapper :svg="IconTable" />
 								</template>
 								{{ t('forms', 'Open spreadsheet') }}
-							</NcActionButton>
+							</NcActionLink>
 							<NcActionButton closeAfterClick @click="onReExport">
 								<template #icon>
 									<NcIconSvgWrapper :svg="IconRefresh" />
@@ -314,6 +312,7 @@ import { computed, defineComponent, nextTick, onBeforeMount, ref, watch } from '
 import { useRoute, useRouter } from 'vue-router'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 import NcActionCheckbox from '@nextcloud/vue/components/NcActionCheckbox'
+import NcActionLink from '@nextcloud/vue/components/NcActionLink'
 import NcActions from '@nextcloud/vue/components/NcActions'
 import NcActionSeparator from '@nextcloud/vue/components/NcActionSeparator'
 import NcAppContent from '@nextcloud/vue/components/NcAppContent'
@@ -423,6 +422,7 @@ export default defineComponent({
 	components: {
 		NcActionButton,
 		NcActionCheckbox,
+		NcActionLink,
 		NcActionSeparator,
 		NcActions,
 		NcAppContent,
