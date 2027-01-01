@@ -12,8 +12,23 @@
 		:errorMessage="errorMessage"
 		:infoMessage="hasError ? undefined : (restrictionHint ?? undefined)"
 		v-on="commonListeners">
-		<template v-if="restrictionKinds.length" #actions>
+		<template #actions>
+			<NcActionInput
+				:modelValue="extraSettings.autocomplete ?? ''"
+				type="multiselect"
+				:clearable="false"
+				:label="t('forms', 'Autofill')"
+				:aria-label-combobox="t('forms', 'Autofill')"
+				labelOutside
+				:options="autocompleteOptions"
+				:reduce="autocompleteId"
+				@update:modelValue="onAutocompleteChange">
+				<template #icon>
+					<NcIconSvgWrapper :svg="IconPerson" />
+				</template>
+			</NcActionInput>
 			<NcActionCheckbox
+				v-if="restrictionKinds.length"
 				:modelValue="showRestrictions"
 				@update:modelValue="
 					(shown) => toggleRestrictions(shown, onExtraSettingsChange)
@@ -30,6 +45,7 @@
 				:aria-invalid="hasError ? 'true' : undefined"
 				:placeholder="submissionInputPlaceholder"
 				:disabled="!readOnly"
+				:autocomplete="autocomplete"
 				:name="name || undefined"
 				:required="isRequired"
 				:value="inputValue"
@@ -124,6 +140,7 @@ import NcActions from '@nextcloud/vue/components/NcActions'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import AnswerRestrictions from './AnswerRestrictions.vue'
 import Question from './Question.vue'
+import IconPerson from '../../../img/symbols/person.svg?raw'
 import IconRegex from '../../../img/symbols/regular_expression.svg?raw'
 import {
 	QUESTION_EMITS,
@@ -134,11 +151,13 @@ import {
 	NO_RESTRICTIONS,
 	useRestrictions,
 } from '../../composables/useRestrictions.ts'
+import { autocompleteOptions } from '../../models/Autocomplete.ts'
 import { INPUT_DEBOUNCE_MS } from '../../models/Constants.ts'
 import validationTypes from '../../models/ValidationTypes.ts'
 import { splitRegex, validateExpression } from '../../utils/RegularExpression.ts'
 
 type QuestionShortExtraSettings = RestrictionSettings & {
+	autocomplete?: string
 	validationRegex?: string
 	validationType?: string
 }
@@ -214,6 +233,26 @@ export default defineComponent({
 		const validationRegex = computed(() => {
 			return extraSettings.value.validationRegex || ''
 		})
+
+		/**
+		 * The autofill purpose for the browser: the chosen one, or the one of the input type
+		 */
+		const autocomplete = computed(
+			() =>
+				extraSettings.value.autocomplete
+				?? validationObject.value.autocomplete,
+		)
+
+		const autocompleteId = ({ id }: { id: string }): string => id
+
+		/**
+		 * Save the autofill purpose, an empty one for the one of the input type
+		 *
+		 * @param id the autofill purpose
+		 */
+		const onAutocompleteChange = (id: string): void => {
+			question.onExtraSettingsChange({ autocomplete: id || undefined })
+		}
 
 		const submissionInputPlaceholder = computed(() => {
 			if (!props.readOnly) {
@@ -389,8 +428,13 @@ export default defineComponent({
 			...question,
 			...restrictions,
 			answerLengthMax,
+			autocomplete,
+			autocompleteId,
+			autocompleteOptions,
+			onAutocompleteChange,
 			extraSettings,
 			rootElement,
+			IconPerson,
 			IconRegex,
 			t,
 			restrictionKinds,
