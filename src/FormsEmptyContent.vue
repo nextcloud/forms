@@ -5,7 +5,9 @@
 
 <template>
 	<NcContent appName="forms">
-		<NcAppContent class="forms-emptycontent">
+		<NcAppContent
+			class="forms-emptycontent"
+			:pageTitle="`${currentModel.title} - ${t('forms', 'Forms')}`">
 			<NcEmptyContent
 				:name="currentModel.title"
 				:description="currentModel.description">
