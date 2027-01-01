@@ -37,6 +37,7 @@ export default async function confirmDestructive(options: {
 	severity?: IDialogSeverity
 }): Promise<boolean | null> {
 	focusMenuButton()
+	const opener = document.activeElement as HTMLElement | null
 	let result: boolean | null = null
 	const builder = getDialogBuilder(options.name)
 		.setText(options.text)
@@ -62,5 +63,8 @@ export default async function confirmDestructive(options: {
 		.build()
 		.show()
 		.catch(() => {})
+	if (!document.activeElement || document.activeElement === document.body) {
+		opener?.focus()
+	}
 	return result
 }
