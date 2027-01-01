@@ -617,6 +617,27 @@ class SubmissionServiceTest extends TestCase {
 		$this->submissionService->writeFileToCloud($form, $path, 'csv');
 	}
 
+	public function testWriteLinkedFile(): void {
+		$dataExpectation = $this->setUpSimpleCsvTest('Form 1');
+		$form = $this->formMapper->findByHash('abcdefg');
+		$form->setFileId(42);
+		$form->setFileFormat('csv');
+		$file = $this->createMock(File::class);
+		$file->method('getExtension')->willReturn('csv');
+		$file->method('getContent')->willReturn('');
+		$file->expects($this->once())->method('putContent')->with($dataExpectation);
+		$userFolder = $this->createUserFolderMock();
+		$userFolder->method('getFirstNodeById')->with(42)->willReturn($file);
+		$this->storage->method('getUserFolder')->with($form->getOwnerId())->willReturn($userFolder);
+		$this->tempManager->method('getTemporaryFile')->willReturn('/tmp/abcdefg.csv');
+
+		$this->assertSame($file, $this->submissionService->writeLinkedFile($form));
+
+		$form->setFileFormat('ods');
+		$this->expectException(NotFoundException::class);
+		$this->submissionService->writeLinkedFile($form);
+	}
+
 	public function testWriteFileToCloudUsesOwnerIdZero(): void {
 		$userFolder = $this->createUserFolderMock();
 		$userFolder->expects($this->once())

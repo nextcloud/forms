@@ -858,11 +858,6 @@ export default defineComponent({
 							id: props.form.id,
 						},
 					),
-					{
-						path: props.form.filePath,
-						fileFormat: props.form.fileFormat,
-						technicalKeys: !!props.form.fileTechnicalKeys,
-					},
 				)
 
 				showSuccess(

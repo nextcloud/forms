@@ -2467,12 +2467,12 @@ class ApiController extends OCSController {
 	 * Export Submissions to the Cloud
 	 *
 	 * @param int $formId of the form
-	 * @param string $path The Cloud-Path to export to
+	 * @param ?string $path The Cloud-Path to export to, or `null` to update the linked file with the format and keys it is linked with
 	 * @param string $fileFormat File format used for export
 	 * @param bool $technicalKeys Use the keys of questions and options (technical name or correlation ID) as column headers and choice values
 	 * @return DataResponse<Http::STATUS_OK, string, array{}>
 	 * @throws OCSForbiddenException The current user has no permission to get the results for this form
-	 * @throws OCSNotFoundException Could not find form
+	 * @throws OCSNotFoundException Could not find form or the file linked to it
 	 *
 	 * 200: the file name used for storing the submissions
 	 */
@@ -2480,7 +2480,7 @@ class ApiController extends OCSController {
 	#[NoAdminRequired()]
 	#[BruteForceProtection(action: 'form')]
 	#[ApiRoute(verb: 'POST', url: '/api/v3/forms/{formId}/submissions/export')]
-	public function exportSubmissionsToCloud(int $formId, string $path, string $fileFormat = Constants::DEFAULT_FILE_FORMAT, bool $technicalKeys = false) {
+	public function exportSubmissionsToCloud(int $formId, ?string $path = null, string $fileFormat = Constants::DEFAULT_FILE_FORMAT, bool $technicalKeys = false) {
 		$form = $this->formsService->getFormIfAllowed($formId, Constants::PERMISSION_RESULTS);
 
 		// canSeeResults() (used by getFormIfAllowed) also accepts submitters;
@@ -2490,7 +2490,16 @@ class ApiController extends OCSController {
 			throw new OCSForbiddenException('The current user has no permission to get the results for this form');
 		}
 
-		$file = $this->submissionService->writeFileToCloud($form, $path, $fileFormat, null, $technicalKeys);
+		if ($path === null) {
+			try {
+				$file = $this->submissionService->writeLinkedFile($form);
+			} catch (NotFoundException) {
+				throw new OCSNotFoundException('Could not find the linked file');
+			}
+			$fileFormat = (string)$form->getFileFormat();
+		} else {
+			$file = $this->submissionService->writeFileToCloud($form, $path, $fileFormat, null, $technicalKeys);
+		}
 		$this->auditLogger->log(Operation::ResultsExported, 'Results of form %s were exported to file %s', [
 			'formId' => $form->getId(),
 			'fileId' => $file->getId(),

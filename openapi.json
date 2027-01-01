@@ -7574,18 +7574,17 @@
                     }
                 ],
                 "requestBody": {
-                    "required": true,
+                    "required": false,
                     "content": {
                         "application/json": {
                             "schema": {
                                 "type": "object",
-                                "required": [
-                                    "path"
-                                ],
                                 "properties": {
                                     "path": {
                                         "type": "string",
-                                        "description": "The Cloud-Path to export to"
+                                        "nullable": true,
+                                        "default": null,
+                                        "description": "The Cloud-Path to export to, or `null` to update the linked file with the format and keys it is linked with"
                                     },
                                     "fileFormat": {
                                         "type": "string",
@@ -7683,7 +7682,7 @@
                         }
                     },
                     "404": {
-                        "description": "Could not find form",
+                        "description": "Could not find form or the file linked to it",
                         "content": {
                             "application/json": {
                                 "schema": {

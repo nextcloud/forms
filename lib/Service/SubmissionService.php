@@ -30,6 +30,7 @@ use OCP\AppFramework\OCS\OCSException;
 use OCP\Config\IUserConfig;
 use OCP\Files\File;
 use OCP\Files\IRootFolder;
+use OCP\Files\NotFoundException;
 use OCP\Files\NotPermittedException;
 use OCP\IConfig;
 use OCP\IL10N;
@@ -447,6 +448,27 @@ class SubmissionService {
 			throw new OCSException('Not allowed to write to file.', previous: $e);
 		}
 
+		return $file;
+	}
+
+	/**
+	 * Export submissions to the file that is linked to the form
+	 *
+	 * @throws NotFoundException if there is no such file, or it has another format than it is linked with
+	 * @throws OCSException if the file may not be changed
+	 */
+	public function writeLinkedFile(Form $form): File {
+		$fileId = $form->getFileId();
+		$file = $fileId === null ? null : $this->filePathHelper->getStorageFolder($form)->getFirstNodeById($fileId);
+		if (!$file instanceof File || $file->getExtension() !== $form->getFileFormat()) {
+			throw new NotFoundException('File not found');
+		}
+		try {
+			$file->putContent($this->getSubmissionsData($form, $form->getFileFormat(), $file, (bool)$form->getFileTechnicalKeys()));
+		} catch (NotPermittedException $e) {
+			$this->logger->warning('Failed to export submissions of form {formId}: Not allowed to write to the linked file', ['formId' => $form->getId()]);
+			throw new OCSException('Not allowed to write to file.', previous: $e);
+		}
 		return $file;
 	}
 

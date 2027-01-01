@@ -934,6 +934,34 @@ class ApiControllerTest extends TestCase {
 		$this->apiController->exportSubmissionsToCloud(1, '/', 'csv');
 	}
 
+	#[DataProvider('dataExportToLinkedFile')]
+	public function testExportSubmissionsToTheLinkedFile(bool $exists): void {
+		$form = Form::fromParams(['id' => 1, 'ownerId' => 'someoneElse', 'fileId' => 42, 'fileFormat' => 'ods']);
+		$this->formsService->method('getFormIfAllowed')->with(1, Constants::PERMISSION_RESULTS)->willReturn($form);
+		$this->formsService->method('getPermissions')->willReturn([Constants::PERMISSION_RESULTS]);
+		$this->submissionService->expects($this->never())->method('writeFileToCloud');
+		$writing = $this->submissionService->expects($this->once())->method('writeLinkedFile')->with($form);
+		if ($exists) {
+			$file = $this->createMock(File::class);
+			$file->method('getId')->willReturn(42);
+			$file->method('getName')->willReturn('Survey.ods');
+			$writing->willReturn($file);
+		} else {
+			$writing->willThrowException(new NotFoundException());
+			$this->expectNoAuditLog();
+			$this->expectException(OCSNotFoundException::class);
+		}
+
+		$this->assertEquals(new DataResponse('Survey.ods'), $this->apiController->exportSubmissionsToCloud(1));
+		$this->assertAuditLogged([
+			[Operation::ResultsExported, 'Results of form %s were exported to file %s', ['formId' => 1, 'fileId' => 42, 'fileName' => 'Survey.ods', 'fileFormat' => 'ods']],
+		]);
+	}
+
+	public static function dataExportToLinkedFile(): array {
+		return ['linked' => [true], 'missing' => [false]];
+	}
+
 	public function testExportSubmissionsToCloud(): void {
 		$form = new Form();
 		$form->setId(1);

@@ -1474,7 +1474,7 @@ Creates a csv file and stores it to the cloud, resp. Files-App.
 - Parameters:
   | Parameter | Type | Description |
   |--------------|---------|-------------|
-  | _path_ | String | Path within User-Dir, to store the file to |
+  | _path_ | String | Path within User-Dir, to store the file to. Without it the file linked to the form is updated, with the format and keys it is linked with |
   | _fileFormat_ | String | csv|ods|xlsx |
   | _technicalKeys_ | Boolean | Optional, default `false`. Use technical keys as with the download |
 - Response: Stores the file to the given path and returns the fileName.
