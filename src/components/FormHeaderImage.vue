@@ -86,6 +86,14 @@
 						)
 			}}
 		</NcNoteCard>
+		<NcNoteCard v-if="src && !failed && headerImage?.alt == null" type="info">
+			{{
+				t(
+					'forms',
+					'The header image has no description for screen readers. Add one with "Alt text", or mark the image as decorative there.',
+				)
+			}}
+		</NcNoteCard>
 		<NcNoteCard v-if="editable" type="warning" showAlert>
 			{{
 				t(
@@ -110,12 +118,9 @@
 			size="small"
 			isForm
 			@submit="onSaveAlt">
-			<NcTextField
-				v-model="altDraft"
-				:label="t('forms', 'Description for screen readers')"
-				:helperText="
-					t('forms', 'Leave it empty if the image is only decorative.')
-				"
+			<MediaDescription
+				v-model:alt="altDraft"
+				isImage
 				:maxlength="maxStringLengths?.headerImageAlt" />
 			<template #actions>
 				<NcButton @click="altOpen = false">
@@ -140,8 +145,8 @@ import NcButton from '@nextcloud/vue/components/NcButton'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
-import NcTextField from '@nextcloud/vue/components/NcTextField'
 import HeaderImagePicker from './HeaderImagePicker.vue'
+import MediaDescription from './MediaDescription.vue'
 import IconEdit from '../../img/symbols/edit.svg?raw'
 import IconRemoveMedia from '../../img/symbols/hide_image.svg?raw'
 import IconChange from '../../img/symbols/swap_horiz.svg?raw'
@@ -154,11 +159,11 @@ export default defineComponent({
 
 	components: {
 		HeaderImagePicker,
+		MediaDescription,
 		NcButton,
 		NcDialog,
 		NcIconSvgWrapper,
 		NcNoteCard,
-		NcTextField,
 	},
 
 	props: {
@@ -201,7 +206,7 @@ export default defineComponent({
 		const failed = ref(false)
 		const pickerOpen = ref(false)
 		const altOpen = ref(false)
-		const altDraft = ref('')
+		const altDraft = ref<string | null>(null)
 		const submittedUrl = ref('')
 		const submittedLibrary = ref(false)
 		const frame = ref<HTMLElement | null>(null)
@@ -283,7 +288,7 @@ export default defineComponent({
 			submittedUrl.value = url
 			emit('update:headerImage', {
 				url,
-				alt: props.headerImage?.url ? (props.headerImage.alt ?? null) : null,
+				alt: props.headerImage?.url ? props.headerImage.alt || null : null,
 			})
 		}
 
@@ -291,7 +296,7 @@ export default defineComponent({
 		 * Open the dialog to describe the image
 		 */
 		function openAltDialog(): void {
-			altDraft.value = props.headerImage?.alt ?? ''
+			altDraft.value = props.headerImage?.alt ?? null
 			altOpen.value = true
 		}
 
@@ -304,7 +309,7 @@ export default defineComponent({
 			if (!image) {
 				return
 			}
-			const alt = altDraft.value.trim() || null
+			const alt = altDraft.value && (altDraft.value.trim() || null)
 			submittedLibrary.value = Boolean(image.library)
 			submittedUrl.value = image.url ?? ''
 			emit(
