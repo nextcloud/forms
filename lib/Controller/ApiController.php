@@ -2219,7 +2219,7 @@ class ApiController extends OCSController {
 
 		// If not logged in, anonymous, or embedded use anonID
 		if (!$this->currentUser || $form->getIsAnonymous()) {
-			$anonID = 'anon-user-' . hash('md5', strval(time() + random_int(0, mt_getrandmax())));
+			$anonID = Submission::ANONYMOUS_USER_PREFIX . hash('md5', strval(time() + random_int(0, mt_getrandmax())));
 			$submission->setUserId($anonID);
 		} else {
 			$submission->setUserId($this->currentUser->getUID());
@@ -3062,7 +3062,7 @@ class ApiController extends OCSController {
 	 * response"
 	 */
 	private function getSubmissionDisplayName(string $userId, bool $isPublic = false): string {
-		if (str_starts_with($userId, 'anon-user-')) {
+		if (Submission::isAnonymousUserId($userId)) {
 			// TRANSLATORS On Results when listing the single Responses to the form, this text is shown as heading of the Response.
 			return $this->l10n->t('Anonymous response');
 		}

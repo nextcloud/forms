@@ -272,7 +272,7 @@ class SubmissionService {
 	 * @param string $userId the user id of the submission
 	 */
 	private function getUserDisplayName(string $userId): string {
-		if (str_starts_with($userId, 'anon-user-')) {
+		if (Submission::isAnonymousUserId($userId)) {
 			// TRANSLATORS On Results, this text is shown instead of the name of who sent an anonymous response.
 			return $this->l10n->t('Anonymous response');
 		}

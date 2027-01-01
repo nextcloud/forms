@@ -302,7 +302,7 @@ class SubmissionMapper extends QBMapper {
 			->set('user_id', $update->createParameter('anon_id'))
 			->where($update->expr()->eq('id', $update->createParameter('id')));
 		foreach ($ids as $id) {
-			$update->setParameter('anon_id', 'anon-user-' . bin2hex(random_bytes(16)), IQueryBuilder::PARAM_STR);
+			$update->setParameter('anon_id', Submission::ANONYMOUS_USER_PREFIX . bin2hex(random_bytes(16)), IQueryBuilder::PARAM_STR);
 			$update->setParameter('id', (int)$id, IQueryBuilder::PARAM_INT);
 			$update->executeStatement();
 		}
