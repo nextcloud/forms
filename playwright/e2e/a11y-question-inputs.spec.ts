@@ -200,27 +200,19 @@ test.describe('Accessibility: aria attributes on question inputs', () => {
 		await questions[0].fillTitle('My date question')
 		await questions[0].fillDescription('Pick a date')
 
-		const answer = questions[0].section.locator(
-			'.question__content[role="group"]',
-		)
-		await expect(answer).not.toHaveAttribute('aria-labelledby')
-		await expect(answer).not.toHaveAttribute('aria-describedby')
-
 		await topBar.toggleView(FormsView.View)
 
 		const question = page.getByRole('listitem', { name: /Question number 1/ })
-		const group = question.getByRole('group').first()
+		const input = question.locator('input[type="date"]')
 
-		await expect(group).toHaveAttribute('aria-labelledby', 'q1_title')
-		await expect(group).toHaveAttribute('aria-describedby', 'q1_desc')
+		await expect(input).toHaveAttribute('aria-labelledby', 'q1_title')
+		await expect(input).toHaveAttribute('aria-describedby', 'q1_desc')
 
 		await expect(
 			page.getByRole('heading', { name: 'My date question' }),
 		).toHaveId('q1_title')
 		await expect(page.locator('#q1_desc')).toContainText('Pick a date')
-		await expect(question.getByRole('textbox')).toHaveAccessibleName(
-			'My date question',
-		)
+		await expect(input).toHaveAccessibleName('My date question')
 	})
 
 	test('Linear scale question with description has aria-labelledby and aria-describedby', async ({

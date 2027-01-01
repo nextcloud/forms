@@ -1,0 +1,34 @@
+/*!
+ * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+/**
+ * Let the browser draw the controls of an element in the color scheme of the theme; a light or dark
+ * theme takes precedence over the default one, as an enforced theme comes with both
+ */
+@mixin color-scheme {
+	@media (prefers-color-scheme: light) {
+		[data-theme-default] &,
+		[data-themes*='default'] & {
+			color-scheme: light;
+		}
+	}
+
+	@media (prefers-color-scheme: dark) {
+		[data-theme-default] &,
+		[data-themes*='default'] & {
+			color-scheme: dark;
+		}
+	}
+
+	[data-theme-light] &,
+	[data-themes*='light'] & {
+		color-scheme: light;
+	}
+
+	[data-theme-dark] &,
+	[data-themes*='dark'] & {
+		color-scheme: dark;
+	}
+}

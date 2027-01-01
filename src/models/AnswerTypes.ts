@@ -59,7 +59,6 @@ export interface AnswerTypeConfig {
 	createPlaceholder?: string
 	createPlaceholderRange?: string
 	submitPlaceholder?: string
-	submitPlaceholderRange?: string
 	warningInvalid: string
 	unique?: boolean
 	subtypes?: Record<string, AnswerTypeSubtype>
@@ -224,8 +223,6 @@ const answerTypes: Record<string, AnswerTypeConfig> = {
 		titlePlaceholder: t('forms', 'Date question title'),
 		createPlaceholder: t('forms', 'People can pick a date'),
 		createPlaceholderRange: t('forms', 'People can pick a date range'),
-		submitPlaceholder: t('forms', 'Pick a date'),
-		submitPlaceholderRange: t('forms', 'Pick a date range'),
 		warningInvalid: t('forms', 'This question needs a title!'),
 
 		pickerType: 'date',
@@ -241,7 +238,6 @@ const answerTypes: Record<string, AnswerTypeConfig> = {
 
 		titlePlaceholder: t('forms', 'Datetime question title'),
 		createPlaceholder: t('forms', 'People can pick a date and time'),
-		submitPlaceholder: t('forms', 'Pick a date and time'),
 		warningInvalid: t('forms', 'This question needs a title!'),
 
 		pickerType: 'datetime',
@@ -258,8 +254,6 @@ const answerTypes: Record<string, AnswerTypeConfig> = {
 		titlePlaceholder: t('forms', 'Time question title'),
 		createPlaceholder: t('forms', 'People can pick a time'),
 		createPlaceholderRange: t('forms', 'People can pick a time range'),
-		submitPlaceholder: t('forms', 'Pick a time'),
-		submitPlaceholderRange: t('forms', 'Pick a time range'),
 		warningInvalid: t('forms', 'This question needs a title!'),
 
 		pickerType: 'time',

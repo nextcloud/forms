@@ -10,6 +10,7 @@
 		:titlePlaceholder="answerType.titlePlaceholder"
 		:warningInvalid="answerType.warningInvalid"
 		:errorMessage="errorMessage"
+		:infoMessage="hasError ? undefined : (limitsHint ?? undefined)"
 		v-on="commonListeners">
 		<template v-if="answerType.pickerType === 'date'" #actions>
 			<NcActionCheckbox
@@ -83,27 +84,41 @@
 				</template>
 			</NcActionInput>
 		</template>
+		<div v-if="!readOnly" class="question__content">
+			<input
+				class="question__input"
+				disabled
+				:aria-label="createPlaceholder"
+				:placeholder="createPlaceholder" />
+		</div>
 		<div
-			class="question__content"
-			role="group"
-			:aria-labelledby="readOnly ? titleId : undefined"
-			:aria-describedby="describedBy">
-			<NcDateTimePicker
-				:class="{ 'question__date-picker--preview': !readOnly }"
-				:modelValue="time"
-				:disabled="!readOnly"
-				:format="stringify"
-				:placeholder="datetimePickerPlaceholder"
-				:aria-label="text"
-				:showSecond="false"
-				:type="dateTimePickerType"
-				:disabledDate="disabledDates"
-				:disabledTime="disabledTimes"
-				:aria-required="isRequired"
-				:aria-errormessage="hasError ? errorId : undefined"
-				:aria-invalid="hasError ? 'true' : undefined"
-				clearable
-				@update:modelValue="onValueChange" />
+			v-else
+			class="question__content question__dates"
+			:role="isRangeQuestion ? 'group' : undefined"
+			:aria-labelledby="isRangeQuestion ? titleId : undefined">
+			<div
+				v-for="(field, fieldIndex) in fields"
+				:key="fieldIndex"
+				class="question__date">
+				<label v-if="isRangeQuestion" :for="field.id">
+					{{ field.label }}
+				</label>
+				<input
+					:id="field.id"
+					ref="inputs"
+					class="question__input"
+					:type="inputType"
+					:value="field.value"
+					:min="limits.min ?? undefined"
+					:max="limits.max ?? undefined"
+					:required="isRequired || (isRangeQuestion && isAnswered)"
+					:aria-labelledby="isRangeQuestion ? undefined : titleId"
+					:aria-describedby="describedBy"
+					:aria-errormessage="hasError ? errorId : undefined"
+					:aria-invalid="hasError ? 'true' : undefined"
+					@invalid.prevent="validate"
+					@input="onInput(fieldIndex, $event)" />
+			</div>
 		</div>
 		<template #insert>
 			<slot name="insert" />
@@ -114,10 +129,9 @@
 <script lang="ts">
 import { t } from '@nextcloud/l10n'
 import moment from '@nextcloud/moment'
-import { computed, defineComponent, ref } from 'vue'
+import { computed, defineComponent, nextTick, ref } from 'vue'
 import NcActionCheckbox from '@nextcloud/vue/components/NcActionCheckbox'
 import NcActionInput from '@nextcloud/vue/components/NcActionInput'
-import NcDateTimePicker from '@nextcloud/vue/components/NcDateTimePicker'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import Question from './Question.vue'
 import svgClockLoader20 from '../../../img/symbols/clock_loader_20.svg?raw'
@@ -129,9 +143,7 @@ import {
 	QUESTION_PROPS,
 	useQuestion,
 } from '../../composables/useQuestion.ts'
-
-type PickerType =
-	'date' | 'datetime' | 'time' | 'date-range' | 'datetime-range' | 'time-range'
+import { toLimit } from '../../utils/PrefilledLink.ts'
 
 type QuestionDateExtraSettings = {
 	dateRange?: boolean
@@ -148,7 +160,6 @@ export default defineComponent({
 	components: {
 		NcActionCheckbox,
 		NcActionInput,
-		NcDateTimePicker,
 		NcIconSvgWrapper,
 		Question,
 	},
@@ -158,7 +169,7 @@ export default defineComponent({
 
 	setup(props, { emit }) {
 		const rootElement = ref<{ $el?: HTMLElement } | null>(null)
-		const question = useQuestion(props, { emit, rootElement })
+		const inputs = ref<HTMLInputElement[]>([])
 		const values = computed(() => {
 			return props.values as Array<string | undefined>
 		})
@@ -172,6 +183,83 @@ export default defineComponent({
 			return extraSettings.value.dateRange || extraSettings.value.timeRange
 				? true
 				: false
+		})
+
+		const isAnswered = computed(() => values.value.some(Boolean))
+
+		const inputType = computed(() =>
+			props.answerType.pickerType === 'datetime'
+				? 'datetime-local'
+				: props.answerType.pickerType,
+		)
+
+		/**
+		 * The earliest and latest value an input accepts, years have four digits at most
+		 */
+		const limits = computed(() => {
+			const { dateMin, dateMax, timeMin, timeMax } = extraSettings.value
+			switch (props.answerType.pickerType) {
+				case 'date':
+					return {
+						min: toLimit(dateMin),
+						max: toLimit(dateMax) ?? '9999-12-31',
+					}
+				case 'time':
+					return { min: toLimit(timeMin), max: toLimit(timeMax) }
+				default:
+					return { min: null, max: '9999-12-31T23:59' }
+			}
+		})
+
+		/**
+		 * The allowed range of a date or time question, `null` if it has none
+		 */
+		const limitsHint = computed<string | null>(() => {
+			const { dateMin, dateMax, timeMin, timeMax } = extraSettings.value
+			const isTime = props.answerType.pickerType === 'time'
+			const format = (limit: unknown) => {
+				const value = toLimit(limit)
+				return value
+					? moment(value, props.answerType.storageFormat).format(
+							props.answerType.momentFormat,
+						)
+					: null
+			}
+			const min = format(isTime ? timeMin : dateMin)
+			const max = format(isTime ? timeMax : dateMax)
+			if (min && max) {
+				return isTime
+					? t('forms', 'Enter a time from {min} to {max}', { min, max })
+					: t('forms', 'Enter a date from {min} to {max}', { min, max })
+			}
+			if (min) {
+				return isTime
+					? t('forms', 'Enter a time from {min} on', { min })
+					: t('forms', 'Enter a date from {min} on', { min })
+			}
+			if (max) {
+				return isTime
+					? t('forms', 'Enter a time up to {max}', { max })
+					: t('forms', 'Enter a date up to {max}', { max })
+			}
+			return null
+		})
+
+		const question = useQuestion(props, {
+			emit,
+			rootElement,
+			infoMessage: limitsHint,
+		})
+
+		const fields = computed(() => {
+			const labels = isRangeQuestion.value
+				? [t('forms', 'From'), t('forms', 'To')]
+				: ['']
+			return labels.map((label, index) => ({
+				id: `${question.titleId.value}_date${index}`,
+				label,
+				value: (values.value[index] ?? '').replace(' ', 'T'),
+			}))
 		})
 
 		/**
@@ -204,61 +292,11 @@ export default defineComponent({
 			return moment(value, [props.answerType.storageFormat, 'X']).toDate()
 		}
 
-		/**
-		 * DateTimepicker show text in picker
-		 * Format depends on component-type date/datetime
-		 *
-		 * @param date the selected datepicker Date
-		 * @return
-		 */
-		const stringify = (date: Date | Date[]): string => {
-			if (isRangeQuestion.value && Array.isArray(date)) {
-				return `${moment(date[0]).format(props.answerType.momentFormat)} - ${moment(date[1]).format(props.answerType.momentFormat)}`
-			}
-			return moment(date).format(props.answerType.momentFormat)
-		}
-
-		/**
-		 * Reinterpret a stored date
-		 *
-		 * @param dateString Stringified date
-		 * @return
-		 */
-		const parse = (dateString: string): Date => {
-			return moment(dateString, [
-				props.answerType.momentFormat,
-				props.answerType.storageFormat,
-			]).toDate()
-		}
-
-		const datetimePickerPlaceholder = computed(() => {
-			if (props.readOnly) {
-				return isRangeQuestion.value
-					? props.answerType.submitPlaceholderRange
-					: props.answerType.submitPlaceholder
-			}
-			return isRangeQuestion.value
+		const createPlaceholder = computed(() =>
+			isRangeQuestion.value
 				? props.answerType.createPlaceholderRange
-				: props.answerType.createPlaceholder
-		})
-
-		const dateTimePickerType = computed<PickerType>(() => {
-			return isRangeQuestion.value
-				? (`${props.answerType.pickerType}-range` as PickerType)
-				: (props.answerType.pickerType as PickerType)
-		})
-
-		const time = computed<Date | [Date, Date] | null>(() => {
-			if (isRangeQuestion.value) {
-				const firstValue = values.value[0]
-				const secondValue = values.value[1]
-				return firstValue && secondValue
-					? [parse(firstValue), parse(secondValue)]
-					: null
-			}
-			const value = values.value[0]
-			return value ? parse(value) : null
-		})
+				: props.answerType.createPlaceholder,
+		)
 
 		/**
 		 * The maximum allowable date for the date input field
@@ -316,17 +354,39 @@ export default defineComponent({
 			return extraSettings.value.timeRange ?? false
 		})
 
-		const validate = async (): Promise<boolean> => {
-			if (props.isRequired && time.value === null) {
-				question.errorMessage.value = t(
-					'forms',
-					'You must answer this question',
-				)
-				return false
+		/**
+		 * The error of the answer, `null` if it is valid
+		 */
+		const getError = (): string | null => {
+			const [from, to] = inputs.value
+			if (inputs.value.some((input) => input.validity.badInput)) {
+				return t('forms', 'This entry is not complete')
 			}
+			if (!isAnswered.value) {
+				return props.isRequired
+					? t('forms', 'You must answer this question')
+					: null
+			}
+			if (inputs.value.some((input) => !input.value)) {
+				return t('forms', 'Fill in the start and the end')
+			}
+			if (
+				inputs.value.some(
+					({ validity }) =>
+						validity.rangeUnderflow || validity.rangeOverflow,
+				)
+			) {
+				return limitsHint.value ?? t('forms', 'This entry is not valid')
+			}
+			if (to && to.value < from.value) {
+				return t('forms', 'The end must not be before the start')
+			}
+			return null
+		}
 
-			question.errorMessage.value = null
-			return true
+		const validate = async (): Promise<boolean> => {
+			question.errorMessage.value = getError()
+			return question.errorMessage.value === null
 		}
 
 		/**
@@ -416,53 +476,36 @@ export default defineComponent({
 		}
 
 		/**
-		 * Store Value
+		 * Store the value of an input, and check an answer with an error again
 		 *
-		 * @param date The date or date range to store
+		 * @param index the index of the input
+		 * @param event the input event
 		 */
-		const onValueChange = (date: Date | [Date, Date] | null): void => {
-			if (!date) {
-				emit('update:values', [])
-				return
-			}
-
-			if (isRangeQuestion.value && Array.isArray(date)) {
-				emit('update:values', [toStorage(date[0]), toStorage(date[1])])
-				return
-			}
-
-			emit('update:values', [toStorage(date)])
-		}
-
-		/**
-		 * Determines if a given date should be disabled.
-		 *
-		 * @param date - The date to check.
-		 * @return - Returns true if the date should be disabled, otherwise false.
-		 */
-		const disabledDates = (date: Date): boolean => {
-			return Boolean(
-				(dateMin.value && date < dateMin.value)
-				|| (dateMax.value && date > dateMax.value),
+		const onInput = async (index: number, event: Event): Promise<void> => {
+			const newValues = fields.value.map((field, fieldIndex) =>
+				(fieldIndex === index
+					? (event.target as HTMLInputElement).value
+					: field.value
+				).replace('T', ' '),
 			)
-		}
-
-		/**
-		 * Determines if a given time should be disabled.
-		 *
-		 * @param time - The time to check.
-		 * @return - Returns true if the time should be disabled, otherwise false.
-		 */
-		const disabledTimes = (time: Date): boolean => {
-			return Boolean(
-				(timeMin.value && time < timeMin.value)
-				|| (timeMax.value && time > timeMax.value),
-			)
+			emit('update:values', newValues.some(Boolean) ? newValues : [])
+			if (question.hasError.value) {
+				await nextTick()
+				await validate()
+			}
 		}
 
 		return {
 			...question,
 			rootElement,
+			createPlaceholder,
+			fields,
+			inputs,
+			inputType,
+			isAnswered,
+			limits,
+			limitsHint,
+			onInput,
 			extraSettingsFormatter: {
 				stringify: stringifyDate,
 				parse: parseTimestampToDate,
@@ -474,9 +517,6 @@ export default defineComponent({
 			svgTodayIcon,
 			t,
 			isRangeQuestion,
-			datetimePickerPlaceholder,
-			dateTimePickerType,
-			time,
 			dateMax,
 			dateMin,
 			dateRange,
@@ -484,27 +524,44 @@ export default defineComponent({
 			timeMin,
 			timeRange,
 			validate,
-			stringify,
-			parse,
 			onDateMaxChange,
 			onDateMinChange,
 			onDateRangeChange,
 			onTimeMaxChange,
 			onTimeMinChange,
 			onTimeRangeChange,
-			onValueChange,
-			disabledDates,
-			disabledTimes,
-			stringifyDate,
-			parseTimestampToDate,
 		}
 	},
 })
 </script>
 
 <style lang="scss" scoped>
-.question__date-picker--preview {
-	width: calc(100% - var(--default-clickable-area));
-	margin-inline-start: -12px;
+@use '../../scssmixins/colorScheme.scss' as *;
+
+.question__dates {
+	display: flex;
+	flex-wrap: wrap;
+	gap: calc(2 * var(--default-grid-baseline));
+}
+
+.question__date {
+	flex: 1 1 200px;
+	min-width: 0;
+}
+
+.question__input {
+	@include color-scheme;
+	width: 100%;
+	min-height: var(--default-clickable-area);
+	margin: 0;
+
+	&[aria-invalid='true'] {
+		border-color: var(--color-border-error, var(--color-error)) !important;
+	}
+
+	&:disabled {
+		width: calc(100% - var(--default-clickable-area)) !important;
+		margin-inline-start: -12px;
+	}
 }
 </style>

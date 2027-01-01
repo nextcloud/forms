@@ -376,6 +376,8 @@ export default defineComponent({
 </script>
 
 <style lang="scss" scoped>
+@use '../../scssmixins/colorScheme.scss' as *;
+
 .question__item {
 	position: relative;
 	display: inline-flex;
@@ -402,36 +404,13 @@ export default defineComponent({
 	}
 
 	.question__input {
+		@include color-scheme;
 		width: 100%;
 		margin: 0;
 		padding-inline-start: 10px !important;
 
 		@supports (-moz-appearance: none) {
 			padding-inline-start: 8px !important;
-		}
-
-		[data-theme-light] &,
-		[data-themes*='light'] & {
-			color-scheme: light;
-		}
-
-		[data-theme-dark] &,
-		[data-themes*='dark'] & {
-			color-scheme: dark;
-		}
-
-		@media (prefers-color-scheme: light) {
-			[data-theme-default] &,
-			[data-themes*='default'] & {
-				color-scheme: light;
-			}
-		}
-
-		@media (prefers-color-scheme: dark) {
-			[data-theme-default] &,
-			[data-themes*='default'] & {
-				color-scheme: dark;
-			}
 		}
 	}
 

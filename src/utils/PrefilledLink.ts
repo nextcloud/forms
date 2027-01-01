@@ -136,7 +136,7 @@ function isIsoDate(type: string, value: string): boolean {
  *
  * @param limit the stored limit, a date limit may be a timestamp
  */
-function toLimit(limit: unknown): string | null {
+export function toLimit(limit: unknown): string | null {
 	if (limit === undefined || limit === null || limit === '') {
 		return null
 	}
