@@ -398,6 +398,35 @@ test.describe('Accessibility: aria attributes on question inputs', () => {
 		await expect(page.locator('#q1_desc')).toContainText('Pick a color')
 	})
 
+	test('The picked color is shown as text and describes the button', async ({
+		appNavigation,
+		form,
+		topBar,
+		page,
+	}) => {
+		await appNavigation.clickNewForm()
+		await form.fillTitle('Test form')
+
+		await form.addQuestion(QuestionType.Color)
+		const questions = await form.getQuestions()
+		await questions[0].fillTitle('My color question')
+		await topBar.toggleView(FormsView.View)
+
+		const question = page.getByRole('listitem', { name: /Question number 1/ })
+		const button = question.getByRole('button', { name: 'Pick a color' })
+		await expect(button).not.toHaveAttribute('aria-describedby')
+
+		await button.click()
+		await page.getByRole('radio', { name: 'Gold' }).press('Space')
+		await page.getByRole('button', { name: 'Choose', exact: true }).click()
+
+		await expect(question.getByText(/^#[0-9a-f]{6}$/i)).toBeVisible()
+		await expect(button).toHaveAccessibleDescription(/^#[0-9a-f]{6}$/i)
+
+		await question.getByRole('button', { name: 'Clear selected color' }).click()
+		await expect(button).not.toHaveAttribute('aria-describedby')
+	})
+
 	test('Grid cells are named by row and column', async ({
 		appNavigation,
 		form,

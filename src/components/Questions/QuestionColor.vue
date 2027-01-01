@@ -20,22 +20,31 @@
 				advancedFields
 				@update:modelValue="onUpdatePickedColor">
 				<span>
-					<NcButton :disabled="!readOnly" :aria-describedby="describedBy">
+					<NcButton
+						:disabled="!readOnly"
+						:aria-describedby="buttonDescribedBy">
 						{{ colorPickerPlaceholder }}
 					</NcButton>
 				</span>
 			</NcColorPicker>
-			<div :style="{ 'background-color': pickedColor }" class="color__field">
-				<NcButton
-					v-if="pickedColor !== '' && !isRequired"
-					class="color__field__button"
-					:aria-label="t('forms', 'Clear selected color')"
-					variant="tertiary"
-					@click="onUpdatePickedColor('')">
-					<template #icon>
-						<NcIconSvgWrapper :svg="IconClose" />
-					</template>
-				</NcButton>
+			<div class="color__answer">
+				<div
+					:style="{ 'background-color': pickedColor }"
+					class="color__field">
+					<NcButton
+						v-if="pickedColor !== '' && !isRequired"
+						class="color__field__button"
+						:aria-label="t('forms', 'Clear selected color')"
+						variant="tertiary"
+						@click="onUpdatePickedColor('')">
+						<template #icon>
+							<NcIconSvgWrapper :svg="IconClose" />
+						</template>
+					</NcButton>
+				</div>
+				<span v-if="pickedColor !== ''" :id="pickedColorId" dir="ltr">
+					{{ pickedColor }}
+				</span>
 			</div>
 		</div>
 		<template #insert>
@@ -88,6 +97,19 @@ export default defineComponent({
 			return values.value[0] ?? ''
 		})
 
+		const pickedColorId = computed(() => `q${props.index}_picked_color`)
+
+		const buttonDescribedBy = computed(() => {
+			return (
+				[
+					pickedColor.value !== '' ? pickedColorId.value : '',
+					question.describedBy.value,
+				]
+					.filter(Boolean)
+					.join(' ') || undefined
+			)
+		})
+
 		const validate = async (): Promise<boolean> => {
 			if (props.isRequired && pickedColor.value === '') {
 				question.errorMessage.value = t(
@@ -112,6 +134,8 @@ export default defineComponent({
 			t,
 			colorPickerPlaceholder,
 			pickedColor,
+			pickedColorId,
+			buttonDescribedBy,
 			validate,
 			onUpdatePickedColor,
 		}
@@ -121,8 +145,16 @@ export default defineComponent({
 
 <style lang="scss" scoped>
 .question__content {
+	align-items: center;
 	display: flex;
-	gap: var(--clickable-area-small);
+	flex-wrap: wrap;
+	gap: calc(2 * var(--default-grid-baseline)) var(--clickable-area-small);
+}
+
+.color__answer {
+	align-items: center;
+	display: flex;
+	gap: calc(var(--clickable-area-small) / 2);
 }
 
 .color__field {
