@@ -26,6 +26,10 @@
 			:submissionCount="form?.submissionCount"
 			@shareForm="onShareForm" />
 
+		<p class="hidden-visually" aria-live="polite">
+			{{ statusMessage }}
+		</p>
+
 		<!-- Showing submissions -->
 		<header>
 			<h2 dir="auto">
@@ -540,6 +544,22 @@ export default defineComponent({
 		})
 		const noFilteredSubmissions = computed<boolean>(() => {
 			return submissions.value.length === 0
+		})
+		const statusMessage = computed<string>(() => {
+			if (
+				loadingResults.value
+				&& (isSummaryView.value || submissions.value.length === 0)
+			) {
+				return t('forms', 'Loading responses …')
+			}
+			if (noFilteredSubmissions.value && submissionSearch.value.length > 0) {
+				return t('forms', 'No responses found')
+			}
+			return noSubmissions.value
+				? t('forms', 'No responses yet')
+				: t('forms', '{amount} responses', {
+						amount: filteredSubmissionsCount.value,
+					})
 		})
 		const fileUrl = computed<string>(() => {
 			if (props.form.fileId) {
@@ -1146,6 +1166,7 @@ export default defineComponent({
 			canEditForm,
 			noSubmissions,
 			noFilteredSubmissions,
+			statusMessage,
 			fileUrl,
 			showLinkedFileNotAvailableDialog,
 			saveActiveResponseViewToLocalStorage,

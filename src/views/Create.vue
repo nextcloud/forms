@@ -319,6 +319,9 @@
 				<p class="hidden-visually" aria-live="polite">
 					{{ shuffleAnnouncement }}
 				</p>
+				<p class="hidden-visually" aria-live="polite">
+					{{ moveAnnouncement }}
+				</p>
 				<ReorderSectionsDialog
 					:open="reorderSectionsFrom !== null"
 					:sections="sections"
@@ -424,6 +427,7 @@ import { relativeDate } from '../utils/RelativeDate.ts'
 import {
 	countQuestionsOutsideSections,
 	getNumbers,
+	getPages,
 	QUESTION_TYPE_SECTION,
 	reorderSections,
 	STUCK_SECTION_KEY,
@@ -556,6 +560,7 @@ export default defineComponent({
 				: '',
 		)
 		const shuffleAnnouncement = ref('')
+		const moveAnnouncement = ref('')
 		watch(
 			[() => props.form.id, shuffleParts],
 			async ([formId, parts], [oldFormId, oldParts]) => {
@@ -1486,19 +1491,67 @@ export default defineComponent({
 		}
 
 		/**
+		 * Announce the position of a question in the form, or in its section
+		 *
+		 * @param id the id of the question
+		 */
+		const announcePosition = (id: number): void => {
+			const page = getPages(props.form.questions).find((questions) =>
+				questions.some((question) => question.id === id),
+			)
+			const isSection = ({ type }: FormsQuestion): boolean =>
+				type === QUESTION_TYPE_SECTION
+			const section = page?.find(isSection)
+			const siblings = page?.filter((question) => !isSection(question)) ?? []
+			const index = siblings.findIndex((question) => question.id === id)
+			if (index === -1) {
+				return
+			}
+			const values = {
+				title: siblings[index].text || t('forms', 'Untitled question'),
+				position: index + 1,
+				count: siblings.length,
+			}
+			const options = { escape: false, sanitize: false }
+			moveAnnouncement.value = section
+				? t(
+						'forms',
+						'{title} moved to position {position} of {count} in section {section}',
+						{
+							...values,
+							section: questionNumbers.value.get(section.id) ?? '',
+						},
+						options,
+					)
+				: t(
+						'forms',
+						'{title} moved to position {position} of {count}',
+						values,
+						options,
+					)
+		}
+
+		/**
 		 * Swap the question at a position with the one before it
 		 *
 		 * @param index the position of the question
 		 * @param moved the question the user moved
 		 */
-		const swapWithPrevious = (index: number, moved: FormsQuestion): void => {
+		const swapWithPrevious = async (
+			index: number,
+			moved: FormsQuestion,
+		): Promise<void> => {
 			const questions = [...props.form.questions]
+			const oldIndex = questions.indexOf(moved)
 			;[questions[index - 1], questions[index]] = [
 				questions[index],
 				questions[index - 1],
 			]
 			emit('update:form', { ...props.form, questions })
-			onQuestionOrderChange(questions, [moved])
+			await onQuestionOrderChange(questions, [moved])
+			if (props.form.questions[oldIndex]?.id !== moved.id) {
+				announcePosition(moved.id)
+			}
 		}
 
 		/**
@@ -2204,6 +2257,7 @@ export default defineComponent({
 			sectionCount,
 			shuffledSections,
 			shuffleAnnouncement,
+			moveAnnouncement,
 			shuffleJumpWarning,
 			IconShuffle,
 			addHeaderImageButton,

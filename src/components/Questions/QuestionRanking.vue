@@ -36,6 +36,9 @@
 			:aria-describedby="describedBy"
 			:aria-errormessage="hasError ? errorId : undefined"
 			:aria-invalid="hasError ? 'true' : undefined">
+			<p class="hidden-visually" aria-live="polite">
+				{{ statusMessage }}
+			</p>
 			<!-- Unranked pool -->
 			<div class="ranking-unranked">
 				<Draggable
@@ -278,6 +281,7 @@ export default defineComponent({
 			} | null>
 		>([])
 		const isLoading = ref(false)
+		const statusMessage = ref('')
 		const questionMultiple = useQuestionMultiple(props, {
 			emit,
 			input,
@@ -388,6 +392,24 @@ export default defineComponent({
 		}
 
 		/**
+		 * Announce the position of a ranked option
+		 *
+		 * @param index The position of the option
+		 */
+		const announcePosition = (index: number): void => {
+			statusMessage.value = t(
+				'forms',
+				'{title} moved to position {position} of {count}',
+				{
+					title: rankedOptions.value[index].text,
+					position: index + 1,
+					count: rankedOptions.value.length,
+				},
+				{ escape: false, sanitize: false },
+			)
+		}
+
+		/**
 		 * Move an option from the unranked pool to the ranked list
 		 *
 		 * @param option The option to rank
@@ -398,6 +420,7 @@ export default defineComponent({
 			)
 			rankedOptions.value.push(option)
 			emitValues()
+			announcePosition(rankedOptions.value.length - 1)
 		}
 
 		/**
@@ -411,6 +434,12 @@ export default defineComponent({
 			)
 			unrankedOptions.value.push(option)
 			emitValues()
+			statusMessage.value = t(
+				'forms',
+				'{title} removed from the ranking',
+				{ title: option.text },
+				{ escape: false, sanitize: false },
+			)
 		}
 
 		/**
@@ -466,6 +495,7 @@ export default defineComponent({
 			rankedOptions.value = items
 			emitValues()
 			const newIndex = index - 1
+			announcePosition(newIndex)
 			focusButton(newIndex > 0 ? 'up' : 'down', items[newIndex].id)
 		}
 
@@ -481,6 +511,7 @@ export default defineComponent({
 			rankedOptions.value = items
 			emitValues()
 			const newIndex = index + 1
+			announcePosition(newIndex)
 			focusButton(
 				newIndex < items.length - 1 ? 'down' : 'up',
 				items[newIndex].id,
@@ -524,6 +555,7 @@ export default defineComponent({
 			choices,
 			input,
 			initRankedOptions,
+			statusMessage,
 			isDragging,
 			isLoading,
 			isOptionDialogShown,
