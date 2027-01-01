@@ -143,6 +143,24 @@
 								{{ t('forms', 'Show responses') }}
 							</NcActionCheckbox>
 						</SharingAccessMenu>
+						<p
+							v-if="countReadOnlyAnswers(share) > 0"
+							class="share-div__read-only"
+							:class="{
+								'share-div__read-only--invalid':
+									getClosingQuestions(share).length > 0,
+							}">
+							<NcIconSvgWrapper
+								inline
+								:svg="
+									getClosingQuestions(share).length > 0
+										? IconWarning
+										: IconLock
+								" />
+							<span class="share-div__read-only-text">
+								{{ getReadOnlyText(share) }}
+							</span>
+						</p>
 					</div>
 					<NcActions :inline="1">
 						<NcActionLink
@@ -280,14 +298,14 @@
 
 <script lang="ts">
 import type { PropType } from 'vue'
-import type { FormsForm } from '../../types/Entities.d.ts'
+import type { FormsForm, FormsQuestion, FormsShare } from '../../types/Entities.d.ts'
 
 import { getCurrentUser } from '@nextcloud/auth'
 import axios from '@nextcloud/axios'
 import { showError } from '@nextcloud/dialogs'
 import { emit as emitEvent } from '@nextcloud/event-bus'
 import { loadState } from '@nextcloud/initial-state'
-import { t } from '@nextcloud/l10n'
+import { n, t } from '@nextcloud/l10n'
 import { generateOcsUrl } from '@nextcloud/router'
 import debounce from 'debounce'
 import { computed, defineComponent, ref, watch } from 'vue'
@@ -314,9 +332,11 @@ import IconCodeBrackets from '../../../img/symbols/code.svg?raw'
 import IconCopyAll from '../../../img/symbols/copy_all.svg?raw'
 import IconDelete from '../../../img/symbols/delete.svg?raw'
 import IconEdit from '../../../img/symbols/edit.svg?raw'
+import IconWarning from '../../../img/symbols/error.svg?raw'
 import IconAccountMultiple from '../../../img/symbols/group.svg?raw'
 import IconLinkBoxVariantOutline from '../../../img/symbols/iframe.svg?raw'
 import IconLink from '../../../img/symbols/link.svg?raw'
+import IconLock from '../../../img/symbols/lock.svg?raw'
 import IconOpenInNew from '../../../img/symbols/open_in_new.svg?raw'
 import IconQr from '../../../img/symbols/qr_code.svg?raw'
 import IconRefresh from '../../../img/symbols/refresh.svg?raw'
@@ -335,6 +355,8 @@ interface ShareLike {
 	shareWith: string
 	displayName: string
 	permissions: string[]
+	readOnlyAnswers?: FormsShare['readOnlyAnswers']
+	invalidReadOnlyAnswers?: number[]
 }
 
 interface SharingSidebarAppConfig {
@@ -625,6 +647,56 @@ export default defineComponent({
 		}
 
 		/**
+		 * The number of read-only answers of a public link share to questions that still exist
+		 *
+		 * @param share The public link share
+		 */
+		function countReadOnlyAnswers(share: ShareLike): number {
+			return props.form.questions.filter(
+				(question) => question.id in (share.readOnlyAnswers ?? {}),
+			).length
+		}
+
+		/**
+		 * The questions whose read-only answers are not valid anymore and close a public link share
+		 *
+		 * @param share The public link share
+		 */
+		function getClosingQuestions(share: ShareLike): FormsQuestion[] {
+			return props.form.questions.filter((question) =>
+				share.invalidReadOnlyAnswers?.includes(question.id),
+			)
+		}
+
+		/**
+		 * What the read-only answers of a public link share mean for it: their number, or the questions whose answers are not valid anymore
+		 *
+		 * @param share The public link share
+		 */
+		function getReadOnlyText(share: ShareLike): string {
+			const questions = getClosingQuestions(share).map(
+				(question) => question.text || t('forms', 'Untitled question'),
+			)
+			if (questions.length > 0) {
+				return isCurrentUserOwner.value
+					? t(
+							'forms',
+							'Link closed. Update read-only answers: {questions}',
+							{ questions: questions.join(', ') },
+							{ escape: false, sanitize: false },
+						)
+					: t(
+							'forms',
+							'Link closed. The owner has to update read-only answers: {questions}',
+							{ questions: questions.join(', ') },
+							{ escape: false, sanitize: false },
+						)
+			}
+			const count = countReadOnlyAnswers(share)
+			return n('forms', '%n read-only answer', '%n read-only answers', count)
+		}
+
+		/**
 		 * Whether a public link share shows the summary of the responses
 		 *
 		 * @param share The public link share
@@ -909,9 +981,11 @@ export default defineComponent({
 			IconLink,
 			IconLinkBoxVariantOutline,
 			IconAccountMultiple,
+			IconLock,
 			IconOpenInNew,
 			IconQr,
 			IconRefresh,
+			IconWarning,
 			isEmbeddingAllowed,
 			getLinkName,
 			getLinkAccessLabel,
@@ -934,6 +1008,9 @@ export default defineComponent({
 			isShareTokenLoading,
 			setShareTokenInput,
 			generateNewToken,
+			countReadOnlyAnswers,
+			getClosingQuestions,
+			getReadOnlyText,
 			openPrefillMode,
 			openQrDialog,
 		}
@@ -993,6 +1070,22 @@ export default defineComponent({
 		.material-design-icon {
 			margin: auto;
 		}
+	}
+
+	&__read-only {
+		display: flex;
+		align-items: center;
+		gap: var(--default-grid-baseline);
+		color: var(--color-text-maxcontrast);
+
+		&--invalid {
+			align-items: start;
+			color: var(--color-text-error);
+		}
+	}
+
+	&__read-only-text {
+		overflow-wrap: anywhere;
 	}
 
 	&__desc {

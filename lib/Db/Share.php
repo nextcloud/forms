@@ -21,12 +21,15 @@ use OCP\AppFramework\Db\Entity;
  * @method void setShareType(integer $value)
  * @method string getShareWith()
  * @method void setShareWith(string $value)
+ * @method ?string getReadOnlyAnswersJson()
+ * @method void setReadOnlyAnswersJson(?string $value)
  */
 class Share extends Entity {
 	protected int $formId = 0;
 	protected ?int $shareType = null;
 	protected ?string $shareWith = null;
 	protected ?string $permissionsJson = null;
+	protected ?string $readOnlyAnswersJson = null;
 
 	/**
 	 * Option constructor.
@@ -36,6 +39,7 @@ class Share extends Entity {
 		$this->addType('shareType', 'integer');
 		$this->addType('shareWith', 'string');
 		$this->addType('permissionsJson', 'string');
+		$this->addType('readOnlyAnswersJson', 'string');
 	}
 
 	/**
@@ -58,12 +62,30 @@ class Share extends Entity {
 	}
 
 	/**
+	 * The answers respondents cannot change, by question id and in the format of a submission
+	 *
+	 * @return array<array>
+	 */
+	public function getReadOnlyAnswers(): array {
+		$answers = json_decode($this->getReadOnlyAnswersJson() ?: 'null', true);
+		return is_array($answers) ? $answers : [];
+	}
+
+	/**
+	 * @param array<array> $answers the answers by question id, empty for none
+	 */
+	public function setReadOnlyAnswers(array $answers): void {
+		$this->setReadOnlyAnswersJson($answers === [] ? null : json_encode($answers, JSON_THROW_ON_ERROR));
+	}
+
+	/**
 	 * @return array{
 	 *   id: int,
 	 *   formId: int,
 	 *   shareType: int,
 	 *   shareWith: string,
 	 *   permissions: list<FormsPermission>,
+	 *   readOnlyAnswers: array<array>|null,
 	 * }
 	 */
 	public function read(): array {
@@ -73,6 +95,7 @@ class Share extends Entity {
 			'shareType' => (int)$this->getShareType(),
 			'shareWith' => $this->getShareWith(),
 			'permissions' => $this->getPermissions(),
+			'readOnlyAnswers' => $this->getReadOnlyAnswers() ?: null,
 		];
 	}
 }

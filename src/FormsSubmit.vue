@@ -17,6 +17,7 @@
 			publicView
 			:shareHash="shareHash"
 			:isLoggedIn="isLoggedIn"
+			:readOnlyAnswers="readOnlyAnswers"
 			:showsResponses="showsResponses"
 			:summaryUrl="summaryUrl"
 			:sidebarOpened="false" />
@@ -24,7 +25,7 @@
 </template>
 
 <script lang="ts">
-import type { FormsForm } from './types/Entities.d.ts'
+import type { FormsForm, FormsShare } from './types/Entities.d.ts'
 
 import { subscribe, unsubscribe } from '@nextcloud/event-bus'
 import { loadState } from '@nextcloud/initial-state'
@@ -50,6 +51,13 @@ export default defineComponent({
 		const isLoggedIn = loadState(formsAppName, 'isLoggedIn') as boolean
 		const isEmbedded = loadState(formsAppName, 'isEmbedded', false) as boolean
 		const shareHash = loadState(formsAppName, 'shareHash') as string
+		const readOnlyAnswers = {
+			...loadState<FormsShare['readOnlyAnswers']>(
+				formsAppName,
+				'readOnlyAnswers',
+				null,
+			),
+		}
 		const isSummary = loadState(formsAppName, 'isSummary', false) as boolean
 		const summaryUrl = loadState(formsAppName, 'summaryUrl', '') as string
 		const formUrl = loadState(formsAppName, 'formUrl', '') as string
@@ -148,6 +156,7 @@ export default defineComponent({
 			isLoggedIn,
 			isEmbedded,
 			isSummary,
+			readOnlyAnswers,
 			shareHash,
 			showsResponses,
 			summaryUrl,

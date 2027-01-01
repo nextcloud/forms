@@ -34,7 +34,7 @@ function getDateQuestionTypes(
  * @param type the question type
  * @param text the stored answer
  */
-function formatDate(type: keyof typeof answerTypes, text: string): string {
+export function formatDate(type: keyof typeof answerTypes, text: string): string {
 	const date = moment(text, answerTypes[type].storageFormat)
 	return date.isValid() ? date.format(answerTypes[type].momentFormat) : text
 }
