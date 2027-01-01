@@ -122,6 +122,18 @@ class SyncSubmissionsWithLinkedFileJobTest extends TestCase {
 		(new \ReflectionProperty(SyncSubmissionsWithLinkedFileJob::class, 'runningFormId'))->setValue(null, $formId);
 	}
 
+	public function testRunWithoutLinkedFile(): void {
+		$form = $this->getForm(1);
+		$form->setFileId(null);
+		$this->formMapper->method('findById')->willReturn($form);
+
+		$this->rootFolder->expects($this->never())->method('getUserFolder');
+		$this->logger->expects($this->never())->method('warning');
+		$this->jobList->expects($this->never())->method('scheduleAfter');
+
+		$this->job->run(['form_id' => 1]);
+	}
+
 	public static function dataRunSuccessfulSync(): array {
 		return [
 			'texts' => [false],

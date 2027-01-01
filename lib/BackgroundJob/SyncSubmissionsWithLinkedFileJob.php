@@ -53,13 +53,17 @@ class SyncSubmissionsWithLinkedFileJob extends QueuedJob {
 
 		try {
 			$form = $this->formMapper->findById($formId, true);
+			$fileId = $form->getFileId();
+			if ($fileId === null) {
+				return;
+			}
 
 			$ownerId = $form->getOwnerId();
 			$user = $this->userManager->get($ownerId);
 			$this->userSession->setUser($user);
 
 			$fileFormat = $form->getFileFormat();
-			$file = $this->rootFolder->getUserFolder($ownerId)->getFirstNodeById($form->getFileId())
+			$file = $this->rootFolder->getUserFolder($ownerId)->getFirstNodeById($fileId)
 				?? throw new NotFoundException('File not found');
 
 			if (!$file instanceof File || $file->getExtension() !== $fileFormat) {
