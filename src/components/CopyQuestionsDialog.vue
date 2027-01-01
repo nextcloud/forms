@@ -69,6 +69,7 @@
 					<template v-else>
 						<NcCheckboxRadioSwitch
 							:modelValue="allChosen"
+							:disabled="availableQuestions.length === 0"
 							@update:modelValue="onToggleAll">
 							{{ t('forms', 'Select all') }}
 						</NcCheckboxRadioSwitch>
@@ -81,20 +82,25 @@
 								}">
 								<NcCheckboxRadioSwitch
 									:modelValue="chosen.includes(question.id)"
+									:disabled="
+										!availableQuestions.includes(question)
+									"
 									@update:modelValue="
 										onToggle(question.id, $event)
 									">
 									<span class="copy__label">
-										<span
-											class="copy__text"
-											:title="question.text || undefined">
+										<span>
 											{{
 												question.text
 												|| t('forms', 'Untitled question')
 											}}
 										</span>
 										<span class="copy__type">
-											{{ typeLabel(question.type) }}
+											{{
+												availableQuestions.includes(question)
+													? typeLabel(question.type)
+													: teamFolderProblem
+											}}
 										</span>
 									</span>
 								</NcCheckboxRadioSwitch>
@@ -169,6 +175,7 @@ import {
 	loadEditableForms,
 	MAX_COPIED_QUESTIONS,
 } from '../utils/CopyQuestions.ts'
+import { getRefusal } from '../utils/getRefusal.ts'
 import logger from '../utils/Logger.ts'
 import OcsResponse2Data from '../utils/OcsResponse2Data.ts'
 import { QUESTION_TYPE_SECTION } from '../utils/Sections.ts'
@@ -217,6 +224,14 @@ export default defineComponent({
 		insertPosition: {
 			type: Number as PropType<number | null>,
 			default: null,
+		},
+
+		/**
+		 * Why the team of the form cannot take file questions, empty if it can or the form has no team
+		 */
+		teamFolderProblem: {
+			type: String,
+			default: '',
 		},
 
 		/**
@@ -327,10 +342,16 @@ export default defineComponent({
 			)
 		})
 
+		const availableQuestions = computed(() =>
+			questions.value.filter(
+				({ type }) => !props.teamFolderProblem || type !== 'file',
+			),
+		)
+
 		const allChosen = computed(
 			() =>
-				questions.value.length > 0
-				&& chosen.value.length === questions.value.length,
+				availableQuestions.value.length > 0
+				&& chosen.value.length === availableQuestions.value.length,
 		)
 
 		/**
@@ -409,10 +430,12 @@ export default defineComponent({
 		}
 
 		/**
-		 * @param selected whether to select every question
+		 * @param selected whether to select every question that can be copied
 		 */
 		function onToggleAll(selected: boolean): void {
-			chosen.value = selected ? questions.value.map((q) => q.id) : []
+			chosen.value = selected
+				? availableQuestions.value.map(({ id }) => id)
+				: []
 		}
 
 		/**
@@ -464,7 +487,10 @@ export default defineComponent({
 					)
 				} catch (error) {
 					logger.error('Could not copy questions', { error })
-					showError(t('forms', 'Could not copy the questions'))
+					showError(
+						getRefusal(error, [400, 403])
+							?? t('forms', 'Could not copy the questions'),
+					)
 					const rejected =
 						isAxiosError(error) && (error.response?.status ?? 500) < 500
 					if (rejected && addedSection) {
@@ -534,6 +560,7 @@ export default defineComponent({
 
 		return {
 			allChosen,
+			availableQuestions,
 			nestedIds,
 			chosen,
 			copying,
@@ -600,21 +627,13 @@ export default defineComponent({
 
 	&__label {
 		display: flex;
-		min-width: 0;
-	}
-
-	&__label &__text {
-		flex-shrink: 1;
-		min-width: 0;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
+		flex-wrap: wrap;
+		column-gap: calc(2 * var(--default-grid-baseline));
+		overflow-wrap: anywhere;
 	}
 
 	&__type {
 		color: var(--color-text-maxcontrast);
-		margin-inline-start: 8px;
-		white-space: nowrap;
 	}
 
 	&__list li:hover &__type,

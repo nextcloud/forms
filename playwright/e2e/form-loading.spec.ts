@@ -134,6 +134,36 @@ for (const { status, message } of [
 	})
 }
 
+for (const view of ['edit', 'submit', 'results'] as const) {
+	test(`A listed form that fails to load in the ${view} view can be loaded again`, async ({
+		page,
+	}) => {
+		const form = await api(page.request, 'POST', '/forms')
+		await api(page.request, 'PATCH', `/forms/${form.id}`, {
+			keyValuePairs: { title: 'Retried form' },
+		})
+		const url = `**/ocs/v2.php/apps/forms/api/v3/forms/${form.id}`
+		await page.route(url, (route) => route.fulfill({ status: 500 }))
+
+		await page.goto(`apps/forms/${form.hash}/${view}`)
+		const retry = page.getByRole('button', { name: 'Try again' })
+		await retry.click()
+		await expect(retry).toBeVisible()
+		await expect(page.getByRole('textbox', { name: 'Form title' })).toHaveCount(
+			0,
+		)
+
+		await page.unroute(url)
+		await retry.click()
+		await expect(
+			view === 'edit'
+				? page.getByRole('textbox', { name: 'Form title' })
+				: page.getByRole('heading', { name: 'Retried form' }),
+		).toBeFocused()
+		await expect(retry).toHaveCount(0)
+	})
+}
+
 test('The start page tells when the lists of forms cannot be loaded', async ({
 	page,
 }) => {

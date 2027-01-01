@@ -13,6 +13,7 @@ use OCA\Forms\Controller\PageController;
 use OCA\Forms\Db\Form;
 use OCA\Forms\Db\FormMapper;
 use OCA\Forms\Db\Share;
+use OCA\Forms\Service\CirclesService;
 use OCA\Forms\Service\ConfigService;
 use OCA\Forms\Service\FormsService;
 use OCA\Forms\Service\HeaderImageService;
@@ -51,10 +52,12 @@ class PageControllerTest extends TestCase {
 	private IUserSession|MockObject $userSession;
 	private IUserConfig|MockObject $userConfig;
 	private SubmissionService|MockObject $submissionService;
+	private CirclesService|MockObject $circlesService;
 
 	public function setUp(): void {
 		parent::setUp();
 		$this->submissionService = $this->createMock(SubmissionService::class);
+		$this->circlesService = $this->createMock(CirclesService::class);
 
 		$this->request = $this->createMock(IRequest::class);
 		$this->formMapper = $this->createMock(FormMapper::class);
@@ -86,6 +89,7 @@ class PageControllerTest extends TestCase {
 			$this->userSession,
 			$this->userConfig,
 			$this->submissionService,
+			$this->circlesService,
 		);
 	}
 

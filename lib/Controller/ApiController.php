@@ -32,6 +32,7 @@ use OCA\Forms\Helper\FilePathHelper;
 use OCA\Forms\Helper\JumpHelper;
 use OCA\Forms\Helper\TechnicalNameHelper;
 use OCA\Forms\ResponseDefinitions;
+use OCA\Forms\Service\CirclesService;
 use OCA\Forms\Service\ConfigService;
 use OCA\Forms\Service\ConfirmationEmailService;
 use OCA\Forms\Service\FormColorService;
@@ -91,6 +92,7 @@ use Psr\Log\LoggerInterface;
  * @psalm-import-type FormsSubmissions from ResponseDefinitions
  * @psalm-import-type FormsPublicSubmissions from ResponseDefinitions
  * @psalm-import-type FormsSummary from ResponseDefinitions
+ * @psalm-import-type FormsTeam from ResponseDefinitions
  * @psalm-import-type FormsTemplate from ResponseDefinitions
  * @psalm-import-type FormsUploadedFile from ResponseDefinitions
  */
@@ -130,6 +132,7 @@ class ApiController extends OCSController {
 		private readonly TemplateService $templateService,
 		private readonly TeamFormsService $teamFormsService,
 		private readonly UploadedFilesShareService $uploadedFilesShareService,
+		private readonly CirclesService $circlesService,
 	) {
 		parent::__construct($appName, $request);
 		$this->currentUser = $userSession->getUser();
@@ -182,6 +185,20 @@ class ApiController extends OCSController {
 	}
 
 	/**
+	 * Get the teams that can own forms of the user
+	 *
+	 * @return DataResponse<Http::STATUS_OK, list<FormsTeam>, array{}>
+	 *
+	 * 200: the regular teams the user is a member of, none if teams cannot own forms on this server
+	 */
+	#[CORS()]
+	#[NoAdminRequired()]
+	#[ApiRoute(verb: 'GET', url: '/api/v3/teams')]
+	public function getTeams(): DataResponse {
+		return new DataResponse($this->circlesService->getTeamsForForms($this->currentUser->getUID()));
+	}
+
+	/**
 	 * Create a new form and return the form
 	 * Return a copy of the form if the parameter $fromId is set
 	 *
@@ -202,7 +219,7 @@ class ApiController extends OCSController {
 		// Check if user is allowed
 		if (!$this->configService->canCreateForms()) {
 			$this->logger->debug('This user is not allowed to create Forms.');
-			throw new OCSForbiddenException('This user is not allowed to create Forms.');
+			throw new OCSForbiddenException($this->l10n->t('This user is not allowed to create Forms.'));
 		}
 
 		if ($fromId === null) {
@@ -414,7 +431,7 @@ class ApiController extends OCSController {
 
 		if (!empty($keyValuePairs['allowComments']) && !$this->configService->getAllowComments()) {
 			$this->logger->info('Not allowed to enable comments');
-			throw new OCSForbiddenException('Comments are disabled by the administrator');
+			throw new OCSForbiddenException($this->l10n->t('Comments are disabled by the administrator'));
 		}
 
 		$this->checkDatesUpdate($form, $keyValuePairs);
@@ -554,7 +571,7 @@ class ApiController extends OCSController {
 			return new DataResponse('The trash is turned off', Http::STATUS_PRECONDITION_FAILED);
 		}
 		if ($form->getDeletedAt() === null && !$this->configService->getAllowPermanentDelete()) {
-			throw new OCSForbiddenException('Deleting forms permanently without the trash is turned off');
+			throw new OCSForbiddenException($this->l10n->t('Deleting forms permanently without the trash is turned off'));
 		}
 
 		$this->formsService->checkFormLock($form);
@@ -681,7 +698,7 @@ class ApiController extends OCSController {
 	#[ApiRoute(verb: 'POST', url: '/api/v3/forms/import')]
 	public function importForm(string $content, bool $confirmationMail = false, bool $datesAndAccess = false, bool $labels = false): DataResponse {
 		if (!$this->configService->canCreateForms()) {
-			throw new OCSForbiddenException('This user is not allowed to create Forms.');
+			throw new OCSForbiddenException($this->l10n->t('This user is not allowed to create Forms.'));
 		}
 
 		try {
@@ -731,7 +748,7 @@ class ApiController extends OCSController {
 	#[ApiRoute(verb: 'POST', url: '/api/v3/templates/{templateId}/forms')]
 	public function newFormFromTemplate(int $templateId, bool $confirmationMail = false, bool $datesAndAccess = false, bool $labels = false): DataResponse {
 		if (!$this->configService->canCreateForms()) {
-			throw new OCSForbiddenException('This user is not allowed to create Forms.');
+			throw new OCSForbiddenException($this->l10n->t('This user is not allowed to create Forms.'));
 		}
 
 		try {
@@ -918,7 +935,7 @@ class ApiController extends OCSController {
 
 		if ($this->formsService->isFormArchived($form)) {
 			$this->logger->debug('This form is archived and can not be modified');
-			throw new OCSForbiddenException('This form is archived and can not be modified');
+			throw new OCSForbiddenException($this->l10n->t('This form is archived and can not be modified'));
 		}
 
 		$removedJumpIds = [];
@@ -1051,7 +1068,7 @@ class ApiController extends OCSController {
 
 		if ($this->formsService->isFormArchived($form)) {
 			$this->logger->debug('This form is archived and can not be modified');
-			throw new OCSForbiddenException('This form is archived and can not be modified');
+			throw new OCSForbiddenException($this->l10n->t('This form is archived and can not be modified'));
 		}
 
 		if ($fromIds === [] || !array_is_list($fromIds) || count($fromIds) > Constants::MAX_COPIED_QUESTIONS) {
@@ -1118,7 +1135,7 @@ class ApiController extends OCSController {
 
 		if ($this->formsService->isFormArchived($form)) {
 			$this->logger->debug('This form is archived and can not be modified');
-			throw new OCSForbiddenException('This form is archived and can not be modified');
+			throw new OCSForbiddenException($this->l10n->t('This form is archived and can not be modified'));
 		}
 
 		try {
@@ -1259,7 +1276,7 @@ class ApiController extends OCSController {
 
 		if ($this->formsService->isFormArchived($form)) {
 			$this->logger->debug('This form is archived and can not be modified');
-			throw new OCSForbiddenException('This form is archived and can not be modified');
+			throw new OCSForbiddenException($this->l10n->t('This form is archived and can not be modified'));
 		}
 
 		try {
@@ -1353,7 +1370,7 @@ class ApiController extends OCSController {
 
 		if ($this->formsService->isFormArchived($form)) {
 			$this->logger->debug('This form is archived and can not be modified');
-			throw new OCSForbiddenException('This form is archived and can not be modified');
+			throw new OCSForbiddenException($this->l10n->t('This form is archived and can not be modified'));
 		}
 
 		// Check if array contains duplicates
@@ -1461,7 +1478,7 @@ class ApiController extends OCSController {
 
 		if ($this->formsService->isFormArchived($form)) {
 			$this->logger->debug('This form is archived and can not be modified');
-			throw new OCSForbiddenException('This form is archived and can not be modified');
+			throw new OCSForbiddenException($this->l10n->t('This form is archived and can not be modified'));
 		}
 
 		try {
@@ -1591,7 +1608,7 @@ class ApiController extends OCSController {
 
 		if ($this->formsService->isFormArchived($form)) {
 			$this->logger->debug('This form is archived and can not be modified');
-			throw new OCSForbiddenException('This form is archived and can not be modified');
+			throw new OCSForbiddenException($this->l10n->t('This form is archived and can not be modified'));
 		}
 
 		try {
@@ -1697,7 +1714,7 @@ class ApiController extends OCSController {
 
 		if ($this->formsService->isFormArchived($form)) {
 			$this->logger->debug('This form is archived and can not be modified');
-			throw new OCSForbiddenException('This form is archived and can not be modified');
+			throw new OCSForbiddenException($this->l10n->t('This form is archived and can not be modified'));
 		}
 
 		try {
@@ -1767,7 +1784,7 @@ class ApiController extends OCSController {
 
 		if ($this->formsService->isFormArchived($form)) {
 			$this->logger->debug('This form is archived and can not be modified');
-			throw new OCSForbiddenException('This form is archived and can not be modified');
+			throw new OCSForbiddenException($this->l10n->t('This form is archived and can not be modified'));
 		}
 
 		try {
@@ -2500,7 +2517,7 @@ class ApiController extends OCSController {
 		// exporting every submission needs the strict PERMISSION_RESULTS grant.
 		$permissions = $this->formsService->getPermissions($form);
 		if (!in_array(Constants::PERMISSION_RESULTS, $permissions, true)) {
-			throw new OCSForbiddenException('The current user has no permission to get the results for this form');
+			throw new OCSForbiddenException($this->l10n->t('The current user has no permission to get the results for this form'));
 		}
 
 		if ($path === null) {
@@ -2953,7 +2970,7 @@ class ApiController extends OCSController {
 	private function checkQuestionTypeOfTeam(Form $form, string $type): void {
 		if ($type === Constants::ANSWER_TYPE_FILE && !$this->filePathHelper->hasStorage($form)) {
 			$this->logger->debug('The team of the form has no team folder to store files in');
-			throw new OCSForbiddenException('File questions need a team folder');
+			throw new OCSForbiddenException($this->l10n->t('File questions need a team folder'));
 		}
 	}
 
@@ -2976,7 +2993,7 @@ class ApiController extends OCSController {
 		}
 		if (!$this->filePathHelper->isInStorage($form, $node->getId())) {
 			$this->logger->debug('The results file of a team form must be in the team folder');
-			throw new OCSForbiddenException('The results file must be in the team folder');
+			throw new OCSForbiddenException($this->l10n->t('The results file must be in the team folder'));
 		}
 	}
 
@@ -3003,7 +3020,7 @@ class ApiController extends OCSController {
 		$permissions = $this->formsService->getPermissions($form);
 		if (!in_array(Constants::PERMISSION_RESULTS, $permissions, true)) {
 			$this->logger->info('Not allowed to link a results file without results permission');
-			throw new OCSForbiddenException('The current user has no permission to get the results for this form');
+			throw new OCSForbiddenException($this->l10n->t('The current user has no permission to get the results for this form'));
 		}
 	}
 
@@ -3021,7 +3038,7 @@ class ApiController extends OCSController {
 				$requested->setAccess(['permitAllUsers' => (bool)$permitAll, 'showToAllUsers' => (bool)$showAll]);
 				if ($requested->getAccessEnum() !== (int)$form->getAccessEnum()) {
 					$this->logger->info('Only the form owner can change the access of the form');
-					throw new OCSForbiddenException('Only the form owner can change the access of the form');
+					throw new OCSForbiddenException($this->l10n->t('Only the form owner can change the access of the form'));
 				}
 			}
 			if (($showAll && !$this->configService->getAllowShowToAll())
@@ -3048,7 +3065,7 @@ class ApiController extends OCSController {
 		if (!array_key_exists('state', $keyValuePairs)) {
 			if ($isArchived && array_diff(array_keys($keyValuePairs), ['ownerId', 'teamId', 'lockedUntil', 'path', 'fileId', 'fileFormat', 'fileTechnicalKeys']) !== []) {
 				$this->logger->debug('This form is archived and can not be modified');
-				throw new OCSForbiddenException('This form is archived and can not be modified');
+				throw new OCSForbiddenException($this->l10n->t('This form is archived and can not be modified'));
 			}
 			return;
 		}
@@ -3070,11 +3087,11 @@ class ApiController extends OCSController {
 		if ($state === Constants::FORM_STATE_ARCHIVED && !$isArchived && !$isOwner) {
 			// Trying to archive
 			$this->logger->debug('Only the form owner can archive the form, and only if it is not already archived');
-			throw new OCSForbiddenException('Only the form owner can archive the form, and only if it is not already archived');
+			throw new OCSForbiddenException($this->l10n->t('Only the form owner can archive the form, and only if it is not already archived'));
 		} elseif ($isArchived && !$isOwner) {
 			// Trying to unarchive
 			$this->logger->debug('Only the form owner can unarchive the form, and only if it is currently archived');
-			throw new OCSForbiddenException('Only the form owner can unarchive the form, and only if it is currently archived');
+			throw new OCSForbiddenException($this->l10n->t('Only the form owner can unarchive the form, and only if it is currently archived'));
 		}
 	}
 	private function isLockingRequest(array $keyValuePairs): bool {
@@ -3103,7 +3120,7 @@ class ApiController extends OCSController {
 	private function handleTeamChange(Form $form, string $currentUserId, mixed $teamId, bool $acceptFileLoss): DataResponse {
 		if (!$this->formsService->isFormOwner($form, $currentUserId)) {
 			$this->logger->debug('Only the form owner can move the form to or from a team');
-			throw new OCSForbiddenException('Only the form owner can move the form to or from a team');
+			throw new OCSForbiddenException($this->l10n->t('Only the form owner can move the form to or from a team'));
 		}
 		if ($teamId !== null && !is_string($teamId)) {
 			throw new OCSBadRequestException('Invalid teamId');
@@ -3141,7 +3158,7 @@ class ApiController extends OCSController {
 	private function handleFormLocking(Form $form, string $currentUserId): DataResponse {
 		if (!$this->formsService->isFormOwner($form, $currentUserId)) {
 			$this->logger->debug('Only the form owner can lock the form permanently');
-			throw new OCSForbiddenException('Only the form owner can lock the form permanently');
+			throw new OCSForbiddenException($this->l10n->t('Only the form owner can lock the form permanently'));
 		}
 		if (
 			$form->getLockedBy() !== null
@@ -3149,7 +3166,7 @@ class ApiController extends OCSController {
 			&& $form->getLockedUntil() >= time()
 		) {
 			$this->logger->debug('Form is currently locked by another user.');
-			throw new OCSForbiddenException('Form is currently locked by another user.');
+			throw new OCSForbiddenException($this->l10n->t('Form is currently locked by another user.'));
 		}
 		if ($form->getLockedUntil() === 0) {
 			$this->logger->debug('Form is already locked completely.');
@@ -3167,11 +3184,11 @@ class ApiController extends OCSController {
 	private function handleFormUnlocking(Form $form, string $currentUserId): DataResponse {
 		if ($form->isMovingFiles()) {
 			$this->logger->debug('The files of the form are being moved');
-			throw new OCSForbiddenException('The files of the form are being moved');
+			throw new OCSForbiddenException($this->l10n->t('The files of the form are being moved'));
 		}
 		if (!$this->formsService->isFormOwner($form, $currentUserId) && ($currentUserId !== $form->getLockedBy() || $form->getLockedUntil() === 0)) {
 			$this->logger->debug('Only the form owner or the user who obtained the lock can unlock the form');
-			throw new OCSForbiddenException('Only the form owner or the user who obtained the lock can unlock the form');
+			throw new OCSForbiddenException($this->l10n->t('Only the form owner or the user who obtained the lock can unlock the form'));
 		}
 		$form->setLockedBy(null);
 		$form->setLockedUntil(null);
@@ -3185,11 +3202,11 @@ class ApiController extends OCSController {
 	private function handleOwnerTransfer(Form $form, int $formId, string $currentUserId, array $keyValuePairs): DataResponse {
 		if (!$this->formsService->isFormOwner($form, $currentUserId)) {
 			$this->logger->debug('Only the form owner can transfer ownership');
-			throw new OCSForbiddenException('Only the form owner can transfer ownership');
+			throw new OCSForbiddenException($this->l10n->t('Only the form owner can transfer ownership'));
 		}
 		if ($form->getTeamId() !== null) {
 			$this->logger->debug('The owner of a form that belongs to a team cannot be changed');
-			throw new OCSForbiddenException('The owner of a form that belongs to a team cannot be changed');
+			throw new OCSForbiddenException($this->l10n->t('The owner of a form that belongs to a team cannot be changed'));
 		}
 		$this->logger->debug('Updating owner: formId: {formId}, userId: {uid}', [
 			'formId' => $formId,

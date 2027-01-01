@@ -24,7 +24,34 @@
 								<NcIconSvgWrapper :svg="IconUpload" />
 							</template>
 						</NcButton>
+						<NcActions
+							v-if="teamForms"
+							ref="newFormActions"
+							:aria-busy="loadingTemplates"
+							:aria-label="t('forms', 'New form')"
+							:title="t('forms', 'New form')"
+							variant="tertiary">
+							<template #icon>
+								<NcLoadingIcon v-if="loadingTemplates" />
+								<NcIconSvgWrapper v-else :svg="FormsAddIcon" />
+							</template>
+							<NcActionButton closeAfterClick @click="onNewForm()">
+								<template #icon>
+									<NcIconSvgWrapper :svg="FormsIcon" />
+								</template>
+								{{ t('forms', 'New form') }}
+							</NcActionButton>
+							<NcActionButton
+								closeAfterClick
+								@click="teamDialog = { mode: 'create' }">
+								<template #icon>
+									<NcIconSvgWrapper :svg="IconTeam" />
+								</template>
+								{{ t('forms', 'New team form') }}
+							</NcActionButton>
+						</NcActions>
 						<NcButton
+							v-else
 							:aria-busy="loadingTemplates"
 							:aria-label="t('forms', 'New form')"
 							:title="t('forms', 'New form')"
@@ -316,7 +343,7 @@
 				<template #icon>
 					<NcIconSvgWrapper :svg="IconDelete" :size="64" />
 				</template>
-				<template v-if="isOwnSelectedForm" #action>
+				<template v-if="canRestoreSelectedForm" #action>
 					<NcButton
 						variant="primary"
 						@click="onRestoreForm(selectedForm.id)">
@@ -352,6 +379,13 @@
 				@update:sidebarOpened="sidebarOpened = $event"
 				@update:active="sidebarActive = $event" />
 		</template>
+
+		<TeamDialog
+			v-if="teamDialog"
+			:mode="teamDialog.mode"
+			:form="teamDialog.form"
+			@close="onTeamDialogClose"
+			@created="openNewForm" />
 	</NcContent>
 </template>
 
@@ -359,9 +393,8 @@
 import type { ComponentPublicInstance, Ref } from 'vue'
 import type { FormsForm, FormsLabel, FormsTemplate } from './types/Entities.d.ts'
 
-import { getCurrentUser } from '@nextcloud/auth'
 import axios, { isAxiosError } from '@nextcloud/axios'
-import { showError, showUndo } from '@nextcloud/dialogs'
+import { showError, showSuccess, showUndo } from '@nextcloud/dialogs'
 import { emit, subscribe, unsubscribe } from '@nextcloud/event-bus'
 import { loadState } from '@nextcloud/initial-state'
 import { t } from '@nextcloud/l10n'
@@ -381,6 +414,7 @@ import {
 import { useRoute, useRouter } from 'vue-router'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 import NcActionInput from '@nextcloud/vue/components/NcActionInput'
+import NcActions from '@nextcloud/vue/components/NcActions'
 import NcAppContent from '@nextcloud/vue/components/NcAppContent'
 import NcAppNavigation from '@nextcloud/vue/components/NcAppNavigation'
 import NcAppNavigationItem from '@nextcloud/vue/components/NcAppNavigationItem'
@@ -395,6 +429,7 @@ import AppNavigationSection from './components/AppNavigationSection.vue'
 import ArchivedFormsList from './components/ArchivedFormsList.vue'
 import FormsOverview from './components/FormsOverview.vue'
 import LabelsList from './components/LabelsList.vue'
+import TeamDialog from './components/TeamDialog.vue'
 import TrashedFormsList from './components/TrashedFormsList.vue'
 import Sidebar from './views/Sidebar.vue'
 import FormsIcon from '../img/forms-dark.svg?raw'
@@ -405,6 +440,7 @@ import IconArrowDown from '../img/symbols/arrow_downward.svg?raw'
 import IconArrowUp from '../img/symbols/arrow_upward.svg?raw'
 import IconDelete from '../img/symbols/delete.svg?raw'
 import IconPencil from '../img/symbols/edit.svg?raw'
+import IconTeam from '../img/symbols/group.svg?raw'
 import IconRestore from '../img/symbols/history.svg?raw'
 import IconHome from '../img/symbols/home.svg?raw'
 import IconLabel from '../img/symbols/label.svg?raw'
@@ -414,6 +450,7 @@ import {
 	nameMaxLength as labelNameMaxLength,
 	useLabels,
 } from './composables/useLabels.ts'
+import { useMoveCheck } from './composables/useMoveCheck.ts'
 import {
 	deleteFormPermanently,
 	loadTrashedForms,
@@ -430,6 +467,7 @@ import {
 	createFormFromTemplate,
 	loadTemplates,
 } from './utils/FormTemplates.ts'
+import { getRefusal } from './utils/getRefusal.ts'
 import logger from './utils/Logger.ts'
 import OcsResponse2Data from './utils/OcsResponse2Data.ts'
 
@@ -451,10 +489,12 @@ export default defineComponent({
 		ArchivedFormsList,
 		FormsOverview,
 		LabelsList,
+		TeamDialog,
 		TrashedFormsList,
 		NcIconSvgWrapper,
 		NcActionButton,
 		NcActionInput,
+		NcActions,
 		NcAppContent,
 		NcAppNavigation,
 		NcAppNavigationItem,
@@ -534,6 +574,12 @@ export default defineComponent({
 		}
 		const canCreateForms = ref(Boolean(appConfig?.canCreateForms))
 		const allowComments = ref(Boolean(appConfig?.allowComments))
+		/** Whether the user can put forms into a team */
+		const teamForms = loadState<boolean>(formsAppName, 'teamForms', false)
+		const teamDialog = ref<{
+			mode: 'create' | 'copy'
+			form?: FormsForm
+		} | null>(null)
 		const deletedFormHash = ref<string | null>(null)
 
 		const routeHash = computed<string | undefined>(() => {
@@ -553,6 +599,16 @@ export default defineComponent({
 			[...forms.value, ...allSharedForms.value, ...trashedForms.value].find(
 				(form) => form.hash === hash,
 			)
+
+		const newFormActions = ref<{ $el: HTMLElement } | null>(null)
+
+		/**
+		 * Find a form of the navigation by its id
+		 *
+		 * @param id The id of the form.
+		 */
+		const findListedForm = (id: number): FormsForm | undefined =>
+			[...forms.value, ...allSharedForms.value].find((form) => form.id === id)
 
 		const routeAllowed = computed<boolean>(() => {
 			if (!routeHash.value) {
@@ -630,6 +686,8 @@ export default defineComponent({
 				}
 			}
 		}
+
+		useMoveCheck(() => selectedForm.value, updateSelectedForm)
 
 		const canEdit = computed(() => {
 			return selectedForm.value.permissions?.includes(
@@ -1118,6 +1176,28 @@ export default defineComponent({
 			}
 		}
 
+		/**
+		 * List a form of the user first, with their own forms or with the shared ones
+		 *
+		 * @param form The form.
+		 */
+		const listForm = (form: FormsForm): void => {
+			const list = form.isOwner ? forms : allSharedForms
+			list.value = [form, ...list.value.filter(({ id }) => id !== form.id)]
+		}
+
+		/**
+		 * List a form that was just created and open it
+		 *
+		 * @param form The form.
+		 */
+		const openNewForm = async (form: FormsForm): Promise<void> => {
+			listForm({ ...form, labels: [] })
+			filterText.value = ''
+			await router.push({ name: 'edit', params: { hash: form.hash } })
+			mobileCloseNavigation()
+		}
+
 		const createBlankForm = async (): Promise<void> => {
 			let newForm: FormsForm
 			try {
@@ -1130,13 +1210,7 @@ export default defineComponent({
 				showError(t('forms', 'Unable to create a new form'))
 				return
 			}
-			forms.value.unshift({ ...newForm, labels: [] })
-			filterText.value = ''
-			await router.push({
-				name: 'edit',
-				params: { hash: newForm.hash },
-			})
-			mobileCloseNavigation()
+			await openNewForm(newForm)
 		}
 
 		/**
@@ -1229,6 +1303,22 @@ export default defineComponent({
 				sectionRefs.get(section.label.id)?.focus()
 			} else {
 				focusFilter()
+			}
+		}
+
+		/**
+		 * Close the dialog and return the focus to where it was opened from
+		 */
+		const onTeamDialogClose = async (): Promise<void> => {
+			const formId = teamDialog.value?.form?.id
+			teamDialog.value = null
+			if (formId !== undefined) {
+				void focusMovedForm(formId)
+				return
+			}
+			await nextTick()
+			if (document.activeElement === document.body) {
+				newFormActions.value?.$el.querySelector('button')?.focus()
 			}
 		}
 
@@ -1354,20 +1444,18 @@ export default defineComponent({
 		}
 
 		const onCloneForm = async (id: number): Promise<void> => {
+			const form = findListedForm(id)
+			if (teamForms && form?.teamId) {
+				teamDialog.value = { mode: 'copy', form }
+				return
+			}
 			try {
 				const response = await axios.post(
 					generateOcsUrl('apps/forms/api/v3/forms?fromId={id}', {
 						id,
 					}),
 				)
-				const newForm = OcsResponse2Data<FormsForm>(response)
-				forms.value.unshift({ ...newForm, labels: [] })
-				filterText.value = ''
-				router.push({
-					name: 'edit',
-					params: { hash: newForm.hash },
-				})
-				mobileCloseNavigation()
+				await openNewForm(OcsResponse2Data<FormsForm>(response))
 			} catch (error) {
 				logger.error(`Unable to copy form ${id}`, { error })
 				showError(t('forms', 'Unable to copy form'))
@@ -1379,13 +1467,15 @@ export default defineComponent({
 		}
 
 		const onDeleteForm = async (id: number): Promise<void> => {
-			const formIndex = forms.value.findIndex((form) => form.id === id)
-			if (formIndex < 0) {
+			const deletedHash = findListedForm(id)?.hash
+			if (deletedHash === undefined) {
 				return
 			}
-			const deletedHash = forms.value[formIndex].hash
 
-			forms.value.splice(formIndex, 1)
+			forms.value = forms.value.filter((form) => form.id !== id)
+			allSharedForms.value = allSharedForms.value.filter(
+				(form) => form.id !== id,
+			)
 			deletedFormHash.value = deletedHash
 
 			// Remove localStorage entry for this form's active response view
@@ -1426,14 +1516,13 @@ export default defineComponent({
 				if (preloadedFormHash.value === restored.hash) {
 					preloadedFormHash.value = null
 				}
-				forms.value = [
-					restored,
-					...forms.value.filter((form) => form.id !== id),
-				]
+				listForm(restored)
 				void focusMovedForm(id)
 			} catch (error) {
 				logger.error(`Unable to restore form ${id}`, { error })
-				showError(t('forms', 'Unable to restore the form'))
+				showError(
+					getRefusal(error) ?? t('forms', 'Unable to restore the form'),
+				)
 			}
 		}
 
@@ -1449,7 +1538,7 @@ export default defineComponent({
 			permanent = false,
 			item?: Element,
 		): void => {
-			const form = forms.value.find((ownForm) => ownForm.id === id)
+			const form = findListedForm(id)
 			void onDeleteForm(id)
 			void focusNeighbourOf(item)
 			if (!form || permanent) {
@@ -1484,15 +1573,15 @@ export default defineComponent({
 				)
 			} catch (error) {
 				logger.error(`Unable to delete form ${id} permanently`, { error })
-				showError(t('forms', 'Unable to delete the form permanently'))
+				showError(
+					getRefusal(error)
+						?? t('forms', 'Unable to delete the form permanently'),
+				)
 			}
 		}
 
-		const isOwnSelectedForm = computed(
-			() =>
-				trashedForms.value.some((form) => form.id === selectedForm.value.id)
-				|| (Boolean(selectedForm.value.ownerId)
-					&& selectedForm.value.ownerId === getCurrentUser()?.uid),
+		const canRestoreSelectedForm = computed(() =>
+			Boolean(selectedForm.value.canTrash),
 		)
 
 		const trashedFormDescription = computed(() => {
@@ -1505,15 +1594,20 @@ export default defineComponent({
 						{ escape: false, sanitize: false },
 					)
 				: ''
-			const description = isOwnSelectedForm.value
+			const description = canRestoreSelectedForm.value
 				? t(
 						'forms',
 						'This form is in the trash and does not take responses.',
 					)
-				: t(
-						'forms',
-						'This form is in the trash and does not take responses. Only its owner can restore it.',
-					)
+				: selectedForm.value.teamId
+					? t(
+							'forms',
+							'This form is in the trash and does not take responses. Only the owner and admins of its team and the member who added it can restore it.',
+						)
+					: t(
+							'forms',
+							'This form is in the trash and does not take responses. Only its owner can restore it.',
+						)
 			return `${description} ${deletion}`.trim()
 		})
 
@@ -1600,11 +1694,39 @@ export default defineComponent({
 			}
 		}
 
-		const onOwnershipTransferredEvent = (event: unknown): void => {
+		const onFormGoneEvent = (event: unknown): void => {
 			const id = Number(event)
 			if (Number.isFinite(id)) {
 				void onDeleteForm(id)
 			}
+		}
+
+		/**
+		 * Load the forms again after one was moved to or from a team
+		 *
+		 * @param event The id of the form and the name of the team or list it was moved to.
+		 */
+		const onFormMovedEvent = async (event: unknown): Promise<void> => {
+			const { id, target } = event as { id: number; target: string }
+			sidebarOpened.value = false
+			await loadForms()
+			const form = findListedForm(id)
+			showSuccess(
+				form?.lockedUntil === 0
+					? t(
+							'forms',
+							'The form was moved to {target}. It is locked until its files are moved as well.',
+							{ target },
+							{ escape: false, sanitize: false },
+						)
+					: t(
+							'forms',
+							'The form was moved to {target}.',
+							{ target },
+							{ escape: false, sanitize: false },
+						),
+			)
+			void focusMovedForm(id)
 		}
 
 		onMounted(async () => {
@@ -1616,14 +1738,18 @@ export default defineComponent({
 			])
 			cleanupStaleLocalStorageEntries()
 			subscribe('forms:last-updated:set', onLastUpdatedByEventBusEvent)
-			subscribe('forms:ownership-transfered', onOwnershipTransferredEvent)
+			subscribe('forms:ownership-transfered', onFormGoneEvent)
+			subscribe('forms:gone', onFormGoneEvent)
 			subscribe('forms:templates:changed', refreshRecentTemplates)
+			subscribe('forms:moved', onFormMovedEvent)
 		})
 
 		onUnmounted(() => {
 			unsubscribe('forms:last-updated:set', onLastUpdatedByEventBusEvent)
-			unsubscribe('forms:ownership-transfered', onOwnershipTransferredEvent)
+			unsubscribe('forms:ownership-transfered', onFormGoneEvent)
+			unsubscribe('forms:gone', onFormGoneEvent)
 			unsubscribe('forms:templates:changed', refreshRecentTemplates)
+			unsubscribe('forms:moved', onFormMovedEvent)
 		})
 
 		return {
@@ -1687,7 +1813,7 @@ export default defineComponent({
 			showTrashEntry,
 			formsList,
 			formsListHeading,
-			isOwnSelectedForm,
+			canRestoreSelectedForm,
 			trashedFormDescription,
 			onImportForm,
 			onLastUpdatedByEventBus,
@@ -1700,6 +1826,12 @@ export default defineComponent({
 			IconArchive,
 			IconHome,
 			IconRestore,
+			IconTeam,
+			teamForms,
+			teamDialog,
+			newFormActions,
+			onTeamDialogClose,
+			openNewForm,
 			FormsAddIcon,
 			IconUpload,
 			FormsIcon,

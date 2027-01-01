@@ -80,12 +80,15 @@
 						</option>
 					</select>
 				</label>
+				<p v-if="isRefused" :id="refusalId" class="copy__empty">
+					{{ refusal }}
+				</p>
 			</template>
 		</div>
 
 		<template #actions>
 			<NcButton
-				:disabled="!targetFormId || loadingSections || copying"
+				:disabled="!targetFormId || loadingSections || isRefused || copying"
 				:aria-describedby="copyDescription"
 				variant="primary"
 				@click="onCopy">
@@ -121,6 +124,7 @@ import {
 	getSectionChoices,
 	loadEditableForms,
 } from '../utils/CopyQuestions.ts'
+import { getRefusal } from '../utils/getRefusal.ts'
 import logger from '../utils/Logger.ts'
 import OcsResponse2Data from '../utils/OcsResponse2Data.ts'
 
@@ -157,6 +161,14 @@ export default defineComponent({
 		},
 
 		/**
+		 * Whether the question takes files, which a team without a team folder cannot store
+		 */
+		isFileQuestion: {
+			type: Boolean,
+			default: false,
+		},
+
+		/**
 		 * Runs the request of the copy once the pending requests for the question are done
 		 */
 		runRequests: {
@@ -174,6 +186,8 @@ export default defineComponent({
 		const sectionIndex = ref<number | null>(null)
 		const formLineId = useId()
 		const sectionLineId = useId()
+		const refusalId = useId()
+		const refusal = ref('')
 		const loadingForms = ref(false)
 		const loadingSections = ref(false)
 		const copying = ref(false)
@@ -186,8 +200,12 @@ export default defineComponent({
 			),
 		)
 
+		const isRefused = computed(
+			() => props.isFileQuestion && refusal.value !== '',
+		)
+
 		/**
-		 * IDs of the shown lines that name the only form or section to copy to
+		 * IDs of the shown lines that name the only form or section to copy to and why it cannot take the question
 		 */
 		const copyDescription = computed(
 			() =>
@@ -196,6 +214,7 @@ export default defineComponent({
 					!loadingSections.value
 						&& sections.value.length === 1
 						&& sectionLineId,
+					isRefused.value && refusalId,
 				]
 					.filter(Boolean)
 					.join(' ') || undefined,
@@ -208,7 +227,10 @@ export default defineComponent({
 			if (loadingSections.value) {
 				return t('forms', 'Loading sections …')
 			}
-			return copying.value ? t('forms', 'Copying question …') : ''
+			if (copying.value) {
+				return t('forms', 'Copying question …')
+			}
+			return isRefused.value ? refusal.value : ''
 		})
 
 		/**
@@ -245,15 +267,24 @@ export default defineComponent({
 			targetFormId.value = formId
 			sections.value = []
 			sectionIndex.value = null
+			refusal.value = ''
 			loadingSections.value = true
 			try {
 				const response = await axios.get(
 					generateOcsUrl('apps/forms/api/v3/forms/{id}', { id: formId }),
 				)
 				if (targetFormId.value === formId) {
-					sections.value = getSectionChoices(
-						OcsResponse2Data<FormsForm>(response)?.questions ?? [],
-					)
+					const target = OcsResponse2Data<FormsForm>(response)
+					sections.value = getSectionChoices(target?.questions ?? [])
+					if (target?.teamId && !target.hasTeamFolder) {
+						refusal.value =
+							target.hasTeamFolder === false
+								? t('forms', 'File questions need a team folder')
+								: t(
+										'forms',
+										'The team folder is not available at the moment.',
+									)
+					}
 					sectionIndex.value = sections.value.at(-1)?.index ?? null
 				}
 			} catch (error) {
@@ -334,7 +365,8 @@ export default defineComponent({
 								'forms',
 								'Could not copy the question, because that form is locked or archived.',
 							)
-						: t('forms', 'Could not copy the question'),
+						: (getRefusal(error, [400])
+								?? t('forms', 'Could not copy the question')),
 				)
 			} finally {
 				copying.value = false
@@ -360,6 +392,9 @@ export default defineComponent({
 			sectionIndex,
 			sections,
 			formLineId,
+			isRefused,
+			refusal,
+			refusalId,
 			sectionLineId,
 			copyDescription,
 			status,
@@ -392,6 +427,10 @@ export default defineComponent({
 	&__value {
 		font-weight: bold;
 		overflow-wrap: anywhere;
+	}
+
+	&__empty {
+		color: var(--color-text-maxcontrast);
 	}
 }
 </style>

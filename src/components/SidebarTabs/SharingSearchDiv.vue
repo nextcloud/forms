@@ -8,7 +8,7 @@
 		<NcSelectUsers
 			keepOpen
 			:loading="showLoadingCircle"
-			:disabled="locked || !isCurrentUserOwner"
+			:disabled="locked || !canShare"
 			:options="options"
 			:inputLabel="t('forms', 'Search for user, group or team …')"
 			:aria-label-listbox="t('forms', 'Search for user, group or team …')"
@@ -55,7 +55,7 @@ export default defineComponent({
 			required: true,
 		},
 
-		isCurrentUserOwner: {
+		canShare: {
 			type: Boolean,
 			required: true,
 		},

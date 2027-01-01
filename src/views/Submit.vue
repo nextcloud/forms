@@ -29,8 +29,7 @@
 					:key="form.id"
 					:headerImage="form.headerImage"
 					readOnly />
-				<!-- eslint-disable-next-line vue/no-unused-refs -->
-				<h2 ref="title" class="form-title" dir="auto">
+				<h2 ref="title" class="form-title" dir="auto" tabindex="-1">
 					{{ formTitle }}
 				</h2>
 				<NcRichText
@@ -457,7 +456,9 @@
 		<FormLoadingContent
 			v-if="isLoadingForm"
 			:title="form.title"
-			:questionCount="form.questions?.length" />
+			:questionCount="form.questions?.length"
+			:failed="hasLoadingFailed"
+			@retry="onRetry" />
 	</NcAppContent>
 </template>
 
@@ -730,7 +731,7 @@ export default defineComponent({
 	setup(props, { emit }) {
 		// Public submit app has no vue-router; inject returns null there.
 		const route = inject(routeLocationKey, null)
-		const title = ref(null)
+		const title = ref<HTMLElement | null>(null)
 		const isMobile = useIsMobile()
 		const formElement = ref<HTMLFormElement | null>(null)
 		const questionRefs = ref<
@@ -739,7 +740,6 @@ export default defineComponent({
 		const viewForm = useViewForm({
 			form: () => props.form,
 			emit,
-			titleRef: title,
 		})
 
 		const answers = ref<AnswersMap>({})
@@ -1874,7 +1874,7 @@ export default defineComponent({
 			) {
 				return t(
 					'forms',
-					'This read-only answer is not valid anymore. Only the owner of the form can change it, and not while the form is locked or archived.',
+					'This read-only answer is not valid anymore. Only someone who can edit the link can change it, and not while the form is locked or archived.',
 				)
 			}
 			return answersToChooseAgain.value.has(question.id)
@@ -2469,7 +2469,10 @@ export default defineComponent({
 			clearPathAnnouncement()
 		})
 
-		onBeforeMount(async (): Promise<void> => {
+		/**
+		 * Load the form unless it is loaded, and the answers to show in it
+		 */
+		const loadForm = async (): Promise<void> => {
 			// Public and freshly preloaded forms do not need another fetch.
 			if (props.publicView || props.formPreloaded) {
 				viewForm.isLoadingForm.value = false
@@ -2478,6 +2481,9 @@ export default defineComponent({
 				}
 			} else {
 				await viewForm.fetchFullForm(props.form.id)
+				if (viewForm.isLoadingForm.value) {
+					return
+				}
 			}
 
 			if (
@@ -2494,11 +2500,23 @@ export default defineComponent({
 			}
 
 			SetWindowTitle(viewForm.formTitle.value)
-		})
+		}
+
+		/**
+		 * Load the form again and move the focus to it
+		 */
+		const onRetry = async (): Promise<void> => {
+			await loadForm()
+			await nextTick()
+			title.value?.focus()
+		}
+
+		onBeforeMount(loadForm)
 
 		// Non reactive properties
 		return {
 			...viewForm,
+			onRetry,
 			answerTypes,
 			answers,
 			questionsWithRemovedAnswers,

@@ -24,6 +24,8 @@ export interface FormsShare {
 	displayName?: string
 	createdBy?: string | null
 	canEdit?: boolean
+	createdByFormerMember?: boolean
+	creatorDisplayName?: string | null
 	readOnlyAnswers?: Record<number, string[] | GridQuestionValues> | null
 	invalidReadOnlyAnswers?: number[]
 }
@@ -152,6 +154,12 @@ export interface FormsAccess {
 	[key: string]: unknown
 }
 
+/** A team that can own forms */
+export interface FormsTeam {
+	id: string
+	displayName: string
+}
+
 export interface FormsLabel {
 	id: number
 	name: string
@@ -171,6 +179,11 @@ export interface FormsForm {
 	ownerDisplayName?: string
 	shareTypes?: number[]
 	teamId?: string | null
+	teamName?: string | null
+	isOwner?: boolean
+	canShare?: boolean
+	canTrash?: boolean
+	teamFolderPath?: string | null
 	hasTeamFolder?: boolean | null
 	created: number
 	access: FormsAccess | Record<string, unknown>

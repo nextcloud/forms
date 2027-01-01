@@ -5,34 +5,52 @@
 
 <template>
 	<NcEmptyContent
+		ref="content"
 		class="form-loading"
+		role="status"
+		tabindex="-1"
 		:name="
-			t(
-				'forms',
-				'Loading {title} …',
-				{ title },
-				{ escape: false, sanitize: false },
-			)
+			failed
+				? t('forms', 'An error occurred while loading the form')
+				: t(
+						'forms',
+						'Loading {title} …',
+						{ title },
+						{ escape: false, sanitize: false },
+					)
 		"
-		:description="description">
+		:description="failed ? '' : description">
 		<template #icon>
-			<NcLoadingIcon :size="64" />
+			<NcIconSvgWrapper v-if="failed" :svg="FormsIcon" :size="64" />
+			<NcLoadingIcon v-else :size="64" />
+		</template>
+		<template v-if="failed" #action>
+			<NcButton variant="primary" @click="onRetry">
+				{{ t('forms', 'Try again') }}
+			</NcButton>
 		</template>
 	</NcEmptyContent>
 </template>
 
 <script lang="ts">
+import type { ComponentPublicInstance } from 'vue'
+
 import { n, t } from '@nextcloud/l10n'
-import { computed, defineComponent } from 'vue'
+import { computed, defineComponent, ref } from 'vue'
+import NcButton from '@nextcloud/vue/components/NcButton'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
+import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
+import FormsIcon from '../../img/forms-dark.svg?raw'
 import { LARGE_FORM_QUESTIONS } from '../models/Constants.ts'
 
 export default defineComponent({
 	name: 'FormLoadingContent',
 
 	components: {
+		NcButton,
 		NcEmptyContent,
+		NcIconSvgWrapper,
 		NcLoadingIcon,
 	},
 
@@ -52,9 +70,21 @@ export default defineComponent({
 			type: Number,
 			default: 0,
 		},
+
+		/**
+		 * Whether the form could not be loaded
+		 */
+		failed: {
+			type: Boolean,
+			default: false,
+		},
 	},
 
-	setup(props) {
+	emits: ['retry'],
+
+	setup(props, { emit }) {
+		const content = ref<ComponentPublicInstance | null>(null)
+
 		const description = computed(() =>
 			props.questionCount >= LARGE_FORM_QUESTIONS
 				? n(
@@ -66,7 +96,15 @@ export default defineComponent({
 				: '',
 		)
 
-		return { description, t }
+		/**
+		 * Load the form again, with the focus on this view as the button disappears
+		 */
+		const onRetry = (): void => {
+			content.value?.$el.focus()
+			emit('retry')
+		}
+
+		return { content, description, FormsIcon, onRetry, t }
 	},
 })
 </script>

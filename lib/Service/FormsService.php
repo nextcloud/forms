@@ -26,6 +26,7 @@ use OCA\Forms\Db\Submission;
 use OCA\Forms\Db\SubmissionMapper;
 use OCA\Forms\Events\FormSubmittedEvent;
 use OCA\Forms\Exception\NoSuchFormException;
+use OCA\Forms\Exception\TeamFolderNotAvailableException;
 use OCA\Forms\Helper\FilePathHelper;
 use OCA\Forms\Helper\JumpHelper;
 use OCA\Forms\ResponseDefinitions;
@@ -40,6 +41,7 @@ use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\Config\IUserMountCache;
 use OCP\Files\IRootFolder;
 use OCP\Files\NotFoundException;
+use OCP\Files\NotPermittedException;
 use OCP\IGroup;
 use OCP\IGroupManager;
 use OCP\IL10N;
@@ -358,7 +360,11 @@ class FormsService {
 			}
 		}
 
-		$result['hasTeamFolder'] = $form->getTeamId() === null ? null : $this->filePathHelper->hasStorage($form);
+		if ($withShares) {
+			$result['teamName'] = $this->getTeamName($form);
+			$result = [...$result, ...$this->getUserRights($form)];
+			$result = [...$result, ...$this->getTeamFolderInfo($form, $permissions)];
+		}
 
 		if ($withShares && $result['fileId']) {
 			try {
@@ -418,6 +424,8 @@ class FormsService {
 				'ownerDisplayName' => $this->userManager->getDisplayName($ownerId) ?? $ownerId,
 				'shareTypes' => $shareTypes[$form->getId()] ?? [],
 				'teamId' => $form->getTeamId(),
+				'teamName' => $this->getTeamName($form),
+				...$this->getUserRights($form),
 				'expires' => $form->getExpires(),
 				'opens' => $form->getOpens(),
 				'lastUpdated' => $form->getLastUpdated(),
@@ -478,7 +486,6 @@ class FormsService {
 		unset($formData['access']);
 		unset($formData['ownerId']);
 		unset($formData['teamId']);
-		unset($formData['hasTeamFolder']);
 		unset($formData['shares']);
 		unset($formData['fileId']);
 		unset($formData['filePath']);
@@ -523,7 +530,7 @@ class FormsService {
 			case Constants::PERMISSION_RESULTS:
 				if (!$this->canSeeResults($form)) {
 					$this->logger->debug('The current user has no permission to get the results for this form');
-					throw new NoSuchFormException('The current user has no permission to get the results for this form', Http::STATUS_FORBIDDEN);
+					throw new NoSuchFormException($this->l10n->t('The current user has no permission to get the results for this form'), Http::STATUS_FORBIDDEN);
 				}
 				break;
 			case Constants::PERMISSION_RESULTS_DELETE:
@@ -535,26 +542,26 @@ class FormsService {
 			case Constants::PERMISSION_EDIT:
 				if (!$this->canEditForm($form)) {
 					$this->logger->debug('This form is not owned by the current user and user has no `edit` permission');
-					throw new NoSuchFormException('This form is not owned by the current user and user has no `edit` permission', Http::STATUS_FORBIDDEN);
+					throw new NoSuchFormException($this->l10n->t('You are not allowed to edit this form'), Http::STATUS_FORBIDDEN);
 				}
 				break;
 			case Constants::FORM_ACTION_SHARE:
 				if (!$this->canShareForm($form)) {
 					$this->logger->debug('The current user is not allowed to share this form');
-					throw new NoSuchFormException('This form is not owned by the current user', Http::STATUS_FORBIDDEN);
+					throw new NoSuchFormException($this->l10n->t('This form is not owned by the current user'), Http::STATUS_FORBIDDEN);
 				}
 				break;
 			case Constants::FORM_ACTION_TRASH:
 				if (!$this->canTrashForm($form)) {
 					$this->logger->debug('The current user is not allowed to move this form to the trash or restore it');
-					throw new NoSuchFormException('This form is not owned by the current user', Http::STATUS_FORBIDDEN);
+					throw new NoSuchFormException($this->l10n->t('This form is not owned by the current user'), Http::STATUS_FORBIDDEN);
 				}
 				break;
 			default:
 				// By default we request full permissions
 				if (!$this->isFormOwner($form)) {
 					$this->logger->debug('This form is not owned by the current user');
-					throw new NoSuchFormException('This form is not owned by the current user', Http::STATUS_FORBIDDEN);
+					throw new NoSuchFormException($this->l10n->t('This form is not owned by the current user'), Http::STATUS_FORBIDDEN);
 				}
 				break;
 		}
@@ -675,14 +682,14 @@ class FormsService {
 	 */
 	public function checkFormLock(Form $form): void {
 		if ($form->isMovingFiles()) {
-			throw new OCSForbiddenException('The files of the form are being moved');
+			throw new OCSForbiddenException($this->l10n->t('The files of the form are being moved'));
 		}
 		if (
 			$form->getLockedBy() !== null
 			&& $form->getLockedBy() !== $this->currentUser->getUID()
 			&& ($form->getLockedUntil() >= time() || $form->getLockedUntil() === 0)
 		) {
-			throw new OCSForbiddenException('Form is currently locked by another user.');
+			throw new OCSForbiddenException($this->l10n->t('Form is currently locked by another user.'));
 		}
 	}
 
@@ -770,6 +777,47 @@ class FormsService {
 		return $this->isFormOwner($form)
 			|| ($form->getCreatedBy() !== null && $form->getCreatedBy() === $this->currentUser?->getUID()
 				&& $this->getTeamLevel($form, $form->getCreatedBy()) >= Constants::TEAM_LEVEL_MEMBER);
+	}
+
+	/**
+	 * @return array{isOwner: bool, canShare: bool, canTrash: bool} what the current user may do with a form beyond their permissions
+	 */
+	private function getUserRights(Form $form): array {
+		return [
+			'isOwner' => $this->isFormOwner($form),
+			'canShare' => $this->canShareForm($form),
+			'canTrash' => $this->canTrashForm($form),
+		];
+	}
+
+	private function getTeamName(Form $form): ?string {
+		return $form->getTeamId() === null ? null : $this->circlesService->getTeamName($form->getTeamId());
+	}
+
+	/**
+	 * Get whether the team that owns a form has a folder, null if it is not available at the moment, and where the current user finds it in their files
+	 *
+	 * @param list<FormsPermission> $permissions of the current user, who needs to be able to edit the form or see its results
+	 * @return array{hasTeamFolder: ?bool, teamFolderPath: ?string}
+	 */
+	private function getTeamFolderInfo(Form $form, array $permissions): array {
+		if ($form->getTeamId() === null || $this->currentUser === null
+			|| array_intersect([Constants::PERMISSION_EDIT, Constants::PERMISSION_RESULTS], $permissions) === []) {
+			return ['hasTeamFolder' => null, 'teamFolderPath' => null];
+		}
+		try {
+			$storageFolder = $this->filePathHelper->getStorageFolder($form);
+		} catch (TeamFolderNotAvailableException) {
+			return ['hasTeamFolder' => null, 'teamFolderPath' => null];
+		} catch (NotFoundException|NotPermittedException) {
+			return ['hasTeamFolder' => false, 'teamFolderPath' => null];
+		}
+		$userFolder = $this->rootFolder->getUserFolder($this->currentUser->getUID());
+		$teamFolder = $userFolder->getFirstNodeById($storageFolder->getId());
+		return [
+			'hasTeamFolder' => true,
+			'teamFolderPath' => $teamFolder === null ? null : $userFolder->getRelativePath($teamFolder->getPath()),
+		];
 	}
 
 	/**
@@ -1011,7 +1059,7 @@ class FormsService {
 	 */
 	public function transferOwnership(Form $form, IUser $newOwner): void {
 		if ($form->isMovingFiles()) {
-			throw new OCSForbiddenException('The files of the form are being moved');
+			throw new OCSForbiddenException($this->l10n->t('The files of the form are being moved'));
 		}
 		$previousOwnerId = $form->getOwnerId();
 		$form->setOwnerId($newOwner->getUID());

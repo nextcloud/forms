@@ -6,7 +6,6 @@
 import type { InjectionKey } from 'vue'
 import type { FormsForm, FormsShare } from '../types/Entities.d.ts'
 
-import { getCurrentUser } from '@nextcloud/auth'
 import axios from '@nextcloud/axios'
 import { showWarning } from '@nextcloud/dialogs'
 import { n } from '@nextcloud/l10n'
@@ -84,7 +83,7 @@ export function provideReadOnlyAnswers(
 			changedQuestionIds.clear()
 			if (closed.length > 0) {
 				showWarning(
-					getCurrentUser()?.uid === getForm().ownerId
+					closed.every((share) => share.canEdit)
 						? n(
 								'forms',
 								'%n link takes no more responses, as its read-only answer to this question is not valid anymore. Change the answer in the sharing settings.',
@@ -93,8 +92,8 @@ export function provideReadOnlyAnswers(
 							)
 						: n(
 								'forms',
-								'%n link takes no more responses, as its read-only answer to this question is not valid anymore. Only the owner of the form can change the answer.',
-								'%n links take no more responses, as their read-only answers to this question are not valid anymore. Only the owner of the form can change the answers.',
+								'%n link takes no more responses, as its read-only answer to this question is not valid anymore. Only someone who can edit the link can change the answer.',
+								'%n links take no more responses, as their read-only answers to this question are not valid anymore. Only someone who can edit the links can change the answers.',
 								closed.length,
 							),
 				)

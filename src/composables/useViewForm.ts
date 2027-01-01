@@ -9,7 +9,7 @@ import type { ComputedRef, Ref } from 'vue'
 import type { FormsForm } from '../types/Entities.d.ts'
 
 import { getCurrentUser } from '@nextcloud/auth'
-import axios, { isCancel } from '@nextcloud/axios'
+import axios, { isAxiosError, isCancel } from '@nextcloud/axios'
 import { showError } from '@nextcloud/dialogs'
 import { emit as emitEvent } from '@nextcloud/event-bus'
 import { t } from '@nextcloud/l10n'
@@ -18,6 +18,7 @@ import { generateOcsUrl } from '@nextcloud/router'
 import { computed, nextTick, ref } from 'vue'
 import { LARGE_FORM_NOTE_MS, LARGE_FORM_QUESTIONS } from '../models/Constants.ts'
 import CancelableRequest from '../utils/CancelableRequest.ts'
+import { getRefusal } from '../utils/getRefusal.ts'
 import logger from '../utils/Logger.ts'
 import OcsResponse2Data from '../utils/OcsResponse2Data.ts'
 
@@ -40,6 +41,7 @@ export interface UseViewFormOptions {
 
 export interface UseViewFormResult {
 	isLoadingForm: Ref<boolean>
+	hasLoadingFailed: Ref<boolean>
 	formTitle: ComputedRef<string>
 	isFormLocked: ComputedRef<boolean>
 	onShareForm: () => void
@@ -56,6 +58,7 @@ export interface UseViewFormResult {
  */
 export function useViewForm(options: UseViewFormOptions): UseViewFormResult {
 	const isLoadingForm = ref(true)
+	const hasLoadingFailed = ref(false)
 	let cancelFetchFullForm: (reason?: string) => void = () => {}
 
 	const getForm = (): ViewFormLike => options.form() as ViewFormLike
@@ -89,6 +92,7 @@ export function useViewForm(options: UseViewFormOptions): UseViewFormResult {
 
 	const fetchFullForm = async (id: number): Promise<void> => {
 		isLoadingForm.value = true
+		hasLoadingFailed.value = false
 		cancelFetchFullForm('New request pending.')
 
 		logger.debug(`Loading form ${id}`)
@@ -124,7 +128,22 @@ export function useViewForm(options: UseViewFormOptions): UseViewFormResult {
 				logger.error(`Unexpected error fetching form ${id}`, {
 					error,
 				})
-				isLoadingForm.value = false
+				const isGone =
+					isAxiosError(error)
+					&& [403, 404].includes(error.response?.status ?? 0)
+				showError(
+					isGone
+						? t(
+								'forms',
+								'This form does not exist or you do not have access to it',
+							)
+						: t('forms', 'An error occurred while loading the form'),
+				)
+				if (isGone) {
+					emitEvent('forms:gone', id)
+				}
+				isLoadingForm.value = Boolean(getForm().partial)
+				hasLoadingFailed.value = isLoadingForm.value && !isGone
 			}
 		} finally {
 			focusTitle()
@@ -150,7 +169,7 @@ export function useViewForm(options: UseViewFormOptions): UseViewFormResult {
 			emitEvent('forms:last-updated:set', form.id)
 		} catch (error) {
 			logger.error('Error saving form property', { error })
-			showError(t('forms', 'Error while saving form'))
+			showError(getRefusal(error) ?? t('forms', 'Error while saving form'))
 		}
 	}
 
@@ -161,6 +180,7 @@ export function useViewForm(options: UseViewFormOptions): UseViewFormResult {
 
 	return {
 		isLoadingForm,
+		hasLoadingFailed,
 		formTitle,
 		isFormLocked,
 		onShareForm,

@@ -51,6 +51,7 @@ use OCA\Forms\Db\UploadedFileMapper;
 use OCA\Forms\Exception\InvalidFormFileException;
 use OCA\Forms\Exception\NoSuchFormException;
 use OCA\Forms\Helper\FilePathHelper;
+use OCA\Forms\Service\CirclesService;
 use OCA\Forms\Service\ConfigService;
 use OCA\Forms\Service\ConfirmationEmailService;
 use OCA\Forms\Service\FormColorService;
@@ -130,6 +131,7 @@ class ApiControllerTest extends TestCase {
 
 	private TeamFormsService|MockObject $teamFormsService;
 	private UploadedFilesShareService|MockObject $uploadedFilesShareService;
+	private CirclesService|MockObject $circlesService;
 	private bool $hasStorage = true;
 	private bool $mediaAllowed = true;
 	/** @var list<string> users with the rights of the owner of every form */
@@ -169,6 +171,7 @@ class ApiControllerTest extends TestCase {
 		$this->formsService->method('withMediaShownToUser')->willReturnArgument(0);
 		$this->teamFormsService = $this->createMock(TeamFormsService::class);
 		$this->uploadedFilesShareService = $this->createMock(UploadedFilesShareService::class);
+		$this->circlesService = $this->createMock(CirclesService::class);
 		$this->filePathHelper = $this->createMock(FilePathHelper::class);
 		$this->filePathHelper->method('getStorageFolder')
 			->willReturnCallback(fn (Form $form): Folder => $this->storage->getUserFolder($form->getOwnerId()));
@@ -231,6 +234,7 @@ class ApiControllerTest extends TestCase {
 			$this->templateService,
 			$this->teamFormsService,
 			$this->uploadedFilesShareService,
+			$this->circlesService,
 		);
 	}
 
@@ -4552,6 +4556,13 @@ class ApiControllerTest extends TestCase {
 
 		$this->expectException($exception);
 		$this->apiController->updateForm(7, $keyValuePairs);
+	}
+
+	public function testGetTeams(): void {
+		$teams = [['id' => 'team1', 'displayName' => 'Marketing']];
+		$this->circlesService->method('getTeamsForForms')->with('currentUser')->willReturn($teams);
+
+		$this->assertSame($teams, $this->apiController->getTeams()->getData());
 	}
 
 	public function testNewFormForATeam(): void {

@@ -14,29 +14,37 @@
 			<span class="share-div__name">
 				{{ displayName }} {{ displayNameAppendix }}
 			</span>
+			<span v-if="formerCreator" class="share-div__creator">
+				{{ formerCreator }}
+			</span>
 			<SharingAccessMenu
 				:label="accessLabel"
 				:shareName="displayName"
-				:readonly="locked || !isCurrentUserOwner">
+				:readonly="!canRemoveAccess || !share.canEdit">
 				<NcActionCheckbox
 					:modelValue="canEditForm"
+					:disabled="!canGrant(PERMISSION_TYPES.PERMISSION_EDIT)"
 					@update:modelValue="updatePermissionEdit">
 					{{ t('forms', 'Edit form') }}
 				</NcActionCheckbox>
 				<NcActionCheckbox
 					:modelValue="canAccessResults"
+					:disabled="!canGrant(PERMISSION_TYPES.PERMISSION_RESULTS)"
 					@update:modelValue="updatePermissionResults">
 					{{ t('forms', 'View responses') }}
 				</NcActionCheckbox>
 				<NcActionCheckbox
 					:modelValue="canDeleteResults"
-					:disabled="!canAccessResults"
+					:disabled="
+						!canAccessResults
+						|| !canGrant(PERMISSION_TYPES.PERMISSION_RESULTS_DELETE)
+					"
 					@update:modelValue="updatePermissionDeleteResults">
 					{{ t('forms', 'Delete responses') }}
 				</NcActionCheckbox>
 			</SharingAccessMenu>
 		</div>
-		<NcActions v-if="isCurrentUserOwner" forceMenu :disabled="locked">
+		<NcActions v-if="share.canEdit" forceMenu :disabled="!canRemoveAccess">
 			<NcActionButton class="action--error" @click="removeShare">
 				<template #icon>
 					<NcIconSvgWrapper :svg="IconClose" />
@@ -48,6 +56,8 @@
 </template>
 
 <script lang="ts">
+import type { PropType } from 'vue'
+
 import { t } from '@nextcloud/l10n'
 import { computed, defineComponent } from 'vue'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
@@ -59,6 +69,7 @@ import SharingAccessMenu from './SharingAccessMenu.vue'
 import IconClose from '../../../img/symbols/close.svg?raw'
 import { useShareTypes } from '../../composables/useShareTypes.ts'
 import { PERMISSION_TYPES } from '../../models/Permissions.ts'
+import { getFormerCreatorText } from '../../utils/getFormerCreatorText.ts'
 
 interface ShareLike {
 	id: number
@@ -89,9 +100,22 @@ export default defineComponent({
 			required: true,
 		},
 
-		isCurrentUserOwner: {
+		/** Whether shares can be deleted and permissions removed */
+		canRemoveAccess: {
 			type: Boolean,
 			required: true,
+		},
+
+		/** Permissions of the current user, who cannot grant others */
+		grantable: {
+			type: Array as PropType<string[]>,
+			required: true,
+		},
+
+		/** The share gives access to the team that owns the form */
+		isOwningTeam: {
+			type: Boolean,
+			default: false,
 		},
 	},
 
@@ -139,11 +163,25 @@ export default defineComponent({
 				case SHARE_TYPES.SHARE_TYPE_GROUP:
 					return `(${t('forms', 'Group')})`
 				case SHARE_TYPES.SHARE_TYPE_CIRCLE:
-					return `(${t('forms', 'Team')})`
+					return props.isOwningTeam
+						? `(${t('forms', 'Owns this form')})`
+						: `(${t('forms', 'Team')})`
 				default:
 					return ''
 			}
 		})
+
+		/**
+		 * Whether the current user can grant a permission, or remove it if the share has it
+		 *
+		 * @param permission The permission
+		 */
+		const canGrant = (permission: string): boolean =>
+			props.share.permissions.includes(permission)
+				? props.canRemoveAccess
+				: !props.locked && props.grantable.includes(permission)
+
+		const formerCreator = computed(() => getFormerCreatorText(props.share))
 
 		const removeShare = (): void => {
 			emit('removeShare', props.share)
@@ -210,14 +248,17 @@ export default defineComponent({
 		return {
 			t,
 			IconClose,
+			PERMISSION_TYPES,
 			accessLabel,
 			SHARE_TYPES,
+			canGrant,
 			canAccessResults,
 			canDeleteResults,
 			canEditForm,
 			isNoUser,
 			displayName,
 			displayNameAppendix,
+			formerCreator,
 			removeShare,
 			updatePermissionResults,
 			updatePermissionDeleteResults,
@@ -244,9 +285,14 @@ export default defineComponent({
 		padding-inline: calc(2 * var(--default-grid-baseline));
 	}
 
-	&__name {
+	&__name,
+	&__creator {
 		max-width: 100%;
 		overflow-wrap: anywhere;
+	}
+
+	&__creator {
+		color: var(--color-text-maxcontrast);
 	}
 }
 </style>

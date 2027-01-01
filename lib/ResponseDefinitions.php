@@ -199,6 +199,10 @@ namespace OCA\Forms;
  *   shareTypes: list<int>,
  *   access?: FormsAccess,
  *   teamId: ?string,
+ *   teamName: ?string,
+ *   isOwner: bool,
+ *   canShare: bool,
+ *   canTrash: bool,
  *   expires: int,
  *   opens: int,
  *   permissions: list<FormsPermission>,
@@ -215,6 +219,11 @@ namespace OCA\Forms;
  *   color: ?string,
  * }
  *
+ * @psalm-type FormsTeam = array{
+ *   id: string,
+ *   displayName: string,
+ * }
+ *
  * @psalm-type FormsLabel = array{
  *   id: int,
  *   name: string,
@@ -229,7 +238,12 @@ namespace OCA\Forms;
  *   description: string,
  *   ownerId: string,
  *   teamId: ?string,
+ *   teamName?: ?string,
+ *   isOwner?: bool,
+ *   canShare?: bool,
+ *   canTrash?: bool,
  *   hasTeamFolder?: ?bool,
+ *   teamFolderPath?: ?string,
  *   created: int,
  *   access: FormsAccess,
  *   expires: int,
