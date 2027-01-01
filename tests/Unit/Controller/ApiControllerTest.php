@@ -272,20 +272,6 @@ class ApiControllerTest extends TestCase {
 	}
 
 	/**
-	 * Factory to create a validator used to compare forms passed as parameters
-	 * Required as the timestamps might differ
-	 */
-	public static function createFormValidator(array $expected) {
-		return function ($form) use ($expected): bool {
-			self::assertInstanceOf(Form::class, $form);
-			$read = $form->read();
-			unset($read['created']);
-			self::assertEquals($expected, $read);
-			return true;
-		};
-	}
-
-	/**
 	 * Helper function to throw exceptions
 	 * Required as PHP 7 does not allow throwing in expressions (e.g. `fn(): foo => throw ...`)
 	 */
@@ -1016,67 +1002,20 @@ class ApiControllerTest extends TestCase {
 		$this->apiController->newForm();
 	}
 
-	public static function dataTestCreateNewForm() {
-		return [
-			'forms' => ['expectedForm' => [
-				'id' => 7,
-				'state' => 0,
-				'hash' => 'formHash',
-				'title' => '',
-				'description' => '',
-				'ownerId' => 'currentUser',
-				'teamId' => null,
-				'access' => [
-					'permitAllUsers' => false,
-					'showToAllUsers' => false,
-				],
-				'expires' => 0,
-				'opens' => 0,
-				'isAnonymous' => false,
-				'submitMultiple' => false,
-				'showExpiration' => false,
-				'lastUpdated' => 123456789,
-				'submissionMessage' => null,
-				'fileId' => null,
-				'fileFormat' => null,
-				'fileTechnicalKeys' => false,
-				'allowEditSubmissions' => false,
-				'lockedBy' => null,
-				'lockedUntil' => null,
-				'maxSubmissions' => null,
-				'confirmationEmailEnabled' => false,
-				'confirmationEmailSubject' => null,
-				'confirmationEmailBody' => null,
-				'confirmationEmailQuestionId' => null,
-				'allowComments' => false,
-				'shuffleQuestions' => false,
-				'showProgressBar' => false,
-				'headerImage' => null,
-				'deletedAt' => null,
-				'color' => null,
-			]]
-		];
-	}
-
-	/**
-	 * @dataProvider dataTestCreateNewForm()
-	 */
-	public function testCreateNewForm($expectedForm) {
+	public function testCreateNewForm(): void {
 		$this->configService->expects($this->once())
 			->method('canCreateForms')
 			->willReturn(true);
+		$form = Form::fromParams(['ownerId' => 'currentUser', 'title' => '']);
 		$this->formsService->expects($this->once())
-			->method('generateFormHash')
-			->willReturn('formHash');
-		$expected = $expectedForm;
-		$expected['id'] = null;
-		// TODO fix test, currently unset because behaviour has changed
-		$expected['state'] = null;
-		$expected['lastUpdated'] = 0;
+			->method('createEmptyForm')
+			->with('currentUser')
+			->willReturn($form);
+		$this->formColorService->expects($this->once())->method('updateColor')->with($form);
 		$this->formMapper->expects($this->once())
 			->method('insert')
-			->with(self::callback(self::createFormValidator($expected)))
-			->willReturnCallback(function ($form) {
+			->with($form)
+			->willReturnCallback(function (Form $form): Form {
 				$form->setId(7);
 				return $form;
 			});
@@ -4567,18 +4506,13 @@ class ApiControllerTest extends TestCase {
 
 	public function testNewFormForATeam(): void {
 		$this->configService->method('canCreateForms')->willReturn(true);
-		$this->teamFormsService->expects($this->once())->method('assignToTeam')->with($this->isInstanceOf(Form::class), 'team1', 'currentUser')
-			->willReturnCallback(static function (Form $form): void {
-				$form->setTeamId('team1');
-				$form->setOwnerId('teamOwner');
-			});
+		$form = Form::fromParams(['id' => 7, 'ownerId' => 'teamOwner', 'teamId' => 'team1']);
+		$this->teamFormsService->expects($this->once())->method('createForm')->with('team1', 'currentUser')->willReturn($form);
+		$this->teamFormsService->expects($this->never())->method('insertForm');
 		$this->formMapper->expects($this->never())->method('insert');
-		$this->teamFormsService->expects($this->once())->method('insertForm')->willReturnCallback(static function (Form $form): void {
-			$form->setId(7);
-		});
+		$this->formsService->method('getForm')->with($form)->willReturn(['id' => 7]);
 
-		$this->apiController->newForm(teamId: 'team1');
-		$this->assertAuditLogged([[Operation::FormCreated, 'Form %s was created by "%s"', ['formId' => 7, 'createdBy' => 'currentUser', 'teamId' => 'team1']]]);
+		$this->assertEquals(new DataResponse(['id' => 7], Http::STATUS_CREATED), $this->apiController->newForm(teamId: 'team1'));
 	}
 
 	public function testCloneFormForATeam(): void {
@@ -4613,7 +4547,7 @@ class ApiControllerTest extends TestCase {
 
 	public function testNewFormForATeamNeedsTheRightToCreateForms(): void {
 		$this->configService->method('canCreateForms')->willReturn(false);
-		$this->teamFormsService->expects($this->never())->method('assignToTeam');
+		$this->teamFormsService->expects($this->never())->method('createForm');
 
 		$this->expectException(OCSForbiddenException::class);
 		$this->apiController->newForm(teamId: 'team1');

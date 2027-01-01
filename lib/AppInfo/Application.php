@@ -27,6 +27,8 @@ use OCA\Forms\Middleware\ThrottleFormAccessMiddleware;
 use OCA\Forms\Search\SearchProvider;
 use OCA\Forms\SetupChecks\FormFilesMoved;
 use OCA\Forms\ShareReview\ShareReviewListener;
+use OCA\Forms\Teams\TeamOwnedResourceProvider;
+use OCA\Forms\Teams\TeamResourceProvider;
 use OCP\AppFramework\App;
 use OCP\AppFramework\Bootstrap\IBootContext;
 use OCP\AppFramework\Bootstrap\IBootstrap;
@@ -36,6 +38,7 @@ use OCP\Config\BeforePreferenceSetEvent;
 use OCP\Group\Events\GroupDeletedEvent;
 use OCP\Group\Events\UserRemovedEvent;
 use OCP\Share\ShareReview\RegisterShareReviewSourceEvent;
+use OCP\Teams\ITeamOwnedResourceProvider;
 use OCP\User\Events\BeforeUserDeletedEvent;
 use OCP\User\Events\UserDeletedEvent;
 
@@ -78,6 +81,7 @@ class Application extends App implements IBootstrap {
 		$context->registerMiddleware(ThrottleFormAccessMiddleware::class);
 		$context->registerSearchProvider(SearchProvider::class);
 		$context->registerUserMigrator(FormsMigrator::class);
+		$context->registerTeamResourceProvider(interface_exists(ITeamOwnedResourceProvider::class) ? TeamOwnedResourceProvider::class : TeamResourceProvider::class);
 	}
 
 	/**

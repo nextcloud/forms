@@ -103,6 +103,28 @@ class FormsService {
 	}
 
 	/**
+	 * Create a form without content and with the default settings, which is not stored yet
+	 */
+	public function createEmptyForm(string $ownerId): Form {
+		$form = new Form();
+		$form->setOwnerId($ownerId);
+		$form->setHash($this->generateFormHash());
+		$form->setTitle('');
+		$form->setDescription('');
+		$form->setAccess([
+			'permitAllUsers' => false,
+			'showToAllUsers' => false,
+		]);
+		$form->setSubmitMultiple(false);
+		$form->setAllowEditSubmissions(false);
+		$form->setShowExpiration(false);
+		$form->setExpires(0);
+		$form->setOpens(0);
+		$form->setIsAnonymous(false);
+		return $form;
+	}
+
+	/**
 	 * Create a new Form Hash
 	 */
 	public function generateFormHash(): string {

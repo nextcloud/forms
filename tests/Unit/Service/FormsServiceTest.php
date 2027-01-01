@@ -232,6 +232,21 @@ class FormsServiceTest extends TestCase {
 			->getMock();
 	}
 
+	public function testCreateEmptyForm(): void {
+		$this->secureRandom->method('generate')->willReturn('testHash');
+
+		$form = $this->formsService->createEmptyForm('someUser');
+		$this->assertNull($form->getId());
+		$this->assertSame('someUser', $form->getOwnerId());
+		$this->assertNull($form->getTeamId());
+		$this->assertSame('testHash', $form->getHash());
+		$this->assertSame('', $form->getTitle());
+		$this->assertSame('', $form->getDescription());
+		$this->assertSame(['permitAllUsers' => false, 'showToAllUsers' => false], $form->getAccess());
+		$this->assertSame([false, false, false, false], [$form->getSubmitMultiple(), $form->getAllowEditSubmissions(), $form->getShowExpiration(), $form->getIsAnonymous()]);
+		$this->assertSame([0, 0], [$form->getExpires(), $form->getOpens()]);
+	}
+
 	public function testGenerateFormHash() {
 		$this->secureRandom->expects($this->once())
 			->method('generate')

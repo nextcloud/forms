@@ -402,6 +402,28 @@ class FormMapper extends QBMapper {
 	}
 
 	/**
+	 * Get the forms that are shared with a team, except archived forms and forms in the trash
+	 *
+	 * @return list<Form> sorted by their last update, the latest first
+	 */
+	public function findSharedWithTeam(string $teamId): array {
+		$qb = $this->db->getQueryBuilder();
+		$shares = $this->db->getQueryBuilder();
+		$shares->select('form_id')
+			->from('forms_v2_shares')
+			->where($shares->expr()->eq('share_type', $qb->createNamedParameter(IShare::TYPE_CIRCLE, IQueryBuilder::PARAM_INT)))
+			->andWhere($shares->expr()->eq('share_with', $qb->createNamedParameter($teamId)));
+		$qb->select('*')
+			->from($this->getTableName())
+			->where($qb->expr()->in('id', $qb->createFunction($shares->getSQL())))
+			->andWhere($qb->expr()->isNull('deleted_at'))
+			->andWhere($qb->expr()->neq('state', $qb->createNamedParameter(Constants::FORM_STATE_ARCHIVED, IQueryBuilder::PARAM_INT)))
+			->orderBy('last_updated', 'DESC')
+			->addOrderBy('id', 'DESC');
+		return $this->findEntities($qb);
+	}
+
+	/**
 	 * Store who owns the forms of a team, without a change of their last update
 	 */
 	public function updateOwnerOfTeam(string $teamId, string $ownerId): void {
