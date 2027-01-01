@@ -166,6 +166,14 @@ class ShareApiControllerTest extends TestCase {
 
 		$this->assertSame($expected, $data['createdBy']);
 		$this->assertTrue($data['canEdit']);
+		$this->assertAuditLogged([[Operation::ShareCreated, 'Share %s of form %s was created', [
+			'shareId' => 13,
+			'formId' => 5,
+			'shareType' => IShare::TYPE_USER,
+			'shareWith' => 'user1',
+			'permissions' => $data['permissions'],
+			...($teamId === null ? [] : ['createdBy' => 'currentUser', 'teamId' => $teamId]),
+		]]]);
 	}
 
 	public function testNewShareRefusesAPermissionTheUserDoesNotHave(): void {
@@ -173,8 +181,17 @@ class ShareApiControllerTest extends TestCase {
 		$this->formsService->method('getFormIfAllowed')->willReturn(Form::fromParams(['id' => 5, 'teamId' => 'team1']));
 		$this->shareMapper->expects($this->never())->method('insert');
 
-		$this->expectException(OCSForbiddenException::class);
-		$this->shareApiController->newShare(5, IShare::TYPE_USER, 'user1', [Constants::PERMISSION_SUBMIT, Constants::PERMISSION_RESULTS, Constants::PERMISSION_RESULTS_DELETE]);
+		$permissions = [Constants::PERMISSION_SUBMIT, Constants::PERMISSION_RESULTS, Constants::PERMISSION_RESULTS_DELETE];
+		try {
+			$this->shareApiController->newShare(5, IShare::TYPE_USER, 'user1', $permissions);
+			$this->fail('The share was not refused');
+		} catch (OCSForbiddenException) {
+			$this->assertAuditLogged([[Operation::ShareRefused, 'Sharing form %s with permissions the user does not have was refused', [
+				'formId' => 5,
+				'permissions' => $permissions,
+				'teamId' => 'team1',
+			]]]);
+		}
 	}
 
 	public static function dataKeptPermissions(): array {
@@ -225,10 +242,21 @@ class ShareApiControllerTest extends TestCase {
 		$this->shareMapper->expects($this->never())->method('update');
 		$this->shareMapper->expects($this->never())->method('delete');
 
-		$this->expectException(OCSForbiddenException::class);
-		$keyValuePairs === null
-			? $this->shareApiController->deleteShare(5, 8)
-			: $this->shareApiController->updateShare(5, 8, $keyValuePairs);
+		try {
+			$keyValuePairs === null
+				? $this->shareApiController->deleteShare(5, 8)
+				: $this->shareApiController->updateShare(5, 8, $keyValuePairs);
+			$this->fail('The change was not refused');
+		} catch (OCSForbiddenException) {
+			$this->assertAuditLogged([[Operation::ShareRefused, 'Changing share %s of form %s was refused', [
+				'shareId' => 8,
+				'formId' => 5,
+				'shareType' => IShare::TYPE_LINK,
+				'permissions' => [Constants::PERMISSION_SUBMIT],
+				'createdBy' => 'other',
+				'teamId' => 'team1',
+			]]]);
+		}
 	}
 
 	public function testUpdateShareRefusesAPermissionTheUserDoesNotHave(): void {
@@ -1256,6 +1284,7 @@ class ShareApiControllerTest extends TestCase {
 					...($share['shareType'] === IShare::TYPE_LINK ? [] : ['shareWith' => $share['shareWith']]),
 					'permissions' => $keyValuePairs['permissions'],
 					'tokenChanged' => false,
+					'readOnlyAnswersChanged' => false,
 				]],
 			]);
 		} else {
@@ -1351,6 +1380,7 @@ class ShareApiControllerTest extends TestCase {
 				'shareType' => IShare::TYPE_LINK,
 				'permissions' => [Constants::PERMISSION_SUBMIT],
 				'tokenChanged' => true,
+				'readOnlyAnswersChanged' => false,
 			]],
 		]);
 	}

@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace OCA\Forms\Tests\Integration\Db;
 
 use OCA\Forms\Constants;
+use OCA\Forms\Db\FormMapper;
 use OCA\Forms\Db\Share;
 use OCA\Forms\Db\ShareMapper;
 use OCA\Forms\Tests\Integration\IntegrationBase;
@@ -81,6 +82,25 @@ class ShareMapperTest extends IntegrationBase {
 		$counts = $this->shareMapper->countSharesByForms(array_column($this->testForms, 'id'));
 		$this->assertSame(['internal' => 3, 'public' => 0], $counts[$this->testForms[0]['id']]);
 		$this->assertSame(['internal' => 1, 'public' => 1], $counts[$this->testForms[1]['id']]);
+	}
+
+	public function testFindByShareWith(): void {
+		$this->assertEqualsCanonicalizing(
+			[$this->testForms[0]['id'], $this->testForms[1]['id']],
+			array_map(static fn (Share $share): int => $share->getFormId(), $this->shareMapper->findByShareWith(IShare::TYPE_USER, 'user1')),
+		);
+	}
+
+	public function testFindTeamIds(): void {
+		$formMapper = \OCP\Server::get(FormMapper::class);
+		$form = $formMapper->findById($this->testForms[1]['id']);
+		$form->setTeamId('team1');
+		$formMapper->update($form);
+
+		$this->assertSame(
+			[$this->testForms[1]['id'] => 'team1'],
+			$formMapper->findTeamIds([$this->testForms[0]['id'], $this->testForms[1]['id']]),
+		);
 	}
 
 	public function testDeleteByShareWithRemovesUserSharesOnAllForms(): void {

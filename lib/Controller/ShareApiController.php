@@ -215,7 +215,7 @@ class ShareApiController extends OCSController {
 		if (in_array(Constants::PERMISSION_RESULTS, $permissions, true)) {
 			$this->uploadedFilesShareService->addForCollaborator($form, $share);
 		}
-		$this->auditLogger->logShare(Operation::ShareCreated, 'Share %s of form %s was created', $share);
+		$this->auditLogger->logShare(Operation::ShareCreated, 'Share %s of form %s was created', $share, ['teamId' => $form->getTeamId()]);
 
 		// Create share-notifications (activity)
 		$this->formsService->notifyNewShares($form, $share);
@@ -343,6 +343,7 @@ class ShareApiController extends OCSController {
 
 		$this->formsService->obtainFormLock($form);
 
+		$previousReadOnlyAnswers = $formShare->getReadOnlyAnswers();
 		if (array_key_exists('permissions', $keyValuePairs)) {
 			$formShare->setPermissions($keyValuePairs['permissions']);
 		}
@@ -365,6 +366,8 @@ class ShareApiController extends OCSController {
 		$tokenChanged = $formShare->getShareType() === IShare::TYPE_LINK && $formShare->getShareWith() !== $previousShareWith;
 		$this->auditLogger->logShare(Operation::ShareUpdated, 'Share %s of form %s was updated', $formShare, [
 			'tokenChanged' => $tokenChanged,
+			'readOnlyAnswersChanged' => $formShare->getReadOnlyAnswers() !== $previousReadOnlyAnswers,
+			'teamId' => $form->getTeamId(),
 		]);
 
 		$response = new DataResponse($formShare->getId());
@@ -425,7 +428,7 @@ class ShareApiController extends OCSController {
 		$this->shareMapper->delete($share);
 		$this->formsService->unlinkFileOfRevokedShare($form, $share);
 		$this->formMapper->update($form);
-		$this->auditLogger->logShare(Operation::ShareDeleted, 'Share %s of form %s was deleted', $share);
+		$this->auditLogger->logShare(Operation::ShareDeleted, 'Share %s of form %s was deleted', $share, ['teamId' => $form->getTeamId()]);
 		$this->formsService->removeFormFavoritesAndLabelsWithoutAccess($form, $share);
 
 		return new DataResponse($shareId);
@@ -463,6 +466,7 @@ class ShareApiController extends OCSController {
 	private function checkShareIsEditable(Form $form, Share $share): void {
 		if (!$this->formsService->canEditShare($form, $share)) {
 			$this->logger->debug('The current user is not allowed to change this share');
+			$this->auditLogger->logShare(Operation::ShareRefused, 'Changing share %s of form %s was refused', $share, ['teamId' => $form->getTeamId()]);
 			throw new OCSForbiddenException('Not allowed to change this share');
 		}
 	}
@@ -475,6 +479,11 @@ class ShareApiController extends OCSController {
 	private function checkGrantablePermissions(Form $form, array $permissions, array $grantedPermissions = []): void {
 		if (array_diff($permissions, $grantedPermissions, $this->formsService->getPermissions($form)) !== []) {
 			$this->logger->debug('Not allowed to grant a permission the current user does not have');
+			$this->auditLogger->log(Operation::ShareRefused, 'Sharing form %s with permissions the user does not have was refused', [
+				'formId' => $form->getId(),
+				'permissions' => $permissions,
+				'teamId' => $form->getTeamId(),
+			]);
 			throw new OCSForbiddenException('Not allowed to grant a permission you do not have');
 		}
 	}

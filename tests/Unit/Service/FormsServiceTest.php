@@ -4185,6 +4185,49 @@ class FormsServiceTest extends TestCase {
 		$this->formsService->deleteForm($form);
 	}
 
+	public function testDeleteFormLogsItsShares(): void {
+		$form = Form::fromParams(['id' => 7, 'ownerId' => 'owner', 'teamId' => 'team1']);
+		$share = Share::fromParams(['id' => 3, 'formId' => 7]);
+		$deleted = false;
+		$this->shareMapper->expects($this->once())->method('findByForm')->with(7)
+			->willReturnCallback(function () use (&$deleted, $share): array {
+				return $deleted ? [] : [$share];
+			});
+		$this->formMapper->method('deleteForm')->willReturnCallback(function () use (&$deleted): void {
+			$deleted = true;
+		});
+		$this->auditLogger->expects($this->once())->method('logShare')
+			->with(Operation::ShareDeleted, 'Share %s of form %s was deleted with the form', $share, ['teamId' => 'team1']);
+
+		$this->formsService->deleteForm($form);
+	}
+
+	public static function dataDeleteSharesWith(): array {
+		return [
+			'user' => [IShare::TYPE_USER, 'Share %s of form %s was deleted with the user it was for'],
+			'group' => [IShare::TYPE_GROUP, 'Share %s of form %s was deleted with the group it was for'],
+		];
+	}
+
+	#[DataProvider('dataDeleteSharesWith')]
+	public function testDeleteSharesWithLogsEveryShare(int $shareType, string $message): void {
+		$shares = [Share::fromParams(['id' => 1, 'formId' => 41]), Share::fromParams(['id' => 2, 'formId' => 42])];
+		$this->shareMapper->method('findByShareWith')->with($shareType, 'someone')->willReturn($shares);
+		$this->shareMapper->expects($this->once())->method('deleteByShareWith')->with($shareType, 'someone');
+		$this->formMapper->method('findTeamIds')->with([41, 42])->willReturn([42 => 'team1']);
+		$logged = [];
+		$this->auditLogger->expects($this->exactly(2))->method('logShare')
+			->willReturnCallback(function (...$arguments) use (&$logged): void {
+				$logged[] = $arguments;
+			});
+
+		$this->assertSame([41, 42], $this->formsService->deleteSharesWith($shareType, 'someone'));
+		$this->assertSame([
+			[Operation::ShareDeleted, $message, $shares[0], ['teamId' => null]],
+			[Operation::ShareDeleted, $message, $shares[1], ['teamId' => 'team1']],
+		], $logged);
+	}
+
 	public function testDeleteFormAfterRetention(): void {
 		$form = Form::fromParams(['id' => 7, 'ownerId' => 'owner', 'deletedAt' => 1000]);
 		$this->configService->method('getTrashRetentionDays')->willReturn(14);

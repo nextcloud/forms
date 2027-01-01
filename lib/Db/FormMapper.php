@@ -338,6 +338,27 @@ class FormMapper extends QBMapper {
 	}
 
 	/**
+	 * @param list<int> $formIds
+	 * @return array<int, string> the owning team by form id, without the forms that belong to no team
+	 */
+	public function findTeamIds(array $formIds): array {
+		$teamIds = [];
+		foreach (array_chunk($formIds, 1000) as $chunk) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('id', 'team_id')
+				->from($this->getTableName())
+				->where($qb->expr()->in('id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)))
+				->andWhere($qb->expr()->isNotNull('team_id'));
+			$result = $qb->executeQuery();
+			while ($row = $result->fetchAssociative()) {
+				$teamIds[(int)$row['id']] = (string)$row['team_id'];
+			}
+			$result->closeCursor();
+		}
+		return $teamIds;
+	}
+
+	/**
 	 * Delete a Form including connected Questions, Submissions and shares.
 	 * @param Form $form The form instance to delete
 	 */

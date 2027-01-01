@@ -207,6 +207,21 @@ class ShareMapper extends QBMapper {
 	}
 
 	/**
+	 * @param int $shareType IShare::TYPE_USER or IShare::TYPE_GROUP
+	 * @param string $shareWith ID of the user or group
+	 * @return list<Share> the shares with the user or group on every form
+	 */
+	public function findByShareWith(int $shareType, string $shareWith): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')
+			->from($this->getTableName())
+			->where($qb->expr()->eq('share_type', $qb->createNamedParameter($shareType, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->eq('share_with', $qb->createNamedParameter($shareWith, IQueryBuilder::PARAM_STR)));
+
+		return $this->findEntities($qb);
+	}
+
+	/**
 	 * Delete all Shares to one user or group, on every form.
 	 * @param int $shareType IShare::TYPE_USER or IShare::TYPE_GROUP
 	 * @param string $shareWith ID of the user or group

@@ -50,6 +50,7 @@ class AuditLogger {
 			'shareType' => $share->getShareType(),
 			'shareWith' => $share->getShareType() === IShare::TYPE_LINK ? null : $share->getShareWith(),
 			'permissions' => $share->getPermissions(),
+			'createdBy' => $share->getCreatedBy(),
 		] + $extraParameters);
 	}
 }

@@ -987,7 +987,11 @@ class FormsService {
 	 * @param string $cause who deleted it: `user` (also an admin on the command line), `owner_deleted` (deleted with its owner) or `retention` (the trash purge job)
 	 */
 	public function deleteForm(Form $form, string $cause = Constants::FORM_DELETE_CAUSE_USER): void {
+		$shares = $this->shareMapper->findByForm($form->getId());
 		$this->formMapper->deleteForm($form);
+		foreach ($shares as $share) {
+			$this->auditLogger->logShare(Operation::ShareDeleted, 'Share %s of form %s was deleted with the form', $share, ['teamId' => $form->getTeamId()]);
+		}
 		if ($cause === Constants::FORM_DELETE_CAUSE_RETENTION) {
 			$this->auditLogger->log(Operation::FormDeleted, 'Form %s of "%s" was deleted permanently after %s days in the trash', [
 				'formId' => $form->getId(),
@@ -1002,6 +1006,31 @@ class FormsService {
 			'ownerId' => $form->getOwnerId(),
 			'cause' => $cause,
 		]);
+	}
+
+	/**
+	 * Delete the shares of all forms with a deleted user or group
+	 *
+	 * @param int $shareType IShare::TYPE_USER or IShare::TYPE_GROUP
+	 * @param string $shareWith id of the user or group
+	 * @return list<int> ids of the forms that were shared with the user or group
+	 */
+	public function deleteSharesWith(int $shareType, string $shareWith): array {
+		$shares = $this->shareMapper->findByShareWith($shareType, $shareWith);
+		if ($shares === []) {
+			return [];
+		}
+		$this->shareMapper->deleteByShareWith($shareType, $shareWith);
+
+		$formIds = array_values(array_unique(array_map(static fn (Share $share): int => $share->getFormId(), $shares)));
+		$teamIds = $this->formMapper->findTeamIds($formIds);
+		$message = $shareType === IShare::TYPE_GROUP
+			? 'Share %s of form %s was deleted with the group it was for'
+			: 'Share %s of form %s was deleted with the user it was for';
+		foreach ($shares as $share) {
+			$this->auditLogger->logShare(Operation::ShareDeleted, $message, $share, ['teamId' => $teamIds[$share->getFormId()] ?? null]);
+		}
+		return $formIds;
 	}
 
 	/**

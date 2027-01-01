@@ -11,8 +11,8 @@ use OCA\Forms\BackgroundJob\UserDeletedJob;
 use OCA\Forms\Db\FavoriteMapper;
 use OCA\Forms\Db\FormLabelMapper;
 use OCA\Forms\Db\LabelMapper;
-use OCA\Forms\Db\ShareMapper;
 use OCA\Forms\Db\SubmissionMapper;
+use OCA\Forms\Service\FormsService;
 use OCP\BackgroundJob\IJobList;
 use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventListener;
@@ -25,7 +25,7 @@ use OCP\User\Events\UserDeletedEvent;
 class UserDeletedListener implements IEventListener {
 	public function __construct(
 		private readonly IJobList $jobList,
-		private readonly ShareMapper $shareMapper,
+		private readonly FormsService $formsService,
 		private readonly SubmissionMapper $submissionMapper,
 		private readonly FavoriteMapper $favoriteMapper,
 		private readonly FormLabelMapper $formLabelMapper,
@@ -40,7 +40,7 @@ class UserDeletedListener implements IEventListener {
 		}
 
 		$userId = $event->getUser()->getUID();
-		$this->shareMapper->deleteByShareWith(IShare::TYPE_USER, $userId);
+		$this->formsService->deleteSharesWith(IShare::TYPE_USER, $userId);
 		$this->submissionMapper->anonymizeByUser($userId);
 
 		// Set a Cron-Job to delete the Users Forms.
