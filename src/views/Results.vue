@@ -4,7 +4,7 @@
 -->
 
 <template>
-	<NcAppContent :pageHeading="t('forms', 'Responses')">
+	<ViewFrame :pageHeading="t('forms', 'Responses')">
 		<NcDialog
 			v-model:open="showLinkedFileNotAvailableDialog"
 			:name="t('forms', 'Linked file not available')"
@@ -241,7 +241,7 @@
 			<template #icon>
 				<NcIconSvgWrapper :svg="IconInsertChartFill" :size="64" />
 			</template>
-			<template #action>
+			<template v-if="!isOnTeamPage" #action>
 				<div class="response-actions">
 					<NcButton variant="primary" @click="onShareForm">
 						<template #icon>
@@ -289,7 +289,7 @@
 			:name="t('forms', 'Delete responses')"
 			:message="t('forms', 'Are you sure you want to delete all responses?')"
 			:buttons="confirmDeleteButtons" />
-	</NcAppContent>
+	</ViewFrame>
 </template>
 
 <script lang="ts">
@@ -318,7 +318,6 @@ import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 import NcActionCheckbox from '@nextcloud/vue/components/NcActionCheckbox'
 import NcActions from '@nextcloud/vue/components/NcActions'
 import NcActionSeparator from '@nextcloud/vue/components/NcActionSeparator'
-import NcAppContent from '@nextcloud/vue/components/NcAppContent'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
@@ -331,6 +330,7 @@ import PillMenu from '../components/PillMenu.vue'
 import ResultsSummaryList from '../components/Results/ResultsSummaryList.vue'
 import Submission from '../components/Results/Submission.vue'
 import TopBar from '../components/TopBar.vue'
+import ViewFrame from '../components/ViewFrame.vue'
 import IconCancel from '../../img/symbols/block.svg?raw'
 import IconChevronLeft from '../../img/symbols/chevron_left.svg?raw'
 import IconFileDelimited from '../../img/symbols/csv.svg?raw'
@@ -345,6 +345,7 @@ import IconRefresh from '../../img/symbols/refresh.svg?raw'
 import IconMagnify from '../../img/symbols/search.svg?raw'
 import IconFileExcelOutline from '../../img/symbols/table.svg?raw'
 import IconTable from '../../img/symbols/table_chart.svg?raw'
+import { useIsOnTeamPage } from '../composables/useTeamPage.ts'
 import { useViewForm } from '../composables/useViewForm.ts'
 import answerTypes from '../models/AnswerTypes.ts'
 import { FormState, INPUT_DEBOUNCE_MS } from '../models/Constants.ts'
@@ -353,7 +354,6 @@ import { formatDateAnswers, formatDateSummaries } from '../utils/DateAnswers.ts'
 import { getRefusal } from '../utils/getRefusal.ts'
 import logger from '../utils/Logger.ts'
 import OcsResponse2Data from '../utils/OcsResponse2Data.ts'
-import SetWindowTitle from '../utils/SetWindowTitle.ts'
 
 type SupportedFileFormat = 'ods' | 'csv' | 'xlsx'
 
@@ -425,7 +425,6 @@ export default defineComponent({
 		NcActionCheckbox,
 		NcActionSeparator,
 		NcActions,
-		NcAppContent,
 		NcButton,
 		NcDialog,
 		NcIconSvgWrapper,
@@ -438,6 +437,7 @@ export default defineComponent({
 		ResultsSummaryList,
 		Submission,
 		TopBar,
+		ViewFrame,
 	},
 
 	props: {
@@ -1115,7 +1115,7 @@ export default defineComponent({
 				return
 			}
 			await loadFormResults()
-			SetWindowTitle(viewForm.formTitle.value)
+			viewForm.updateWindowTitle()
 		}
 
 		/**
@@ -1179,6 +1179,7 @@ export default defineComponent({
 			...viewForm,
 			title,
 			onRetry,
+			isOnTeamPage: useIsOnTeamPage(),
 			isMobile,
 			answerableQuestions,
 			t,

@@ -156,6 +156,7 @@ class TeamOwnedResourceProviderTest extends TestCase {
 
 		$resources = $provider->getOwnedByTeam('team1', ['7', '13', '99']);
 		$this->assertSame([['7', 'Survey', 'forms.page.views:hash7/edit']], array_map(self::describe(...), $resources));
+		$this->assertSame('forms.page.views:hash7/edit#team', $resources[0]->getReferenceUrl());
 		$this->assertStringContainsString('<svg', (string)$resources[0]->getIconSvg());
 		$this->assertSame([], $provider->getOwnedByTeam('team1', []));
 	}

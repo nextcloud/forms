@@ -4,7 +4,7 @@
 -->
 
 <template>
-	<NcAppContent
+	<ViewFrame
 		:pageHeading="
 			form.title ? t('forms', 'Edit form') : t('forms', 'Create form')
 		">
@@ -100,7 +100,7 @@
 						:maxlength="maxStringLengths.formTitle"
 						:placeholder="t('forms', 'Form title')"
 						required
-						autofocus
+						:autofocus="!isOnTeamPage"
 						@keydown.enter.prevent
 						@input="onTitleInput" />
 				</h2>
@@ -371,7 +371,7 @@
 			:questionCount="form.questions?.length"
 			:failed="hasLoadingFailed"
 			@retry="fetchFullForm(form.id)" />
-	</NcAppContent>
+	</ViewFrame>
 </template>
 
 <script lang="ts">
@@ -403,7 +403,6 @@ import {
 	watch,
 } from 'vue'
 import { VueDraggable as Draggable } from 'vue-draggable-plus'
-import NcAppContent from '@nextcloud/vue/components/NcAppContent'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
@@ -421,6 +420,7 @@ import QuestionMultiple from '../components/Questions/QuestionMultiple.vue'
 import QuestionShort from '../components/Questions/QuestionShort.vue'
 import ReorderSectionsDialog from '../components/ReorderSectionsDialog.vue'
 import TopBar from '../components/TopBar.vue'
+import ViewFrame from '../components/ViewFrame.vue'
 import IconPlus from '../../img/symbols/add.svg?raw'
 import IconAddHeaderImage from '../../img/symbols/add_photo_alternate.svg?raw'
 import IconLock from '../../img/symbols/lock.svg?raw'
@@ -429,6 +429,7 @@ import { FORM_JUMP_ISSUES_KEY, FORM_QUESTIONS_KEY } from '../composables/useJump
 import { useMarkdownPreview } from '../composables/useMarkdownPreview.ts'
 import { queueQuestionRequest } from '../composables/useQuestion.ts'
 import { provideReadOnlyAnswers } from '../composables/useReadOnlyAnswers.ts'
+import { useIsOnTeamPage } from '../composables/useTeamPage.ts'
 import { useViewForm } from '../composables/useViewForm.ts'
 import answerTypes from '../models/AnswerTypes.ts'
 import { FormState, INPUT_DEBOUNCE_MS } from '../models/Constants.ts'
@@ -454,7 +455,6 @@ import {
 	STUCK_SECTION_KEY,
 	withNextSectionMovedUp,
 } from '../utils/Sections.ts'
-import SetWindowTitle from '../utils/SetWindowTitle.ts'
 import {
 	getShuffleJumpWarning,
 	getShuffleParts,
@@ -481,7 +481,6 @@ export default defineComponent({
 		FormHeaderImage,
 		FormLoadingContent,
 		ReorderSectionsDialog,
-		NcAppContent,
 		NcButton,
 		NcEmptyContent,
 		NcLoadingIcon,
@@ -492,6 +491,7 @@ export default defineComponent({
 		QuestionShort,
 		QuestionMultiple,
 		TopBar,
+		ViewFrame,
 	},
 
 	props: {
@@ -681,6 +681,8 @@ export default defineComponent({
 			emit,
 			titleRef: title,
 		})
+
+		const isOnTeamPage = useIsOnTeamPage()
 
 		// Various states
 		const isLoadingQuestions = ref<boolean>(false)
@@ -2175,7 +2177,7 @@ export default defineComponent({
 		watch(
 			() => props.form.title,
 			() => {
-				SetWindowTitle(viewForm.formTitle.value)
+				viewForm.updateWindowTitle()
 			},
 		)
 
@@ -2193,7 +2195,7 @@ export default defineComponent({
 		// Lifecycle
 		onMounted(() => {
 			viewForm.fetchFullForm(props.form.id)
-			SetWindowTitle(viewForm.formTitle.value)
+			viewForm.updateWindowTitle()
 			document.addEventListener('scroll', onScroll, {
 				capture: true,
 				passive: true,
@@ -2208,6 +2210,7 @@ export default defineComponent({
 		watch(formQuestions, () => onScroll(), { flush: 'post' })
 
 		return {
+			isOnTeamPage,
 			...viewForm,
 			isMovingFiles,
 			answerTypes,

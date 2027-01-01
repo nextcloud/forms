@@ -21,6 +21,8 @@ import CancelableRequest from '../utils/CancelableRequest.ts'
 import { getRefusal } from '../utils/getRefusal.ts'
 import logger from '../utils/Logger.ts'
 import OcsResponse2Data from '../utils/OcsResponse2Data.ts'
+import SetWindowTitle from '../utils/SetWindowTitle.ts'
+import { useTeamPage } from './useTeamPage.ts'
 
 export interface ViewFormLike {
 	id: number
@@ -49,6 +51,7 @@ export interface UseViewFormResult {
 	saveFormProperty: (key: string) => Promise<void>
 	saveFormPropertyValue: (key: string, value: unknown) => Promise<void>
 	focusTitle: () => void
+	updateWindowTitle: () => void
 }
 
 /**
@@ -59,6 +62,7 @@ export interface UseViewFormResult {
 export function useViewForm(options: UseViewFormOptions): UseViewFormResult {
 	const isLoadingForm = ref(true)
 	const hasLoadingFailed = ref(false)
+	const teamPage = useTeamPage()
 	let cancelFetchFullForm: (reason?: string) => void = () => {}
 
 	const getForm = (): ViewFormLike => options.form() as ViewFormLike
@@ -86,6 +90,12 @@ export function useViewForm(options: UseViewFormOptions): UseViewFormResult {
 		})
 	}
 
+	const updateWindowTitle = () => {
+		if (!teamPage) {
+			SetWindowTitle(formTitle.value)
+		}
+	}
+
 	const onShareForm = () => {
 		options.emit('open-sharing', getForm().hash)
 	}
@@ -105,10 +115,13 @@ export function useViewForm(options: UseViewFormOptions): UseViewFormResult {
 		cancelFetchFullForm = cancel
 
 		try {
-			const response = await request(
-				generateOcsUrl('apps/forms/api/v3/forms/{id}', { id }),
-			)
-			const form = OcsResponse2Data(response)
+			const form =
+				teamPage?.takeLoadedForm()
+				?? OcsResponse2Data(
+					await request(
+						generateOcsUrl('apps/forms/api/v3/forms/{id}', { id }),
+					),
+				)
 			options.emit('update:form', form)
 			if (form.questions.length >= LARGE_FORM_QUESTIONS) {
 				await new Promise((resolve) => {
@@ -146,7 +159,9 @@ export function useViewForm(options: UseViewFormOptions): UseViewFormResult {
 				hasLoadingFailed.value = isLoadingForm.value && !isGone
 			}
 		} finally {
-			focusTitle()
+			if (!teamPage || !getForm().title) {
+				focusTitle()
+			}
 		}
 	}
 
@@ -188,5 +203,6 @@ export function useViewForm(options: UseViewFormOptions): UseViewFormResult {
 		saveFormProperty,
 		saveFormPropertyValue,
 		focusTitle,
+		updateWindowTitle,
 	}
 }
