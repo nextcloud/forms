@@ -57,6 +57,7 @@ use OCA\Forms\Service\FormColorService;
 use OCA\Forms\Service\FormFileService;
 use OCA\Forms\Service\FormsService;
 use OCA\Forms\Service\MediaService;
+use OCA\Forms\Service\QuestionService;
 use OCA\Forms\Service\SubmissionService;
 use OCA\Forms\Service\TemplateService;
 use OCA\Forms\Tests\Unit\AuditLog\AuditEvents;
@@ -210,6 +211,7 @@ class ApiControllerTest extends TestCase {
 			$this->favoriteMapper,
 			$this->formFileService,
 			$this->templateService,
+			new QuestionService($this->questionMapper, $this->jobList),
 		);
 	}
 

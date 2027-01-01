@@ -9,7 +9,6 @@ namespace OCA\Forms\Controller;
 
 use OCA\Forms\AuditLog\AuditLogger;
 use OCA\Forms\AuditLog\Operation;
-use OCA\Forms\BackgroundJob\DeleteQuestionFoldersJob;
 use OCA\Forms\BackgroundJob\SyncSubmissionsWithLinkedFileJob;
 use OCA\Forms\Constants;
 use OCA\Forms\Db\Answer;
@@ -38,6 +37,7 @@ use OCA\Forms\Service\FormColorService;
 use OCA\Forms\Service\FormFileService;
 use OCA\Forms\Service\FormsService;
 use OCA\Forms\Service\MediaService;
+use OCA\Forms\Service\QuestionService;
 use OCA\Forms\Service\SubmissionService;
 use OCA\Forms\Service\TemplateService;
 use OCP\AppFramework\Db\DoesNotExistException;
@@ -125,6 +125,7 @@ class ApiController extends OCSController {
 		private readonly FavoriteMapper $favoriteMapper,
 		private readonly FormFileService $formFileService,
 		private readonly TemplateService $templateService,
+		private readonly QuestionService $questionService,
 	) {
 		parent::__construct($appName, $request);
 		$this->currentUser = $userSession->getUser();
@@ -1141,8 +1142,15 @@ class ApiController extends OCSController {
 			$keyValuePairs['name'] = $this->checkQuestionName($keyValuePairs['name'], $question);
 		}
 
-		if (array_key_exists('extraSettings', $keyValuePairs)
-			&& ($keyValuePairs['extraSettings']['questionType'] ?? null) !== ($question->getExtraSettings()['questionType'] ?? null)) {
+		$changedFixedSetting = array_key_exists('extraSettings', $keyValuePairs)
+			? QuestionService::getChangedFixedSetting(
+				$question->getType(),
+				$question->getExtraSettings(),
+				$keyValuePairs['extraSettings'] ?? [],
+				fn (): bool => $this->optionMapper->findByQuestion($questionId) !== [],
+			)
+			: null;
+		if ($changedFixedSetting === 'questionType') {
 			$this->logger->debug('Not allowed to update \'extraSettings.questionType\'');
 			throw new OCSForbiddenException('Not allowed to update \'extraSettings.questionType\'');
 		}
@@ -1151,10 +1159,7 @@ class ApiController extends OCSController {
 			throw new OCSBadRequestException('Invalid extraSettings, will not update.');
 		}
 
-		if ($question->getType() === Constants::ANSWER_TYPE_DATEPOLL
-			&& array_key_exists('extraSettings', $keyValuePairs)
-			&& (($keyValuePairs['extraSettings']['allDay'] ?? false) === true) !== (($question->getExtraSettings()['allDay'] ?? false) === true)
-			&& $this->optionMapper->findByQuestion($questionId) !== []) {
+		if ($changedFixedSetting === 'allDay') {
 			$this->logger->debug('Not allowed to update \'extraSettings.allDay\' of a date poll with options');
 			throw new OCSForbiddenException('Not allowed to update \'extraSettings.allDay\' of a date poll with options');
 		}
@@ -1256,17 +1261,8 @@ class ApiController extends OCSController {
 		$deletedOrder = $question->getOrder();
 		$deletedType = $question->getType();
 
-		// Mark question as deleted
-		$question->setOrder(0);
-		$this->questionMapper->update($question);
-
-		if ($question->getType() === Constants::ANSWER_TYPE_FILE) {
-			$this->jobList->add(DeleteQuestionFoldersJob::class, [
-				'formId' => $form->getId(),
-				'questionId' => $question->getId(),
-				'ownerId' => $form->getOwnerId(),
-			]);
-		}
+		$this->questionService->markAsDeleted($question);
+		$this->questionService->queueFolderDeletion($form, $question);
 
 		// Update all question-order > deleted order.
 		$formQuestions = $this->questionMapper->findByForm($formId);
