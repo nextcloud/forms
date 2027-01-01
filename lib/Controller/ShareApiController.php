@@ -312,6 +312,7 @@ class ShareApiController extends OCSController {
 
 		$this->formsService->obtainFormLock($form);
 
+		$hadResultsPermission = in_array(Constants::PERMISSION_RESULTS, $formShare->getPermissions(), true);
 		if (array_key_exists('permissions', $keyValuePairs)) {
 			$formShare->setPermissions($keyValuePairs['permissions']);
 		}
@@ -323,7 +324,9 @@ class ShareApiController extends OCSController {
 				$this->uploadedFilesShareService->addForCollaborator($form, $formShare);
 			} else {
 				$this->uploadedFilesShareService->removeForCollaborator($form, $formShare);
-				$this->formsService->unlinkFileOfRevokedShare($form, $formShare);
+				if ($hadResultsPermission) {
+					$this->formsService->unlinkFileOfRevokedShare($form, $formShare);
+				}
 			}
 		}
 
@@ -382,12 +385,15 @@ class ShareApiController extends OCSController {
 		$this->formsService->obtainFormLock($form);
 
 		// Revoke any linked Files share before deleting the Forms share
-		if (in_array(Constants::PERMISSION_RESULTS, $share->getPermissions(), true)) {
+		$hadResultsPermission = in_array(Constants::PERMISSION_RESULTS, $share->getPermissions(), true);
+		if ($hadResultsPermission) {
 			$this->uploadedFilesShareService->removeForCollaborator($form, $share);
 		}
 
 		$this->shareMapper->delete($share);
-		$this->formsService->unlinkFileOfRevokedShare($form, $share);
+		if ($hadResultsPermission) {
+			$this->formsService->unlinkFileOfRevokedShare($form, $share);
+		}
 		$this->formMapper->update($form);
 		$this->auditLogger->logShare(Operation::ShareDeleted, 'Share %s of form %s was deleted', $share);
 		$this->formsService->removeFormFavoritesAndLabelsWithoutAccess($form, $share);
