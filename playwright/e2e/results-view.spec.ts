@@ -144,3 +144,18 @@ test('A linear scale without labels is named without parentheses', async ({
 			.getByText('Linear scale', { exact: true }),
 	).toBeVisible()
 })
+
+test('The linked spreadsheet opens from the menu on a phone', async ({ page }) => {
+	const { id, hash } = await api(page.request, 'POST', '/forms')
+	await api(page.request, 'POST', `/forms/${id}/submissions`, { answers: {} })
+	await api(page.request, 'PATCH', `/forms/${id}`, {
+		keyValuePairs: { path: '/', fileFormat: 'xlsx' },
+	})
+	await page.setViewportSize({ width: 390, height: 844 })
+	await page.goto(`apps/forms/${hash}/results/responses`)
+
+	await page.getByRole('button', { name: 'Options' }).click()
+	await expect(
+		page.getByRole('menuitem', { name: 'Open spreadsheet' }),
+	).toHaveAttribute('href', /\/f\/\d+$/)
+})

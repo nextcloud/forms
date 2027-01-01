@@ -164,13 +164,18 @@ class SubmissionService {
 	}
 
 	/**
-	 * Get the newest submissions to all forms whose responses the current user may see, newest first
+	 * Get the newest submissions to one form or to all forms whose responses the current user may see, newest first
 	 *
 	 * @param int $limit the maximum number of submissions of all forms together
+	 * @param ?Form $form only submissions to this form, none if the current user may not see the responses of everyone to it
 	 * @return list<FormsRecentSubmission>
 	 */
-	public function getRecentSubmissions(int $limit): array {
-		$forms = $this->formsService->getFormsWithResultsPermission();
+	public function getRecentSubmissions(int $limit, ?Form $form = null): array {
+		$forms = match (true) {
+			$form === null => $this->formsService->getFormsWithResultsPermission(),
+			$this->formsService->canSeeAllResults($form) => [$form->getId() => $form],
+			default => [],
+		};
 
 		return array_map(function (Submission $submission) use ($forms): array {
 			$form = $forms[$submission->getFormId()];

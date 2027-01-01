@@ -172,6 +172,20 @@ class SubmissionServiceTest extends TestCase {
 		$this->assertSame('', $this->submissionService->getRecentSubmissions(1)[0]['form']['title']);
 	}
 
+	public function testGetRecentSubmissionsOfOneForm(): void {
+		$form = new Form();
+		$form->setId(3);
+		$this->formsService->expects($this->never())->method('getFormsWithResultsPermission');
+		$this->formsService->method('canSeeAllResults')->with($form)->willReturnOnConsecutiveCalls(true, false);
+		$submission = new Submission();
+		$submission->setId(1);
+		$submission->setFormId(3);
+		$this->submissionMapper->method('findNewestByForms')->willReturnMap([[[3], 7, [$submission]], [[], 7, []]]);
+
+		$this->assertSame([1], array_column($this->submissionService->getRecentSubmissions(7, $form), 'id'));
+		$this->assertSame([], $this->submissionService->getRecentSubmissions(7, $form));
+	}
+
 	public function testGetSummary(): void {
 		$questions = [];
 		foreach ([

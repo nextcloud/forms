@@ -17,6 +17,7 @@ use OCA\Forms\Service\ConfigService;
 use OCA\Forms\Service\FormsService;
 use OCA\Forms\Service\HeaderImageService;
 use OCP\Accounts\IAccountManager;
+use OCP\App\IAppManager;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Http\ContentSecurityPolicy;
 use OCP\AppFramework\Http\TemplateResponse;
@@ -49,6 +50,7 @@ class PageControllerTest extends TestCase {
 	private IUserManager|MockObject $userManager;
 	private IUserSession|MockObject $userSession;
 	private IUserConfig|MockObject $userConfig;
+	private IAppManager|MockObject $appManager;
 
 	public function setUp(): void {
 		parent::setUp();
@@ -66,6 +68,7 @@ class PageControllerTest extends TestCase {
 		$this->userManager = $this->createMock(IUserManager::class);
 		$this->userSession = $this->createMock(IUserSession::class);
 		$this->userConfig = $this->createMock(IUserConfig::class);
+		$this->appManager = $this->createMock(IAppManager::class);
 
 		$this->pageController = new PageController(
 			'forms',
@@ -82,6 +85,7 @@ class PageControllerTest extends TestCase {
 			$this->userManager,
 			$this->userSession,
 			$this->userConfig,
+			$this->appManager,
 		);
 	}
 
@@ -119,6 +123,28 @@ class PageControllerTest extends TestCase {
 
 		$this->assertTrue($initialStates['gridView']);
 		$this->assertFalse($initialStates['hideTemplates']);
+	}
+
+	public static function dataDashboardForm(): array {
+		return [
+			'dashboard' => [true, 42],
+			'no dashboard' => [false, null],
+		];
+	}
+
+	#[DataProvider('dataDashboardForm')]
+	public function testIndexProvidesTheFormOnTheDashboard(bool $dashboardEnabled, ?int $formId): void {
+		$this->appManager->method('isEnabledForUser')->with('dashboard')->willReturn($dashboardEnabled);
+		$this->userConfig->method('getValueString')->willReturn('42');
+		$initialStates = [];
+		$this->initialState->method('provideInitialState')
+			->willReturnCallback(function (string $key, $value) use (&$initialStates): void {
+				$initialStates[$key] = $value;
+			});
+
+		$this->pageController->index();
+
+		$this->assertSame($formId, $initialStates['dashboardFormId']);
 	}
 
 	public function testListViewLoadsNoForm(): void {

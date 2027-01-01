@@ -67,14 +67,12 @@
 							{{ t('forms', 'Create spreadsheet') }}
 						</NcActionButton>
 						<template v-if="canEditForm && form.fileId">
-							<NcActionButton
-								:href="fileUrl"
-								type="tertiary-no-background">
+							<NcActionLink :href="fileUrl">
 								<template #icon>
 									<NcIconSvgWrapper :svg="IconTable" />
 								</template>
 								{{ t('forms', 'Open spreadsheet') }}
-							</NcActionButton>
+							</NcActionLink>
 							<NcActionButton closeAfterClick @click="onReExport">
 								<template #icon>
 									<NcIconSvgWrapper :svg="IconRefresh" />
@@ -127,6 +125,14 @@
 							v-model="exportTechnicalKeys">
 							{{ t('forms', 'Technical keys as column headers') }}
 						</NcActionCheckbox>
+						<NcActionCheckbox
+							v-if="dashboardFormId !== null"
+							:modelValue="dashboardFormId === form.id"
+							@update:modelValue="
+								(show: boolean) => showFormOnDashboard(form.id, show)
+							">
+							{{ t('forms', 'Show responses on dashboard') }}
+						</NcActionCheckbox>
 						<NcActionButton
 							v-if="canDeleteSubmissions && !noSubmissions"
 							class="action--error"
@@ -170,7 +176,7 @@
 							<template #icon>
 								<NcIconSvgWrapper :svg="IconFileExcelOutline" />
 							</template>
-							XSLX
+							XLSX
 						</NcActionButton>
 					</template>
 				</NcActions>
@@ -306,6 +312,7 @@ import { computed, defineComponent, nextTick, onBeforeMount, ref, watch } from '
 import { useRoute, useRouter } from 'vue-router'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 import NcActionCheckbox from '@nextcloud/vue/components/NcActionCheckbox'
+import NcActionLink from '@nextcloud/vue/components/NcActionLink'
 import NcActions from '@nextcloud/vue/components/NcActions'
 import NcActionSeparator from '@nextcloud/vue/components/NcActionSeparator'
 import NcAppContent from '@nextcloud/vue/components/NcAppContent'
@@ -334,6 +341,10 @@ import IconRefresh from '../../img/symbols/refresh.svg?raw'
 import IconMagnify from '../../img/symbols/search.svg?raw'
 import IconFileExcelOutline from '../../img/symbols/table.svg?raw'
 import IconTable from '../../img/symbols/table_chart.svg?raw'
+import {
+	dashboardFormId,
+	showFormOnDashboard,
+} from '../composables/useDashboardForm.ts'
 import { useViewForm } from '../composables/useViewForm.ts'
 import answerTypes from '../models/AnswerTypes.ts'
 import { FormState, INPUT_DEBOUNCE_MS } from '../models/Constants.ts'
@@ -411,6 +422,7 @@ export default defineComponent({
 	components: {
 		NcActionButton,
 		NcActionCheckbox,
+		NcActionLink,
 		NcActionSeparator,
 		NcActions,
 		NcAppContent,
@@ -1128,6 +1140,8 @@ export default defineComponent({
 			summaries,
 			filteredSubmissionsCount,
 			isDownloadActionOpened,
+			dashboardFormId,
+			showFormOnDashboard,
 			exportTechnicalKeys,
 			onSpreadsheetTechnicalKeysChange,
 			loadingResults,
