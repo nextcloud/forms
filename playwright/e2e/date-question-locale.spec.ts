@@ -63,17 +63,14 @@ test.describe('Date question with a locale using non-Latin digits', () => {
 		await questions[0].fillTitle('Appointment')
 
 		await topBar.toggleView(FormsView.View)
-		await submitView.getQuestion('Appointment').getByRole('textbox').click()
-		await page
-			.locator('.dp__calendar .dp__cell_inner:not(.dp__cell_offset)')
-			.getByText('15', { exact: true })
-			.click()
+		await submitView
+			.getQuestion('Appointment')
+			.locator('input[type="date"]')
+			.fill('2027-03-15')
 
 		const response = await submitView.submit()
 		const answers = response.request().postDataJSON().answers
-		expect(Object.values(answers)[0]).toEqual([
-			expect.stringMatching(/^\d{4}-\d{2}-15$/),
-		])
+		expect(Object.values(answers)[0]).toEqual(['2027-03-15'])
 		await expect(submitView.successMessage).toBeVisible()
 	})
 })

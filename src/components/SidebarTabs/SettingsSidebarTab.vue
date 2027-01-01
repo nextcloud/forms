@@ -61,19 +61,20 @@
 					@update:modelValue="onFormOpensChange" />
 			</NcFormBox>
 			<div v-show="formOpens && !formArchived" class="settings-div--indent">
-				<NcDateTimePicker
+				<NcInputField
 					v-if="!locked"
 					id="opensDatetimePicker"
-					:ariaLabel="t('forms', 'Opening date')"
-					:ariaLabelMenu="t('forms', 'Choose opening date')"
-					:clearable="false"
-					:format="stringifyOpeningDate"
-					:min="openingDateMin"
-					:max="openingDateMax"
-					:minuteStep="5"
-					:modelValue="openingDate"
-					type="datetime"
-					@update:modelValue="onDateChange('opens', $event)" />
+					v-model="dateDrafts.opens"
+					:label="t('forms', 'Opening date')"
+					:min="toInputValue(isOpened ? openingDate : openingDateMin)"
+					:max="toInputValue(openingDateMax)"
+					:error="!!dateErrors.opens"
+					:helperText="
+						dateErrors.opens || stringifyOpeningDate(openingDate)
+					"
+					type="datetime-local"
+					@keydown.enter="saveDate('opens')"
+					@focusout="saveDate('opens')" />
 				<p v-else>
 					{{ stringifyOpeningDate(openingDate) }}
 				</p>
@@ -86,19 +87,20 @@
 					@update:modelValue="onFormExpiresChange" />
 			</NcFormBox>
 			<div v-show="formExpires && !formArchived" class="settings-div--indent">
-				<NcDateTimePicker
+				<NcInputField
 					v-if="!locked"
 					id="expiresDatetimePicker"
-					:ariaLabel="t('forms', 'Expiration date')"
-					:ariaLabelMenu="t('forms', 'Choose expiration date')"
-					:clearable="false"
-					:format="stringifyDate"
-					:max="expirationDateMax"
-					:min="expirationDateMin"
-					:minuteStep="5"
-					:modelValue="expirationDate"
-					type="datetime"
-					@update:modelValue="onDateChange('expires', $event)" />
+					v-model="dateDrafts.expires"
+					:label="t('forms', 'Expiration date')"
+					:min="
+						toInputValue(isExpired ? expirationDate : expirationDateMin)
+					"
+					:max="toInputValue(expirationDateMax)"
+					:error="!!dateErrors.expires"
+					:helperText="dateErrors.expires || stringifyDate(expirationDate)"
+					type="datetime-local"
+					@keydown.enter="saveDate('expires')"
+					@focusout="saveDate('expires')" />
 				<p v-else>
 					{{ stringifyDate(expirationDate) }}
 				</p>
@@ -352,12 +354,12 @@ import {
 	nextTick,
 	onBeforeUnmount,
 	onMounted,
+	reactive,
 	ref,
 	watch,
 } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
-import NcDateTimePicker from '@nextcloud/vue/components/NcDateTimePicker'
 import NcFormBox from '@nextcloud/vue/components/NcFormBox'
 import NcFormBoxSwitch from '@nextcloud/vue/components/NcFormBoxSwitch'
 import NcFormGroup from '@nextcloud/vue/components/NcFormGroup'
@@ -383,6 +385,7 @@ import { getPages } from '../../utils/Sections.ts'
 import { getShuffleJumpWarning, getShuffleParts } from '../../utils/Shuffle.ts'
 
 const formsAppName = 'forms'
+const INPUT_FORMAT = 'YYYY-MM-DDTHH:mm'
 
 type ConfirmationEmailQuestionOption = {
 	id: number
@@ -400,7 +403,6 @@ export default defineComponent({
 		NcButton,
 		NcInputField,
 		NcCheckboxRadioSwitch,
-		NcDateTimePicker,
 		NcFormBox,
 		NcFormBoxSwitch,
 		NcFormGroup,
@@ -569,18 +571,41 @@ export default defineComponent({
 				|| props.form.expires > moment().add(10, 'minutes').unix(),
 		)
 		const openingDate = computed(() => moment(props.form.opens, 'X').toDate())
-		// The form has to open at least one picker step before it expires
-		const openingDateMin = computed(() => new Date())
+		// The form has to open at least five minutes before it expires
+		const openingDateMin = computed(() => moment().startOf('minute').toDate())
 		const openingDateMax = computed(() =>
 			formExpires.value
 				? moment(props.form.expires, 'X').subtract(5, 'minutes').toDate()
-				: undefined,
+				: expirationDateMax,
 		)
 		const expirationDateMin = computed(() =>
 			moment
 				.max(moment(), moment(props.form.opens, 'X').add(5, 'minutes'))
+				.startOf('minute')
 				.toDate(),
 		)
+
+		/**
+		 * Format a date as the value of a `datetime-local` input
+		 *
+		 * @param date the date
+		 */
+		const toInputValue = (date: Date): string =>
+			moment(date).locale('en').format(INPUT_FORMAT)
+
+		const dateDrafts = reactive({
+			opens: toInputValue(openingDate.value),
+			expires: toInputValue(expirationDate.value),
+		})
+		const dateErrors = reactive({ opens: '', expires: '' })
+		watch([() => props.form.id, () => props.form.opens], () => {
+			dateDrafts.opens = toInputValue(openingDate.value)
+			dateErrors.opens = ''
+		})
+		watch([() => props.form.id, () => props.form.expires], () => {
+			dateDrafts.expires = toInputValue(expirationDate.value)
+			dateErrors.expires = ''
+		})
 
 		/**
 		 * Show the submission message field in place of its preview and focus it.
@@ -905,19 +930,34 @@ export default defineComponent({
 		}
 
 		/**
-		 * On date picker change
+		 * Save an entered date. An empty field gets the saved date back, a date outside the allowed range shows an error.
 		 *
 		 * @param key the form property of the date
-		 * @param datetime the picked Date
 		 */
-		const onDateChange = (
-			key: 'opens' | 'expires',
-			datetime: Date | [Date, Date] | null,
-		): void => {
-			if (props.locked || !(datetime instanceof Date)) {
+		const saveDate = (key: 'opens' | 'expires'): void => {
+			const saved = toInputValue(
+				key === 'opens' ? openingDate.value : expirationDate.value,
+			)
+			const min =
+				key === 'opens' ? openingDateMin.value : expirationDateMin.value
+			const max = key === 'opens' ? openingDateMax.value : expirationDateMax
+			dateErrors[key] = ''
+			if (!dateDrafts[key]) {
+				dateDrafts[key] = saved
 				return
 			}
-			emit('update:formProp', key, moment(datetime).unix())
+			if (props.locked || dateDrafts[key] === saved) {
+				return
+			}
+			const date = moment(dateDrafts[key], INPUT_FORMAT)
+			if (date.isBefore(min) || date.isAfter(max)) {
+				dateErrors[key] = t('forms', 'Enter a date from {min} to {max}', {
+					min: moment(min).format('LLL'),
+					max: moment(max).format('LLL'),
+				})
+				return
+			}
+			emit('update:formProp', key, date.unix())
 		}
 		const onMaxSubmissionsChange = (checked: boolean): void => {
 			emit('update:formProp', 'maxSubmissions', checked ? 1 : null)
@@ -1017,6 +1057,7 @@ export default defineComponent({
 			maxSubmissionsInput,
 			maxSubmissionsValid,
 			isExpired,
+			isOpened,
 			expirationDate,
 			openingDate,
 			openingDateMin,
@@ -1051,7 +1092,10 @@ export default defineComponent({
 			onFormOpensChange,
 			onFormExpiresChange,
 			onShowExpirationChange,
-			onDateChange,
+			toInputValue,
+			dateDrafts,
+			dateErrors,
+			saveDate,
 			onMaxSubmissionsChange,
 			onMaxSubmissionsValueChange,
 			onFormStateChange,
@@ -1069,14 +1113,11 @@ export default defineComponent({
 </script>
 
 <style lang="scss" scoped>
+@use '../../scssmixins/colorScheme.scss' as *;
 @use '../../scssmixins/markdownOutput.scss' as *;
 
-#opensDatetimePicker,
-#expiresDatetimePicker {
-	width: 100%;
-}
-
 .settings-div--indent {
+	@include color-scheme;
 	padding-inline: calc(
 		var(--border-radius-element) + var(--default-grid-baseline)
 	);
