@@ -513,6 +513,7 @@ class Constants {
 		'alt' => ['string', 'NULL'],
 		'type' => ['string', 'NULL'],
 		'editable' => ['boolean', 'NULL'],
+		'captions' => ['string', 'NULL'],
 	];
 
 	public const EXTRA_SETTINGS_RANKING = [

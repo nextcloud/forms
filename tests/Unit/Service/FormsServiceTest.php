@@ -2786,6 +2786,16 @@ class FormsServiceTest extends TestCase {
 				'questionType' => Constants::ANSWER_TYPE_CONTENT,
 				'expected' => true
 			],
+			'content: video with captions' => [
+				'extraSettings' => ['media' => ['url' => 'https://example.com/clip', 'type' => 'video', 'captions' => 'https://example.com/s/captions']],
+				'questionType' => Constants::ANSWER_TYPE_CONTENT,
+				'expected' => true
+			],
+			'content: captions with another scheme' => [
+				'extraSettings' => ['media' => ['url' => 'https://example.com/clip', 'captions' => 'javascript:alert(1)']],
+				'questionType' => Constants::ANSWER_TYPE_CONTENT,
+				'expected' => false
+			],
 			'content: media of each type with a jump' => [
 				'extraSettings' => ['media' => ['url' => 'https://example.com/clip', 'type' => 'audio'], 'next' => 'submit'],
 				'questionType' => Constants::ANSWER_TYPE_CONTENT,
@@ -3787,6 +3797,22 @@ class FormsServiceTest extends TestCase {
 		$this->assertSame(['url' => 'https://cloud.example/s/removed', 'type' => null], $result[0]['extraSettings']['media']);
 		$this->assertSame(['url' => 'https://cloud.example/s/Ab12Cd34', 'type' => 'image'], $result[1]['extraSettings']['media']);
 		$this->assertNull($result[2]['extraSettings']['media']);
+	}
+
+	public function testWithMediaShownToUserHidesCaptionsThatCannotBeLoadedFromRespondents(): void {
+		$this->mediaService->method('isCaptionsFile')->willReturnCallback(static fn (string $url): bool => str_ends_with($url, '/captions'));
+		$video = ['url' => 'https://cloud.example/s/Ab12Cd34', 'type' => 'video'];
+		$questions = [
+			['id' => 1, 'type' => 'text', 'extraSettings' => ['media' => [...$video, 'captions' => 'https://cloud.example/s/captions']], 'options' => []],
+			['id' => 2, 'type' => 'text', 'extraSettings' => ['media' => [...$video, 'captions' => 'https://cloud.example/s/removed']], 'options' => []],
+			['id' => 3, 'type' => 'text', 'extraSettings' => new \stdClass(), 'options' => []],
+		];
+
+		$shown = $this->formsService->withMediaShownToUser($questions, false);
+		$this->assertSame('https://cloud.example/s/captions', $shown[0]['extraSettings']['media']['captions']);
+		$this->assertNull($shown[1]['extraSettings']['media']['captions']);
+
+		$this->assertSame($questions, $this->formsService->withMediaShownToUser($questions, true));
 	}
 
 	public static function dataGetFormShowsOnlyImagesOfOptionsToRespondents(): array {

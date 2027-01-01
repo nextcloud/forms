@@ -13,6 +13,7 @@ namespace OCA\Forms;
  *   alt?: ?string,
  *   type?: null|'image'|'video'|'audio',
  *   editable?: bool,
+ *   captions?: ?string,
  * }
  *
  * @psalm-type FormsOption = array{

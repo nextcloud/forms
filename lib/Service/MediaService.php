@@ -138,6 +138,17 @@ class MediaService {
 	}
 
 	/**
+	 * Whether a stored address is the public share link of a WebVTT file of this instance that can be downloaded
+	 * without a password, see {@see getSharedFile()}. The lookup does not count towards the throttle of the
+	 * requesting address.
+	 *
+	 * @param string $url the stored address of the captions of a video
+	 */
+	public function isCaptionsFile(string $url): bool {
+		return $this->getCaptionsShare($url) !== null;
+	}
+
+	/**
 	 * The most frequent colour of the image a stored address shares, counting colours that differ only in their
 	 * lower four bits per channel as one and leaving out transparent pixels
 	 *
@@ -212,8 +223,8 @@ class MediaService {
 	}
 
 	/**
-	 * Mark the media of questions and of their options with `editable`: whether the share link of the file it shows
-	 * also allows changing, adding or deleting files. The lookups do not count towards the throttle of the requesting
+	 * Mark the media of questions and of their options with `editable`: whether the share link of the file it shows, or
+	 * of its captions, also allows changing, adding or deleting files. The lookups do not count towards the throttle of the requesting
 	 * address, as an editor stored the addresses, and their results are kept for the request.
 	 *
 	 * @template T of array
@@ -223,7 +234,9 @@ class MediaService {
 	public function withEditableShares(array $questions): array {
 		return array_map(function (array $question): array {
 			if (is_array($question['extraSettings'] ?? null) && is_array($question['extraSettings']['media'] ?? null)) {
-				$question['extraSettings']['media']['editable'] = $this->isEditableShare($question['extraSettings']['media']['url'] ?? null);
+				$captions = $question['extraSettings']['media']['captions'] ?? null;
+				$question['extraSettings']['media']['editable'] = $this->isEditableShare($question['extraSettings']['media']['url'] ?? null)
+					|| ($captions !== null && self::isWritable($this->getCaptionsShare($captions)));
 			}
 			if (is_array($question['options'] ?? null)) {
 				foreach ($question['options'] as $key => $option) {
@@ -260,8 +273,23 @@ class MediaService {
 		if ($url === null || $url === '') {
 			return false;
 		}
-		$share = $this->getStoredShare($url);
+		return self::isWritable($this->getStoredShare($url));
+	}
+
+	/**
+	 * @param ?IShare $share the share, or null for none
+	 * @return bool whether the share allows changing, adding or deleting files
+	 */
+	private static function isWritable(?IShare $share): bool {
 		return $share !== null && ($share->getPermissions() & self::WRITE_PERMISSIONS) !== 0;
+	}
+
+	/**
+	 * @param string $url the stored address of the captions of a video
+	 * @return ?IShare the share of the WebVTT file, or null for any other address, see {@see getSharedFile()}
+	 */
+	private function getCaptionsShare(string $url): ?IShare {
+		return $this->getSharedFile($url, static fn (File $file): bool => strtolower($file->getExtension()) === 'vtt', false);
 	}
 
 	/**

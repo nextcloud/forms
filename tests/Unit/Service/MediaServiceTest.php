@@ -248,6 +248,36 @@ class MediaServiceTest extends TestCase {
 		$this->assertSame($expected, $this->mediaService->detectType('https://cloud.example.com/nextcloud/index.php/s/Ab12Cd34'));
 	}
 
+	public static function dataIsCaptionsFile(): array {
+		return [
+			'captions' => ['vtt', [], true, false],
+			'upper case extension' => ['VTT', [], true, false],
+			'editable' => ['vtt', ['permissions' => Constants::PERMISSION_READ | Constants::PERMISSION_UPDATE], true, true],
+			'another file' => ['srt', [], false, false],
+			'password' => ['vtt', ['password' => 'secret'], false, false],
+		];
+	}
+
+	/**
+	 * @dataProvider dataIsCaptionsFile
+	 */
+	public function testIsCaptionsFile(string $extension, array $shareProperties, bool $expected, bool $editable): void {
+		$file = $this->createMock(File::class);
+		$file->method('getExtension')->willReturn($extension);
+		$share = $this->createMock(IShare::class);
+		$share->method('getNode')->willReturn($file);
+		$share->method('getShareType')->willReturn(IShare::TYPE_LINK);
+		$share->method('getPassword')->willReturn($shareProperties['password'] ?? null);
+		$share->method('getPermissions')->willReturn($shareProperties['permissions'] ?? Constants::PERMISSION_READ);
+		$this->shareManager->method('getShareByToken')->with('Ab12Cd34')->willReturn($share);
+		$this->throttler->expects($this->never())->method('registerAttempt');
+		$captions = 'https://cloud.example.com/nextcloud/s/Ab12Cd34';
+
+		$this->assertSame($expected, $this->mediaService->isCaptionsFile($captions));
+		[$question] = $this->mediaService->withEditableShares([['extraSettings' => ['media' => ['url' => 'https://vimeo.com/76979871', 'captions' => $captions]]]]);
+		$this->assertSame($editable, $question['extraSettings']['media']['editable']);
+	}
+
 	public static function dataDetectTypeOfShareAddresses(): array {
 		return [
 			'pretty address' => ['https://cloud.example.com/nextcloud/s/Ab12Cd34', 'Ab12Cd34'],

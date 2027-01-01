@@ -469,6 +469,10 @@
                     },
                     "editable": {
                         "type": "boolean"
+                    },
+                    "captions": {
+                        "type": "string",
+                        "nullable": true
                     }
                 }
             },
