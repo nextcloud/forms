@@ -589,6 +589,10 @@ test.describe('Sections', () => {
 		await page
 			.getByRole('menuitem', { name: /^Delete (question|section)$/ })
 			.click()
+		await page
+			.getByRole('dialog', { name: 'Delete section' })
+			.getByRole('button', { name: 'Delete section' })
+			.click()
 		await expect(
 			page
 				.getByRole('status')
@@ -635,13 +639,21 @@ test.describe('Sections', () => {
 			await page.getByRole('menuitem', { name: 'Delete section' }).click()
 		}
 
+		const dialog = page.getByRole('dialog', { name: 'Delete section' })
 		await deleteSection(3)
+		await expect(dialog).toContainText('This cannot be undone')
+		await dialog.getByRole('button', { name: 'Cancel' }).click()
+		await expect(
+			page.getByRole('textbox', { name: 'Title of section number 3' }),
+		).toBeFocused()
+
+		await deleteSection(3)
+		await dialog.getByRole('button', { name: 'Delete section' }).click()
 		await expect(
 			page.getByRole('listitem', { name: 'Section number 3' }),
 		).toHaveCount(0)
 
 		await deleteSection(2)
-		const dialog = page.getByRole('dialog', { name: 'Delete section' })
 		await expect(dialog).toContainText(
 			'Delete only the section, so its 2 questions join the part before it',
 		)
@@ -1339,6 +1351,10 @@ test.describe('Sections', () => {
 			.getByRole('button', { name: 'Actions for section 1' })
 			.click()
 		await page.getByRole('menuitem', { name: 'Delete section' }).click()
+		await page
+			.getByRole('dialog', { name: 'Delete section' })
+			.getByRole('button', { name: 'Delete section' })
+			.click()
 
 		await page.getByRole('button', { name: 'Add a question' }).click()
 		await expect(page.getByRole('menuitem', { name: 'Section' })).toBeVisible()

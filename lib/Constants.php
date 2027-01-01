@@ -547,6 +547,11 @@ class Constants {
 		'optionsHighest' => 10,
 	];
 
+	/**
+	 * Seconds the files uploaded for a question are kept after it was deleted, so that it can be restored with them
+	 */
+	public const DELETED_QUESTION_FILES_RETENTION = 24 * 60 * 60;
+
 	public const MEDIA_TYPE_IMAGE = 'image';
 	public const MEDIA_TYPE_VIDEO = 'video';
 	public const MEDIA_TYPE_AUDIO = 'audio';
