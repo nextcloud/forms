@@ -911,6 +911,14 @@ class FormsServiceTest extends TestCase {
 		$this->assertArrayNotHasKey('teamId', $this->formsService->getPublicForm($form));
 	}
 
+	public function testGetPublicFormDoesNotLookUpTheLinkedFile(): void {
+		$form = Form::fromParams(['id' => 42, 'ownerId' => 'someUser', 'fileId' => 7, 'fileFormat' => 'csv']);
+		$form->setAccess(['permitAllUsers' => false, 'showToAllUsers' => false]);
+		$this->rootFolder->expects($this->never())->method('getUserFolder');
+
+		$this->assertArrayNotHasKey('filePath', $this->formsService->getPublicForm($form));
+	}
+
 	public static function dataGetPublicForm() {
 		return [
 			// Bare form without questions, checking removed access & ownerId

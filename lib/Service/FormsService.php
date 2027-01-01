@@ -299,7 +299,7 @@ class FormsService {
 	 * Get a form data
 	 *
 	 * @param Form $form
-	 * @param bool $withShares whether to list the shares of the form, an empty list otherwise
+	 * @param bool $withShares whether to add what only users who open the form in the app need: its shares, team, rights and the path of the linked file
 	 * @return FormsForm
 	 * @throws IMapperException
 	 */
@@ -336,7 +336,7 @@ class FormsService {
 
 		$result['hasTeamFolder'] = $form->getTeamId() === null ? null : $this->filePathHelper->hasStorage($form);
 
-		if ($result['fileId']) {
+		if ($withShares && $result['fileId']) {
 			try {
 				$result['filePath'] = $this->getFilePath($form);
 				// If file was deleted, set filePath to null
