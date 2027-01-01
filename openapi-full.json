@@ -947,6 +947,22 @@
                             "type": "string"
                         }
                     },
+                    "autocomplete": {
+                        "type": "string",
+                        "enum": [
+                            "off",
+                            "name",
+                            "given-name",
+                            "family-name",
+                            "email",
+                            "tel",
+                            "organization",
+                            "address-line1",
+                            "postal-code",
+                            "address-level2",
+                            "country-name"
+                        ]
+                    },
                     "dateMax": {
                         "oneOf": [
                             {

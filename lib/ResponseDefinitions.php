@@ -35,6 +35,7 @@ namespace OCA\Forms;
  *   allowOtherAnswer?: bool,
  *   allowedFileExtensions?: list<string>,
  *   allowedFileTypes?: list<string>,
+ *   autocomplete?: "off"|"name"|"given-name"|"family-name"|"email"|"tel"|"organization"|"address-line1"|"postal-code"|"address-level2"|"country-name",
  *   dateMax?: string|int,
  *   dateMin?: string|int,
  *   dateRange?: bool,

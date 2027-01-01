@@ -372,6 +372,21 @@ class Constants {
 		'url',
 	];
 
+	// Allowed autofill purposes of short answers, as values of the HTML attribute autocomplete
+	public const SHORT_AUTOCOMPLETE = [
+		'off',
+		'name',
+		'given-name',
+		'family-name',
+		'email',
+		'tel',
+		'organization',
+		'address-line1',
+		'postal-code',
+		'address-level2',
+		'country-name',
+	];
+
 	// This are allowed extra settings
 	public const EXTRA_SETTINGS_DROPDOWN = [
 		'allowOtherAnswer' => ['boolean'],
@@ -400,6 +415,7 @@ class Constants {
 	];
 
 	public const EXTRA_SETTINGS_SHORT = [
+		'autocomplete' => ['string'],
 		'lengthMax' => ['integer'],
 		'lengthMin' => ['integer'],
 		'numberExclude' => ['boolean'],

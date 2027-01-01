@@ -25,6 +25,7 @@ export type ValidationFunction = (
 export interface ValidationType {
 	label: string
 	inputType: string
+	autocomplete?: string
 	errorMessage: string
 	createPlaceholder?: string
 	submitPlaceholder?: string
@@ -51,6 +52,7 @@ const validationTypes: Record<string, ValidationType> = {
 	phone: {
 		icon: IconPhone,
 		inputType: 'tel',
+		autocomplete: 'tel',
 		label: t('forms', 'Phone number'),
 		// Remove common separator symbols, like space or braces, and validate rest are pure numbers
 		validate: (input: string) =>
@@ -66,6 +68,7 @@ const validationTypes: Record<string, ValidationType> = {
 	email: {
 		icon: IconEMail,
 		inputType: 'email',
+		autocomplete: 'email',
 		label: t('forms', 'Email address'),
 		// Simplified email regex as a real one would be too complex, so we validate on backend
 		validate: (input: string) => /^[^@]+@[^@]+\.[^.]{2,}$/.test(input),

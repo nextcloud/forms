@@ -1490,6 +1490,9 @@ class FormsService {
 		if (!$this->areRestrictionsValid($extraSettings)) {
 			return false;
 		}
+		if (isset($extraSettings['autocomplete']) && !in_array($extraSettings['autocomplete'], Constants::SHORT_AUTOCOMPLETE, true)) {
+			return false;
+		}
 
 		// Length limits of choice questions only apply to their "Other" answer
 		if (in_array($questionType, [Constants::ANSWER_TYPE_MULTIPLE, Constants::ANSWER_TYPE_MULTIPLEUNIQUE], true)

@@ -3136,6 +3136,31 @@ class FormsServiceTest extends TestCase {
 				'questionType' => Constants::ANSWER_TYPE_LONG,
 				'expected' => false
 			],
+			'valid-autocomplete' => [
+				'extraSettings' => ['autocomplete' => 'given-name'],
+				'questionType' => Constants::ANSWER_TYPE_SHORT,
+				'expected' => true
+			],
+			'valid-autocomplete-off-with-input-type' => [
+				'extraSettings' => ['autocomplete' => 'off', 'validationType' => 'email'],
+				'questionType' => Constants::ANSWER_TYPE_SHORT,
+				'expected' => true
+			],
+			'invalid-autocomplete-unknown' => [
+				'extraSettings' => ['autocomplete' => 'cc-number'],
+				'questionType' => Constants::ANSWER_TYPE_SHORT,
+				'expected' => false
+			],
+			'invalid-autocomplete-empty' => [
+				'extraSettings' => ['autocomplete' => ''],
+				'questionType' => Constants::ANSWER_TYPE_SHORT,
+				'expected' => false
+			],
+			'invalid-autocomplete-on-long' => [
+				'extraSettings' => ['autocomplete' => 'name'],
+				'questionType' => Constants::ANSWER_TYPE_LONG,
+				'expected' => false
+			],
 			'valid-custom-regex' => [
 				'extraSettings' => [
 					'validationType' => 'regex',
