@@ -28,10 +28,10 @@
 
 		<!-- Showing submissions -->
 		<header>
-			<h2 dir="auto">
+			<h2 ref="title" dir="auto" tabindex="-1">
 				{{ formTitle }}
 			</h2>
-			<p>
+			<p v-if="!form.partial">
 				{{
 					t('forms', '{amount} responses', {
 						amount: filteredSubmissionsCount,
@@ -51,7 +51,7 @@
 
 				<!-- Action menu for cloud export and deletion -->
 				<NcActions
-					v-if="canExportSubmissions"
+					v-if="canExportSubmissions && !form.partial"
 					:aria-label="t('forms', 'Options')"
 					forceName
 					:inline="isMobile || linkingUnavailable ? 0 : 1"
@@ -199,9 +199,17 @@
 			</div>
 		</header>
 
+		<!-- Form is loading or could not be loaded -->
+		<FormLoadingContent
+			v-if="form.partial && isLoadingForm"
+			class="forms-emptycontent"
+			:title="form.title"
+			:failed="hasLoadingFailed"
+			@retry="onRetry" />
+
 		<!-- Loading submissions -->
 		<NcEmptyContent
-			v-if="loadingResults && (isSummaryView || submissions.length === 0)"
+			v-else-if="loadingResults && (isSummaryView || submissions.length === 0)"
 			class="forms-emptycontent"
 			:name="t('forms', 'Loading responses …')">
 			<template #icon>
@@ -317,6 +325,7 @@ import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
+import FormLoadingContent from '../components/FormLoadingContent.vue'
 import PaginationToolbar from '../components/PaginationToolbar.vue'
 import PillMenu from '../components/PillMenu.vue'
 import ResultsSummaryList from '../components/Results/ResultsSummaryList.vue'
@@ -422,6 +431,7 @@ export default defineComponent({
 		NcIconSvgWrapper,
 		NcTextField,
 		PaginationToolbar,
+		FormLoadingContent,
 		NcEmptyContent,
 		NcLoadingIcon,
 		PillMenu,
@@ -452,6 +462,7 @@ export default defineComponent({
 	setup(props, { emit }) {
 		const route = useRoute()
 		const router = useRouter()
+		const title = ref<HTMLElement | null>(null)
 		const viewForm = useViewForm({ form: () => props.form, emit })
 
 		const questions = ref<FormsQuestion[]>([])
@@ -1095,13 +1106,33 @@ export default defineComponent({
 				.build() as PickerLike
 		}
 
+		/**
+		 * Load the form and then its responses
+		 */
+		async function loadForm(): Promise<void> {
+			await viewForm.fetchFullForm(props.form.id)
+			if (viewForm.isLoadingForm.value) {
+				return
+			}
+			await loadFormResults()
+			SetWindowTitle(viewForm.formTitle.value)
+		}
+
+		/**
+		 * Load the form again and move the focus to it
+		 */
+		async function onRetry(): Promise<void> {
+			await loadForm()
+			if (!viewForm.isLoadingForm.value) {
+				title.value?.focus()
+			}
+		}
+
 		watch(
 			() => props.hash,
-			async () => {
+			() => {
 				submissions.value = []
-				await viewForm.fetchFullForm(props.form.id)
-				await loadFormResults()
-				SetWindowTitle(viewForm.formTitle.value)
+				void loadForm()
 			},
 		)
 
@@ -1141,13 +1172,13 @@ export default defineComponent({
 			const viewId = isSummaryView.value ? 'summary' : 'responses'
 			saveActiveResponseViewToLocalStorage(viewId)
 
-			await viewForm.fetchFullForm(props.form.id)
-			await loadFormResults()
-			SetWindowTitle(viewForm.formTitle.value)
+			await loadForm()
 		})
 
 		return {
 			...viewForm,
+			title,
+			onRetry,
 			isMobile,
 			answerableQuestions,
 			t,

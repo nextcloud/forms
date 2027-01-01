@@ -368,7 +368,9 @@
 		<FormLoadingContent
 			v-if="isLoadingForm"
 			:title="form.title"
-			:questionCount="form.questions?.length" />
+			:questionCount="form.questions?.length"
+			:failed="hasLoadingFailed"
+			@retry="fetchFullForm(form.id)" />
 	</NcAppContent>
 </template>
 

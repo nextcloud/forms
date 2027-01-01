@@ -1694,7 +1694,7 @@ export default defineComponent({
 			}
 		}
 
-		const onOwnershipTransferredEvent = (event: unknown): void => {
+		const onFormGoneEvent = (event: unknown): void => {
 			const id = Number(event)
 			if (Number.isFinite(id)) {
 				void onDeleteForm(id)
@@ -1738,14 +1738,16 @@ export default defineComponent({
 			])
 			cleanupStaleLocalStorageEntries()
 			subscribe('forms:last-updated:set', onLastUpdatedByEventBusEvent)
-			subscribe('forms:ownership-transfered', onOwnershipTransferredEvent)
+			subscribe('forms:ownership-transfered', onFormGoneEvent)
+			subscribe('forms:gone', onFormGoneEvent)
 			subscribe('forms:templates:changed', refreshRecentTemplates)
 			subscribe('forms:moved', onFormMovedEvent)
 		})
 
 		onUnmounted(() => {
 			unsubscribe('forms:last-updated:set', onLastUpdatedByEventBusEvent)
-			unsubscribe('forms:ownership-transfered', onOwnershipTransferredEvent)
+			unsubscribe('forms:ownership-transfered', onFormGoneEvent)
+			unsubscribe('forms:gone', onFormGoneEvent)
 			unsubscribe('forms:templates:changed', refreshRecentTemplates)
 			unsubscribe('forms:moved', onFormMovedEvent)
 		})
