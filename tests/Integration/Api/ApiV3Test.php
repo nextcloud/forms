@@ -17,6 +17,7 @@ use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IDBConnection;
 use OCP\IUserManager;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Psr\Http\Message\ResponseInterface;
 
 /**
  * @group DB
@@ -1989,6 +1990,57 @@ class ApiV3Test extends IntegrationBase {
 
 		$this->assertEquals(200, $resp->getStatusCode());
 		$this->assertEquals($this->testForms[2]['id'], $data);
+	}
+
+	public function testUpdateFormFromFile(): void {
+		$formId = $this->testForms[0]['id'];
+		$url = "api/v3/forms/{$formId}/import";
+		$file = json_decode($this->http->request('GET', "api/v3/forms/{$formId}/export")->getBody()->getContents(), true);
+		$file['form']['title'] = 'Updated title';
+		$file['form']['questions'] = [['text' => 'Updated question'] + $file['form']['questions'][0]];
+		foreach ($file['form']['questions'] as $index => $question) {
+			$file['form']['questions'][$index]['extraSettings'] = (object)$question['extraSettings'];
+		}
+		$send = fn (array $data, string $url): ResponseInterface => $this->http->request('POST', $url, ['json' => ['content' => json_encode($file)] + $data, 'http_errors' => false]);
+
+		$resp = $send(['dryRun' => true], $url);
+		$this->assertSame(200, $resp->getStatusCode());
+		$preview = $this->OcsResponse2Data($resp);
+		$this->assertTrue($preview['needsConfirmation']);
+		$this->assertSame(['title', 'color'], $preview['settings']);
+		$this->assertSame('Title of a Form', $this->OcsResponse2Data($this->http->request('GET', "api/v3/forms/{$formId}"))['title']);
+
+		$resp = $send([], $url);
+		$this->assertSame(409, $resp->getStatusCode());
+		$this->assertSame($preview, $this->OcsResponse2Data($resp));
+		$this->assertSame(412, $send(['fingerprint' => $preview['fingerprint']], $url)->getStatusCode());
+
+		$resp = $send(['fingerprint' => $preview['fingerprint'], 'confirmRemovals' => true], $url);
+		$this->assertSame(200, $resp->getStatusCode());
+		$this->assertSame($preview, $this->OcsResponse2Data($resp));
+		$form = $this->OcsResponse2Data($this->http->request('GET', "api/v3/forms/{$formId}"));
+		$this->assertSame('Updated title', $form['title']);
+		$this->assertSame([[$this->testForms[0]['questions'][0]['id'], 'Updated question']], array_map(static fn (array $question): array => [$question['id'], $question['text']], $form['questions']));
+	}
+
+	public function testUpdateFormFromFileIsRefused(): void {
+		$formId = $this->testForms[0]['id'];
+		$send = fn (string $content): ResponseInterface => $this->http->request('POST', "api/v3/forms/{$formId}/import", ['json' => ['content' => $content, 'dryRun' => true], 'http_errors' => false]);
+		$content = $this->http->request('GET', "api/v3/forms/{$formId}/export")->getBody()->getContents();
+
+		$this->assertSame(400, $send('{}')->getStatusCode());
+		$set = static function (array $values) use ($formId): void {
+			$qb = \OCP\Server::get(IDBConnection::class)->getQueryBuilder();
+			$qb->update('forms_v2_forms')->where($qb->expr()->eq('id', $qb->createNamedParameter($formId, IQueryBuilder::PARAM_INT)));
+			foreach ($values as $column => $value) {
+				$qb->set($column, $qb->createNamedParameter($value));
+			}
+			$qb->executeStatement();
+		};
+		$set(['locked_by' => 'user1', 'locked_until' => 0]);
+		$this->assertSame(403, $send($content)->getStatusCode());
+		$set(['locked_by' => null, 'locked_until' => null, 'state' => Constants::FORM_STATE_ARCHIVED]);
+		$this->assertSame(403, $send($content)->getStatusCode());
 	}
 
 	public function testExportToCloud() {

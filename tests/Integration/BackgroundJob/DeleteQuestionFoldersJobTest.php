@@ -10,6 +10,8 @@ namespace OCA\Forms\Tests\Integration\BackgroundJob;
 
 use OCA\Forms\BackgroundJob\DeleteQuestionFoldersJob;
 use OCA\Forms\Constants;
+use OCA\Forms\Db\Question;
+use OCA\Forms\Db\QuestionMapper;
 use OCA\Forms\Tests\Integration\IntegrationBase;
 use OCP\Files\IRootFolder;
 use OCP\Files\NotFoundException;
@@ -37,6 +39,7 @@ class DeleteQuestionFoldersJobTest extends IntegrationBase {
 		$this->job = new DeleteQuestionFoldersJob(
 			$timeFactory,
 			$filePathHelper,
+			\OCP\Server::get(QuestionMapper::class),
 			$logger,
 		);
 	}
@@ -133,6 +136,22 @@ class DeleteQuestionFoldersJobTest extends IntegrationBase {
 
 		// Verify folder is deleted
 		$this->assertFalse($this->folderExists($questionFolderPath), 'Question folder should be deleted after job runs');
+	}
+
+	public function testRunKeepsTheFoldersOfARestoredQuestion(): void {
+		$questionMapper = \OCP\Server::get(QuestionMapper::class);
+		$question = new Question();
+		$question->setFormId(1);
+		$question->setOrder(1);
+		$question->setType(Constants::ANSWER_TYPE_FILE);
+		$question->setText('Test Question');
+		$questionMapper->insert($question);
+		$this->setupTestFolders(1, $question->getId(), 100, 'Test Question');
+
+		$this->job->run(['formId' => 1, 'questionId' => $question->getId(), 'ownerId' => $this->testUserId]);
+
+		$this->assertTrue($this->folderExists(Constants::FILES_FOLDER . '/1 - Test Form/100/' . $question->getId() . ' - Test Question'));
+		$questionMapper->delete($question);
 	}
 
 	public function testRunDeletesFromMultipleFormFolders(): void {

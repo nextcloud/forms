@@ -7,6 +7,7 @@
 
 namespace OCA\Forms\BackgroundJob;
 
+use OCA\Forms\Db\QuestionMapper;
 use OCA\Forms\Helper\FilePathHelper;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\QueuedJob;
@@ -14,10 +15,14 @@ use OCP\Files\Folder;
 use OCP\Files\NotFoundException;
 use Psr\Log\LoggerInterface;
 
+/**
+ * Deletes the files uploaded to a deleted question, unless the question is part of the form again
+ */
 class DeleteQuestionFoldersJob extends QueuedJob {
 	public function __construct(
 		ITimeFactory $time,
 		private readonly FilePathHelper $filePathHelper,
+		private readonly QuestionMapper $questionMapper,
 		private readonly LoggerInterface $logger,
 	) {
 		parent::__construct($time);
@@ -31,6 +36,14 @@ class DeleteQuestionFoldersJob extends QueuedJob {
 		$formId = $argument['formId'];
 		$questionId = $argument['questionId'];
 		$ownerId = $argument['ownerId'];
+
+		if ($this->questionMapper->findByIds([$questionId]) !== []) {
+			$this->logger->info('Question {questionId} was restored, keeping its files', [
+				'questionId' => $questionId,
+				'formId' => $formId,
+			]);
+			return;
+		}
 
 		try {
 			$this->logger->debug('Deleting question folders for question {questionId} in form {formId}', [

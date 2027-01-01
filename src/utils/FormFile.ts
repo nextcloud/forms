@@ -3,16 +3,20 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import type { FormsForm } from '../types/Entities.d.ts'
+import type { AxiosResponse } from '@nextcloud/axios'
+import type { NoticeBlock } from '../components/FormImportNoticeDialog.vue'
+import type { FormsForm, FormsFormUpdate } from '../types/Entities.d.ts'
 
 import axios, { isAxiosError } from '@nextcloud/axios'
-import { showError } from '@nextcloud/dialogs'
+import { showError, showSuccess } from '@nextcloud/dialogs'
+import { emit as emitEvent } from '@nextcloud/event-bus'
 import { loadState } from '@nextcloud/initial-state'
 import { t } from '@nextcloud/l10n'
 import { generateOcsUrl } from '@nextcloud/router'
 import { spawnDialog } from '@nextcloud/vue/functions/dialog'
 import FormFilePartsDialog from '../components/FormFilePartsDialog.vue'
 import FormImportNoticeDialog from '../components/FormImportNoticeDialog.vue'
+import FormUpdateDialog from '../components/FormUpdateDialog.vue'
 import logger from './Logger.ts'
 import OcsResponse2Data from './OcsResponse2Data.ts'
 
@@ -66,16 +70,38 @@ export async function exportForm(formId: number): Promise<void> {
 			response = await fetchFile(formId, parts)
 		}
 
-		const { data, headers } = response
-		const link = document.createElement('a')
-		link.href = URL.createObjectURL(data)
-		link.download = getFileName(String(headers['content-disposition'] ?? ''))
-		link.click()
-		URL.revokeObjectURL(link.href)
+		saveFile(response)
 	} catch (error) {
 		logger.error(`Unable to export form ${formId}`, { error })
 		showError(t('forms', 'Unable to export form'))
 	}
+}
+
+/**
+ * Download the form file without the optional parts
+ *
+ * @param formId The id of the form.
+ */
+export async function downloadForm(formId: number): Promise<void> {
+	try {
+		saveFile(await fetchFile(formId, []))
+	} catch (error) {
+		logger.error(`Unable to export form ${formId}`, { error })
+		showError(t('forms', 'Unable to export form'))
+	}
+}
+
+/**
+ * @param response The response with the form file.
+ */
+function saveFile(response: AxiosResponse<Blob>): void {
+	const link = document.createElement('a')
+	link.href = URL.createObjectURL(response.data)
+	link.download = getFileName(
+		String(response.headers['content-disposition'] ?? ''),
+	)
+	link.click()
+	URL.revokeObjectURL(link.href)
 }
 
 /**
@@ -125,12 +151,8 @@ export function fetchFile(formId: number, parts: FormFilePart[]) {
  * @return The created form with its labels, or null if none was created.
  */
 export async function importForm(onStart: () => void): Promise<FormsForm | null> {
-	const file = await pickFile()
+	const file = await chooseFile()
 	if (!file) {
-		return null
-	}
-	if (file.size > maxFileSize) {
-		showError(t('forms', 'The file is larger than {size} MB.', { size: 5 }))
 		return null
 	}
 
@@ -166,6 +188,89 @@ export async function importForm(onStart: () => void): Promise<FormsForm | null>
 }
 
 /**
+ * Let the user choose a form file, show what changes and update the form
+ *
+ * @param formId The id of the form.
+ */
+export async function updateForm(formId: number): Promise<void> {
+	const file = await chooseFile()
+	if (!file) {
+		return
+	}
+
+	try {
+		const content = await file.text()
+		const preview = OcsResponse2Data<FormsFormUpdate>(
+			await axios.post(getUpdateUrl(formId), { content, dryRun: true }),
+		)
+		if (
+			await spawnDialog(FormUpdateDialog, {
+				formId,
+				content,
+				preview,
+			})
+		) {
+			emitEvent('forms:updated-from-file', formId)
+			showSuccess(t('forms', 'Form updated'))
+		}
+	} catch (error) {
+		showUpdateError(formId, error)
+	}
+}
+
+/**
+ * Update a form from a form file the user has seen a preview of
+ *
+ * @param formId The id of the form.
+ * @param content The content of the form file.
+ * @param fingerprint The fingerprint of the preview.
+ * @param confirmRemovals Whether the user confirmed the removals.
+ * @return True if the form was updated, a new preview if it has changed since the last one, or null if the update failed.
+ */
+export async function applyUpdate(
+	formId: number,
+	content: string,
+	fingerprint: string,
+	confirmRemovals: boolean,
+): Promise<true | FormsFormUpdate | null> {
+	try {
+		await axios.post(getUpdateUrl(formId), {
+			content,
+			fingerprint,
+			confirmRemovals,
+		})
+		return true
+	} catch (error) {
+		if (
+			isAxiosError(error)
+			&& error.response
+			&& [409, 412].includes(error.response.status)
+		) {
+			return OcsResponse2Data<FormsFormUpdate>(error.response)
+		}
+		showUpdateError(formId, error)
+		return null
+	}
+}
+
+/**
+ * @param formId The id of the form.
+ * @return The endpoint that updates the form from a file.
+ */
+function getUpdateUrl(formId: number): string {
+	return generateOcsUrl('apps/forms/api/v3/forms/{formId}/import', { formId })
+}
+
+/**
+ * @param formId The id of the form.
+ * @param error Why it could not be updated.
+ */
+function showUpdateError(formId: number, error: unknown): void {
+	logger.error(`Unable to update form ${formId} from a file`, { error })
+	showError(getInvalidFileReason(error) || t('forms', 'Unable to update form'))
+}
+
+/**
  * @param error The error of a request that reads a form file.
  * @return Why the server refused the file, empty for any other error.
  */
@@ -189,6 +294,18 @@ export async function createFormFromFile(
 	const imported = OcsResponse2Data<ImportedForm>(await axios.post(url, data))
 	reportOmissions(imported)
 	return { ...imported.form, labels: imported.labels }
+}
+
+/**
+ * @return The chosen file, or null if the user cancelled or the file is too large.
+ */
+async function chooseFile(): Promise<File | null> {
+	const file = await pickFile()
+	if (file && file.size > maxFileSize) {
+		showError(t('forms', 'The file is larger than {size} MB.', { size: 5 }))
+		return null
+	}
+	return file
 }
 
 /**
@@ -276,10 +393,20 @@ function getFileName(disposition: string): string {
 }
 
 /**
- * @return The names of the settings a server can refuse, by their path in a form file.
+ * @return The names of the settings that a server can refuse or an update can change, by their path in a form file.
  */
-function getSettingNames(): Map<string, string> {
+export function getSettingNames(): Map<string, string> {
 	return new Map([
+		['form.title', t('forms', 'Title')],
+		['form.description', t('forms', 'Description')],
+		['form.isAnonymous', t('forms', 'Store responses anonymously')],
+		['form.submitMultiple', t('forms', 'Allow multiple responses per person')],
+		['form.allowEditSubmissions', t('forms', 'Allow editing own responses')],
+		['form.maxSubmissions', t('forms', 'Limit number of responses')],
+		['form.showExpiration', t('forms', 'Show expiration date on form')],
+		['form.shuffleQuestions', t('forms', 'Shuffle question order')],
+		['form.showProgressBar', t('forms', 'Show progress bar')],
+		['form.color', t('forms', 'Color')],
 		['form.access', t('forms', 'Access of all accounts')],
 		['form.allowComments', t('forms', 'Comments')],
 		['form.confirmationEmailEnabled', t('forms', 'Confirmation email')],
@@ -300,14 +427,12 @@ function getSettingNames(): Map<string, string> {
 }
 
 /**
- * Tell the user what the server left out
- *
- * @param imported The response of the import.
+ * @param droppedKeys The paths of the settings the server left out.
+ * @return Their names by the reason.
  */
-function reportOmissions(imported: ImportedForm): void {
-	const { droppedKeys, skippedLabels } = imported
+export function getOmissions(droppedKeys: string[]): NoticeBlock[] {
 	const settingNames = getSettingNames()
-	const blocks = [
+	return [
 		{
 			heading: t('forms', 'Not available or not allowed on this server'),
 			items: droppedKeys.flatMap((key) => settingNames.get(key) ?? []),
@@ -316,6 +441,18 @@ function reportOmissions(imported: ImportedForm): void {
 			heading: t('forms', 'Unknown settings of a newer version of Forms'),
 			items: droppedKeys.filter((key) => !settingNames.has(key)),
 		},
+	]
+}
+
+/**
+ * Tell the user what the server left out
+ *
+ * @param imported The response of the import.
+ */
+function reportOmissions(imported: ImportedForm): void {
+	const { droppedKeys, skippedLabels } = imported
+	const blocks = [
+		...getOmissions(droppedKeys),
 		{
 			heading: t('forms', 'Labels that could not be added'),
 			items: skippedLabels,

@@ -263,6 +263,29 @@ namespace OCA\Forms;
  *   skippedLabels: list<string>,
  * }
  *
+ * @psalm-type FormsFormUpdateElement = array{
+ *   actions: list<'added'|'removed'|'restored'|'changed'|'moved'>,
+ *   element: 'question'|'option',
+ *   id: ?int,
+ *   correlationId: string,
+ *   questionCorrelationId: ?string,
+ *   questionType: string,
+ *   optionType: ?string,
+ *   text: string,
+ *   hasAnswers?: bool,
+ *   answerCount?: int,
+ * }
+ *
+ * @psalm-type FormsFormUpdate = array{
+ *   fingerprint: string,
+ *   needsConfirmation: bool,
+ *   elements: list<FormsFormUpdateElement>,
+ *   settings: list<string>,
+ *   warnings: list<'anonymousDisabled'|'anonymousEnabled'|'confirmationRecipientRemoved'|'linkedFileColumnsRemoved'|'maxSubmissionsReached'>,
+ *   removedJumps: list<string>,
+ *   droppedKeys: list<string>,
+ * }
+ *
  * @psalm-type FormsTemplate = array{
  *   id: int,
  *   name: string,

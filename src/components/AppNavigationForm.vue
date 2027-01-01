@@ -181,6 +181,16 @@
 				{{ t('forms', 'Export form') }}
 			</NcActionButton>
 			<NcActionButton
+				v-if="canEdit && !isArchived"
+				closeAfterClick
+				:disabled="isFormLocked"
+				@click="updateForm(form.id)">
+				<template #icon>
+					<NcIconSvgWrapper :svg="IconUploadFile" />
+				</template>
+				{{ t('forms', 'Update from file') }}
+			</NcActionButton>
+			<NcActionButton
 				v-if="canEdit"
 				closeAfterClick
 				@click="saveAsTemplate(form.id)">
@@ -273,6 +283,7 @@ import IconPersonAdd from '../../img/symbols/person_add.svg?raw'
 import IconStarFilled from '../../img/symbols/star-fill.svg?raw'
 import IconStar from '../../img/symbols/star.svg?raw'
 import IconArchiveOff from '../../img/symbols/unarchive.svg?raw'
+import IconUploadFile from '../../img/symbols/upload_file.svg?raw'
 import {
 	maxLabelsPerForm,
 	nameMaxLength,
@@ -282,7 +293,7 @@ import { permanentDeleteEnabled, trashEnabled } from '../composables/useTrash.ts
 import { FormState } from '../models/Constants.ts'
 import { PERMISSION_TYPES } from '../models/Permissions.ts'
 import confirmDestructive from '../utils/ConfirmDestructive.ts'
-import { exportForm } from '../utils/FormFile.ts'
+import { exportForm, updateForm } from '../utils/FormFile.ts'
 import { saveAsTemplate } from '../utils/FormTemplates.ts'
 import logger from '../utils/Logger.ts'
 import { relativeDate } from '../utils/RelativeDate.ts'
@@ -731,6 +742,7 @@ export default defineComponent({
 			syncLabelCheckbox,
 			onCreateLabel,
 			IconArchiveOff,
+			IconUploadFile,
 			IconCheck,
 			IconContentCopy,
 			IconDelete,
@@ -756,6 +768,7 @@ export default defineComponent({
 			routerTarget,
 			mobileCloseNavigation,
 			exportForm,
+			updateForm,
 			saveAsTemplate,
 			onShareForm,
 			onCloneForm,

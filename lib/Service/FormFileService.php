@@ -21,6 +21,8 @@ use OCA\Forms\Db\LabelMapper;
 use OCA\Forms\Db\Question;
 use OCA\Forms\Exception\InvalidFormFileException;
 use OCA\Forms\Helper\FilePathHelper;
+use OCA\Forms\Helper\JumpHelper;
+use OCA\Forms\Helper\TechnicalNameHelper;
 use OCA\Forms\Vendor\Opis\JsonSchema\Errors\ErrorFormatter;
 use OCA\Forms\Vendor\Opis\JsonSchema\Validator;
 use OCP\App\IAppManager;
@@ -39,10 +41,11 @@ class FormFileService {
 	private const FORMAT_MINOR = 0;
 	/** Most unknown keys named in the result of an import */
 	private const MAX_REPORTED_KEYS = 100;
+	private const NIL_UUID = '00000000-0000-0000-0000-000000000000';
 	private const SCHEMA_FILE = __DIR__ . '/../../schema/form-1.json';
 
 	/** Settings that are always in a form file */
-	private const FORM_KEYS = [
+	public const FORM_KEYS = [
 		'title',
 		'description',
 		'isAnonymous',
@@ -204,6 +207,82 @@ class FormFileService {
 	}
 
 	/**
+	 * Read a form file to update a form with it. Unlike for an import, correlation IDs and technical names that are invalid,
+	 * reserved or repeated are refused, and questions of the type `datetime` are accepted. The optional parts are left out.
+	 *
+	 * @param string $content the content of the file
+	 * @return array{form: array<string, mixed>, droppedKeys: list<string>} the form in the structure of {@see FormSerializer::deserialize()}, with an empty `correlationId` or `name` where the file has none and with `allowComments` as in the file, and the keys this server does not know
+	 * @throws InvalidFormFileException
+	 */
+	public function readForUpdate(string $content): array {
+		$droppedKeys = $notAllowed = [];
+		$fileForm = $this->parse($content, $droppedKeys, true);
+		$this->checkIdentifiers($fileForm['questions']);
+
+		$formData = $this->toFormData($fileForm, false, false, $notAllowed);
+		$formData['allowComments'] = $fileForm['allowComments'] ?? false;
+		$identifiers = ['correlationId' => '', 'name' => ''];
+		foreach ($formData['questions'] as $index => $question) {
+			$question['options'] = array_map(static fn (array $option): array => $option + $identifiers, $question['options']);
+			$formData['questions'][$index] = $question + $identifiers;
+		}
+		return ['form' => $formData, 'droppedKeys' => $droppedKeys];
+	}
+
+	/**
+	 * @param list<array<string, mixed>> $questions the questions in the file
+	 * @throws InvalidFormFileException if a correlation ID or technical name is invalid, reserved or repeated
+	 */
+	private function checkIdentifiers(array $questions): void {
+		$correlationIds = [];
+		$checkCorrelationId = function (array $element, array $path) use (&$correlationIds): void {
+			$correlationId = $element['correlationId'] ?? '';
+			if ($correlationId === '') {
+				return;
+			}
+			if (!JumpHelper::isCorrelationId($correlationId) || $correlationId === self::NIL_UUID) {
+				throw $this->invalid([...$path, 'correlationId'], 'Invalid correlation ID');
+			}
+			if (isset($correlationIds[$correlationId])) {
+				throw $this->invalid([...$path, 'correlationId'], 'Another question or option has the same correlation ID');
+			}
+			$correlationIds[$correlationId] = true;
+		};
+		$checkName = function (array $element, array $path, array &$names, array $reserved): void {
+			$name = $element['name'] ?? '';
+			if ($name === '') {
+				return;
+			}
+			if (!TechnicalNameHelper::isValid($name)) {
+				throw $this->invalid([...$path, 'name'], TechnicalNameHelper::INVALID_MESSAGE);
+			}
+			if (in_array($name, $reserved, true)) {
+				throw $this->invalid([...$path, 'name'], 'This technical name is reserved');
+			}
+			if (isset($names[$name])) {
+				throw $this->invalid([...$path, 'name'], 'Another element has the same technical name');
+			}
+			$names[$name] = true;
+		};
+
+		$questionNames = [];
+		foreach ($questions as $index => $question) {
+			$path = ['form', 'questions', $index];
+			$checkCorrelationId($question, $path);
+			$checkName($question, $path, $questionNames, []);
+			$optionNames = [];
+			foreach ($question['options'] ?? [] as $optionIndex => $option) {
+				$optionPath = [...$path, 'options', $optionIndex];
+				$checkCorrelationId($option, $optionPath);
+				if ($question['type'] === Constants::ANSWER_TYPE_DATEPOLL && ($option['name'] ?? '') !== '') {
+					throw $this->invalid([...$optionPath, 'name'], 'Options of a date poll have no technical name');
+				}
+				$checkName($option, $optionPath, $optionNames, TechnicalNameHelper::RESERVED_OPTION_NAMES);
+			}
+		}
+	}
+
+	/**
 	 * @param int|float $size the size of a form file in bytes
 	 * @throws InvalidFormFileException
 	 */
@@ -215,10 +294,11 @@ class FormFileService {
 
 	/**
 	 * @param list<string> $droppedKeys extended by the keys of a newer minor version and the time zones this server does not know
+	 * @param bool $allowDatetime whether to accept questions of the deprecated type `datetime`
 	 * @return array<string, mixed> the form in the file, in the structure of the schema
 	 * @throws InvalidFormFileException
 	 */
-	private function parse(string $content, array &$droppedKeys): array {
+	private function parse(string $content, array &$droppedKeys, bool $allowDatetime = false): array {
 		$this->checkSize(strlen($content));
 
 		$file = preg_match('/(?<!\\\\)(?:\\\\\\\\)*+\\\\u0000/', $content) === 0 ? json_decode($content, false, 64) : null;
@@ -239,14 +319,19 @@ class FormFileService {
 		}
 
 		$schema = $this->getSchema();
+		$validator = $this->validator ??= new Validator();
+		if ($allowDatetime) {
+			$schema = self::readSchema();
+			$schema->{'$defs'}->question->properties->type->enum[] = Constants::ANSWER_TYPE_DATETIME;
+			$validator = new Validator();
+		}
 		if ((int)$matches[2] > self::FORMAT_MINOR) {
 			$dropped = [];
 			self::dropUnknownKeys($file, $schema, $schema, '', $dropped);
 			$droppedKeys = array_map(strval(...), array_slice(array_keys($dropped), 0, self::MAX_REPORTED_KEYS));
 		}
 
-		$this->validator ??= new Validator();
-		$error = $this->validator->validate($file, $schema)->error();
+		$error = $validator->validate($file, $schema)->error();
 		if ($error !== null) {
 			while ($error->subErrors() !== []) {
 				$error = $error->subErrors()[0];
@@ -505,9 +590,12 @@ class FormFileService {
 	}
 
 	/**
+	 * The exception for an invalid value in a form file
+	 *
 	 * @param array<array-key, int|string> $path the keys leading to the invalid value
+	 * @param string $reason what is wrong with it
 	 */
-	private function invalid(array $path, string $reason): InvalidFormFileException {
+	public function invalid(array $path, string $reason): InvalidFormFileException {
 		$place = '';
 		foreach ($path as $key) {
 			$key = is_int($key) ? $key : mb_strimwidth($key, 0, 200, '…');
@@ -517,7 +605,11 @@ class FormFileService {
 	}
 
 	private function getSchema(): \stdClass {
-		return $this->schema ??= json_decode((string)file_get_contents(self::SCHEMA_FILE), false, 512, JSON_THROW_ON_ERROR);
+		return $this->schema ??= self::readSchema();
+	}
+
+	private static function readSchema(): \stdClass {
+		return json_decode((string)file_get_contents(self::SCHEMA_FILE), false, 512, JSON_THROW_ON_ERROR);
 	}
 
 	/**

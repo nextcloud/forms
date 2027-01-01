@@ -56,6 +56,7 @@ use OCA\Forms\Service\ConfirmationEmailService;
 use OCA\Forms\Service\FormColorService;
 use OCA\Forms\Service\FormFileService;
 use OCA\Forms\Service\FormsService;
+use OCA\Forms\Service\FormUpdateService;
 use OCA\Forms\Service\MediaService;
 use OCA\Forms\Service\QuestionService;
 use OCA\Forms\Service\SubmissionService;
@@ -212,6 +213,7 @@ class ApiControllerTest extends TestCase {
 			$this->formFileService,
 			$this->templateService,
 			new QuestionService($this->questionMapper, $this->jobList),
+			$this->createMock(FormUpdateService::class),
 		);
 	}
 

@@ -332,6 +332,7 @@
 		<!-- No errors show router content -->
 		<template v-else>
 			<router-view
+				:key="viewKey"
 				:form="selectedForm"
 				:formPreloaded="preloadedFormHash === routeHash"
 				isLoggedIn
@@ -476,6 +477,8 @@ export default defineComponent({
 		const importing = ref('')
 		const loadingTemplates = ref(false)
 		const creatingForm = ref(false)
+		/** Changes to create the view of the open form again */
+		const viewKey = ref(0)
 		/** The most recently changed templates */
 		const recentTemplates = ref<FormsTemplate[] | null>(null)
 		const formsLoaded = ref(false)
@@ -1600,6 +1603,30 @@ export default defineComponent({
 			}
 		}
 
+		/**
+		 * Load a form again after it was updated from a file, and its view if it is open
+		 *
+		 * @param event The id of the form.
+		 */
+		const onUpdatedFromFile = async (event: unknown): Promise<void> => {
+			const id = Number(event)
+			if (selectedForm.value.id === id) {
+				viewKey.value++
+				return
+			}
+			try {
+				updateSelectedForm(
+					OcsResponse2Data<FormsForm>(
+						await axios.get(
+							generateOcsUrl('apps/forms/api/v3/forms/{id}', { id }),
+						),
+					),
+				)
+			} catch (error) {
+				logger.error(`Unable to load form ${id}`, { error })
+			}
+		}
+
 		const onOwnershipTransferredEvent = (event: unknown): void => {
 			const id = Number(event)
 			if (Number.isFinite(id)) {
@@ -1617,17 +1644,20 @@ export default defineComponent({
 			cleanupStaleLocalStorageEntries()
 			subscribe('forms:last-updated:set', onLastUpdatedByEventBusEvent)
 			subscribe('forms:ownership-transfered', onOwnershipTransferredEvent)
+			subscribe('forms:updated-from-file', onUpdatedFromFile)
 			subscribe('forms:templates:changed', refreshRecentTemplates)
 		})
 
 		onUnmounted(() => {
 			unsubscribe('forms:last-updated:set', onLastUpdatedByEventBusEvent)
 			unsubscribe('forms:ownership-transfered', onOwnershipTransferredEvent)
+			unsubscribe('forms:updated-from-file', onUpdatedFromFile)
 			unsubscribe('forms:templates:changed', refreshRecentTemplates)
 		})
 
 		return {
 			t,
+			viewKey,
 			importing,
 			loadingTemplates,
 			recentTemplates,
