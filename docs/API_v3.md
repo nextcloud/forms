@@ -39,7 +39,7 @@ Some requests succeed with their usual status, and their payload keeps its shape
 |-----|-------|--------|---------|
 | `removed-jumps` | Inner list of question ids, e.g. `(3 7)` | Updating, reordering and copying questions; inserting a section; deleting the first section of a form; deleting options; changing the bounds of a linear scale | Jumps to the question itself, to an earlier question or into the middle of another section, jumps of the deleted option or of options that are not options of the question, or jumps for values outside the scale, were removed from the `extraSettings` of these questions, see [Jumps](DataStructure.md#jumps) |
 | `media-type` | Inner list of question ids, e.g. `(4)` | Updating a question with `extraSettings.media`; updating an option with `media`; copying questions | The server set `extraSettings.media.type` of these questions, or `media.type` of the updated option of these questions, to another value than the request sent; for copies, the type detected again differs from the type of the copied question or option, see [Media](DataStructure.md#media) |
-| `removed-media` | Inner list of question ids, e.g. `(5)` | Copying questions | The media of these copies or of their options was not valid and was removed, see [Media](DataStructure.md#media) |
+| `removed-media` | Inner list of question ids, e.g. `(5)` | Copying questions | The media of these copies or of their options was not valid, or is outside the team folder of a team form, and was removed, see [Media](DataStructure.md#media) |
 
 ```
 X-Forms-Adjusted: removed-jumps=(3 7)
@@ -1024,7 +1024,7 @@ Copies questions with all their options into a form, in the order given. The que
   - A copy keeps the `correlationId` of the question and of its options unless the form holds the `correlationId` of the question or of one of its options already, deleted questions included; then the copy and its options get new ones.
   - A copy keeps the technical `name` of the question unless the form uses it already, deleted questions included; then the name gets the first free suffix `_2`, `_3`, …, shortened to 200 characters, also when the name breaks the rule of [Technical names](DataStructure.md#technical-names). The options of a copy keep their technical names, which only need to be unique within their question.
   - Jumps between copied questions go to the copies. Jumps to questions that are not in the form, to the copy itself, to an earlier question or into the middle of another section are removed (see [Jumps](DataStructure.md#jumps)), and the response header `X-Forms-Adjusted` then lists the copies and other questions of the form concerned under `removed-jumps` (see [Adjustments by the server](#adjustments-by-the-server)).
-  - Media of the copies and of their options is checked as when it is saved (see [Media](DataStructure.md#media)): media that is not valid is removed, and the header lists the copies under `removed-media`; the type of the other media is detected again, and the header lists the copies whose type changed under `media-type`.
+  - Media of the copies and of their options is checked as when it is saved (see [Media](DataStructure.md#media)): media that is not valid is removed, and so is media of a question of another form that is shared from outside the team folder when the form belongs to a team. The header lists these copies under `removed-media`; the type of the other media is detected again, and the header lists the copies whose type changed under `media-type`.
 
 ```
 [
@@ -1474,7 +1474,7 @@ Creates a csv file and stores it to the cloud, resp. Files-App.
 - Parameters:
   | Parameter | Type | Description |
   |--------------|---------|-------------|
-  | _path_ | String | Path within User-Dir, to store the file to |
+  | _path_ | String | Path within User-Dir, to store the file to. Without it the file linked to the form is updated, with the format and keys it is linked with |
   | _fileFormat_ | String | csv|ods|xlsx |
   | _technicalKeys_ | Boolean | Optional, default `false`. Use technical keys as with the download |
 - Response: Stores the file to the given path and returns the fileName.

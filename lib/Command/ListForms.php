@@ -148,11 +148,12 @@ class ListForms extends Command {
 			$forms = $this->formMapper->findForListing($owner, $title, $includeTrashed, $afterId, self::BATCH_SIZE, $storedStates);
 			$formIds = array_map(static fn (Form $form): int => $form->getId(), $forms);
 			$counts = $this->submissionMapper->countSubmissionsByForms($formIds);
+			$expiredFormIds = $this->formsService->findExpiredFormIds($forms, $now);
 			$matchingForms = [];
 			foreach ($forms as $form) {
 				$afterId = $form->getId();
 				$count = $counts[$afterId] ?? 0;
-				$state = $this->effectiveState($form, $count, $now);
+				$state = $this->effectiveState($form, $count, in_array($afterId, $expiredFormIds, true), $now);
 				if ($states !== null && !in_array($state, $states, true)) {
 					continue;
 				}
@@ -181,11 +182,11 @@ class ListForms extends Command {
 		return $rows;
 	}
 
-	private function effectiveState(Form $form, int $count, int $now): string {
+	private function effectiveState(Form $form, int $count, bool $isExpired, int $now): string {
 		if ($this->formsService->isFormArchived($form)) {
 			return Constants::FORM_STATE_NAMES[Constants::FORM_STATE_ARCHIVED];
 		}
-		if ($this->formsService->hasFormExpired($form, $now)
+		if ($isExpired
 			|| !$this->formsService->hasFormOpened($form, $now)
 			|| $this->formsService->hasReachedMaxSubmissions($form, $count)) {
 			return Constants::FORM_STATE_NAMES[Constants::FORM_STATE_CLOSED];

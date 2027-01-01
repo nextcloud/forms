@@ -299,7 +299,7 @@ class FormsService {
 	 * Get a form data
 	 *
 	 * @param Form $form
-	 * @param bool $withShares whether to list the shares of the form, an empty list otherwise
+	 * @param bool $withShares whether to add what only users who open the form in the app need: its shares, team, rights and the path of the linked file
 	 * @return FormsForm
 	 * @throws IMapperException
 	 */
@@ -334,7 +334,9 @@ class FormsService {
 			}
 		}
 
-		if ($result['fileId']) {
+		$result['hasTeamFolder'] = $form->getTeamId() === null ? null : $this->filePathHelper->hasStorage($form);
+
+		if ($withShares && $result['fileId']) {
 			try {
 				$result['filePath'] = $this->getFilePath($form);
 				// If file was deleted, set filePath to null
@@ -452,6 +454,7 @@ class FormsService {
 		unset($formData['access']);
 		unset($formData['ownerId']);
 		unset($formData['teamId']);
+		unset($formData['hasTeamFolder']);
 		unset($formData['shares']);
 		unset($formData['fileId']);
 		unset($formData['filePath']);
@@ -1180,28 +1183,26 @@ class FormsService {
 	/**
 	 * Filter the shared forms shown on the sidebar to the current user
 	 *
-	 * Expired forms are only shown if the user submitted to them or may see their results.
+	 * Expired forms are only shown if the user submitted to them or may see their results, as members of the team that owns a form may.
 	 *
 	 * @param array<array-key, Form> $forms
 	 * @return array<array-key, Form> the shown forms, keys preserved
 	 */
 	private function filterShownSharedForms(array $forms): array {
-		$expired = [];
-		foreach ($forms as $form) {
-			if ($this->hasFormExpired($form)) {
-				$expired[$form->getId()] = true;
-			}
-		}
-		if ($expired === []) {
+		$userId = $this->currentUser->getUID();
+		$expiredFormIds = $this->findExpiredFormIds(array_filter(
+			$forms,
+			fn (Form $form): bool => ($this->getTeamLevel($form, $userId) ?? 0) < Constants::TEAM_LEVEL_MEMBER,
+		));
+		if ($expiredFormIds === []) {
 			return $forms;
 		}
 
-		$expiredFormIds = array_keys($expired);
-		$submissionCounts = $this->submissionMapper->countSubmissionsByForms($expiredFormIds, $this->currentUser->getUID());
+		$submissionCounts = $this->submissionMapper->countSubmissionsByForms($expiredFormIds, $userId);
 		$shares = $this->shareMapper->findByForms($expiredFormIds);
 		return array_filter(
 			$forms,
-			fn (Form $form) => !isset($expired[$form->getId()])
+			fn (Form $form) => !in_array($form->getId(), $expiredFormIds, true)
 				|| $this->canSeeResults($form, $submissionCounts[$form->getId()] ?? 0, $shares[$form->getId()] ?? []),
 		);
 	}
@@ -1215,19 +1216,51 @@ class FormsService {
 	}
 
 	/**
-	 * Check if the form was closed or archived or has expired.
+	 * Check if the form was closed or archived or has expired, or takes files that it cannot store.
 	 *
 	 * @param Form $form The form to check
 	 * @param int|null $now Current timestamp; defaults to the current time
-	 * @return bool Whether the form has expired, is closed, or is archived
+	 * @return bool Whether the form has expired, is closed, is archived, or cannot store the files it takes
 	 */
 	public function hasFormExpired(Form $form, ?int $now = null): bool {
-		// Check for form state first
-		if ($form->getState() !== Constants::FORM_STATE_ACTIVE) {
-			return true;
+		return $this->findExpiredFormIds([$form], $now) !== [];
+	}
+
+	/**
+	 * Find the forms that were closed or archived or have expired, or take files that they cannot store.
+	 *
+	 * @param array<array-key, Form> $forms The forms to check
+	 * @param int|null $now Current timestamp; defaults to the current time
+	 * @return list<int> The ids of these forms
+	 */
+	public function findExpiredFormIds(array $forms, ?int $now = null): array {
+		$expiredFormIds = [];
+		$teamIds = [];
+		foreach ($forms as $form) {
+			if ($this->isFormClosed($form, $now)) {
+				$expiredFormIds[] = $form->getId();
+			} elseif ($form->getTeamId() !== null) {
+				$teamIds[$form->getId()] = $form->getTeamId();
+			}
 		}
+		if ($teamIds === []) {
+			return $expiredFormIds;
+		}
+		foreach ($this->questionMapper->findFormIdsWithType(array_keys($teamIds), Constants::ANSWER_TYPE_FILE) as $formId) {
+			if ($this->circlesService->getTeamFolder($teamIds[$formId]) === null) {
+				$expiredFormIds[] = $formId;
+			}
+		}
+		return $expiredFormIds;
+	}
+
+	/**
+	 * Whether a form is not active or its expiration date is over
+	 */
+	private function isFormClosed(Form $form, ?int $now = null): bool {
 		$expires = (int)$form->getExpires();
-		return $expires !== 0 && $expires < ($now ?? time());
+		return $form->getState() !== Constants::FORM_STATE_ACTIVE
+			|| ($expires !== 0 && $expires < ($now ?? time()));
 	}
 
 	/**
@@ -2017,6 +2050,11 @@ class FormsService {
 		return $formsList;
 	}
 
+	/**
+	 * Get the path of the linked results file in the home of the form owner, or for a team form of the user its team folder was found for
+	 *
+	 * @throws NotFoundException if the file or the storage of the form does not exist
+	 */
 	public function getFilePath(Form $form): ?string {
 		$fileId = $form->getFileId();
 
@@ -2024,28 +2062,24 @@ class FormsService {
 			return null;
 		}
 
-		$folder = $this->rootFolder->getUserFolder($form->getOwnerId());
-		$nodes = $folder->getById($fileId);
+		$node = $this->filePathHelper->getStorageFolder($form)->getFirstNodeById($fileId)
+			?? throw new NotFoundException('File not found');
 
-		if (empty($nodes)) {
-			throw new NotFoundException('File not found');
-		}
-
-		$internalPath = array_shift($nodes)->getPath();
-
-		return $folder->getRelativePath($internalPath);
+		$userId = $form->getTeamId() === null ? $form->getOwnerId() : explode('/', $node->getPath())[1];
+		return $this->rootFolder->getUserFolder($userId)->getRelativePath($node->getPath());
 	}
 
 	/**
 	 * Unlink the form's results file if it is stored by a user other than the form owner
 	 * who is covered by the given share and holds the results permission through no share of the form.
+	 * The file of a team form is always in the folder of its team and stays linked.
 	 *
 	 * @param Form $form the form, modified in place; the caller persists it
 	 * @param Share $share the share that was removed or whose permissions were reduced
 	 */
 	public function unlinkFileOfRevokedShare(Form $form, Share $share): void {
 		$fileId = $form->getFileId();
-		if ($fileId === null) {
+		if ($fileId === null || $form->getTeamId() !== null) {
 			return;
 		}
 

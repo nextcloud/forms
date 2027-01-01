@@ -126,6 +126,8 @@ class ApiControllerTest extends TestCase {
 	/** @var list<object> */
 	private array $dispatchedEvents = [];
 
+	private bool $hasStorage = true;
+	private bool $mediaAllowed = true;
 	/** @var list<string> users with the rights of the owner of every form */
 	private array $teamAdmins = [];
 
@@ -162,9 +164,13 @@ class ApiControllerTest extends TestCase {
 			->willReturnCallback(fn (Form $form, ?string $userId = null): bool => $form->getOwnerId() === ($userId ?? 'currentUser') || in_array($userId, $this->teamAdmins, true));
 		$this->formsService->method('withMediaShownToUser')->willReturnArgument(0);
 		$this->filePathHelper = $this->createMock(FilePathHelper::class);
+		$this->filePathHelper->method('getStorageFolder')
+			->willReturnCallback(fn (Form $form): Folder => $this->storage->getUserFolder($form->getOwnerId()));
+		$this->filePathHelper->method('hasStorage')->willReturnCallback(fn (): bool => $this->hasStorage);
 		$this->mediaService = $this->createMock(MediaService::class);
 		$this->formColorService = $this->createMock(FormColorService::class);
 		$this->mediaService->method('withEditableShares')->willReturnArgument(0);
+		$this->mediaService->method('isAllowedOnForm')->willReturnCallback(fn (): bool => $this->mediaAllowed);
 		$this->submissionService = $this->createMock(SubmissionService::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->request = $this->createMock(IRequest::class);
@@ -172,7 +178,7 @@ class ApiControllerTest extends TestCase {
 		$this->l10n = $this->createMock(IL10N::class);
 		$this->l10n->expects($this->any())
 			->method('t')
-			->willReturnCallback(fn ($v) => $v);
+			->willReturnCallback(static fn (string $text, array $parameters = []): string => $parameters === [] ? $text : vsprintf($text, $parameters));
 		$this->storage = $this->createMock(IRootFolder::class);
 		$this->uploadedFileMapper = $this->createMock(UploadedFileMapper::class);
 		$this->mimeTypeDetector = $this->createMock(IMimeTypeDetector::class);
@@ -928,6 +934,34 @@ class ApiControllerTest extends TestCase {
 		$this->apiController->exportSubmissionsToCloud(1, '/', 'csv');
 	}
 
+	#[DataProvider('dataExportToLinkedFile')]
+	public function testExportSubmissionsToTheLinkedFile(bool $exists): void {
+		$form = Form::fromParams(['id' => 1, 'ownerId' => 'someoneElse', 'fileId' => 42, 'fileFormat' => 'ods']);
+		$this->formsService->method('getFormIfAllowed')->with(1, Constants::PERMISSION_RESULTS)->willReturn($form);
+		$this->formsService->method('getPermissions')->willReturn([Constants::PERMISSION_RESULTS]);
+		$this->submissionService->expects($this->never())->method('writeFileToCloud');
+		$writing = $this->submissionService->expects($this->once())->method('writeLinkedFile')->with($form);
+		if ($exists) {
+			$file = $this->createMock(File::class);
+			$file->method('getId')->willReturn(42);
+			$file->method('getName')->willReturn('Survey.ods');
+			$writing->willReturn($file);
+		} else {
+			$writing->willThrowException(new NotFoundException());
+			$this->expectNoAuditLog();
+			$this->expectException(OCSNotFoundException::class);
+		}
+
+		$this->assertEquals(new DataResponse('Survey.ods'), $this->apiController->exportSubmissionsToCloud(1));
+		$this->assertAuditLogged([
+			[Operation::ResultsExported, 'Results of form %s were exported to file %s', ['formId' => 1, 'fileId' => 42, 'fileName' => 'Survey.ods', 'fileFormat' => 'ods']],
+		]);
+	}
+
+	public static function dataExportToLinkedFile(): array {
+		return ['linked' => [true], 'missing' => [false]];
+	}
+
 	public function testExportSubmissionsToCloud(): void {
 		$form = new Form();
 		$form->setId(1);
@@ -1216,32 +1250,22 @@ class ApiControllerTest extends TestCase {
 
 		\OCA\Forms\Controller\is_uploaded_file(true);
 
-		$userFolder = $this->createUserFolderMock();
-
-		$storage = $this->createMock(IStorage::class);
-		$userFolder->expects($this->once())
-			->method('getStorage')
-			->willReturn($storage);
-
 		$file = $this->createMock(File::class);
 		$file->expects($refused ? $this->never() : $this->once())
 			->method('getId')
 			->willReturn(100);
 
 		$folder = $this->createMock(Folder::class);
+		$folder->method('getFreeSpace')->willReturn(-3);
+		$folder->method('getStorage')->willReturn($this->createMock(IStorage::class));
 		$folder->method('getNonExistingName')->willReturnArgument(0);
 		$folder->expects($refused ? $this->never() : $this->once())
 			->method('newFile')
 			->willReturn($file);
 
-		$this->storage->expects($this->once())
-			->method('getUserFolder')
-			->with('currentUser')
-			->willReturn($userFolder);
-
 		$uploadFolder = $this->filePathHelper->expects($this->once())
 			->method('getUploadFolder')
-			->with($userFolder, '');
+			->with($form, '');
 		if ($refused) {
 			$uploadFolder->willThrowException(new NotPermittedException());
 			$this->logger->expects($this->once())->method('warning');
@@ -1356,7 +1380,7 @@ class ApiControllerTest extends TestCase {
 
 		$this->submissionService->expects($this->once())
 			->method('validateSubmission')
-			->with($questions, $answers, 'admin', 1)
+			->with($questions, $answers, $this->callback(static fn (Form $form): bool => $form->getOwnerId() === 'admin'))
 			->willReturnArgument(1);
 
 		$this->formAccess();
@@ -1427,7 +1451,7 @@ class ApiControllerTest extends TestCase {
 
 		$this->filePathHelper->expects($this->once())
 			->method('getUploadFolder')
-			->with($userFolder)
+			->with($form)
 			->willReturn($folder);
 
 		$this->apiController->newSubmission(1, $answers, '');
@@ -1478,7 +1502,7 @@ class ApiControllerTest extends TestCase {
 		$this->submissionService->method('getInvalidReadOnlyAnswers')->willReturn([]);
 		$this->submissionService->expects($this->once())
 			->method('validateSubmission')
-			->with($questions, [1 => ['fixed'], 2 => ['mine']], 'admin', 1)
+			->with($questions, [1 => ['fixed'], 2 => ['mine']], $this->callback(static fn (Form $form): bool => $form->getOwnerId() === 'admin'))
 			->willReturn([]);
 
 		$response = $this->apiController->newSubmission(1, [1 => ['changed'], 2 => ['mine']], 'token');
@@ -4455,6 +4479,183 @@ class ApiControllerTest extends TestCase {
 		$this->apiController->deleteForm(7, $permanent);
 	}
 
+	public function testUploadFilesRefusesAFileThatDoesNotFit(): void {
+		$form = Form::fromParams(['id' => 1, 'ownerId' => 'currentUser']);
+		$this->formsService->method('loadFormForSubmission')->willReturn($form);
+		$this->formsService->method('canSubmit')->willReturn(true);
+		$this->questionMapper->method('findById')->willReturn(Question::fromParams(['id' => 10, 'formId' => 1, 'type' => Constants::ANSWER_TYPE_FILE]));
+		$this->request->method('getUploadedFile')->willReturn(['size' => [100], 'tmp_name' => ['/tmp/file'], 'name' => ['file.txt'], 'error' => [0]]);
+		\OCA\Forms\Controller\is_uploaded_file(true);
+		$folder = $this->createMock(Folder::class);
+		$folder->method('getStorage')->willReturn($this->createMock(IStorage::class));
+		$folder->method('getFreeSpace')->willReturn(99);
+		$folder->expects($this->never())->method('newFile');
+		$this->filePathHelper->method('getUploadFolder')->willReturn($folder);
+
+		$this->expectException(OCSBadRequestException::class);
+		$this->expectExceptionMessage('Not enough free space to store the file "file.txt".');
+		$this->apiController->uploadFiles(1, 10, '');
+	}
+
+	private function editTeamForm(): Form {
+		$form = Form::fromParams(['id' => 7, 'ownerId' => 'teamOwner', 'teamId' => 'team1', 'accessEnum' => 0, 'state' => 0]);
+		$this->formsService->method('getFormIfAllowed')->willReturn($form);
+		$this->formsService->method('getPermissions')->willReturn(Constants::PERMISSIONS_TEAM_MEMBER);
+		return $form;
+	}
+
+	public function testFileQuestionsNeedATeamFolder(): void {
+		$this->hasStorage = false;
+		$this->editTeamForm();
+		$this->formsService->method('areExtraSettingsValid')->willReturn(true);
+		$this->questionMapper->expects($this->never())->method('insert');
+
+		$this->expectException(OCSForbiddenException::class);
+		$this->expectExceptionMessage('File questions need a team folder');
+		$this->apiController->newQuestion(7, Constants::ANSWER_TYPE_FILE);
+	}
+
+	public function testFileQuestionsCannotBeClonedWithoutATeamFolder(): void {
+		$this->hasStorage = false;
+		$this->editTeamForm();
+		$this->questionMapper->method('findById')->willReturn(Question::fromParams(['id' => 3, 'formId' => 7, 'type' => Constants::ANSWER_TYPE_FILE]));
+		$this->questionMapper->expects($this->never())->method('insert');
+
+		$this->expectException(OCSForbiddenException::class);
+		$this->expectExceptionMessage('File questions need a team folder');
+		$this->apiController->newQuestion(7, fromId: 3);
+	}
+
+	/**
+	 * Set up form 7 of a team and the personal form 2 with a question, both editable for the current user
+	 */
+	private function setUpCopyIntoTeamForm(Question $source): void {
+		$this->formsService->method('getFormIfAllowed')
+			->with($this->anything(), Constants::PERMISSION_EDIT)
+			->willReturnCallback(static fn (int $id): Form => $id === 7
+				? Form::fromParams(['id' => 7, 'ownerId' => 'teamOwner', 'teamId' => 'team1'])
+				: Form::fromParams(['id' => $id, 'ownerId' => 'currentUser']));
+		$this->questionMapper->method('findById')->willReturn($source);
+		$this->questionMapper->method('insert')->willReturnArgument(0);
+	}
+
+	public static function dataCopyFileQuestionIntoATeamForm(): array {
+		return [
+			'duplicated without a team folder' => [false, false, 7],
+			'copied without a team folder' => [true, false, 7],
+			'cloned from another form without a team folder' => [false, false, 2],
+			'copied from another form without a team folder' => [true, false, 2],
+			'copied from another form with a team folder' => [true, true, 2],
+		];
+	}
+
+	#[DataProvider('dataCopyFileQuestionIntoATeamForm')]
+	public function testTeamMembersCopyFileQuestionsOnlyWithATeamFolder(bool $several, bool $hasStorage, int $sourceFormId): void {
+		$this->hasStorage = $hasStorage;
+		$this->setUpCopyIntoTeamForm(Question::fromParams(['id' => 3, 'formId' => $sourceFormId, 'type' => Constants::ANSWER_TYPE_FILE]));
+		$this->formMapper->expects($hasStorage ? $this->once() : $this->never())->method('writeLock');
+		$this->questionMapper->expects($hasStorage ? $this->once() : $this->never())->method('insert');
+		if (!$hasStorage) {
+			$this->expectException(OCSForbiddenException::class);
+			$this->expectExceptionMessage('File questions need a team folder');
+		}
+
+		$response = $several ? $this->apiController->copyQuestions(7, [3]) : $this->apiController->newQuestion(7, fromId: 3);
+		$this->assertSame(Http::STATUS_CREATED, $response->getStatus());
+	}
+
+	public static function dataCopyMediaIntoATeamForm(): array {
+		return [
+			'media in the team folder' => [true, 2, true],
+			'media from outside the team folder' => [false, 2, false],
+			'duplicated media' => [false, 7, true],
+		];
+	}
+
+	#[DataProvider('dataCopyMediaIntoATeamForm')]
+	public function testCopiesInATeamFormKeepOnlyMediaOfTheTeamFolder(bool $mediaAllowed, int $sourceFormId, bool $isKept): void {
+		$this->mediaAllowed = $mediaAllowed;
+		$media = ['url' => 'https://cloud.example.com/s/abc'];
+		$this->setUpCopyIntoTeamForm(Question::fromParams(['id' => 3, 'formId' => $sourceFormId, 'type' => Constants::ANSWER_TYPE_MULTIPLE, 'text' => 'Favourite colour', 'extraSettings' => ['media' => $media]]));
+		$this->mediaService->method('withCurrentType')->willReturnArgument(0);
+		$this->optionMapper->method('insert')->willReturnArgument(0);
+		$this->optionMapper->method('findByQuestions')->willReturnCallback(static fn (array $ids): array => $ids === [3] ? [Option::fromParams(['id' => 4, 'questionId' => 3, 'text' => 'Red', 'media' => $media])] : []);
+
+		$response = $this->apiController->copyQuestions(7, [3]);
+
+		$this->assertSame(Http::STATUS_CREATED, $response->getStatus());
+		[$copy] = $response->getData();
+		$this->assertSame($isKept ? $media : null, ((array)$copy['extraSettings'])['media'] ?? null);
+		$this->assertSame($isKept ? $media : null, $copy['options'][0]['media']);
+		$this->assertSame(!$isKept, str_contains($response->getHeaders()['X-Forms-Adjusted'] ?? '', 'removed-media'));
+	}
+
+	public static function dataLinkedFileOfATeamForm(): array {
+		return ['in the team folder' => [true], 'elsewhere' => [false]];
+	}
+
+	#[DataProvider('dataLinkedFileOfATeamForm')]
+	public function testTheLinkedFileOfATeamFormIsInTheTeamFolder(bool $inFolder): void {
+		$form = $this->editTeamForm();
+		$node = $this->createMock(Folder::class);
+		$node->method('getId')->willReturn(70);
+		$userFolder = $this->createUserFolderMock();
+		$userFolder->method('get')->with('Marketing/Results')->willReturn($node);
+		$this->storage->method('getUserFolder')->with('currentUser')->willReturn($userFolder);
+		$this->filePathHelper->method('isInStorage')->with($form, 70)->willReturn($inFolder);
+		$file = $this->createMock(File::class);
+		$file->method('getId')->willReturn(71);
+		$this->submissionService->expects($inFolder ? $this->once() : $this->never())->method('writeFileToCloud')->willReturn($file);
+		if (!$inFolder) {
+			$this->expectException(OCSForbiddenException::class);
+		}
+
+		$this->apiController->updateForm(7, ['path' => 'Marketing/Results', 'fileFormat' => 'csv']);
+		$this->assertSame(71, $form->getFileId());
+	}
+
+	public function testTheFolderOfAFileOfAnotherFormatMustBeInTheTeamFolder(): void {
+		$form = $this->editTeamForm();
+		$folder = $this->createMock(Folder::class);
+		$folder->method('getId')->willReturn(70);
+		$node = $this->createMock(File::class);
+		$node->method('getExtension')->willReturn('ods');
+		$node->method('getParent')->willReturn($folder);
+		$userFolder = $this->createUserFolderMock();
+		$userFolder->method('get')->with('Results.ods')->willReturn($node);
+		$this->storage->method('getUserFolder')->with('currentUser')->willReturn($userFolder);
+		$this->filePathHelper->expects($this->once())->method('isInStorage')->with($form, 70)->willReturn(false);
+		$this->submissionService->expects($this->never())->method('writeFileToCloud');
+
+		$this->expectException(OCSForbiddenException::class);
+		$this->apiController->updateForm(7, ['path' => 'Results.ods', 'fileFormat' => 'csv']);
+	}
+
+	#[TestWith(['header image'])]
+	#[TestWith(['question'])]
+	#[TestWith(['option'])]
+	public function testMediaOfATeamFormMustBeInTheTeamFolder(string $place): void {
+		$this->mediaAllowed = false;
+		$this->editTeamForm();
+		$this->mediaService->method('isHeaderImageValid')->willReturn(true);
+		$this->mediaService->method('withDetectedType')->willReturnArgument(0);
+		$this->formsService->method('areExtraSettingsValid')->willReturn(true);
+		$this->questionMapper->method('findById')->willReturn(Question::fromParams(['id' => 3, 'formId' => 7, 'type' => Constants::ANSWER_TYPE_MULTIPLE]));
+		$this->optionMapper->method('findById')->willReturn(Option::fromParams(['id' => 4, 'questionId' => 3]));
+		$this->formMapper->expects($this->never())->method('update');
+		$this->questionMapper->expects($this->never())->method('update');
+		$this->optionMapper->expects($this->never())->method('update');
+		$media = ['url' => 'https://cloud.example.com/s/abc', 'type' => 'image'];
+
+		$this->expectException(OCSForbiddenException::class);
+		$this->expectExceptionMessage('The media must be in the team folder');
+		match ($place) {
+			'header image' => $this->apiController->updateForm(7, ['headerImage' => $media]),
+			'question' => $this->apiController->updateQuestion(7, 3, ['extraSettings' => ['media' => $media]]),
+			'option' => $this->apiController->updateOption(7, 3, 4, ['media' => $media]),
+		};
+	}
+
 	public function testCloneFormIsAPersonalForm(): void {
 		$this->configService->method('canCreateForms')->willReturn(true);
 		$this->formsService->method('getFormIfAllowed')->with(7)->willReturn(
@@ -6398,7 +6599,7 @@ class ApiControllerTest extends TestCase {
 
 		$this->submissionService->expects($this->once())
 			->method('validateSubmission')
-			->with($this->anything(), $answers, 'formOwner')
+			->with($this->anything(), $answers, $this->callback(static fn (Form $form): bool => $form->getOwnerId() === 'formOwner'))
 			->willReturnArgument(1); // Removed ->willReturn(true)
 
 		$this->submissionMapper->expects($this->once())
@@ -6453,7 +6654,7 @@ class ApiControllerTest extends TestCase {
 		]);
 		$this->submissionService->expects($this->once())
 			->method('validateSubmission')
-			->with($this->anything(), ['1' => ['10'], '2' => ['skipped'], '3' => ['text']], 'formOwner', 1)
+			->with($this->anything(), ['1' => ['10'], '2' => ['skipped'], '3' => ['text']], $this->callback(static fn (Form $form): bool => $form->getOwnerId() === 'formOwner'))
 			->willReturn(['1' => ['10'], '3' => ['text']]);
 		$this->submissionMapper->method('findById')->willReturn($submission);
 
@@ -6805,7 +7006,7 @@ class ApiControllerTest extends TestCase {
 
 		$this->submissionService->expects($this->once())
 			->method('validateSubmission')
-			->with($this->anything(), $answers, 'formOwner')
+			->with($this->anything(), $answers, $this->callback(static fn (Form $form): bool => $form->getOwnerId() === 'formOwner'))
 			->willReturnArgument(1);
 
 		$this->submissionMapper->expects($this->once())
@@ -6978,7 +7179,7 @@ class ApiControllerTest extends TestCase {
 
 		$this->submissionService->expects($this->once())
 			->method('validateSubmission')
-			->with($this->anything(), $answers, 'otherUser')
+			->with($this->anything(), $answers, $this->callback(static fn (Form $form): bool => $form->getOwnerId() === 'otherUser'))
 			->willReturnArgument(1);
 
 		$this->submissionMapper->expects($this->once())
@@ -7207,7 +7408,7 @@ class ApiControllerTest extends TestCase {
 
 		$this->submissionService->expects($this->once())
 			->method('validateSubmission')
-			->with($this->anything(), $answers, 'currentUser')
+			->with($this->anything(), $answers, $this->callback(static fn (Form $form): bool => $form->getOwnerId() === 'currentUser'))
 			->willReturnArgument(1);
 
 		$this->submissionMapper->expects($this->once())
@@ -7274,7 +7475,7 @@ class ApiControllerTest extends TestCase {
 
 		$this->submissionService->expects($this->once())
 			->method('validateSubmission')
-			->with($this->anything(), $answers, 'formOwner')
+			->with($this->anything(), $answers, $this->callback(static fn (Form $form): bool => $form->getOwnerId() === 'formOwner'))
 			->willReturnArgument(1);
 
 		$this->submissionMapper->expects($this->once())

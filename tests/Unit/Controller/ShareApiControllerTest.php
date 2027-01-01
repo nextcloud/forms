@@ -44,6 +44,7 @@ use OCP\IGroupManager;
 use OCP\IRequest;
 use OCP\IUser;
 use OCP\IUserManager;
+use OCP\IUserSession;
 use OCP\Log\Audit\CriticalActionPerformedEvent;
 use OCP\Security\ISecureRandom;
 use OCP\Share\IManager;
@@ -109,14 +110,15 @@ class ShareApiControllerTest extends TestCase {
 		$this->filenameValidator = $this->createMock(IFilenameValidator::class);
 		$this->filenameValidator->method('sanitizeFilename')
 			->willReturnCallback(static fn (string $fileName, string $replacement): string => str_replace(['/', '\\'], $replacement, trim($fileName)));
-		$this->filePathHelper = new FilePathHelper($this->rootFolder, $this->filenameValidator);
+		$this->filePathHelper = new FilePathHelper($this->rootFolder, $this->filenameValidator, $this->circlesService);
 		$this->shareManager = $this->createMock(IManager::class);
 		$this->uploadedFilesShareService = new UploadedFilesShareService(
 			$this->filePathHelper,
 			$this->shareManager,
 			$this->shareMapper,
+			$this->createConfiguredMock(IUserSession::class, ['getUser' => $this->createMock(IUser::class)]),
+			$this->userManager,
 			$this->logger,
-			$this->rootFolder,
 		);
 
 		$this->dispatchedEvents = [];

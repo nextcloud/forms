@@ -227,6 +227,7 @@ namespace OCA\Forms;
  *   description: string,
  *   ownerId: string,
  *   teamId: ?string,
+ *   hasTeamFolder?: ?bool,
  *   created: int,
  *   access: FormsAccess,
  *   expires: int,

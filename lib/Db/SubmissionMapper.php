@@ -397,7 +397,7 @@ class SubmissionMapper extends QBMapper {
 
 		$folderNames = array_flip(array_map(strval(...), $submissionIds));
 		try {
-			foreach ($this->filePathHelper->getAllFormFoldersById($form->getId(), $form->getOwnerId()) as $formFolder) {
+			foreach ($this->filePathHelper->getAllFormFolders($form) as $formFolder) {
 				foreach ($formFolder->getDirectoryListing() as $node) {
 					if ($node instanceof Folder && isset($folderNames[$node->getName()])) {
 						$node->delete();

@@ -10,6 +10,9 @@ namespace OCA\Forms\Tests\Integration\BackgroundJob;
 
 use OCA\Forms\BackgroundJob\DeleteQuestionFoldersJob;
 use OCA\Forms\Constants;
+use OCA\Forms\Db\Form;
+use OCA\Forms\Db\FormMapper;
+use OCA\Forms\Service\CirclesService;
 use OCA\Forms\Tests\Integration\IntegrationBase;
 use OCP\Files\IRootFolder;
 use OCP\Files\NotFoundException;
@@ -34,9 +37,14 @@ class DeleteQuestionFoldersJobTest extends IntegrationBase {
 		$logger = \OCP\Server::get(\Psr\Log\LoggerInterface::class);
 		$timeFactory = \OCP\Server::get(\OCP\AppFramework\Utility\ITimeFactory::class);
 
+		$formMapper = $this->createMock(FormMapper::class);
+		$formMapper->method('findById')->willReturnCallback(fn (int $id): Form => Form::fromParams(['id' => $id, 'ownerId' => $this->testUserId]));
+
 		$this->job = new DeleteQuestionFoldersJob(
 			$timeFactory,
+			$formMapper,
 			$filePathHelper,
+			$this->createMock(CirclesService::class),
 			$logger,
 		);
 	}
@@ -128,7 +136,6 @@ class DeleteQuestionFoldersJobTest extends IntegrationBase {
 		$this->job->run([
 			'formId' => $formId,
 			'questionId' => $questionId,
-			'ownerId' => $this->testUserId,
 		]);
 
 		// Verify folder is deleted
@@ -157,7 +164,6 @@ class DeleteQuestionFoldersJobTest extends IntegrationBase {
 		$this->job->run([
 			'formId' => $formId,
 			'questionId' => $questionId,
-			'ownerId' => $this->testUserId,
 		]);
 
 		// Verify all question folders are deleted
@@ -188,7 +194,6 @@ class DeleteQuestionFoldersJobTest extends IntegrationBase {
 		$this->job->run([
 			'formId' => $formId,
 			'questionId' => $questionId,
-			'ownerId' => $this->testUserId,
 		]);
 
 		// Verify questionId 42 folder is deleted
@@ -208,7 +213,6 @@ class DeleteQuestionFoldersJobTest extends IntegrationBase {
 		$this->job->run([
 			'formId' => $formId,
 			'questionId' => $questionId,
-			'ownerId' => $this->testUserId,
 		]);
 
 		// Should not throw exception
@@ -223,7 +227,6 @@ class DeleteQuestionFoldersJobTest extends IntegrationBase {
 		$this->job->run([
 			'formId' => $formId,
 			'questionId' => $questionId,
-			'ownerId' => $this->testUserId,
 		]);
 
 		// Should not throw exception

@@ -12,6 +12,8 @@ use Exception;
 use OCA\Forms\BackgroundJob\SyncSubmissionsWithLinkedFileJob;
 use OCA\Forms\Db\Form;
 use OCA\Forms\Db\FormMapper;
+use OCA\Forms\Helper\FilePathHelper;
+use OCA\Forms\Service\CirclesService;
 use OCA\Forms\Service\SubmissionService;
 use OCA\Forms\Tests\Unit\UserFolderMockTrait;
 use OCP\AppFramework\Db\DoesNotExistException;
@@ -35,6 +37,7 @@ class SyncSubmissionsWithLinkedFileJobTest extends TestCase {
 
 	private FormMapper|MockObject $formMapper;
 	private IRootFolder|MockObject $rootFolder;
+	private CirclesService|MockObject $circlesService;
 	private SubmissionService|MockObject $submissionService;
 	private ITimeFactory|MockObject $timeFactory;
 	private LoggerInterface|MockObject $logger;
@@ -48,6 +51,7 @@ class SyncSubmissionsWithLinkedFileJobTest extends TestCase {
 		$this->timeFactory = $this->createMock(ITimeFactory::class);
 		$this->formMapper = $this->createMock(FormMapper::class);
 		$this->rootFolder = $this->createMock(IRootFolder::class);
+		$this->circlesService = $this->createMock(CirclesService::class);
 		$this->submissionService = $this->createMock(SubmissionService::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->userManager = $this->createMock(IUserManager::class);
@@ -57,7 +61,8 @@ class SyncSubmissionsWithLinkedFileJobTest extends TestCase {
 		$this->job = new SyncSubmissionsWithLinkedFileJob(
 			$this->timeFactory,
 			$this->formMapper,
-			$this->rootFolder,
+			new FilePathHelper($this->rootFolder, $this->createMock(\OCP\Files\IFilenameValidator::class), $this->circlesService),
+			$this->circlesService,
 			$this->submissionService,
 			$this->logger,
 			$this->userManager,
@@ -245,6 +250,14 @@ class SyncSubmissionsWithLinkedFileJobTest extends TestCase {
 		$this->jobList->expects($this->never())->method('scheduleAfter');
 
 		$this->job->run(['form_id' => $formId, 'attempt' => 1]);
+	}
+
+	public function testRunIsRepeatedWhileTheTeamFolderIsNotAvailable(): void {
+		$this->formMapper->method('findById')->willReturn(Form::fromParams(['id' => 1, 'ownerId' => 'owner', 'teamId' => 'team1', 'fileId' => 5, 'fileFormat' => 'csv']));
+		$this->jobList->expects($this->once())->method('scheduleAfter')
+			->with(SyncSubmissionsWithLinkedFileJob::class, $this->anything(), ['form_id' => 1, 'attempt' => 2]);
+
+		$this->job->run(['form_id' => 1]);
 	}
 
 	public function testRunThrowableException(): void {

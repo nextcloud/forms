@@ -51,6 +51,28 @@ class QuestionMapper extends QBMapper {
 	}
 
 	/**
+	 * Find out which forms have a question of a type
+	 *
+	 * @param list<int> $formIds
+	 * @return list<int> the ids of the forms that have one
+	 */
+	public function findFormIdsWithType(array $formIds, string $type): array {
+		$found = [];
+		foreach (array_chunk($formIds, 1000) as $chunk) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->selectDistinct('form_id')
+				->from($this->getTableName())
+				->where($qb->expr()->in('form_id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)))
+				->andWhere($qb->expr()->eq('type', $qb->createNamedParameter($type)))
+				->andWhere($qb->expr()->neq('order', $qb->createNamedParameter(0, IQueryBuilder::PARAM_INT)));
+			$result = $qb->executeQuery();
+			$found = [...$found, ...array_map(intval(...), $result->fetchFirstColumn())];
+			$result->closeCursor();
+		}
+		return $found;
+	}
+
+	/**
 	 * @param int $formId
 	 * @throws DoesNotExistException if not found
 	 * @return Question[]

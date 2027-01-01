@@ -171,6 +171,7 @@ export interface FormsForm {
 	ownerDisplayName?: string
 	shareTypes?: number[]
 	teamId?: string | null
+	hasTeamFolder?: boolean | null
 	created: number
 	access: FormsAccess | Record<string, unknown>
 	expires: number

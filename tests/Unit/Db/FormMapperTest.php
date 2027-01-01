@@ -16,13 +16,16 @@ use OCA\Forms\Db\FormMapper;
 use OCA\Forms\Db\QuestionMapper;
 use OCA\Forms\Db\ShareMapper;
 use OCA\Forms\Db\SubmissionMapper;
+use OCA\Forms\Db\UploadedFile;
 use OCA\Forms\Db\UploadedFileMapper;
 use OCA\Forms\Helper\FilePathHelper;
 use OCA\Forms\Service\ConfigService;
 use OCA\Forms\Service\UploadedFilesShareService;
 use OCP\Comments\ICommentsManager;
-use OCP\Files\IRootFolder;
+use OCP\Files\File;
+use OCP\Files\Folder;
 use OCP\IDBConnection;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 use Test\TestCase;
@@ -33,6 +36,8 @@ class FormMapperTest extends TestCase {
 	private SubmissionMapper|MockObject $submissionMapper;
 	private FavoriteMapper|MockObject $favoriteMapper;
 	private FormLabelMapper|MockObject $formLabelMapper;
+	private FilePathHelper|MockObject $filePathHelper;
+	private UploadedFileMapper|MockObject $uploadedFileMapper;
 
 	protected function setUp(): void {
 		parent::setUp();
@@ -42,6 +47,9 @@ class FormMapperTest extends TestCase {
 		$this->favoriteMapper = $this->createMock(FavoriteMapper::class);
 		$this->formLabelMapper = $this->createMock(FormLabelMapper::class);
 
+		$this->filePathHelper = $this->createMock(FilePathHelper::class);
+		$this->uploadedFileMapper = $this->createMock(UploadedFileMapper::class);
+
 		$this->formMapper = $this->getMockBuilder(FormMapper::class)
 			->setConstructorArgs([
 				$this->createMock(IDBConnection::class),
@@ -50,9 +58,8 @@ class FormMapperTest extends TestCase {
 				$this->submissionMapper,
 				$this->createMock(ConfigService::class),
 				$this->createMock(ICommentsManager::class),
-				$this->createMock(FilePathHelper::class),
-				$this->createMock(UploadedFileMapper::class),
-				$this->createMock(IRootFolder::class),
+				$this->filePathHelper,
+				$this->uploadedFileMapper,
 				$this->uploadedFilesShareService,
 				$this->createMock(LoggerInterface::class),
 				$this->favoriteMapper,
@@ -99,5 +106,29 @@ class FormMapperTest extends TestCase {
 			->with(2);
 
 		$this->formMapper->deleteForm($form);
+	}
+
+	#[DataProvider('dataDeleteFormRemovesItsFiles')]
+	public function testDeleteFormRemovesItsFiles(bool $hasStorage): void {
+		$form = Form::fromParams(['id' => 2, 'ownerId' => 'alice', 'teamId' => 'team1']);
+		$file = $this->createMock(File::class);
+		$storage = $this->createMock(Folder::class);
+		$storage->method('getFirstNodeById')->with(100)->willReturn($file);
+		$this->filePathHelper->method('hasStorage')->willReturn($hasStorage);
+		$this->filePathHelper->method('getStorageFolder')->willReturn($storage);
+		$this->uploadedFileMapper->method('findByFormId')->with(2)->willReturn([UploadedFile::fromParams(['formId' => 2, 'fileId' => 100])]);
+
+		$folder = $this->createMock(Folder::class);
+		$this->filePathHelper->method('getAllFormFolders')->with($form)->willReturn($hasStorage ? [$folder] : []);
+
+		$file->expects($hasStorage ? $this->once() : $this->never())->method('delete');
+		$folder->expects($hasStorage ? $this->once() : $this->never())->method('delete');
+		$this->uploadedFileMapper->expects($this->once())->method('deleteByFormId')->with(2);
+
+		$this->formMapper->deleteForm($form);
+	}
+
+	public static function dataDeleteFormRemovesItsFiles(): array {
+		return ['with storage' => [true], 'team without team folder' => [false]];
 	}
 }

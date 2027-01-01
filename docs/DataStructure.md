@@ -22,6 +22,7 @@ This document describes the Object-Structure, that is used within the Forms App 
 | ownerId                     | String                               |                                         | The nextcloud userId of the form owner                                                                                           |
 | ownerDisplayName            | String                               | condensed forms only                    | The display name of the form owner                                                                                               |
 | teamId                      | String / null                        | read-only                               | The single ID of the team that owns the form, `null` for a personal form                                                         |
+| hasTeamFolder | Boolean or null | read-only | If files can be stored in the folder of the team, `null` on personal forms. Not part of partial forms and public forms |
 | submissionMessage           | String                               | max. 2048 ch.                           | Optional custom message, with Markdown support, to be shown to users when the form is submitted (default is used if set to null) |
 | confirmationEmailEnabled    | Boolean                              |                                         | If enabled, send a confirmation email to the respondent after submission                                                         |
 | confirmationEmailSubject    | String                               | max. 255 ch.                            | Optional confirmation email subject template (supports placeholders)                                                             |
@@ -200,6 +201,9 @@ A form with a `teamId` belongs to a team. What its members may do depends on the
 - The share with the team that owns the form cannot be changed or deleted.
 - The member who brought the form into the team may move it to the trash and restore it. Only the owner and admins may delete it permanently.
 - Users outside the team have the permissions of their shares. They cannot share the form, not even with the `edit` permission.
+- Uploaded files are stored in the `Forms` folder of the team folder, and the linked results file and the shared files used as header image or media have to be in the team folder as well.
+- Without a team folder, file questions cannot be added and no results file can be linked. A form that already has a file question takes no answers until the team has a team folder again.
+- The uploaded files of responses, questions and forms that are deleted while the team has no team folder stay in its former folder. They are there again if that folder becomes the folder of the team again, and have to be deleted by hand.
 - While the Teams app is disabled or does not answer, only the user in `ownerId` has the rights of the owner, and members have none beyond their other shares.
 
 ### Label

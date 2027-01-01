@@ -20,6 +20,7 @@ use OCA\Forms\Db\QuestionMapper;
 use OCA\Forms\Db\Submission;
 use OCA\Forms\Db\SubmissionMapper;
 use OCA\Forms\Db\UploadedFileMapper;
+use OCA\Forms\Helper\FilePathHelper;
 use OCA\Forms\Service\FormsService;
 use OCA\Forms\Service\SubmissionService;
 use OCA\Forms\Tests\Unit\CorrelationIdsTrait;
@@ -121,6 +122,7 @@ class SubmissionServiceTest extends TestCase {
 			$this->optionMapper,
 			$this->emailValidator,
 			$this->userConfig,
+			new FilePathHelper($this->storage, $this->createMock(\OCP\Files\IFilenameValidator::class), $this->createMock(\OCA\Forms\Service\CirclesService::class)),
 		);
 	}
 
@@ -613,6 +615,27 @@ class SubmissionServiceTest extends TestCase {
 			->willReturn($expectedFileName);
 
 		$this->submissionService->writeFileToCloud($form, $path, 'csv');
+	}
+
+	public function testWriteLinkedFile(): void {
+		$dataExpectation = $this->setUpSimpleCsvTest('Form 1');
+		$form = $this->formMapper->findByHash('abcdefg');
+		$form->setFileId(42);
+		$form->setFileFormat('csv');
+		$file = $this->createMock(File::class);
+		$file->method('getExtension')->willReturn('csv');
+		$file->method('getContent')->willReturn('');
+		$file->expects($this->once())->method('putContent')->with($dataExpectation);
+		$userFolder = $this->createUserFolderMock();
+		$userFolder->method('getFirstNodeById')->with(42)->willReturn($file);
+		$this->storage->method('getUserFolder')->with($form->getOwnerId())->willReturn($userFolder);
+		$this->tempManager->method('getTemporaryFile')->willReturn('/tmp/abcdefg.csv');
+
+		$this->assertSame($file, $this->submissionService->writeLinkedFile($form));
+
+		$form->setFileFormat('ods');
+		$this->expectException(NotFoundException::class);
+		$this->submissionService->writeLinkedFile($form);
 	}
 
 	public function testWriteFileToCloudUsesOwnerIdZero(): void {
@@ -3206,7 +3229,7 @@ file2.txt"
 			$this->expectExceptionMessage($expected);
 		}
 
-		$this->submissionService->validateSubmission($questions, $answers, 'admin', 1);
+		$this->submissionService->validateSubmission($questions, $answers, Form::fromParams(['id' => 1, 'ownerId' => 'admin']));
 		$this->assertTrue(true);
 	}
 
@@ -3251,7 +3274,7 @@ file2.txt"
 				'extraSettings' => ['dateMin' => 1742860800],
 			]];
 
-			$this->submissionService->validateSubmission($questions, ['1' => ['2025-03-25']], 'admin', 1);
+			$this->submissionService->validateSubmission($questions, ['1' => ['2025-03-25']], Form::fromParams(['id' => 1, 'ownerId' => 'admin']));
 			$this->assertTrue(true);
 		} finally {
 			date_default_timezone_set($previousTimezone);
@@ -3282,7 +3305,7 @@ file2.txt"
 		$this->expectException(\InvalidArgumentException::class);
 		$this->expectExceptionMessage('File "victim.rtf" for question "File question" not exists anymore. Please delete and re-upload the file.');
 
-		$this->submissionService->validateSubmission($questions, $answers, 'alice', 7);
+		$this->submissionService->validateSubmission($questions, $answers, Form::fromParams(['id' => 7, 'ownerId' => 'alice']));
 	}
 
 	public static function dataJumpPaths(): array {
@@ -3331,7 +3354,7 @@ file2.txt"
 	}
 
 	public function testValidateSubmissionDoesNotRequireSkippedQuestions(): void {
-		$this->submissionService->validateSubmission(self::getJumpQuestions(), [1 => ['12']], 'alice', 7);
+		$this->submissionService->validateSubmission(self::getJumpQuestions(), [1 => ['12']], Form::fromParams(['id' => 7, 'ownerId' => 'alice']));
 		$this->addToAssertionCount(1);
 	}
 
@@ -3341,43 +3364,43 @@ file2.txt"
 		$questions[0]['extraSettings'] = ['goTo' => [['option' => self::o(11), 'target' => self::q(3)], ['option' => self::o(12), 'target' => self::q(3)]]];
 		$questions[2]['isRequired'] = true;
 
-		$this->assertSame([], $this->submissionService->validateSubmission($questions, [], 'alice', 7));
-		$this->assertSame([], $this->submissionService->validateSubmission($questions, [2 => ['Rex'], 3 => ['More']], 'alice', 7));
+		$this->assertSame([], $this->submissionService->validateSubmission($questions, [], Form::fromParams(['id' => 7, 'ownerId' => 'alice'])));
+		$this->assertSame([], $this->submissionService->validateSubmission($questions, [2 => ['Rex'], 3 => ['More']], Form::fromParams(['id' => 7, 'ownerId' => 'alice'])));
 	}
 
 	public function testValidateSubmissionRequiresAnUnansweredRequiredQuestionWithJumps(): void {
 		$this->expectException(\InvalidArgumentException::class);
 		$this->expectExceptionMessage('Question "Do you have a pet?" is required.');
 
-		$this->submissionService->validateSubmission(self::getJumpQuestions(), [], 'alice', 7);
+		$this->submissionService->validateSubmission(self::getJumpQuestions(), [], Form::fromParams(['id' => 7, 'ownerId' => 'alice']));
 	}
 
 	public function testValidateSubmissionRequiresQuestionsOnThePath(): void {
 		$this->expectException(\InvalidArgumentException::class);
 		$this->expectExceptionMessage('Question "Which one?" is required.');
 
-		$this->submissionService->validateSubmission(self::getJumpQuestions(), [1 => ['11']], 'alice', 7);
+		$this->submissionService->validateSubmission(self::getJumpQuestions(), [1 => ['11']], Form::fromParams(['id' => 7, 'ownerId' => 'alice']));
 	}
 
 	public function testValidateSubmissionRejectsAnAnswerThatIsNoListToAQuestionWithJumps(): void {
 		$this->expectException(\InvalidArgumentException::class);
 		$this->expectExceptionMessage('Invalid answer for question "Do you have a pet?".');
 
-		$this->submissionService->validateSubmission(self::getJumpQuestions(), [1 => ['first' => '11']], 'alice', 7);
+		$this->submissionService->validateSubmission(self::getJumpQuestions(), [1 => ['first' => '11']], Form::fromParams(['id' => 7, 'ownerId' => 'alice']));
 	}
 
 	public function testValidateSubmissionIgnoresAnswersToSkippedQuestions(): void {
-		$this->submissionService->validateSubmission(self::getJumpQuestions(), [1 => ['12'], 2 => ['Rex']], 'alice', 7);
-		$this->submissionService->validateSubmission(self::getJumpQuestions(), [1 => ['12'], 2 => ['']], 'alice', 7);
-		$this->submissionService->validateSubmission(self::getJumpQuestions(), [1 => ['12'], 2 => []], 'alice', 7);
-		$this->submissionService->validateSubmission(self::getJumpQuestions(), [1 => ['12'], 2 => [null]], 'alice', 7);
+		$this->submissionService->validateSubmission(self::getJumpQuestions(), [1 => ['12'], 2 => ['Rex']], Form::fromParams(['id' => 7, 'ownerId' => 'alice']));
+		$this->submissionService->validateSubmission(self::getJumpQuestions(), [1 => ['12'], 2 => ['']], Form::fromParams(['id' => 7, 'ownerId' => 'alice']));
+		$this->submissionService->validateSubmission(self::getJumpQuestions(), [1 => ['12'], 2 => []], Form::fromParams(['id' => 7, 'ownerId' => 'alice']));
+		$this->submissionService->validateSubmission(self::getJumpQuestions(), [1 => ['12'], 2 => [null]], Form::fromParams(['id' => 7, 'ownerId' => 'alice']));
 		$this->addToAssertionCount(1);
 	}
 
 	public function testValidateSubmissionDropsAnswersToSkippedQuestions(): void {
 		$this->assertSame(
 			[1 => ['12'], 3 => ['Thanks']],
-			$this->submissionService->validateSubmission(self::getJumpQuestions(), [1 => ['12'], 2 => ['Rex'], 3 => ['Thanks']], 'alice', 7),
+			$this->submissionService->validateSubmission(self::getJumpQuestions(), [1 => ['12'], 2 => ['Rex'], 3 => ['Thanks']], Form::fromParams(['id' => 7, 'ownerId' => 'alice'])),
 		);
 	}
 
@@ -3387,12 +3410,12 @@ file2.txt"
 
 		$this->assertSame(
 			[1 => ['12'], 2 => ['Rex']],
-			$this->submissionService->validateSubmission($questions, [1 => ['12'], 2 => ['Rex']], 'alice', 7),
+			$this->submissionService->validateSubmission($questions, [1 => ['12'], 2 => ['Rex']], Form::fromParams(['id' => 7, 'ownerId' => 'alice'])),
 		);
 		$this->expectException(\InvalidArgumentException::class);
 		$this->expectExceptionMessage('Question "Which one?" is required.');
 
-		$this->submissionService->validateSubmission($questions, [1 => ['12']], 'alice', 7);
+		$this->submissionService->validateSubmission($questions, [1 => ['12']], Form::fromParams(['id' => 7, 'ownerId' => 'alice']));
 	}
 
 	public function testValidateSubmissionRejectsOtherAnswerWithoutText(): void {
@@ -3403,7 +3426,7 @@ file2.txt"
 		$this->expectException(\InvalidArgumentException::class);
 		$this->expectExceptionMessage('The answer "Other" for question "Do you have a pet?" needs a text.');
 
-		$this->submissionService->validateSubmission($questions, [1 => [Constants::QUESTION_EXTRASETTINGS_OTHER_PREFIX]], 'alice', 7);
+		$this->submissionService->validateSubmission($questions, [1 => [Constants::QUESTION_EXTRASETTINGS_OTHER_PREFIX]], Form::fromParams(['id' => 7, 'ownerId' => 'alice']));
 	}
 
 	public function testValidateSubmissionAcceptsOtherAnswerWithoutTextWithoutJumpForOther(): void {
@@ -3411,9 +3434,9 @@ file2.txt"
 		$questions[0]['isRequired'] = false;
 		$questions[0]['extraSettings'] = ['allowOtherAnswer' => true, 'goTo' => [['option' => self::o(12), 'target' => self::q(3)]]];
 
-		$this->submissionService->validateSubmission($questions, [1 => [Constants::QUESTION_EXTRASETTINGS_OTHER_PREFIX], 2 => ['Rex']], 'alice', 7);
+		$this->submissionService->validateSubmission($questions, [1 => [Constants::QUESTION_EXTRASETTINGS_OTHER_PREFIX], 2 => ['Rex']], Form::fromParams(['id' => 7, 'ownerId' => 'alice']));
 		$questions[0]['extraSettings'] = ['allowOtherAnswer' => true];
-		$this->submissionService->validateSubmission($questions, [1 => [Constants::QUESTION_EXTRASETTINGS_OTHER_PREFIX], 2 => ['Rex']], 'alice', 7);
+		$this->submissionService->validateSubmission($questions, [1 => [Constants::QUESTION_EXTRASETTINGS_OTHER_PREFIX], 2 => ['Rex']], Form::fromParams(['id' => 7, 'ownerId' => 'alice']));
 		$this->addToAssertionCount(1);
 	}
 
@@ -3425,7 +3448,7 @@ file2.txt"
 
 		$this->submissionService->validateSubmission($this->datePollQuestion(3), [
 			'1' => [10 => 'yes'],
-		], 'admin', 1);
+		], Form::fromParams(['id' => 1, 'ownerId' => 'admin']));
 	}
 
 	public function testDatePollSlotAllowsYesOnAnotherSlot(): void {
@@ -3433,7 +3456,7 @@ file2.txt"
 
 		$this->submissionService->validateSubmission($this->datePollQuestion(3), [
 			'1' => [11 => 'yes'],
-		], 'admin', 1);
+		], Form::fromParams(['id' => 1, 'ownerId' => 'admin']));
 		$this->assertTrue(true);
 	}
 
@@ -3448,7 +3471,7 @@ file2.txt"
 
 		$this->submissionService->validateSubmission($this->datePollQuestion(1), [
 			'1' => [10 => 'yes'],
-		], 'admin', 1);
+		], Form::fromParams(['id' => 1, 'ownerId' => 'admin']));
 		$this->assertTrue(true);
 	}
 
@@ -3488,7 +3511,7 @@ file2.txt"
 
 		$this->submissionService->validateSubmission($this->datePollQuestion(1), [
 			'1' => [10 => 'yes'],
-		], 'admin', 1, 9);
+		], Form::fromParams(['id' => 1, 'ownerId' => 'admin']), 9);
 		$this->assertTrue(true);
 	}
 
@@ -3498,7 +3521,7 @@ file2.txt"
 
 		$this->submissionService->validateSubmission($this->datePollQuestion(1), [
 			'1' => ['yes'],
-		], 'admin', 1);
+		], Form::fromParams(['id' => 1, 'ownerId' => 'admin']));
 	}
 
 	public function testDatePollAcceptsNoVotes(): void {
@@ -3506,7 +3529,7 @@ file2.txt"
 
 		$this->submissionService->validateSubmission($this->datePollQuestion(1), [
 			'1' => [],
-		], 'admin', 1);
+		], Form::fromParams(['id' => 1, 'ownerId' => 'admin']));
 	}
 
 	public function testDatePollSlotLimitIsNotCheckedWithoutYes(): void {
@@ -3514,7 +3537,7 @@ file2.txt"
 
 		$this->submissionService->validateSubmission($this->datePollQuestion(1), [
 			'1' => [10 => 'no', 11 => 'maybe'],
-		], 'admin', 1);
+		], Form::fromParams(['id' => 1, 'ownerId' => 'admin']));
 	}
 
 	public function testDatePollSlotSkipsUnreadableStoredVotes(): void {
@@ -3525,7 +3548,7 @@ file2.txt"
 
 		$this->submissionService->validateSubmission($this->datePollQuestion(1), [
 			'1' => [10 => 'yes'],
-		], 'admin', 1);
+		], Form::fromParams(['id' => 1, 'ownerId' => 'admin']));
 		$this->addToAssertionCount(1);
 	}
 
@@ -3611,6 +3634,6 @@ file2.txt"
 	#[\PHPUnit\Framework\Attributes\DataProvider('dataValidateSubmissionAnswerKeys')]
 	public function testValidateSubmissionRejectsAmbiguousAnswers(array $questions, array $answers): void {
 		$this->expectException(\InvalidArgumentException::class);
-		$this->submissionService->validateSubmission($questions, $answers, 'admin', 1);
+		$this->submissionService->validateSubmission($questions, $answers, Form::fromParams(['id' => 1, 'ownerId' => 'admin']));
 	}
 };

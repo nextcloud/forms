@@ -8,6 +8,8 @@ declare(strict_types=1);
 
 namespace OCA\Forms\Tests\Unit\Service;
 
+use OCA\Forms\Db\Form;
+use OCA\Forms\Helper\FilePathHelper;
 use OCA\Forms\Service\HeaderImageService;
 use OCA\Forms\Service\MediaService;
 use OCP\AppFramework\Services\IAppConfig;
@@ -43,8 +45,11 @@ class MediaServiceTest extends TestCase {
 	private string $webroot = '/nextcloud';
 	private string $absoluteUrl = 'http://localhost/';
 
+	private FilePathHelper|MockObject $filePathHelper;
+
 	public function setUp(): void {
 		parent::setUp();
+		$this->filePathHelper = $this->createMock(FilePathHelper::class);
 
 		$this->shareManager = $this->createMock(IShareManager::class);
 		$this->trustedDomainHelper = $this->createMock(ITrustedDomainHelper::class);
@@ -71,7 +76,34 @@ class MediaServiceTest extends TestCase {
 		$request->method('getRemoteAddress')->willReturn($remoteAddress);
 		$l10n = $this->createMock(IL10N::class);
 		$l10n->method('t')->willReturnArgument(0);
-		return new MediaService($this->shareManager, $this->trustedDomainHelper, $this->urlGenerator, $this->throttler, $request, $this->preview, $this->headerImageService($l10n, $hiddenHeaderImages));
+		return new MediaService($this->shareManager, $this->trustedDomainHelper, $this->urlGenerator, $this->throttler, $request, $this->preview, $this->headerImageService($l10n, $hiddenHeaderImages), $this->filePathHelper);
+	}
+
+	/** @return array<string, array{?string, bool, bool, bool}> the team, whether the address shares a file, whether the file is in the team folder, whether the media is allowed */
+	public static function dataIsAllowedOnForm(): array {
+		return [
+			'personal form' => [null, true, false, true],
+			'file in the team folder' => ['team1', true, true, true],
+			'file of a member' => ['team1', true, false, false],
+			'no shared file' => ['team1', false, false, true],
+		];
+	}
+
+	#[DataProvider('dataIsAllowedOnForm')]
+	public function testIsAllowedOnForm(?string $teamId, bool $isShare, bool $inFolder, bool $expected): void {
+		$this->filePathHelper->method('isInStorage')->willReturn($inFolder);
+		$service = $this->getMockBuilder(MediaService::class)->disableOriginalConstructor()->onlyMethods([])->getMock();
+		$url = 'https://cloud.example.com/s/abc';
+		$share = $this->createMock(IShare::class);
+		$share->method('getNodeId')->willReturn(7);
+		$properties = new \ReflectionClass(MediaService::class);
+		$properties->getProperty('filePathHelper')->setValue($service, $this->filePathHelper);
+		$properties->getProperty('storedShares')->setValue($service, [$url => $isShare ? $share : null]);
+		$form = Form::fromParams(['id' => 1, 'ownerId' => 'owner', 'teamId' => $teamId]);
+
+		$this->assertSame($expected, $service->isAllowedOnForm($form, $url));
+		$this->assertTrue($service->isAllowedOnForm($form, $url, $url), 'a stored address stays allowed');
+		$this->assertTrue($service->isAllowedOnForm($form, null));
 	}
 
 	/**

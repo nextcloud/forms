@@ -21,6 +21,7 @@ use OCA\Forms\Db\Submission;
 use OCA\Forms\Db\SubmissionMapper;
 use OCA\Forms\Db\UploadedFileMapper;
 use OCA\Forms\Helper\AnswerKeys;
+use OCA\Forms\Helper\FilePathHelper;
 use OCA\Forms\Helper\JumpHelper;
 use OCA\Forms\Helper\OutputHelper;
 use OCA\Forms\ResponseDefinitions;
@@ -29,6 +30,7 @@ use OCP\AppFramework\OCS\OCSException;
 use OCP\Config\IUserConfig;
 use OCP\Files\File;
 use OCP\Files\IRootFolder;
+use OCP\Files\NotFoundException;
 use OCP\Files\NotPermittedException;
 use OCP\IConfig;
 use OCP\IL10N;
@@ -78,6 +80,7 @@ class SubmissionService {
 		private readonly OptionMapper $optionMapper,
 		private readonly IEmailValidator $emailValidator,
 		private readonly IUserConfig $userConfig,
+		private readonly FilePathHelper $filePathHelper,
 	) {
 		$this->currentUser = $userSession->getUser();
 	}
@@ -445,6 +448,27 @@ class SubmissionService {
 			throw new OCSException('Not allowed to write to file.', previous: $e);
 		}
 
+		return $file;
+	}
+
+	/**
+	 * Export submissions to the file that is linked to the form
+	 *
+	 * @throws NotFoundException if there is no such file, or it has another format than it is linked with
+	 * @throws OCSException if the file may not be changed
+	 */
+	public function writeLinkedFile(Form $form): File {
+		$fileId = $form->getFileId();
+		$file = $fileId === null ? null : $this->filePathHelper->getStorageFolder($form)->getFirstNodeById($fileId);
+		if (!$file instanceof File || $file->getExtension() !== $form->getFileFormat()) {
+			throw new NotFoundException('File not found');
+		}
+		try {
+			$file->putContent($this->getSubmissionsData($form, $form->getFileFormat(), $file, (bool)$form->getFileTechnicalKeys()));
+		} catch (NotPermittedException $e) {
+			$this->logger->warning('Failed to export submissions of form {formId}: Not allowed to write to the linked file', ['formId' => $form->getId()]);
+			throw new OCSException('Not allowed to write to file.', previous: $e);
+		}
 		return $file;
 	}
 
@@ -945,7 +969,7 @@ class SubmissionService {
 			return false;
 		}
 		try {
-			$this->validateSubmission([['isRequired' => true] + $question], [$question['id'] => $answer], '', $formId);
+			$this->validateSubmission([['isRequired' => true] + $question], [$question['id'] => $answer], Form::fromParams(['id' => $formId]));
 		} catch (\InvalidArgumentException) {
 			return false;
 		}
@@ -962,13 +986,12 @@ class SubmissionService {
 	 *
 	 * @param array $questions Array of the questions of the form
 	 * @param array $answers Array of the submitted answers
-	 * @param string $formOwnerId Owner of the form
-	 * @param int $formId Id of the form being submitted
+	 * @param Form $form the form being submitted
 	 * @param ?int $submissionId Submission being edited, so its saved votes are not counted again
 	 * @return array the answers by question id, without the answers to skipped questions
 	 * @throw \InvalidArgumentException if validation failed
 	 */
-	public function validateSubmission(array $questions, array $answers, string $formOwnerId, int $formId, ?int $submissionId = null): array {
+	public function validateSubmission(array $questions, array $answers, Form $form, ?int $submissionId = null): array {
 		$visibleQuestions = self::getQuestionsOnPath($questions, $answers);
 
 		// Check by questions
@@ -1134,7 +1157,7 @@ class SubmissionService {
 					try {
 						$uploadedFile = $this->uploadedFileMapper->getForSubmission(
 							(int)$answer['uploadedFileId'],
-							$formId,
+							$form->getId(),
 							$questionId,
 							$answer['uploadToken'] ?? '',
 						);
@@ -1142,8 +1165,7 @@ class SubmissionService {
 						throw new \InvalidArgumentException(sprintf('File "%s" for question "%s" not exists anymore. Please delete and re-upload the file.', $answer['fileName'] ?? $answer['uploadedFileId'], $question['text']));
 					}
 
-					$nodes = $this->rootFolder->getUserFolder($formOwnerId)->getById($uploadedFile->getFileId());
-					if (empty($nodes)) {
+					if (!$this->filePathHelper->isInStorage($form, $uploadedFile->getFileId())) {
 						throw new \InvalidArgumentException(sprintf('File "%s" for question "%s" not exists anymore. Please delete and re-upload the file.', $answer['fileName'] ?? $answer['uploadedFileId'], $question['text']));
 					}
 				}

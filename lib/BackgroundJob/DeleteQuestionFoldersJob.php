@@ -7,7 +7,10 @@
 
 namespace OCA\Forms\BackgroundJob;
 
+use OCA\Forms\Db\FormMapper;
 use OCA\Forms\Helper\FilePathHelper;
+use OCA\Forms\Service\CirclesService;
+use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\QueuedJob;
 use OCP\Files\Folder;
@@ -17,20 +20,22 @@ use Psr\Log\LoggerInterface;
 class DeleteQuestionFoldersJob extends QueuedJob {
 	public function __construct(
 		ITimeFactory $time,
+		private readonly FormMapper $formMapper,
 		private readonly FilePathHelper $filePathHelper,
+		private readonly CirclesService $circlesService,
 		private readonly LoggerInterface $logger,
 	) {
 		parent::__construct($time);
 	}
 
 	/**
-	 * @param array{formId: int, questionId: int, ownerId: string} $argument
+	 * @param array{formId: int, questionId: int} $argument
 	 */
 	#[\Override]
 	public function run($argument): void {
+		$this->circlesService->clearCache();
 		$formId = $argument['formId'];
 		$questionId = $argument['questionId'];
-		$ownerId = $argument['ownerId'];
 
 		try {
 			$this->logger->debug('Deleting question folders for question {questionId} in form {formId}', [
@@ -38,7 +43,7 @@ class DeleteQuestionFoldersJob extends QueuedJob {
 				'formId' => $formId,
 			]);
 
-			$formFolders = $this->filePathHelper->getAllFormFoldersById($formId, $ownerId);
+			$formFolders = $this->filePathHelper->getAllFormFolders($this->formMapper->findById($formId, true));
 			if (empty($formFolders)) {
 				$this->logger->notice('Form folder not found, nothing to delete', [
 					'formId' => $formId,
@@ -70,7 +75,7 @@ class DeleteQuestionFoldersJob extends QueuedJob {
 				'questionId' => $questionId,
 				'formId' => $formId,
 			]);
-		} catch (NotFoundException) {
+		} catch (DoesNotExistException|NotFoundException) {
 			// Folder doesn't exist, do nothing
 			$this->logger->notice('Question folder not found, nothing to delete', [
 				'questionId' => $questionId,

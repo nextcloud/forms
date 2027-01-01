@@ -149,6 +149,7 @@ class RespectAdminSettingsTest extends IntegrationBase {
 					'submit',
 				],
 				'canSubmit' => true,
+				'hasTeamFolder' => null,
 				'submissionCount' => 0,
 				'maxSubmissions' => null,
 				'isMaxSubmissionsReached' => false,
