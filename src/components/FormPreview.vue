@@ -47,12 +47,17 @@ export default defineComponent({
 			type: Object as PropType<Pick<FormsForm, 'color' | 'headerImage'>>,
 			required: true,
 		},
+
+		/** The largest width and height of the header image */
+		imageSize: {
+			type: Object as PropType<{ x: number; y: number }>,
+			default: () => ({ x: 480, y: 270 }),
+		},
 	},
 
 	setup(props) {
 		const imageSrc = computed(
-			() =>
-				toHeaderImageSrc(props.form.headerImage, { x: 480, y: 270 }) || null,
+			() => toHeaderImageSrc(props.form.headerImage, props.imageSize) || null,
 		)
 		const imageFailed = ref(false)
 		watch(imageSrc, () => {
@@ -90,6 +95,7 @@ export default defineComponent({
 		position: absolute;
 		inset: 0;
 		width: 100%;
+		min-width: 100%;
 		height: 100%;
 		border-radius: inherit;
 		object-fit: cover;

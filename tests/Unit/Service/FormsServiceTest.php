@@ -1983,6 +1983,17 @@ class FormsServiceTest extends TestCase {
 		$this->assertFalse($this->formsService->canSubmit($form, [$share]));
 	}
 
+	public function testCanSubmitWithKnownSubmission(): void {
+		$form = new Form();
+		$form->setId(42);
+		$form->setOwnerId('someOtherUser');
+		$form->setSubmitMultiple(false);
+		$this->submissionMapper->expects($this->never())->method('hasFormSubmissionsByUser');
+
+		$this->assertFalse($this->formsService->canSubmit($form, [], true));
+		$this->assertTrue($this->formsService->canSubmit($form, [], false));
+	}
+
 	public static function dataCanSeeQuestions() {
 		return [
 			'opened, submit permission' => [0, 'someOtherUser', ['submit'], true],

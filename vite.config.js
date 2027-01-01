@@ -5,6 +5,29 @@
 
 import { createAppConfig } from '@nextcloud/vite-config'
 import { join, resolve } from 'path'
+import { build } from 'vite'
+
+/**
+ * Builds the script of the link previews after the app, see vite.reference.config.js
+ */
+function buildReference() {
+	let mode
+	return {
+		name: 'forms-build-reference',
+		apply: 'build',
+		configResolved(config) {
+			mode = config.mode
+		},
+		buildStart() {
+			for (const file of ['reference.ts', 'views/FormReferenceWidget.vue']) {
+				this.addWatchFile(resolve('src', file))
+			}
+		},
+		async writeBundle() {
+			await build({ configFile: resolve('vite.reference.config.js'), mode })
+		},
+	}
+}
 
 export default createAppConfig(
 	{
@@ -15,6 +38,7 @@ export default createAppConfig(
 	},
 	{
 		config: {
+			plugins: [buildReference()],
 			build: {
 				cssCodeSplit: false,
 				rollupOptions: {
