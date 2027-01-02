@@ -207,6 +207,25 @@ class ShareMapper extends QBMapper {
 	}
 
 	/**
+	 * Find the shares with a group or team of all forms that have a linked results file
+	 *
+	 * @param int $shareType IShare::TYPE_GROUP or IShare::TYPE_CIRCLE
+	 * @param string $shareWith ID of the group or team
+	 * @return list<Share>
+	 */
+	public function findWithLinkedFile(int $shareType, string $shareWith): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('shares.*')
+			->from($this->getTableName(), 'shares')
+			->innerJoin('shares', 'forms_v2_forms', 'forms', $qb->expr()->eq('shares.form_id', 'forms.id'))
+			->where($qb->expr()->eq('shares.share_type', $qb->createNamedParameter($shareType, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->eq('shares.share_with', $qb->createNamedParameter($shareWith, IQueryBuilder::PARAM_STR)))
+			->andWhere($qb->expr()->isNotNull('forms.file_id'));
+
+		return $this->findEntities($qb);
+	}
+
+	/**
 	 * Delete all Shares to one user or group, on every form.
 	 * @param int $shareType IShare::TYPE_USER or IShare::TYPE_GROUP
 	 * @param string $shareWith ID of the user or group

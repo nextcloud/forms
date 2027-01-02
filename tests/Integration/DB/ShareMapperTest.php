@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace OCA\Forms\Tests\Integration\Db;
 
 use OCA\Forms\Constants;
+use OCA\Forms\Db\FormMapper;
 use OCA\Forms\Db\Share;
 use OCA\Forms\Db\ShareMapper;
 use OCA\Forms\Tests\Integration\IntegrationBase;
@@ -74,6 +75,25 @@ class ShareMapperTest extends IntegrationBase {
 			static fn (Share $share): array => [$share->getShareType(), $share->getShareWith()],
 			$this->shareMapper->findByForm($this->testForms[$formIndex]['id']),
 		);
+	}
+
+	public function testFindWithLinkedFile(): void {
+		$this->assertSame([], $this->shareMapper->findWithLinkedFile(IShare::TYPE_GROUP, 'user1'));
+
+		$formMapper = \OCP\Server::get(FormMapper::class);
+		foreach ($this->testForms as $testForm) {
+			$form = $formMapper->findById($testForm['id']);
+			$form->setFileId(5);
+			$formMapper->update($form);
+		}
+
+		$shares = $this->shareMapper->findWithLinkedFile(IShare::TYPE_GROUP, 'user1');
+		$this->assertCount(1, $shares);
+		$this->assertSame($this->testForms[0]['id'], $shares[0]->getFormId());
+		$this->assertSame(IShare::TYPE_GROUP, $shares[0]->getShareType());
+		$this->assertSame(['submit'], $shares[0]->getPermissions());
+		$this->assertSame([], $this->shareMapper->findWithLinkedFile(IShare::TYPE_GROUP, 'user2'));
+		$this->assertSame([], $this->shareMapper->findWithLinkedFile(IShare::TYPE_CIRCLE, 'user1'));
 	}
 
 	public function testCountSharesByForms(): void {

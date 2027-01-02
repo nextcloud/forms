@@ -849,12 +849,15 @@ class FormsService {
 
 	/**
 	 * Make another user the owner of a form and remove its lock
+	 *
+	 * A results file stored by the previous owner is unlinked unless a share gives them the results permission.
 	 */
 	public function transferOwnership(Form $form, IUser $newOwner): void {
 		$previousOwnerId = $form->getOwnerId();
 		$form->setOwnerId($newOwner->getUID());
 		$form->setLockedBy(null);
 		$form->setLockedUntil(null);
+		$this->unlinkFileOfPreviousOwner($form, $previousOwnerId);
 		$this->formMapper->update($form);
 		$this->auditLogger->log(Operation::FormOwnerTransferred, 'Ownership of form %s was transferred from "%s" to "%s"', [
 			'formId' => $form->getId(),
@@ -1898,29 +1901,142 @@ class FormsService {
 	 * @param Share $share the share that was removed or whose permissions were reduced
 	 */
 	public function unlinkFileOfRevokedShare(Form $form, Share $share): void {
-		$fileId = $form->getFileId();
-		if ($fileId === null) {
-			return;
-		}
-
-		$mount = current($this->userMountCache->getMountsForFileId($fileId));
-		$fileOwnerId = $mount === false
-			? null
-			: $this->rootFolder->getUserFolder($mount->getUser()->getUID())->getFirstNodeById($fileId)?->getOwner()?->getUID();
-		if ($fileOwnerId === null
-			|| $fileOwnerId === $form->getOwnerId()
-			|| $this->getSharesWithUser($form->getId(), $fileOwnerId, [$share]) === []) {
-			return;
-		}
-
-		foreach ($this->getSharesWithUser($form->getId(), $fileOwnerId) as $remainingShare) {
-			if (in_array(Constants::PERMISSION_RESULTS, $remainingShare->getPermissions(), true)) {
+		try {
+			$fileOwnerId = $this->getOwnerOfLinkedFile($form);
+			if ($fileOwnerId === null
+				|| $fileOwnerId === $form->getOwnerId()
+				|| $this->getSharesWithUser($form->getId(), $fileOwnerId, [$share]) === []) {
 				return;
+			}
+
+			$this->unlinkFileWithoutResultsPermission($form, $fileOwnerId);
+		} catch (\Throwable $e) {
+			$this->logger->error('Could not check the linked file of form {formId}', [
+				'formId' => $form->getId(),
+				'exception' => $e,
+			]);
+		}
+	}
+
+	/**
+	 * Unlink the results file if it is stored by the previous owner of the form
+	 * and no share gives them the results permission.
+	 *
+	 * @param Form $form the form with its new owner, modified in place; the caller persists it
+	 * @param string $previousOwnerId the user who owned the form before
+	 */
+	private function unlinkFileOfPreviousOwner(Form $form, string $previousOwnerId): void {
+		try {
+			if ($previousOwnerId !== $form->getOwnerId() && $previousOwnerId === $this->getOwnerOfLinkedFile($form)) {
+				$this->unlinkFileWithoutResultsPermission($form, $previousOwnerId);
+			}
+		} catch (\Throwable $e) {
+			$this->logger->error('Could not check the linked file of form {formId}', [
+				'formId' => $form->getId(),
+				'exception' => $e,
+			]);
+		}
+	}
+
+	/**
+	 * Get the members of a group who store the results file of a form that is shared with the group
+	 *
+	 * @return list<string> the user IDs
+	 */
+	public function getGroupMembersWithLinkedFile(string $groupId): array {
+		$userIds = [];
+		foreach ($this->shareMapper->findWithLinkedFile(IShare::TYPE_GROUP, $groupId) as $share) {
+			try {
+				$fileOwnerId = $this->getOwnerOfLinkedFile($this->formMapper->findById($share->getFormId(), true));
+				if ($fileOwnerId !== null && !in_array($fileOwnerId, $userIds, true) && $this->groupManager->isInGroup($fileOwnerId, $groupId)) {
+					$userIds[] = $fileOwnerId;
+				}
+			} catch (\Throwable $e) {
+				$this->logger->error('Could not check the linked file of form {formId}', [
+					'formId' => $share->getFormId(),
+					'exception' => $e,
+				]);
+			}
+		}
+		return $userIds;
+	}
+
+	/**
+	 * Unlink the results files stored by a user who lost the results permission with a group or team
+	 *
+	 * @param int $shareType IShare::TYPE_GROUP or IShare::TYPE_CIRCLE
+	 * @param list<string> $shareWiths IDs of the groups or teams the user is no longer a member of
+	 * @param string $userId the former member
+	 */
+	public function unlinkFilesOfFormerMember(int $shareType, array $shareWiths, string $userId): void {
+		foreach ($shareWiths as $shareWith) {
+			foreach ($this->shareMapper->findWithLinkedFile($shareType, $shareWith) as $share) {
+				if (!in_array(Constants::PERMISSION_RESULTS, $share->getPermissions(), true)) {
+					continue;
+				}
+				try {
+					$form = $this->formMapper->findById($share->getFormId(), true);
+					if ($userId !== $form->getOwnerId()
+						&& $userId === $this->getOwnerOfLinkedFile($form)
+						&& $this->unlinkFileWithoutResultsPermission($form, $userId, $shareType, $shareWiths)) {
+						$this->formMapper->update($form);
+					}
+				} catch (\Throwable $e) {
+					$this->logger->error('Could not check the linked file of form {formId}', [
+						'formId' => $share->getFormId(),
+						'exception' => $e,
+					]);
+				}
+			}
+		}
+	}
+
+	/**
+	 * Unlink the results file of a form unless its owner holds the results permission through a share
+	 *
+	 * @param Form $form the form, modified in place; the caller persists it
+	 * @param string $fileOwnerId the user who stores the file
+	 * @param ?int $formerShareType type of the shares that do not give them access any more
+	 * @param list<string> $formerShareWiths IDs of the groups or teams of these shares
+	 * @return bool whether the file was unlinked
+	 */
+	private function unlinkFileWithoutResultsPermission(Form $form, string $fileOwnerId, ?int $formerShareType = null, array $formerShareWiths = []): bool {
+		foreach ($this->getSharesWithUser($form->getId(), $fileOwnerId) as $share) {
+			$isFormerShare = $share->getShareType() === $formerShareType && in_array($share->getShareWith(), $formerShareWiths, true);
+			if (!$isFormerShare && in_array(Constants::PERMISSION_RESULTS, $share->getPermissions(), true)) {
+				return false;
 			}
 		}
 
 		$form->setFileId(null);
 		$form->setFileFormat(null);
+		$form->setFileTechnicalKeys(false);
+		return true;
+	}
+
+	/**
+	 * Get the user who stores the linked results file of a form
+	 *
+	 * A file in a folder without an owner, such as a team folder, counts as stored by the form owner if they can access it.
+	 * A file in the trash bin is still stored by its owner.
+	 *
+	 * @param Form $form
+	 * @return ?string null if no file is linked or if its owner is unknown
+	 */
+	private function getOwnerOfLinkedFile(Form $form): ?string {
+		$fileId = $form->getFileId();
+		if ($fileId === null) {
+			return null;
+		}
+
+		$file = $this->rootFolder->getUserFolder($form->getOwnerId())->getFirstNodeById($fileId);
+		$mounts = $file === null ? $this->userMountCache->getMountsForFileId($fileId) : [];
+		foreach ($mounts as $mount) {
+			$userId = $mount->getUser()->getUID();
+			$file ??= $this->rootFolder->getUserFolder($userId)->getFirstNodeById($fileId)
+				?? $this->rootFolder->getFirstNodeByIdInPath($fileId, '/' . $userId . '/files_trashbin');
+		}
+		return $file?->getOwner()?->getUID();
 	}
 
 	public function getFileName(Form $form, string $fileFormat): string {

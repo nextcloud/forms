@@ -596,9 +596,7 @@ class ShareApiControllerTest extends TestCase {
 		$this->shareMapper->expects($this->once())
 			->method('delete')
 			->with($share);
-		$this->formsService->expects($this->once())
-			->method('unlinkFileOfRevokedShare')
-			->with($form, $share);
+		$this->formsService->expects($this->never())->method('unlinkFileOfRevokedShare');
 		$this->formsService->expects($this->once())
 			->method('removeFormFavoritesAndLabelsWithoutAccess')
 			->with($form, $share);
@@ -637,6 +635,10 @@ class ShareApiControllerTest extends TestCase {
 			->method('getFormIfAllowed')
 			->with('5')
 			->willReturn($form);
+
+		$this->formsService->expects($this->once())
+			->method('unlinkFileOfRevokedShare')
+			->with($form, $share);
 
 		// Mock the uploaded files folder lookup by form id
 		$folder = $this->createMock(Folder::class);
@@ -793,6 +795,21 @@ class ShareApiControllerTest extends TestCase {
 				'expected' => 1,
 				'exception' => null,
 				'unlinksFile' => true,
+			],
+			'change-share-without-results' => [
+				'share' => [
+					'id' => 1,
+					'formId' => 5,
+					'shareType' => 0,
+					'shareWith' => 'user1',
+					'permissions' => [Constants::PERMISSION_SUBMIT]
+				],
+				'formOwner' => 'currentUser',
+				'keyValuePairs' => [
+					'permissions' => [Constants::PERMISSION_SUBMIT, Constants::PERMISSION_EDIT]
+				],
+				'expected' => 1,
+				'exception' => null,
 			],
 			'link-share-allows-embed' => [
 				'share' => [

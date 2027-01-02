@@ -120,6 +120,33 @@ class CirclesService {
 	}
 
 	/**
+	 * Forget which users are members of which teams, after memberships changed
+	 */
+	public function clearMembershipCache(): void {
+		$this->userCircleCache = [];
+	}
+
+	/**
+	 * Get the user behind a member of a team
+	 *
+	 * @param string $memberId the single ID of the member
+	 * @return ?string null if the member is no user of this server or could not be determined
+	 */
+	public function getUserIdOfMember(string $memberId): ?string {
+		if (!$this->circlesEnabled) {
+			return null;
+		}
+
+		try {
+			$member = $this->container->get(CirclesManager::class)->getFederatedUser($memberId);
+			return $member->getUserType() === Member::TYPE_USER && $member->isLocal() ? $member->getUserId() : null;
+		} catch (Throwable $e) {
+			$this->logger->warning('Could not find the user of a former member of a team', ['exception' => $e]);
+			return null;
+		}
+	}
+
+	/**
 	 * Get the ids of all user which are member of a given circle
 	 *
 	 * @param string circleId Id of the circle

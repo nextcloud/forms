@@ -395,7 +395,8 @@ final class ShareReviewSourceTest extends TestCase {
 		$this->shareMapper->expects($this->once())->method('delete')->with($share);
 		$this->formMapper->expects($this->once())->method('update')->with($form);
 		$this->formsService->expects($this->once())->method('removeFormFavoritesAndLabelsWithoutAccess')->with($form, $share);
-		// No results permission — the uploaded-files share must not be touched
+		// No results permission — neither the linked file nor the uploaded-files share must be touched
+		$this->formsService->expects($this->never())->method('unlinkFileOfRevokedShare');
 		$this->uploadedFilesShareService->expects($this->never())->method('removeForCollaborator');
 		$this->auditEventDispatcher->expects($this->once())
 			->method('dispatchTyped')
@@ -428,6 +429,7 @@ final class ShareReviewSourceTest extends TestCase {
 			->method('removeForCollaborator')
 			->with($form, $share);
 		$this->shareMapper->expects($this->once())->method('delete')->with($share);
+		$this->formsService->expects($this->once())->method('unlinkFileOfRevokedShare')->with($form, $share);
 
 		$this->assertTrue($this->source->deleteShare('7'));
 	}

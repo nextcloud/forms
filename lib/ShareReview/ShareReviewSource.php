@@ -100,10 +100,14 @@ class ShareReviewSource implements IShareReviewSource {
 
 		try {
 			// Revoke any linked Files share before deleting the Forms share
-			if (in_array(Constants::PERMISSION_RESULTS, $share->getPermissions(), true)) {
+			$hadResultsPermission = in_array(Constants::PERMISSION_RESULTS, $share->getPermissions(), true);
+			if ($hadResultsPermission) {
 				$this->uploadedFilesShareService->removeForCollaborator($form, $share);
 			}
 			$this->shareMapper->delete($share);
+			if ($hadResultsPermission) {
+				$this->formsService->unlinkFileOfRevokedShare($form, $share);
+			}
 			// Bump the form's last_updated timestamp, matching the regular deletion flow
 			$this->formMapper->update($form);
 		} catch (\Exception $e) {
