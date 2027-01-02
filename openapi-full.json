@@ -418,6 +418,127 @@
                     }
                 }
             },
+            "FormUpdate": {
+                "type": "object",
+                "required": [
+                    "fingerprint",
+                    "needsConfirmation",
+                    "elements",
+                    "settings",
+                    "warnings",
+                    "removedJumps",
+                    "droppedKeys"
+                ],
+                "properties": {
+                    "fingerprint": {
+                        "type": "string"
+                    },
+                    "needsConfirmation": {
+                        "type": "boolean"
+                    },
+                    "elements": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/FormUpdateElement"
+                        }
+                    },
+                    "settings": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "warnings": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "enum": [
+                                "anonymousDisabled",
+                                "anonymousEnabled",
+                                "confirmationRecipientRemoved",
+                                "linkedFileColumnsRemoved",
+                                "maxSubmissionsReached"
+                            ]
+                        }
+                    },
+                    "removedJumps": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "droppedKeys": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                }
+            },
+            "FormUpdateElement": {
+                "type": "object",
+                "required": [
+                    "actions",
+                    "element",
+                    "id",
+                    "correlationId",
+                    "questionCorrelationId",
+                    "questionType",
+                    "optionType",
+                    "text"
+                ],
+                "properties": {
+                    "actions": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "enum": [
+                                "added",
+                                "removed",
+                                "restored",
+                                "changed",
+                                "moved"
+                            ]
+                        }
+                    },
+                    "element": {
+                        "type": "string",
+                        "enum": [
+                            "question",
+                            "option"
+                        ]
+                    },
+                    "id": {
+                        "type": "integer",
+                        "format": "int64",
+                        "nullable": true
+                    },
+                    "correlationId": {
+                        "type": "string"
+                    },
+                    "questionCorrelationId": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "questionType": {
+                        "type": "string"
+                    },
+                    "optionType": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "text": {
+                        "type": "string"
+                    },
+                    "hasAnswers": {
+                        "type": "boolean"
+                    },
+                    "answerCount": {
+                        "type": "integer",
+                        "format": "int64"
+                    }
+                }
+            },
             "HeaderImage": {
                 "anyOf": [
                     {
@@ -3076,6 +3197,282 @@
                     },
                     "403": {
                         "description": "The user is not allowed to create forms",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {}
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Current user is not logged in",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {}
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/ocs/v2.php/apps/forms/api/v3/forms/{formId}/import": {
+            "post": {
+                "operationId": "api-update-form-from-file",
+                "summary": "Update a form from a form file",
+                "description": "The form gets the questions, options and settings in the file. Elements are matched by their correlation ID: elements that are not in the file are removed, and a deleted question that is in the file is restored with its answers. The confirmation mail, the dates and access, the labels and the shares stay as they are.\nThis endpoint allows CORS requests",
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "basic_auth": []
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "content"
+                                ],
+                                "properties": {
+                                    "content": {
+                                        "type": "string",
+                                        "description": "the content of the form file, at most 5 MB"
+                                    },
+                                    "dryRun": {
+                                        "type": "boolean",
+                                        "default": false,
+                                        "description": "(optional) Whether to only return what the update would change. Defaults to `false`"
+                                    },
+                                    "fingerprint": {
+                                        "type": "string",
+                                        "nullable": true,
+                                        "default": null,
+                                        "description": "(optional) The fingerprint of the preview the user has seen, required without `dryRun`. Defaults to `null`"
+                                    },
+                                    "confirmRemovals": {
+                                        "type": "boolean",
+                                        "default": false,
+                                        "description": "(optional) Whether the user has confirmed the removals, required if the preview has `needsConfirmation`. Defaults to `false`"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "parameters": [
+                    {
+                        "name": "formId",
+                        "in": "path",
+                        "description": "the form id",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    },
+                    {
+                        "name": "OCS-APIRequest",
+                        "in": "header",
+                        "description": "Required to be true for the API request to pass",
+                        "required": true,
+                        "schema": {
+                            "type": "boolean",
+                            "default": true
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "the changes that were made, or with `dryRun` the changes the update would make",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "$ref": "#/components/schemas/FormUpdate"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "nothing was changed, as the fingerprint is missing or the form has changed since; the current preview",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "$ref": "#/components/schemas/FormUpdate"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "412": {
+                        "description": "nothing was changed, as the removals are not confirmed; the current preview",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "$ref": "#/components/schemas/FormUpdate"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The content is no form file, is invalid or too large, was exported by a newer version of Forms, or cannot be applied to this form",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {}
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "User has no permissions to edit this form, or it is locked by another user",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {}
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Could not find form",
                         "content": {
                             "application/json": {
                                 "schema": {

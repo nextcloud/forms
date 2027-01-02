@@ -58,6 +58,33 @@ class AnswerMapper extends QBMapper {
 	}
 
 	/**
+	 * Count the submissions with an answer to each of the questions
+	 *
+	 * @param list<int> $questionIds
+	 * @return array<int, int> the numbers by question id, without the questions nobody answered
+	 */
+	public function countSubmissionsByQuestions(array $questionIds): array {
+		$counts = [];
+		foreach (array_chunk(array_unique($questionIds), self::CHUNK_SIZE) as $questionIdsChunk) {
+			$qb = $this->db->getQueryBuilder();
+
+			$qb->select('question_id')
+				->selectAlias($qb->createFunction('COUNT(DISTINCT ' . $qb->getColumnName('submission_id') . ')'), 'submission_count')
+				->from($this->getTableName())
+				->where($qb->expr()->in('question_id', $qb->createNamedParameter($questionIdsChunk, IQueryBuilder::PARAM_INT_ARRAY)))
+				->groupBy('question_id');
+
+			$result = $qb->executeQuery();
+			while ($row = $result->fetch()) {
+				$counts[(int)$row['question_id']] = (int)$row['submission_count'];
+			}
+			$result->closeCursor();
+		}
+
+		return $counts;
+	}
+
+	/**
 	 * @param list<int> $submissionIds
 	 * @param list<int>|null $questionIds only the answers to these questions
 	 * @return Answer[]

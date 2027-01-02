@@ -67,7 +67,7 @@ When a key concerns more than 100 questions, which only a reorder or a copy of m
 ### Other API changes
 
 - `POST /api/v3/forms/{formId}/questions/copy` copies questions of forms the user can edit into a form, and cloning a question with `fromId` accepts a question of another form the user can edit (see [Copy questions](#copy-questions)).
-- `GET /api/v3/forms/{formId}/export` exports a form to a [form file](DataStructure.md#form-file), and `POST /api/v3/forms/import` creates a form from one.
+- `GET /api/v3/forms/{formId}/export` exports a form to a [form file](DataStructure.md#form-file), `POST /api/v3/forms/import` creates a form from one, and `POST /api/v3/forms/{formId}/import` updates a form from one (see [Update a form from a file](#update-a-form-from-a-file)).
 - `GET /api/v3/templates` lists the form templates of the user, `POST /api/v3/templates/{templateId}/forms` creates a form from one, and `POST /api/v3/forms/{formId}/template` saves a form as one.
 - `GET /api/v3/forms/{formId}` lists the shares of the form only for users who may edit it. Other users get an empty `shares` list.
 - `GET /api/v3/forms/{formId}/submissions` takes the optional parameters `before` and `after` to get only the submissions of a time range, and `DELETE /api/v3/forms/{formId}/submissions` takes `before` to delete only the submissions older than a given time.
@@ -381,6 +381,74 @@ Creates a form from a [form file](DataStructure.md#form-file). The current user 
   "labels": [3],
   "droppedKeys": ["form.access"],
   "skippedLabels": []
+}
+```
+
+### Update a form from a file
+
+Updates a form to the questions, options and settings in a [form file](DataStructure.md#form-file), see [Updating a form](DataStructure.md#updating-a-form) for what is changed, kept and refused. Needs the permission to edit the form. Either everything is changed or nothing.
+
+Request a preview with `dryRun` first, show it to the user, then send the same content with the `fingerprint` of the preview.
+
+- Endpoint: `/api/v3/forms/{formId}/import`
+- Method: `POST`
+- Url-Parameters:
+  | Parameter | Type | Description |
+  |-----------|---------|-------------|
+  | _formId_ | Integer | ID of the form to update |
+- Parameters:
+  | Parameter | Type | Optional | Description |
+  |-----------|---------|----------|-------------|
+  | _content_ | String | no | The content of the form file, at most 5 MiB, 1000 questions and 10000 options |
+  | _dryRun_ | Boolean | yes | Whether to only return what the update would change. Defaults to `false`. |
+  | _fingerprint_ | String | yes | The `fingerprint` of the preview the user has seen. Required without `dryRun`. |
+  | _confirmRemovals_ | Boolean | yes | Whether the user has confirmed the removals. Required without `dryRun` if the preview has `needsConfirmation`. Defaults to `false`. |
+- Response: **Status-Code OK** and the changes that were made, or that the update would make
+    - `fingerprint`: stands for the content of the file and the state of the form the changes were computed for. New responses change it only if they are the first answers to a question that is removed or loses options.
+    - `needsConfirmation`: whether the update removes more than one question, a question with answers, or options of a question with answers
+    - `elements`: the questions and options that change, in the order of the file, followed by the removed questions. The options of new and removed questions are not listed.
+        - `actions`: `added`, `removed`, or any of `restored`, `changed` and `moved`. An element is only `moved` if its order among the remaining elements changes.
+        - `element`: `question` or `option`
+        - `id`: `null` for a new element
+        - `correlationId`: for a new element without one in the file, each response has another one
+        - `questionCorrelationId`: the question of an option, `null` for questions
+        - `questionType`, `optionType`: the type of the question, and of the option, which is `null` for questions
+        - `text`: the text after the update
+        - `hasAnswers`: only for removed elements, whether the question has answers
+        - `answerCount`: only for removed elements and only with the permission `results`, the number of responses with an answer to the question
+    - `settings`: the names of the form settings that change
+    - `warnings`: any of `anonymousEnabled`, `anonymousDisabled`, `maxSubmissionsReached` (the new maximum is reached already), `confirmationRecipientRemoved` (the confirmation email has no recipient any more) and `linkedFileColumnsRemoved` (columns of the linked file disappear with the next response)
+    - `removedJumps`: the texts of the questions that lose jumps
+    - `droppedKeys`: what was left out, as for the [import](#import-a-form); media, a header image and comments then keep their current value
+- Restrictions: At most 30 requests per minute and user, further ones are rejected with **Status-Code TOO_MANY_REQUESTS**.
+- Errors: Nothing is changed.
+    - **Status-Code BAD_REQUEST** with a translated message if the content is not a valid form file, comes from a newer major version of the format, or cannot be applied to this form
+    - **Status-Code FORBIDDEN** if the user may not edit the form, another user locked it, or it is archived
+    - **Status-Code CONFLICT** with a new preview if the fingerprint is missing or no longer matches
+    - **Status-Code PRECONDITION_FAILED** with the preview if the confirmation is missing
+
+```
+"data": {
+  "fingerprint": "5f2b…",
+  "needsConfirmation": true,
+  "elements": [
+    {
+      "actions": ["removed"],
+      "element": "question",
+      "id": 12,
+      "correlationId": "01936b7e-0000-7000-8000-000000000002",
+      "questionCorrelationId": null,
+      "questionType": "short",
+      "optionType": null,
+      "text": "Name of the pet",
+      "hasAnswers": true,
+      "answerCount": 4
+    }
+  ],
+  "settings": ["title"],
+  "warnings": [],
+  "removedJumps": [],
+  "droppedKeys": []
 }
 ```
 

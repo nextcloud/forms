@@ -251,6 +251,37 @@ export interface FormsSummary {
 	summaries: FormsQuestionSummary[]
 }
 
+/** A question or option that an update from a form file changes */
+export interface FormsFormUpdateElement {
+	actions: ('added' | 'removed' | 'restored' | 'changed' | 'moved')[]
+	element: 'question' | 'option'
+	id: number | null
+	correlationId: string
+	questionCorrelationId: string | null
+	questionType: string
+	optionType: string | null
+	text: string
+	hasAnswers?: boolean
+	answerCount?: number
+}
+
+/** What an update from a form file changes */
+export interface FormsFormUpdate {
+	fingerprint: string
+	needsConfirmation: boolean
+	elements: FormsFormUpdateElement[]
+	settings: string[]
+	warnings: (
+		| 'anonymousDisabled'
+		| 'anonymousEnabled'
+		| 'confirmationRecipientRemoved'
+		| 'linkedFileColumnsRemoved'
+		| 'maxSubmissionsReached'
+	)[]
+	removedJumps: string[]
+	droppedKeys: string[]
+}
+
 /** Statistics for a single option in a ranking question (Borda count) */
 export interface BordaRankStats {
 	id: number | string

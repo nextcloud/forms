@@ -516,8 +516,8 @@ A form file holds one form without responses, shares, ids and state, to create t
 
 - Only `formatVersion`, the `title` of the form, its `questions`, and the `type` and `text` of a question are required, so files can be written by hand or by other programs. Everything else gets the value of a new form.
 - Questions and options have the order of their lists. The slots of a date poll are sorted by time.
-- `correlationId` identifies questions and options within the file: jumps (`goTo`, `next`) and `confirmationEmailQuestion` refer to it. A missing, invalid or repeated one is replaced. Jumps with an unknown target are dropped, see [Jumps](#jumps).
-- An invalid, reserved or repeated technical `name` is left out, see [Technical names](#technical-names).
+- `correlationId` identifies questions and options within the file: jumps (`goTo`, `next`) and `confirmationEmailQuestion` refer to it. A missing, invalid or repeated one is replaced by the import. Jumps with an unknown target are dropped, see [Jumps](#jumps).
+- An invalid, reserved or repeated technical `name` is left out by the import, see [Technical names](#technical-names).
 - `extraSettings` follow [Extra Settings](#extra-settings); invalid ones are refused, but a time zone of a date poll that this server does not know is left out. A grid without `questionType` gets `radio`.
 - A file has at most 5 MB, 1000 questions and 10000 options.
 - Questions of the deprecated type `datetime` are exported, but a file with one is refused by the import. Replace it in the file by a `date` and a `time` question to import the form.
@@ -533,10 +533,25 @@ occ forms:import <file> --user=<owner> [--confirmation-mail] [--dates-and-access
 
 The path of the file must be absolute. Without `--output` the form file is printed. `--labels` exports the labels the owner gave the form, and imports them for the new owner.
 
+### Updating a form
+
+A form can also be updated from a form file, see the [API](API_v3.md#update-a-form-from-a-file). It then has the questions, options and settings in the file:
+
+- Questions and options are matched by their `correlationId`. An unknown or missing one stands for a new element, and what is not in the file is removed. A deleted question that is in the file is restored with its answers; the files uploaded to it are only kept if they were not deleted yet.
+- Settings, and fields of questions and options, that are missing in the file are reset to the value of a new form.
+- The optional parts, the shares and the responses stay as they are. If the recipient question of the confirmation email is removed, the email has no recipient any more.
+- New media or a new header image that this server cannot show, and comments if the administrator does not allow them, are left out, and the current value stays. Impossible jumps are removed.
+- Unlike the import, the update refuses a file if
+    - a `correlationId` is invalid, repeated, or belongs to another kind of element, or to an option of a deleted question that is not in the file,
+    - a technical `name` is invalid, reserved or repeated,
+    - the `type` or `questionType` of a question, the `optionType` of an option, or `allDay` of a date poll with options differs from the form,
+    - it puts more questions before the first section than there are now,
+    - it has a `datetime` question the form never had; others are accepted.
+
 ### Templates
 
 Form files in the Templates folder of a user, or in its subfolders, are offered as templates for new forms. They are recognised by the end of their name, `.form.json`.
 
 ### Format version
 
-`formatVersion` is independent of the version of the app. A new minor version only adds keys: a server that does not know them imports the rest of the form and reports them. A new major version changes or removes keys and is refused by servers that do not know it.
+`formatVersion` is independent of the version of the app. A new minor version only adds keys, also in `extraSettings`: a server that does not know them imports the rest of the form and reports them. A new major version changes or removes keys and is refused by servers that do not know it.

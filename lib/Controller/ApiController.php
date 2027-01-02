@@ -36,6 +36,7 @@ use OCA\Forms\Service\ConfirmationEmailService;
 use OCA\Forms\Service\FormColorService;
 use OCA\Forms\Service\FormFileService;
 use OCA\Forms\Service\FormsService;
+use OCA\Forms\Service\FormUpdateService;
 use OCA\Forms\Service\MediaService;
 use OCA\Forms\Service\QuestionService;
 use OCA\Forms\Service\SubmissionService;
@@ -75,6 +76,7 @@ use Psr\Log\LoggerInterface;
 
 /**
  * @psalm-import-type FormsForm from ResponseDefinitions
+ * @psalm-import-type FormsFormUpdate from ResponseDefinitions
  * @psalm-import-type FormsImportedForm from ResponseDefinitions
  * @psalm-import-type FormsMedia from ResponseDefinitions
  * @psalm-import-type FormsOption from ResponseDefinitions
@@ -126,6 +128,7 @@ class ApiController extends OCSController {
 		private readonly FormFileService $formFileService,
 		private readonly TemplateService $templateService,
 		private readonly QuestionService $questionService,
+		private readonly FormUpdateService $formUpdateService,
 	) {
 		parent::__construct($appName, $request);
 		$this->currentUser = $userSession->getUser();
@@ -673,6 +676,52 @@ class ApiController extends OCSController {
 		}
 
 		return new DataResponse(['form' => $this->formsService->getForm($imported['form'])] + $imported, Http::STATUS_CREATED);
+	}
+
+	/**
+	 * Update a form from a form file
+	 *
+	 * The form gets the questions, options and settings in the file. Elements are matched by their correlation ID: elements that are not in the file are removed, and a deleted question that is in the file is restored with its answers. The confirmation mail, the dates and access, the labels and the shares stay as they are.
+	 *
+	 * @param int $formId the form id
+	 * @param string $content the content of the form file, at most 5 MB
+	 * @param bool $dryRun (optional) Whether to only return what the update would change. Defaults to `false`
+	 * @param ?string $fingerprint (optional) The fingerprint of the preview the user has seen, required without `dryRun`. Defaults to `null`
+	 * @param bool $confirmRemovals (optional) Whether the user has confirmed the removals, required if the preview has `needsConfirmation`. Defaults to `false`
+	 * @return DataResponse<Http::STATUS_OK|Http::STATUS_CONFLICT|Http::STATUS_PRECONDITION_FAILED, FormsFormUpdate, array{}>
+	 * @throws OCSBadRequestException The content is no form file, is invalid or too large, was exported by a newer version of Forms, or cannot be applied to this form
+	 * @throws OCSForbiddenException This form is archived and can not be modified
+	 * @throws OCSForbiddenException User has no permissions to edit this form, or it is locked by another user
+	 * @throws OCSNotFoundException Could not find form
+	 *
+	 * 200: the changes that were made, or with `dryRun` the changes the update would make
+	 * 409: nothing was changed, as the fingerprint is missing or the form has changed since; the current preview
+	 * 412: nothing was changed, as the removals are not confirmed; the current preview
+	 */
+	#[CORS()]
+	#[NoAdminRequired()]
+	#[BruteForceProtection(action: 'form')]
+	#[UserRateLimit(limit: 30, period: 60)]
+	#[ApiRoute(verb: 'POST', url: '/api/v3/forms/{formId}/import')]
+	public function updateFormFromFile(int $formId, string $content, bool $dryRun = false, ?string $fingerprint = null, bool $confirmRemovals = false): DataResponse {
+		$form = $this->formsService->getFormIfAllowed($formId, Constants::PERMISSION_EDIT);
+		if ($this->formsService->isFormArchived($form)) {
+			$this->logger->debug('This form is archived and can not be modified');
+			throw new OCSForbiddenException('This form is archived and can not be modified');
+		}
+
+		try {
+			if ($dryRun) {
+				$this->formsService->checkFormLock($form);
+				return new DataResponse($this->formUpdateService->preview($form, $content));
+			}
+			$this->formsService->obtainFormLock($form);
+			$result = $this->formUpdateService->apply($form, $content, $fingerprint, $confirmRemovals);
+		} catch (InvalidFormFileException $e) {
+			throw new OCSBadRequestException($e->getMessage(), $e);
+		}
+
+		return new DataResponse($result['update'], $result['status']);
 	}
 
 	/**

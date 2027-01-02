@@ -118,7 +118,7 @@
 			"additionalProperties": false,
 			"properties": {
 				"correlationId": {
-					"description": "UUID that jumps and updates refer to. A missing, invalid or repeated one is replaced by a new one",
+					"description": "UUID that jumps and updates refer to. A missing one is replaced by a new one; an invalid or repeated one is replaced by the import and refused by an update",
 					"type": "string"
 				},
 				"type": {
@@ -143,7 +143,7 @@
 				"isRequired": { "type": "boolean" },
 				"text": { "type": "string", "maxLength": 2048 },
 				"name": {
-					"description": "Technical name: lower case letters, digits and underscores, starting with a letter, at most 200 characters. An invalid or repeated one is left out",
+					"description": "Technical name: lower case letters, digits and underscores, starting with a letter, at most 200 characters. An invalid or repeated one is left out by the import and refused by an update",
 					"type": "string"
 				},
 				"description": { "type": "string", "maxLength": 4096 },
@@ -173,7 +173,7 @@
 			"additionalProperties": false,
 			"properties": {
 				"correlationId": {
-					"description": "UUID that jumps and updates refer to. A missing, invalid or repeated one is replaced by a new one",
+					"description": "UUID that jumps and updates refer to. A missing one is replaced by a new one; an invalid or repeated one is replaced by the import and refused by an update",
 					"type": "string"
 				},
 				"text": {
