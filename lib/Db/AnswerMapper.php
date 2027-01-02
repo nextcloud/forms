@@ -85,16 +85,23 @@ class AnswerMapper extends QBMapper {
 
 	/**
 	 * @param int $submissionId
+	 * @param ?list<int> $questionIds only delete the answers to these questions, null for all answers
 	 */
-	public function deleteBySubmission(int $submissionId): void {
-		$qb = $this->db->getQueryBuilder();
+	public function deleteBySubmission(int $submissionId, ?array $questionIds = null): void {
+		$chunks = $questionIds === null ? [null] : array_chunk(array_unique($questionIds), self::CHUNK_SIZE);
+		foreach ($chunks as $questionIdsChunk) {
+			$qb = $this->db->getQueryBuilder();
 
-		$qb->delete($this->getTableName())
-			->where(
-				$qb->expr()->eq('submission_id', $qb->createNamedParameter($submissionId, IQueryBuilder::PARAM_INT))
-			);
+			$qb->delete($this->getTableName())
+				->where(
+					$qb->expr()->eq('submission_id', $qb->createNamedParameter($submissionId, IQueryBuilder::PARAM_INT))
+				);
+			if ($questionIdsChunk !== null) {
+				$qb->andWhere($qb->expr()->in('question_id', $qb->createNamedParameter($questionIdsChunk, IQueryBuilder::PARAM_INT_ARRAY)));
+			}
 
-		$qb->executeStatement();
+			$qb->executeStatement();
+		}
 	}
 
 	/**

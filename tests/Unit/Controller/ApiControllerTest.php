@@ -6309,7 +6309,7 @@ class ApiControllerTest extends TestCase {
 
 		$this->answerMapper->expects($this->once())
 			->method('deleteBySubmission')
-			->with(42);
+			->with(42, [1, 2, 3]);
 		$inserted = [];
 		$this->answerMapper->expects($this->exactly(2))
 			->method('insert')
