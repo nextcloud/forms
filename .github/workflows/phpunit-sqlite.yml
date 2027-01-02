@@ -162,7 +162,7 @@ jobs:
         run: composer run test:unit
 
       - name: Upload Unit coverage
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           working-directory: apps/${{ env.APP_NAME }}
           disable_search: true
@@ -189,7 +189,7 @@ jobs:
         run: composer run test:integration
 
       - name: Upload Integration coverage
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           working-directory: apps/${{ env.APP_NAME }}
           disable_search: true
